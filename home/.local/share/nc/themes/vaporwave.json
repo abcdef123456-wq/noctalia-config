@@ -25,6 +25,7 @@
     "TERMINAL_MARGE": "14",
     "TERMINAL_CURSEUR": "beam",
     "FENETRES_CARACTERE": "rebond",
+    "FENETRES_GESTE": "cathodique",
     "FENETRES_OMBRE_DECALAGE": "bas",
     "FENETRES_DISPOSITION": "dwindle",
     "FENETRES_COINS_FORME": "rond",
@@ -38,8 +39,7 @@
     "DOCK_POSITION": "bottom",
     "DOCK_AUTO": "non",
     "DOCK_TAILLE": "44",
-    "BARRE_SYSTEME": "non",
-    "WIDGETS_BUREAU": "oui"
+    "BARRE_SYSTEME": "non"
   },
   "noctalia": {
     "bar.default": {
@@ -95,25 +95,5 @@
   },
   "fonds": "vaporwave",
   "fond_de_depart": "vaporwave-mer.jpg",
-  "credits": [],
-  "widgets": [
-    {
-      "type": "horloge-geante",
-      "coin": "haut-gauche",
-      "taille": "grand",
-      "style": "carte"
-    },
-    {
-      "type": "anneau",
-      "coin": "haut-droite",
-      "taille": "moyen",
-      "style": "carte-ronde"
-    },
-    {
-      "type": "musique",
-      "coin": "haut-droite",
-      "taille": "moyen",
-      "style": "carte"
-    }
-  ]
+  "credits": []
 }

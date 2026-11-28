@@ -120,6 +120,22 @@ if nc.jeu then
     hl.animation({ leaf = "borderangle", enabled = false })
 end
 
+-- Plugin nc-gestes (chargé par nc-plugin-sync) : le geste du thème (nc.geste_ouverture, nc/apparence.lua), « natif »
+-- pour un geste natif ou « auto ». Coupé avec les animations : réglage, caractère « aucun », Économie ou « Aucun effet »,
+-- mode jeu, « Aucune sur batterie » de l'île (ILE_ANIM_BATTERIE) ; « Douces » sur batterie : un peu plus court. Durée
+-- suivant FENETRES_ANIMATIONS_VITESSE et le caractère, comme les gestes natifs. Appelée à chaque chargement de la config
+-- et par nc-plugin-sync une fois le plugin chargé ; plugin absent : hyprctl répond une erreur, jetée, rien n'attend.
+function nc.gestes_sync()
+    local g = nc.geste_ouverture or {}
+    local batterie = nc.profil.batterie and nc.reglage("ILE_ANIM_BATTERIE", "douces")
+    local actif = not coupe and not nc.jeu and nc.reglage("FENETRES_ANIMATIONS", true)
+        and nc.reglage("FENETRES_CARACTERE", "auto") ~= "aucun" and batterie ~= "aucune"
+    local vitesse = math.max(0.1, math.min(10, (batterie == "douces" and 1.25 or 1) / (g.duree or 1)))
+    hl.exec_cmd(string.format("hyprctl nc-gestes set enabled %d mode %s speed %.2f >/dev/null 2>&1",
+        actif and 1 or 0, g.plugin or "natif", vitesse))
+end
+nc.gestes_sync()
+
 function nc.mode_jeu()
     local actif = not nc.jeu
     if actif then
@@ -137,22 +153,31 @@ function nc.mode_jeu()
                 .. " | grep -oE \"'[a-z-]+'\" | tr -d \"'\"); [ -n \"$p\" ] && echo \"$p\" > " .. profil
                 .. " && noctalia msg power-set performance >/dev/null 2>&1")
         else
-            hl.exec_cmd("[ -s " .. profil .. " ] && noctalia msg power-set \"$(cat " .. profil .. ")\" >/dev/null 2>&1; rm -f " .. profil)
+            hl.exec_cmd(": ; [ -s " .. profil .. " ] && noctalia msg power-set \"$(cat " .. profil .. ")\" >/dev/null 2>&1; rm -f " .. profil)
         end
     end
     -- Message affiché avant la pause des notifications (en entrant) ou après (en sortant)
     local q = nc.guillemets
     -- « Ne pas déranger » d'avant le jeu (oui/non), noté une seule fois : l'île muette ne laisse rien, donc on coupe comme avant
-    local dnd = q((os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nc-mode-jeu-dnd")     -- entre guillemets pour sh
+    local chemin_dnd = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nc-mode-jeu-dnd"
+    local dnd = q(chemin_dnd)
+    local en_jeu = "[ -e " .. q(fichier_jeu) .. " ]"
+    -- Sérialise le contrôle de la marque et les changements de Concentration avec la restauration à la sortie.
+    local function sous_verrou(cmd)
+        return "( flock -x 9 || exit; " .. cmd .. " ) 9>" .. q(chemin_dnd .. ".lock")
+    end
     local appli = q(nc.t("Mode jeu", "Game Mode"))
     if actif then
-        hl.exec_cmd("[ -e " .. dnd .. " ] || { e=$(timeout 2 qs -c nc-ile ipc call ile concentrationEtat 2>/dev/null) && [ -n \"$e\" ] && echo \"$e\" > " .. dnd .. "; };"
+        hl.exec_cmd(sous_verrou(en_jeu .. " && { [ -e " .. dnd
+            .. " ] || { e=$(timeout 2 qs -c nc-ile ipc call ile concentrationEtat 2>/dev/null) && [ -n \"$e\" ] && echo \"$e\" > " .. dnd .. "; }; }")
+            .. ";"
             .. " hyprctl reload; notify-send -a " .. appli .. " -t 2500 " .. q(nc.t("Mode jeu activé", "Game Mode on")) .. " "
             .. q(nc.t("Effets coupés, notifications en pause, profil Performance.", "Effects off, notifications paused, Performance profile.")) .. ";"
-            .. " sleep 2.6; timeout 2 qs -c nc-ile ipc call ile concentrationRegler true 2>/dev/null || noctalia msg notification-dnd-set on")
+            .. " sleep 2.6; " .. sous_verrou(en_jeu .. " && { timeout 2 qs -c nc-ile ipc call ile concentrationRegler true 2>/dev/null || noctalia msg notification-dnd-set on; }"))
     else
-        hl.exec_cmd("[ \"$(cat " .. dnd .. " 2>/dev/null)\" = oui ] || { timeout 2 qs -c nc-ile ipc call ile concentrationRegler false 2>/dev/null || noctalia msg notification-dnd-set off; };"
-            .. " rm -f " .. dnd .. "; hyprctl reload;"
+        hl.exec_cmd(sous_verrou(en_jeu .. " && exit 0; [ \"$(cat " .. dnd
+            .. " 2>/dev/null)\" = oui ] || { timeout 2 qs -c nc-ile ipc call ile concentrationRegler false 2>/dev/null || noctalia msg notification-dnd-set off; };"
+            .. " rm -f " .. dnd) .. "; hyprctl reload;"
             .. " notify-send -a " .. appli .. " -t 2500 " .. q(nc.t("Mode jeu désactivé", "Game Mode off")) .. " "
             .. q(nc.t("Effets et notifications rétablis.", "Effects and notifications restored.")))
     end

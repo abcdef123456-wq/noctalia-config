@@ -2,8 +2,9 @@
 //@ pragma IconTheme NC
 // nc-ile : l'île dynamique de noctalia-config, en Quickshell, par-dessus la barre de Noctalia.
 //   qs -c nc-ile                         lancer (service : nc-ile.service)
-//   qs -c nc-ile ipc call ile basculer   ouvrir / fermer sur l'écran actif, sur le centre de contrôle (Super + C)
+//   qs -c nc-ile ipc call ile controle   ouvrir / fermer le panneau Centre de contrôle sur l'écran actif (Super + C)
 //   qs -c nc-ile ipc call ile ouvrir     ouvrir sur ce qui se passe (musique…) ; … suivante / precedente : changer de page
+//   qs -c nc-ile ipc call ile basculer   ouvrir / fermer l'île sur l'ancienne page Centre
 //   qs -c nc-ile ipc call ile luminosite montrer la luminosité (touches de luminosité)
 //   qs -c nc-ile ipc call ile page wifi  ouvrir une page : wifi, bluetooth, son, notifications, charge (Batterie)
 //   qs -c nc-ile ipc call ile pageOu charge systeme   la même, avec une page de repli si elle n'existe pas
@@ -419,19 +420,6 @@ ShellRoot {
         model: ["aurore", "vivant"].indexOf(Reglages.val("FOND_ANIME", "non")) >= 0 && !Reglages.sobre ? Quickshell.screens : []
         Fond { vivant: Reglages.val("FOND_ANIME", "non") === "vivant" }
     }
-    // Widgets du bureau (nc-reglages → Île → WIDGETS_BUREAU) : créés seulement à « oui » ; rallumés, ils se montrent
-    // même si « Tout masquer » les avait cachés avant
-    readonly property bool widgetsBureau: Reglages.val("WIDGETS_BUREAU", "non") === "oui"
-    onWidgetsBureauChanged: if (widgetsBureau) Etat.widgetsCaches = false
-    Variants {
-        model: Reglages.val("WIDGETS_BUREAU", "non") === "oui" ? Quickshell.screens : []
-        Bureau {}
-    }
-    // Widgets choisis par le thème (champ « widgets ») : un seul objet, ses fenêtres sont par écran ; rien en mémoire sans eux
-    LazyLoader {
-        active: Reglages.val("WIDGETS_BUREAU", "non") === "oui" && Reglages.val("WIDGETS_THEME", "") !== ""
-        WidgetsTheme {}
-    }
 
     IpcHandler {
         target: "ile"
@@ -467,6 +455,8 @@ ShellRoot {
             Etat.basculerControle(ecran.name, cible, "", Qt.rect(pos.x - ecran.x, pos.y - ecran.y, 1, 1))
         }
         function fermer(): void { Etat.fermer(); Etat.fermerControle(); Etat.projection = false }
+        // nc-plugin-sync, après le chargement du plugin nc-gestes : chaque île renvoie la place de sa pilule
+        function gestesAncre(): void { for (const i of ecransIle.instances) i.envoyerAncreGestes(true) }
         function fiche(): void {                                                            // Super + /
             Etat.fermer(); Etat.fermerControle()
             if (racine.ficheOuverte && chargeurFiche.item) chargeurFiche.item.quitter()          // comme Échap
@@ -565,7 +555,7 @@ ShellRoot {
         function concentrationEtat(): string { return Notifs.concentration ? "oui" : "non" }
         function cafeRegler(actif: bool): void { Etat.cafeRegler(actif) }   // mode Présentation
         function cafeEtat(): string { return Etat.cafe ? "oui" : "non" }
-        // Ouvre une page : sur l'île si elle y est activée, sinon dans le panneau Centre de contrôle si c'est un outil rapide
+        // Les outils rapides s'ouvrent dans le panneau Centre de contrôle ; les autres pages restent dans l'île.
         function page(nom: string): void {
             var cible = nom === "wifi" ? "reseau" : nom
             if (Etat.estPageControle(cible)) { controlePage(cible); return }

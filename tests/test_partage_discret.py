@@ -80,7 +80,8 @@ class Source(unittest.TestCase):
         for autre in ("AssistantEtat.activitePilule", '"telechargement"', '"claude"', '"musique"', '"minuteur"'):
             self.assertLess(ordre.index('"partage"'), ordre.index(autre), autre)
         self.assertIn("partage: partage", self.compact)
-        self.assertIn("!Partage.indicateur", (QML / "Etat.qml").read_text())
+        # la pilule n'a plus d'onde (une ligne : pochette, titre, lecture) : rien à arrêter pendant le partage
+        self.assertIn('readonly property bool barresAffichees: joue && ecranVu && ecranOuvert !== ""', (QML / "Etat.qml").read_text())
         # Clic sur la bulle de fin : l'île déjà ouverte sur cet écran n'est pas basculée (basculer la fermerait)
         self.assertIn('Etat.ecranOuvert !== ecran) Etat.basculer(ecran, true)', (QML / "Notifs.qml").read_text())          # l'onde sonore s'arrête avec la pilule musique
 
@@ -147,7 +148,7 @@ class ReglageSeulementAvecLIle(unittest.TestCase):
 
     def test_reglages_de_l_ile_aussi(self):
         """Ceux que le plugin Noctalia ne lit pas (pages, style, heure, bannières…) : cachés sans l'île Quickshell."""
-        cles = ["ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "WIDGETS_BUREAU", "WIDGETS_PLAQUE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
+        cles = ["ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                 "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "ILE_APPEL", "ILE_TERMINAL"] + ["ILE_PAGE_" + x.upper() for x in (
                     "musique", "claude", "minuteur", "charge", "jeu", "centre", "assistant", "notifications", "son", "reseau",
                     "bluetooth", "systeme", "sante", "calendrier", "meteo", "presse", "fenetres", "appel", "terminal")]

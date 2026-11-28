@@ -26,6 +26,7 @@
     "TERMINAL_MARGE": "8",
     "TERMINAL_CURSEUR": "block",
     "FENETRES_CARACTERE": "sec",
+    "FENETRES_GESTE": "bloc",
     "FENETRES_OMBRE_DECALAGE": "dure",
     "FENETRES_DISPOSITION": "master",
     "FENETRES_COINS_FORME": "carres",
@@ -108,6 +109,5 @@
   },
   "fonds": "brutaliste",
   "fond_de_depart": "brutaliste-blocs.jpg",
-  "credits": [],
-  "widgets": []
+  "credits": []
 }

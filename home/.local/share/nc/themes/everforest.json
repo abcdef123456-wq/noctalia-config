@@ -25,6 +25,7 @@
     "TERMINAL_MARGE": "12",
     "TERMINAL_CURSEUR": "beam",
     "FENETRES_CARACTERE": "doux",
+    "FENETRES_GESTE": "eventail",
     "FENETRES_OMBRE_DECALAGE": "bas",
     "FENETRES_DISPOSITION": "dwindle",
     "FENETRES_COINS_FORME": "doux",
@@ -136,6 +137,5 @@
       "lien": "https://github.com/sainnhe/everforest/blob/master/palette.md",
       "licence": "MIT"
     }
-  ],
-  "widgets": []
+  ]
 }

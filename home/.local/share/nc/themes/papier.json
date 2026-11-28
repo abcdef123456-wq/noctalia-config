@@ -26,6 +26,7 @@
     "TERMINAL_MARGE": "10",
     "TERMINAL_CURSEUR": "beam",
     "FENETRES_CARACTERE": "aucun",
+    "FENETRES_GESTE": "feuille",
     "FENETRES_OMBRE_DECALAGE": "aucun",
     "FENETRES_DISPOSITION": "scrolling",
     "FENETRES_COINS_FORME": "carres",
@@ -145,6 +146,5 @@
   },
   "fonds": "papier",
   "fond_de_depart": "papier-estampe.jpg",
-  "credits": [],
-  "widgets": []
+  "credits": []
 }

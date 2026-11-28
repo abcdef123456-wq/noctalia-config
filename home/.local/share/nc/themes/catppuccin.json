@@ -18,7 +18,6 @@
     "ILE_ANIM": "ressort",
     "ILE_ACCENTS": "accent",
     "ILE_CONTOUR_FERMEE": "oui",
-    "WIDGETS_PLAQUE": "oui",
     "FENETRES_BORDURE": "2",
     "FENETRES_OMBRE": "30",
     "ILE_STYLE": "terminal",
@@ -30,6 +29,7 @@
     "TERMINAL_MARGE": "14",
     "TERMINAL_CURSEUR": "block",
     "FENETRES_CARACTERE": "vif",
+    "FENETRES_GESTE": "rideau",
     "FENETRES_OMBRE_DECALAGE": "auto",
     "FENETRES_DISPOSITION": "dwindle",
     "FENETRES_COINS_FORME": "doux",
@@ -112,6 +112,5 @@
   },
   "fonds": "catppuccin",
   "fond_de_depart": "catppuccin-brume.jpg",
-  "credits": [],
-  "widgets": []
+  "credits": []
 }

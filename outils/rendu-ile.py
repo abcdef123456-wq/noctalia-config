@@ -3,14 +3,15 @@
 
   outils/rendu-ile.py --sortie DOSSIER [--reglages FICHIER.conf] [--palette palette-ile.json] ETAT...
 
-ETAT : fermee, musique (pilule avec un lecteur factice), essentiel, lecteur (page Musique ouverte), page (Système),
-recherche (Spotlight), agent (pilule d'un agent factice). Un PNG par état : DOSSIER/ETAT.png.
+ETAT : fermee (pilule au repos), musique (lecteur factice dans la pilule), survol (pilule agrandie sans ouvrir de page),
+volume (affichage temporaire du volume), essentiel, lecteur (page Musique ouverte), page (Système), recherche (Spotlight),
+themes (carrousel), epinglee (image épinglée), agent (pilule d'un agent factice). Un PNG par état : DOSSIER/ETAT.png.
 --polices : dossier de polices lu en plus, en lecture seule (défaut : $XDG_DATA_HOME/fonts ou ~/.local/share/fonts).
 --echelle N : 1 (défaut), 2 ou 3 ; l'image est N fois plus grande, dessinée à cette taille (pas agrandie après coup).
 Le système est factice (Processeur, 8 cœurs, 16 Go, 45 °C, disque 40 %, batterie 80 %, ni Wi-Fi ni météo ni musique réels) :
 les images ne montrent rien de la machine. Les faux scripts vivent dans le HOME temporaire, jamais dans le dépôt.
 --reglages / --palette : un reglages.conf (lignes CLE=valeur) et un palette-ile.json posés dans le HOME factice, là où
-l'île les lit : l'outil ne connaît aucune clé, il simule un thème tel quel.
+l'île les lit. Si l'état demandé est une page, le pilote active cette page le temps du rendu.
 
 Comment : une COPIE de nc-ile dans un dossier temporaire court (HOME, XDG_* et TMPDIR dedans, aucun bus D-Bus), la fenêtre
 layer-shell devient une fenêtre ordinaire, un petit pilote ajouté à la copie ouvre l'état voulu, attend que les ressorts se
@@ -30,7 +31,8 @@ import json
 
 DEPOT = Path(__file__).resolve().parents[1]
 QML = DEPOT / "home/.config/quickshell/nc-ile"
-ETATS = ("fermee", "musique", "essentiel", "lecteur", "page", "recherche", "bureau", "themes", "epinglee", "agent")
+ETATS = ("fermee", "musique", "survol", "volume", "essentiel", "lecteur", "page", "recherche", "themes", "epinglee", "agent")
+MUSIQUE = {"musique", "survol", "volume", "lecteur"}    # états avec le faux lecteur
 ATTENTE = 3000                     # ms laissées aux ressorts (ouverture, fondus) avant la capture
 LIMITE = 40                        # s : au-delà, qs est arrêté
 PROPRIETES_COUCHE = re.compile(r"^\s*(exclusionMode|WlrLayershell\.\w+|mask|aboveWindows|screen|focusable|exclusiveZone)\s*:")
@@ -66,23 +68,33 @@ MARGE = 24
 ACTIONS = {
     "fermee": "",
     "musique": "",
-    "essentiel": 'Etat.basculer(nom, true); Etat.aller("essentiel")',
-    "lecteur": 'Etat.basculer(nom, true); Etat.aller("musique")',
-    "page": 'Etat.basculer(nom, true); Etat.aller("systeme")',
+    "survol": "vs.instances[0].survolTenu = true",
+    "volume": 'Etat.pret = true; Etat.activite("volume", 60000)',
+    "essentiel": 'ouvrirPage(nom, "essentiel")',
+    "lecteur": 'ouvrirPage(nom, "musique")',
+    "page": 'ouvrirPage(nom, "systeme")',
     "recherche": 'Etat.saisie = "fir"; Etat.chercher(nom)',
-    "bureau": "",                                                # widgets du bureau : l'île reste fermée
     "themes": "racine.themesOuvert = true",
     "epinglee": 'racine.epingler(racine.epingleDossier + "/EssaiEpi10.png")',
     # un agent factice qui travaille : l'heure, l'étincelle et une étape longue (coupée à 200 px) dans la pilule
     "agent": 'Agents.donnees = { sessions: { a: { id: "a", agent: "claude", etat: "travail", maj: Date.now() / 1000,'
              ' etape: "Lance : Vérifier fiche + aperçu du rendu" } }, demandes: {} }',
 }
-# Fenêtre capturée (sa « cible », et son « ilot » s'il y en a un) : l'île par défaut ; les widgets et le carrousel
+# Fenêtre capturée (sa « cible », et son « ilot » s'il y en a un) : l'île par défaut ; le carrousel et l'image épinglée
 # sont des fenêtres à part
-FENETRES = {"bureau": "vb.instances[0]", "themes": "chargeurThemes.item", "epinglee": "chargeurEpingle.item"}
+FENETRES = {"themes": "chargeurThemes.item", "epinglee": "chargeurEpingle.item"}
 # Le carrousel est une fenêtre entière, avec des fonds JPEG opaques : Qt le sort en RGB, sans que ça compte
 SANS_ALPHA = {"themes", "epinglee"}
 PILOTE = """
+    function ouvrirPage(ecran, page) {
+        if (!Reglages.pageActive(page)) {
+            var valeurs = Object.assign({}, Reglages.valeurs)
+            valeurs["ILE_PAGE_" + page.toUpperCase()] = "oui"
+            Reglages.valeurs = valeurs
+        }
+        Etat.basculer(ecran, true)
+        Etat.aller(page)
+    }
     Timer {
         interval: 1500; running: true
         onTriggered: {
@@ -94,7 +106,7 @@ PILOTE = """
     Timer {
         id: grab; interval: %(attente)d
         onTriggered: %(fenetre)s.cible.grabToImage(function(r) {
-            var i = %(fenetre)s.ilot || %(fenetre)s.cible      // bureau, thèmes : pas d'île, le contenu entier
+            var i = %(fenetre)s.ilot || %(fenetre)s.cible      // thèmes, image épinglée : pas d'île, le contenu entier
             console.log("CADRE " + JSON.stringify([i.x, i.y, i.width, i.height, i.parent.width, i.parent.height]))
             console.log("RENDU " + (r.saveToFile(Quickshell.env("NCR_PNG")) ? "ok" : "echec"))
             Qt.quit()
@@ -203,7 +215,7 @@ def preparer(root, etat, reglages, palette):
                                                                + morceau(b"IDAT", zlib.compress(brut)) + morceau(b"IEND", b""))
         f = ile / "shell.qml"
         f.write_text(f.read_text().replace('racine.effacerEpingles("")   //', "//", 1))
-    if etat in ("musique", "lecteur"):
+    if etat in MUSIQUE:
         f = ile / "Etat.qml"
         t, n = re.subn(r"readonly property var lecteurs:.*", lambda m: FAUX_LECTEUR, f.read_text(), count=1)
         if n != 1:
@@ -211,17 +223,10 @@ def preparer(root, etat, reglages, palette):
         f.write_text(t)
     f = ile / "shell.qml"
     t = f.read_text().replace("Variants {", "Variants {\n        id: vs", 1)
-    if etat == "bureau":                                         # on capture la plaque des widgets, dans le Variants de Bureau
-        t, n = re.subn(r"Variants \{((?:(?!Variants \{).)*?Bureau \{\})", lambda m: "Variants {\n        id: vb" + m.group(1), t, count=1, flags=re.S)
-        if n != 1:
-            raise SystemExit("rendu-ile : le Variants de Bureau a changé dans shell.qml")
     i = t.rindex("}")                                            # fin du ShellRoot
     f.write_text(t[:i] + PILOTE % {"action": ACTIONS[etat], "attente": ATTENTE, "fenetre": FENETRES.get(etat, "vs.instances[0]")} + t[i:])
     if reglages:
         shutil.copy2(reglages, str(root / "home/.config/nc/reglages.conf"))
-    if etat == "bureau":                                         # l'état n'a de sens qu'avec le réglage allumé
-        with open(str(root / "home/.config/nc/reglages.conf"), "a") as c:
-            c.write("\nWIDGETS_BUREAU=oui\n")
     if palette:
         shutil.copy2(palette, str(root / "home/.config/nc/palette-ile.json"))
     return ile

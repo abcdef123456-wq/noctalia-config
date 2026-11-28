@@ -16,7 +16,7 @@ Un bureau **Hyprland + Noctalia v5** complet, installable en une commande, sur n
   survol et montre toutes les fenêtres du bureau, les masquées comprises (un clic les ramène), un clic ouvre le menu des
   fenêtres, la molette passe de l'une à l'autre ; trois doigts vers le haut : la vue de toutes les fenêtres ;
 - batterie de la barre : au survol, la consommation réelle (relue chaque seconde) et le temps restant ;
-- **Super + R** : recherche compacte au centre de l'écran (applis, fichiers, calculs) ;
+- **Super + R** : lanceur qui sort de l'île, en trois espaces séparés (applis, fichiers, actions et calculs) ;
 - **Super + W** : carrousel de fonds d'écran (dans un thème, seulement les fonds du thème, puis « Mes fonds » : les tiens, rangés à part dans `mes-fonds/`, qu'aucune mise à jour ne touche) ; **Super + /** : fiche de tes raccourcis ;
 - s'adapte à chaque écran : échelle choisie d'après sa taille réelle, panneaux et carrousel à la bonne taille et centrés ;
 - écran de verrouillage épuré (heure, date, musique en cours), coins d'écran arrondis ;
@@ -135,7 +135,7 @@ Les principaux : **Super + R** recherche · **Super + W** fonds d'écran · **Su
 | Lumière de nuit · ne pas déranger | **Super + N** · **Super + Maj + N** |
 | Loupe (zoom autour du curseur) | **Super + Ctrl + molette**, ou **Super + =** / **Super + -** |
 | Mode Présentation : l'écran ne s'éteint pas (café) et les notifications se taisent (concentration) ; refusé pendant le mode jeu | Spotlight (**Super + R**, « Mode Présentation ») ou `nc-presentation basculer` ; même geste pour tout remettre comme avant |
-| Mode jeu : effets coupés, image envoyée sans attendre l'écran, notifications en pause, pointeur sans accélération (réglage `JEU_SOURIS_PLATE`) | **Super + Alt + G** (même touche pour sortir ; « ne pas déranger » revient à l'état d'avant la partie) |
+| Mode jeu : effets coupés, image envoyée sans attendre l'écran, notifications en pause, pointeur sans accélération (réglage `JEU_SOURIS_PLATE`) | **Super + Alt + G** (même touche pour sortir ; « ne pas déranger » revient à l'état d'avant la partie, même si tu sors pendant le message d'activation) |
 | Thèmes : un carrousel dans l'île, un mini bureau par thème (fond, pilule, fenêtres, couleurs ; `←` `→` ou molette, `Entrée` applique, `Échap` ferme sans rien changer) ; aussi dans la recherche (« Thèmes ») ; en terminal : `nc-reglages themes --json` (liste en lecture seule) | **Super + Alt + T** |
 | VPN : les tunnels VPN et WireGuard de NetworkManager dans un panneau de l'île (plusieurs tunnels à la fois, « Déconnecter » par tunnel, « Tout déconnecter », import d'un `.ovpn` ou `.conf` refusé s'il fait exécuter un script) ; un bouclier et « Fournisseur · pays » dans la pilule quand un tunnel est monté ; en terminal : `nc-vpn` | **Super + Alt + V** |
 | Revenir au bureau précédent | **Super + chiffre** du bureau où tu es déjà |
@@ -154,14 +154,17 @@ capture, notifications, réglages, verrouillage, extinction. **Appui long (ou cl
 volume : page de détails (réseaux avec mot de passe, appareils, sorties audio et micro). Clic ailleurs ou **Échap** : elle
 se referme dans la pilule.
 
-Horloges mondiales : le réglage `HORLOGES_VILLES` (8 villes au plus, sans réseau) fait afficher, par « heure » ou « horloges » dans la recherche, une carte par ville devant les résultats.
+Horloges mondiales : le réglage `HORLOGES_VILLES` (8 villes au plus, sans réseau) fait afficher, par « heure » ou « horloges » dans la recherche, une carte par ville dans l'espace Actions du lanceur.
 
-**Super + R** ouvre le Spotlight : applis, fenêtres, fichiers, calculs, `> commande`, **`? question`** (et toute
+**Super + R** ouvre le lanceur, qui sort de l'île. Il a trois espaces dont les résultats ne se mélangent jamais :
+**Applis** (applis et fenêtres ouvertes, l'espace de départ), **Fichiers** et **Actions** (tout le reste). `Tab` /
+`Maj + Tab`, un clic sur l'onglet, ou ← → dans un champ vide changent d'espace ; un préfixe ci-dessous, ou un calcul
+qui ne ressemble à aucune appli, passe tout seul dans Actions. Actions : `> commande`, **`? question`** (et toute
 question comme « comment changer le fond d'écran » : réponses instantanées de la config, sans IA — réglages, raccourcis,
 commandes, documentation, `nc-aide-config` ; Entrée sur un réglage ouvre la fenêtre des réglages dessus, l'IA reste
 proposée en dernier ; la recherche de la fenêtre des réglages comprend aussi ces questions), et
 **`+ nom` pour installer un logiciel** (dépôts de ta distribution, AUR avec paru ou yay, Flatpak ; `nc-logiciels`) :
-Entrée ouvre un terminal qui l’installe, après ton mot de passe (et la recette PKGBUILD pour l’AUR). En tapant sans
+Entrée ouvre un terminal qui l’installe, après ton mot de passe (et la recette PKGBUILD pour l’AUR). Dans Actions, en tapant sans
 préfixe, deux logiciels à installer dont le nom commence par ta saisie s’ajoutent en bas (réglage « Logiciels à
 installer dans le Spotlight »).
 **`rappel 15h appeler le garage`** (ou `rappel 20 min …`, `reminder tomorrow 9am …`) programme une notification
@@ -290,11 +293,6 @@ sortante est conservée. En particulier, l'activation ne masque pas Noctalia si 
   d'écran, la pilule dit « Regarde au loin » pendant 20 secondes, sans son. Rien pendant le mode jeu, un partage d'écran
   ou une fenêtre en plein écran (la pause attend 20 minutes de plus). Écran éteint ou verrouillé, le minuteur s'arrête et
   repart de zéro au retour. Éteint, aucun minuteur ne tourne.
-- **Widgets du bureau** (`nc-reglages` → Île, réglage `WIDGETS_BUREAU`, « non » par défaut) : une grande horloge et la date,
-  posées sur le bureau sous les fenêtres (coin haut gauche, sans prendre la souris), avec la police, les majuscules, le rayon
-  et les couleurs du thème. À « non », aucune fenêtre n'existe. À « oui », un seul minuteur, calé sur la minute, arrêté écran
-  éteint. « Tout masquer » de la page Fenêtres cache aussi les widgets, « Tout afficher » les remonte (entrée « Widgets du
-  bureau : cacher / afficher ») ; cet état vit en mémoire seulement, jamais sur disque.
 - **Actions rapides du presse-papiers** (`nc-reglages` → Île, réglage `ILE_PRESSE_ACTIONS`) : sous un texte copié, la page
   Presse-papiers propose selon ce qu'il est : une couleur (`#rgb`, `#rrggbb`, `rgb(…)`) avec sa pastille et ses
   conversions hex, rgb et hsl ; un lien http(s) avec « Ouvrir » ; un chemin qui existe avec « Ouvrir le dossier » ; un calcul

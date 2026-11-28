@@ -36,13 +36,19 @@ PanelWindow {
         Etat.ouvrirContexteSakura(modelData.name, nom)
     }
 
+    // Hauteur de l'île fermée, sur une seule ligne : celle des pastilles de la barre du haut du thème (ILE_LIGNE, écrit
+    // par nc-reglages) ; 30 sur la barre de base, dans la bande ILE_BANDE ou sans barre en haut
+    readonly property int ligne: Reglages.val("ILE_BANDE", "non") === "oui" ? 30 : (parseInt(Reglages.val("ILE_LIGNE", "30")) || 30)
+    readonly property int hauteurPilule: sakuraActive ? 30 : ligne
+    readonly property real largeurRepos: sakura.item?.largeurRepos ?? compact.largeur
+
     // Encombrement de la pilule fermée, indépendant des animations et des bulles qui apparaissent à côté.
     readonly property rect obstaclePanneauxRepos: {
         const point = Couleurs.forme === "point"
-        const largeur = point ? 10 : (sakura.item?.largeurRepos ?? compact.largeur)
+        const largeur = point ? 10 : largeurRepos
         const x = Math.floor((modelData.width - largeur) / 2 - 5)
         const y = Math.max(0, Math.floor(ile.y - 5))
-        return Qt.rect(x, y, modelData.width - 2 * x, Math.ceil(ile.y + (point ? 10 : 30) + 5) - y)
+        return Qt.rect(x, y, modelData.width - 2 * x, Math.ceil(ile.y + (point ? 10 : hauteurPilule) + 5) - y)
     }
 
     // Rectangle réellement occupé à l'échelle de l'écran, pas la surface Wayland (800 px, voire tout l'écran).
@@ -112,6 +118,25 @@ PanelWindow {
         if (Math.abs(_empriseStable.x - r.x) > 0.5 || Math.abs(_empriseStable.y - r.y) > 0.5
             || Math.abs(_empriseStable.width - r.width) > 0.5 || Math.abs(_empriseStable.height - r.height) > 0.5)
             _empriseStable = r
+        envoyerAncreGestes(false)
+    }
+    // Pilule au repos (logique, locale à l'écran) pour le plugin Hyprland nc-gestes : la goutte de Rose Aube en part,
+    // faite de son émail (surface de la pilule, accent pour le filet).
+    // Envoyée hors ressort et seulement quand elle change ; nc-plugin-sync la redemande (forcer) après un chargement.
+    // Toujours la ligne au repos (largeur du contenu, hauteur « ligne »), jamais l'île agrandie au survol.
+    // Plugin absent : hyprctl répond une erreur, ignorée.
+    property string _ancreGestes: ""
+    function hexGestes(c) { return "#" + [c.r, c.g, c.b].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("") }
+    readonly property string couleursGestes: hexGestes(sakura.item?.papier ?? Couleurs.fond)
+        + " " + hexGestes(sakura.item?.accent ?? Couleurs.accent)
+    onCouleursGestesChanged: envoyerAncreGestes(false)
+    function envoyerAncreGestes(forcer) {
+        const l = Couleurs.forme === "point" ? 10 : largeurRepos
+        const a = [modelData.name, Math.round((modelData.width - l) / 2), Math.round(ile.y), Math.round(l),
+                   Couleurs.forme === "point" ? 10 : hauteurPilule].map(String).concat(couleursGestes.split(" "))
+        if (!forcer && a.join(" ") === _ancreGestes) return
+        _ancreGestes = a.join(" ")
+        Quickshell.execDetached(["hyprctl", "nc-gestes", "anchor"].concat(a))
     }
     Component.onCompleted: synchroniserEmpriseStable()
     onEmpriseEnMouvementChanged: if (!empriseEnMouvement) synchroniserEmpriseStable()
@@ -137,7 +162,7 @@ PanelWindow {
     onRechercheChanged: {
         entreeSpot.stop(); fonduSpot = 1
         if (recherche) {
-            retourRecherche.stop(); spotDepuisPilule = ile.width <= compact.largeur + 1
+            retourRecherche.stop(); spotDepuisPilule = ile.width <= compact.largeur + survolIle.largeurEnPlus + 1
             if (!spotDepuisPilule && !Notifs.enPause && fen.mouv.actif) { fonduSpot = 0; entreeSpot.start() }
         } else { retourRecherche.restart(); repos.restart() }
     }
@@ -151,7 +176,7 @@ PanelWindow {
     // Seule la hauteur change (56 pour la pilule, 700 ouverte, en bannière ou en demande) : le bord haut reste fixe.
     // À l'ouverture, la surface grandit dans le même tour ; à la fermeture, elle ne rapetisse qu'une fois les ressorts au
     // repos (taille voulue à 0,5 près pendant 120 ms, 900 ms au plus), sinon l'île serait coupée pendant son rebond
-    readonly property bool grandeVoulue: ouverte || banniere || enCarte
+    readonly property bool grandeVoulue: ouverte || banniere || enCarte || hauteurSurvol > 0
     readonly property bool grande: grandeVoulue || retour.running
     onGrandeVoulueChanged: if (grandeVoulue) retour.stop(); else { retour.restart(); repos.restart() }
     Timer { id: retour; interval: 900 }
@@ -176,6 +201,10 @@ PanelWindow {
     readonly property bool recherche: ouverte && Etat.recherche
     // Pilule cachée le temps que le lanceur (Code.qml) sort d'elle : ni survol ni clic ne l'activent (le clic est avalé)
     readonly property bool pilCachee: Etat.lanceurFondu === modelData.name
+    // Le survol agrandit la pilule générique, sans ouvrir de page. Sakura garde ses propres commandes.
+    property bool survolTenu: false
+    readonly property bool survolee: survolTenu && !sakuraActive && !ouverte && !banniere && !enCarte && !pilCachee
+    readonly property real hauteurSurvol: survolee ? survolIle.hauteurEnPlus : 0
     mask: masqueIle
     Region {
         id: masqueIle
@@ -189,9 +218,7 @@ PanelWindow {
     // en même temps, et Hyprland annulait la prise aussitôt (l'île se refermait seule)
     HyprlandFocusGrab {
         windows: [fen]
-        // Ouverte au survol : pas de prise tant qu'on n'a pas cliqué dedans (elle garderait le pointeur, et l'île ne
-        // saurait plus quand il en sort)
-        active: fen.ouverte && prise.prete && !Etat.parSurvol
+        active: fen.ouverte && prise.prete
         onCleared: Etat.fermer()
     }
     Timer {
@@ -223,10 +250,11 @@ PanelWindow {
     readonly property real retraitDroit: disposition.bord === "droite" && disposition.rail > 0 ? disposition.rail + 12 : (points ? 18 : 0)
     readonly property real hauteurPage: Math.min(hauteurs[Etat.vueActive] ?? hauteurs.essentiel,
         Math.max(0, Math.min(620, modelData.height - ile.y - 8) - disposition.surHauteur - margeScene))
-    readonly property size taille: recherche ? Qt.size(Math.min(modelData.width, 680), spot.hauteurVoulue)
+    readonly property size taille: recherche ? Qt.size(438, spot.hauteurVoulue)
         : sakura.item ? Qt.size(sakura.item.implicitWidth, sakura.item.implicitHeight)
         : Qt.size(disposition.largeur, hauteurPage + disposition.surHauteur + margeScene)
     readonly property bool points: Etat.vues.length > 4 && !recherche && !disposition.lateral
+    // Notification en cours : l'île fermée s'étire en bannière (sur l'écran actif seulement)
     // Confirmation du mode graphique (ModeGraphique.qml, ConfirmationGpu.qml) : c'est toi qui l'as demandée, elle passe
     // avant tout le reste
     readonly property bool confirmGpu: !ouverte && ModeGraphique.demande
@@ -273,7 +301,7 @@ PanelWindow {
         readonly property bool montre: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee && (Etat.microActif || Etat.cameraActive)
                                        && !retour.running && !retourRecherche.running      // pas avant que l'île ait fini de rétrécir
         x: ile.x + ile.width + (bulle.montre ? 44 : 9)
-        y: ile.y + 15 - height / 2
+        y: ile.y + fen.hauteurPilule / 2 - height / 2
         width: 8; height: 8; radius: 4
         color: Etat.cameraActive ? Couleurs.vert : Couleurs.orange
         opacity: montre ? 1 : 0
@@ -293,7 +321,7 @@ PanelWindow {
                                        && (minuteur || Agents.travaille || Terminal.enCours) && Etat.activiteType === ""
                                        && !retour.running && !retourRecherche.running
         x: ile.x + ile.width + (montre ? 7 : -30)
-        y: ile.y; width: 30; height: 30; radius: 15
+        y: ile.y + (fen.hauteurPilule - height) / 2; width: 30; height: 30; radius: 15
         color: Couleurs.fond
         opacity: montre ? 1 : 0
         visible: opacity > 0.01
@@ -393,8 +421,9 @@ PanelWindow {
         y: !fen.sakuraActive && Couleurs.forme === "encoche" ? 0 : (Reglages.val("ILE_BANDE", "non") === "oui" ? 6 : (parseInt(Reglages.val("ILE_Y", "9")) || 9))
         // Tailles voulues (le ressort y mène width et height) : lues par fen.revenue()
         // Forme « point » : fermée, l'île n'est qu'un point plein d'accent de 10 px (ouverte, bannière ou carte : comme d'habitude)
+        // Survolé, le point redevient l'île d'une ligne, agrandie comme les autres formes
         readonly property bool pointFerme: Couleurs.forme === "point" && !fen.ouverte && !fen.enCarte && !fen.banniere && !fen.confirmGpu
-                                           && !fen.confirmNoeud && !fen.demandeClaude && !fen.sessionNoeud && !fen.recherche
+                                           && !fen.confirmNoeud && !fen.demandeClaude && !fen.sessionNoeud && !fen.recherche && !fen.survolee
         readonly property bool pageIdentite: fen.ouverte && !fen.recherche && width >= 240 && height >= 76
         readonly property bool geometrieManuelle: {
             const rayon = Reglages.valeurs["ILE_RAYON"]
@@ -404,11 +433,13 @@ PanelWindow {
             ? (!pointFerme && !fen.recherche && !fen.banniere && !fen.enCarte
                 && (fen.ouverte || retour.running || (height >= 22 && height <= 40)))
             : (pageIdentite || (!fen.grandeVoulue && !pointFerme && width >= 100 && height >= 24 && height <= 36)))
-        readonly property real cibleLargeur: fen.ouverte ? fen.taille.width : (fen.enCarte ? 460 : (fen.banniere ? 440
-            : (pointFerme ? 10 : (sakura.item?.largeurRepos ?? compact.largeur))))
-        readonly property real cibleHauteur: fen.ouverte ? fen.taille.height : (fen.confirmGpu ? fen.hauteurGpu : (fen.confirmNoeud ? fen.hauteurNoeud
-                                                   : (fen.demandeClaude ? fen.hauteurDemande : (fen.sessionNoeud ? fen.hauteurSession
-                                                   : (fen.banniere ? fen.hauteurBanniere : (pointFerme ? 10 : 30))))))
+        readonly property real cibleLargeur: fen.ouverte ? fen.taille.width
+            : fen.enCarte ? 460 : fen.banniere ? 440 : pointFerme ? 10
+            : fen.largeurRepos + (fen.survolee ? survolIle.largeurEnPlus : 0)
+        readonly property real cibleHauteur: fen.ouverte ? fen.taille.height
+            : fen.confirmGpu ? fen.hauteurGpu : fen.confirmNoeud ? fen.hauteurNoeud
+            : fen.demandeClaude ? fen.hauteurDemande : fen.sessionNoeud ? fen.hauteurSession
+            : fen.banniere ? fen.hauteurBanniere : pointFerme ? 10 : fen.hauteurPilule + fen.hauteurSurvol
         property real largeurSakura: cibleLargeur
         property real hauteurSakura: cibleHauteur
         width: fen.sakuraActive ? largeurSakura : cibleLargeur
@@ -421,7 +452,7 @@ PanelWindow {
             const retrait = Math.ceil(radius * (1 - Math.SQRT1_2))
             return retrait > Math.ceil(42 * (1 - Math.SQRT1_2)) ? retrait : 0
         }
-        readonly property real rayonTheme: Couleurs.rayon(fen.ouverte ? (fen.recherche ? 28 : 42) : (fen.banniere || fen.enCarte ? 32 : (pointFerme ? 100 : 15)), cibleLargeur, cibleHauteur)
+        readonly property real rayonTheme: Couleurs.rayon(fen.ouverte ? (fen.recherche ? 28 : 42) : (fen.banniere || fen.enCarte ? 32 : (pointFerme ? 100 : fen.hauteurPilule / 2)), cibleLargeur, cibleHauteur)
         property real radius: fen.ouverte && !fen.recherche ? Math.min(rayonTheme, 16 / (1 - Math.SQRT1_2)) : rayonTheme
         property color color: (fen.ouverte ? scene.item?.papier?.paper : null)
             ?? (pointFerme ? Couleurs.accent : Couleurs.forme === "cadre"
@@ -429,38 +460,48 @@ PanelWindow {
         opacity: fen.pilCachee ? 0 : 1
         // Pilule au repos, fermée et à sa taille : le lanceur peut partir d'elle (LanceurFondu.qml)
         readonly property bool auRepos: !fen.ouverte && !fen.banniere && !fen.enCarte && Math.abs(width - cibleLargeur) < 1
-                                        && Math.abs(height - cibleHauteur) < 1 && cibleHauteur === 30
+                                        && Math.abs(height - cibleHauteur) < 1 && cibleHauteur === fen.hauteurPilule
         Component.onCompleted: Etat.enregistrerPilule(fen.modelData.name, ile)
         Component.onDestruction: Etat.oublierPilule(fen.modelData.name, ile)
 
-        // Survol (nc-reglages → Île → Ouvrir au survol) : l'île s'ouvre quand le curseur s'attarde sur la pilule, et se
-        // referme quand il en sort, sauf si tu as cliqué dedans (elle reste alors ouverte comme après un clic)
+        // Survol : après 120 ms sur l'île (juste passer dessus vers la barre ne l'agrandit pas) ; repliée dès la sortie
         HoverHandler {
             id: survol
             enabled: !fen.sakuraActive && Reglages.val("ILE_SURVOL", "oui") !== "non" && !fen.pilCachee
-            onHoveredChanged: if (hovered) { sortieSurvol.stop(); attenteSurvol.restart() } else { attenteSurvol.stop(); sortieSurvol.restart() }
+            onHoveredChanged: if (hovered) attenteSurvol.restart(); else { attenteSurvol.stop(); fen.survolTenu = false }
         }
         Timer {
             id: attenteSurvol
-            interval: 280                           // juste passer dessus (vers la barre) ne l'ouvre pas
-            onTriggered: {
-                if (fen.sakuraActive) return
-                // Sur l'indicateur Cloud : pas d'ouverture ; on regarde à nouveau tant que le curseur reste dans la pilule
-                if (compact.surCloud(survol.point.position.x, survol.point.position.y)) { if (survol.hovered) restart(); return }
-                if (survol.hovered && Etat.ecranOuvert === "" && !fen.banniere && !fen.enCarte && !Etat.enregistre) {
-                    Etat.basculer(fen.modelData.name, false)
-                    Etat.parSurvol = true
-                }
-            }
-        }
-        Timer {
-            id: sortieSurvol
-            interval: 450
-            onTriggered: if (!survol.hovered && fen.ouverte && Etat.parSurvol && !Etat.recherche) Etat.fermer()
+            interval: 120
+            onTriggered: fen.survolTenu = survol.hovered
         }
         Behavior on color { enabled: !Notifs.enPause && fen.mouv.actif; ColorAnimation { duration: fen.mouv.duree } }
         // Les deux pastilles et la carte sont déjà bornées par IleSakura, pas par son enveloppe animée.
         clip: !fen.sakuraActive || fen.varianteSakura !== "bourgeons"
+        // Émail (île fermée : pilule, survol, bannière, carte) : lumière douce en haut et reflet fin sur l'arête, aux
+        // couleurs du thème (Couleurs.qml) ; statique, sans flou ni contour. Ouverte, les pages gardent leur fond
+        Rectangle {
+            anchors.fill: parent
+            radius: ile.radius
+            visible: !fen.sakuraActive && !ile.fondDessine && opacity > 0.01
+                && (Couleurs.forme === "pilule" || Couleurs.forme === "rectangle")
+            opacity: fen.ouverte ? 0 : 1
+            Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour } }
+            gradient: Gradient {
+                GradientStop { position: 0; color: Couleurs.emailLumiere }
+                GradientStop { position: 0.6; color: Qt.alpha(Couleurs.emailLumiere, 0) }
+            }
+            Rectangle {
+                x: ile.radius; y: 1; width: Math.max(0, parent.width - 2 * ile.radius); height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.alpha(Couleurs.emailReflet, 0) }
+                    GradientStop { position: 0.46; color: Couleurs.emailReflet }
+                    GradientStop { position: 1; color: Qt.alpha(Couleurs.emailReflet, 0) }
+                }
+            }
+        }
+
         // Ressort façon iOS : rapide, avec un léger rebond ; le rayon suit sans à-coup. Bannières en pause (nc-session
         // capture l'aperçu d'une session, Notifs.enPause) : l'île revient en pilule d'un coup, sans animation.
         // Pendant un partage d'écran (Partage.qml), les transitions restent EXACTEMENT les mêmes : seules les bannières
@@ -475,18 +516,21 @@ PanelWindow {
         Behavior on radius { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.duree; easing.type: fen.mouv.courbe } }
         onWidthChanged: fen.revenue()
         onHeightChanged: fen.revenue()
-        // Spotlight : son contenu apparaît avec la largeur de l'île (0 à 300 px, 1 à 560 px), et la pilule ne s'efface qu'à
+        // Lanceur : son contenu apparaît avec la largeur de l'île (0 à 260 px, 1 à 400 px), et la pilule ne s'efface qu'à
         // mesure : l'île n'est jamais une forme vide pendant qu'elle s'étire (un « carré noir » quand la pilule partait en
-        // 90 ms et le Spotlight n'apparaissait qu'au-delà de 560 px). Suit le ressort image par image : rien de plus lent.
-        // Géométrie pure, aussi à la fermeture : la pilule et le Spotlight suivent la largeur dans les deux sens
-        readonly property real etirementRecherche: Math.max(0, Math.min(1, (width - 300) / 260))
+        // 90 ms et le lanceur n'apparaissait qu'au-delà de sa taille). Suit le ressort image par image : rien de plus lent.
+        // Géométrie pure, aussi à la fermeture : la pilule et le lanceur suivent la largeur dans les deux sens
+        readonly property real etirementRecherche: Math.max(0, Math.min(1, (width - 260) / 140))
         // Retour du Spotlight vers la pilule (pas vers une page : alors l'île reste ouverte)
         readonly property bool retourSpot: retourRecherche.running && !fen.ouverte && !fen.banniere && !fen.enCarte
 
         Compact {
             id: compact
-            anchors.centerIn: parent
+            // Toujours sur la ligne du haut : au survol, l'île grandit vers le bas (progression) et des deux côtés (loupe)
+            anchors.top: parent.top
+            anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
+            height: fen.ligne
             // Un texte qui s'allonge (étape d'un agent) est là tout de suite, l'île le rejoint avec son ressort : le contenu
             // se réduit le temps qu'elle grandisse, au lieu d'être rogné des deux côtés (« 6:50 » ; long avec ILE_ANIM=doux)
             // Contenu de 32 px ou moins (forme « point ») ou largeur pas encore connue : échelle 1, jamais NaN ni 0 au repos
@@ -496,11 +540,19 @@ PanelWindow {
                      : (ile.retourSpot ? 1 - ile.etirementRecherche : (fen.ouverte || fen.banniere || fen.enCarte ? 0 : 1))
             Behavior on opacity { enabled: !Notifs.enPause && !fen.recherche && !ile.retourSpot; NumberAnimation { duration: fen.ouverte || fen.banniere || fen.enCarte ? 90 : 220; easing.type: Easing.OutCubic } }
         }
+        SurvolIle {
+            id: survolIle
+            anchors.fill: parent
+            montre: fen.survolee
+            ligne: fen.ligne
+            mouv: fen.mouv
+        }
 
         Loader {
             id: sakura
             anchors.fill: parent
             active: fen.sakuraActive
+            enabled: !fen.pilCachee
             sourceComponent: IleSakura {
                 variante: fen.varianteSakura
                 page: fen.sakuraOuverte ? Etat.vueActive : ""
@@ -514,7 +566,7 @@ PanelWindow {
         // Chargés seulement quand ils servent (mémoire), gardés le temps de l'animation de fermeture
         Loader {
             id: spot
-            readonly property int hauteurVoulue: item ? item.hauteurVoulue : 56
+            readonly property int hauteurVoulue: item ? item.hauteurVoulue : 136      // saisie, onglets et pied
             // Travail en cours après la fermeture (appli lancée suivie…) : reste chargé. Recopié par un signal, pas lu
             // directement sur item (active dépendrait de item, qui dépend de active : boucle de liaisons)
             property bool occupe: false
@@ -601,6 +653,9 @@ PanelWindow {
             enabled: !fen.sakuraActive && !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: e => e.button === Qt.RightButton ? Etat.lecturePause()
+                            // Loupe de l'île survolée : la recherche part de l'île, au même endroit que Super + R
+                            : (survolIle.surLoupe(e.x, e.y) ? Etat.chercher(fen.modelData.name)
+                            : (compact.surLecture(e.x, e.y) ? Etat.lecturePause()
                             : (Etat.enregistre ? Etat.arreterVideo()
                                // « Bonjour » au réveil : un clic ouvre le résumé
                                : (Resume.actif && !Resume.ouvert && Etat.activiteType === "" ? Resume.ouvrir(fen.modelData.name)
@@ -612,7 +667,7 @@ PanelWindow {
                                : (Etat.activiteType === "telechargement-fini" && Etat.dossierTel !== "" ? Etat.ouvrirTelechargements()
                                : (Etat.activiteType === "terminal-fini" && Terminal.fini ? Terminal.aller(Terminal.fini.pid)
                                // Un agent t'attend dans son terminal : sa question, directement
-                               : (Agents.ouvrirAttente(fen.modelData.name) || Etat.basculer(fen.modelData.name, false)))))))))
+                               : (Agents.ouvrirAttente(fen.modelData.name) || Etat.basculer(fen.modelData.name, false)))))))))))
             onWheel: w => Etat.reglerVolume(Etat.volume + (w.angleDelta.y > 0 ? 0.05 : -0.05))
         }
 
@@ -820,14 +875,5 @@ PanelWindow {
         Keys.onDownPressed: e => { if (fen.sakuraActive) e.accepted = false; else Etat.changerVue(1) }
         Keys.onLeftPressed: e => { if (fen.sakuraActive) e.accepted = false; else Etat.changerVue(-1) }
         Keys.onRightPressed: e => { if (fen.sakuraActive) e.accepted = false; else Etat.changerVue(1) }
-        // Clic dans l'île ouverte au survol : elle reste ouverte comme après un clic. Au-dessus de tout, le clic est
-        // seulement noté puis laissé aux boutons en dessous.
-        MouseArea {
-            anchors.fill: parent
-            z: 2
-            enabled: Etat.parSurvol
-            acceptedButtons: Qt.AllButtons
-            onPressed: m => { Etat.parSurvol = false; m.accepted = false }
-        }
     }
 }

@@ -1,5 +1,6 @@
 """Île : palette claire (« sombre » de palette-ile.json) et palettes sombres / par défaut : lisibilité et contraste."""
 from tests import _isolation
+from collections import Counter
 import json
 import os
 import shutil
@@ -9,11 +10,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.test_rendu_ile import est_unie, lire_png
+from tests.test_rendu_ile import lire_png
 
 DEPOT = Path(__file__).resolve().parents[1]
 QML = DEPOT / "home/.config/quickshell/nc-ile"
-ETATS = ("page", "recherche", "bureau")  # bureau : le filet de Couleurs.voile
 
 SOMBRE = {"sombre": True, "fond": "#0a0f0a", "texte": "#b8ffc8", "texteSec": "#5fa872", "texteDoux": "#98dea8",
           "carte": "#121712", "carteSurvol": "#151a15", "gris2": "#181e18", "gris3": "#232823", "gris4": "#2d322d",
@@ -40,12 +40,6 @@ def contraste(a, b):
     return (la + 0.05) / (lb + 0.05)
 
 
-def pixel(png, x, y):
-    w, h, lignes = lire_png(png)
-    n = len(lignes[0]) // w
-    return tuple(lignes[y][x * n:x * n + 3])
-
-
 class Source(unittest.TestCase):
     def test_couleurs_lit_sombre_de_la_palette(self):
         t = (QML / "Couleurs.qml").read_text()
@@ -53,11 +47,9 @@ class Source(unittest.TestCase):
         self.assertIn("readonly property color voile: sombre", t)
 
     def test_blancs_traites_ne_sont_plus_en_dur(self):
-        for f in ("Code.qml", "Fiche.qml", "Bureau.qml"):
+        for f in ("Code.qml", "Fiche.qml"):
             self.assertIn("Couleurs.voile", (QML / f).read_text(), f)
-        self.assertNotIn("Qt.rgba(1, 1, 1, 0.14)", (QML / "Bureau.qml").read_text())
-        l181 = (QML / "Claude.qml").read_text().splitlines()[180]
-        self.assertIn("Couleurs.sombre", l181)
+        self.assertIn('msg.text !== "" || Couleurs.sombre', (QML / "Claude.qml").read_text())
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
@@ -65,8 +57,8 @@ class Rendu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.t = Path(tempfile.mkdtemp(prefix="nct-", dir=_isolation.dossier_court()))
-        (cls.t / "sombre.json").write_text(json.dumps(SOMBRE))
-        (cls.t / "clair.json").write_text(json.dumps(CLAIR))
+        for nom, p in (("sombre", SOMBRE), ("clair", CLAIR)):
+            (cls.t / (nom + ".json")).write_text(json.dumps(p))
         (cls.t / "sans-contour.conf").write_text("ILE_CONTOUR=aucun\n")
 
     @classmethod
@@ -83,44 +75,31 @@ class Rendu(unittest.TestCase):
             cmd += ["--reglages", str(cls.t / "sans-contour.conf")]
         env = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "LC_ALL", "HOME", "XDG_CONFIG_HOME",
                                                            "XDG_DATA_HOME", "XDG_CACHE_HOME", "TMPDIR", "NC_LANGUE")}
-        r = subprocess.run(cmd + list(ETATS), capture_output=True, text=True, env=env, timeout=240)
+        r = subprocess.run(cmd + ["page"], capture_output=True, text=True, env=env, timeout=240)
         assert r.returncode == 0, r.stderr[-800:]
-        return sortie
+        return lire_png(sortie / "page.png")
 
-    def verifier_palette_sombre(self, nom, palette, sans_contour=False):
-        d = self.rendre(nom, palette, sans_contour=sans_contour)
-        for e in ETATS:
-            w, h, lignes = lire_png(d / (e + ".png"))
-            self.assertGreater(w, 0, e)
-            self.assertGreater(h, 0, e)
-            self.assertFalse(est_unie(w, lignes), e)
-        w, h, lignes = lire_png(d / "page.png")
+    def verifier_carte_lisible(self, nom, palette, fond, texte, sans_contour=False):
+        w, h, lignes = self.rendre(nom, palette, sans_contour=sans_contour)
         n = len(lignes[0]) // w
-        px = [tuple(l[x * n:x * n + 3]) for l in lignes[60:min(h - 20, 180)] for x in range(40, min(w - 40, 260))]
-        fond = max(set(px), key=px.count)
-        texte = max(px, key=luminance)
-        self.assertLess(luminance(fond), 0.35, "fond sombre attendu")
-        self.assertGreaterEqual(contraste(fond, texte), 4.5, "contraste insuffisant en sombre")
+        couleurs = Counter(l[x:x + 3] for l in lignes for x in range(0, len(l), n)
+                           if n == 3 or l[x + 3] == 255)
+        fond, texte = (bytes.fromhex(c[1:]) for c in (fond, texte))
+        self.assertGreater(couleurs[fond], 100, "fond des cartes absent du rendu")
+        self.assertGreater(couleurs[texte], 0, "couleur du texte absente du rendu")
+        self.assertGreaterEqual(contraste(fond, texte), 4.5, "contraste insuffisant sur les cartes")
 
     def test_sans_palette_lisible(self):
-        self.verifier_palette_sombre("defaut", None)
+        self.verifier_carte_lisible("defaut", None, "#1c1c1e", "#ffffff")
 
     def test_palette_sombre_lisible(self):
-        self.verifier_palette_sombre("sombre", "sombre")
+        self.verifier_carte_lisible("sombre", "sombre", SOMBRE["carte"], SOMBRE["texte"])
 
     def test_palette_sombre_sans_contour_lisible(self):
-        self.verifier_palette_sombre("sombre-nc", "sombre", sans_contour=True)
+        self.verifier_carte_lisible("sombre-nc", "sombre", SOMBRE["carte"], SOMBRE["texte"], sans_contour=True)
 
     def test_palette_claire_texte_lisible_sur_carte(self):
-        d = self.rendre("clair", "clair")
-        png = d / "page.png"
-        w, h, lignes = lire_png(png)
-        n = len(lignes[0]) // w
-        px = [tuple(l[x * n:x * n + 3]) for l in lignes[60:min(h - 20, 180)] for x in range(40, min(w - 40, 260))]
-        fond = max(set(px), key=px.count)
-        texte = min(px, key=luminance)
-        self.assertGreater(luminance(fond), 0.5, "fond de carte clair")
-        self.assertGreaterEqual(contraste(fond, texte), 4.5)
+        self.verifier_carte_lisible("clair", "clair", CLAIR["carte"], CLAIR["texte"])
 
 if __name__ == "__main__":
     unittest.main()

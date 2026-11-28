@@ -1,26 +1,22 @@
 """ILE_FORME : la forme de l'île suit le thème (pilule, encoche, rectangle, cadre, point).
 
-- Hors écran avec le vrai qs (outils/rendu-ile.py, « -p ») : pilule = mêmes octets que le commit 3c8f7e3 (extrait dans un
-  dossier temporaire) ; encoche = collée au bord haut (le pixel y = 0 au centre est de la couleur de l'île) ; rectangle =
-  coin rempli ; cadre = voile du fond (texte lisible sur tout fond d'écran), bord de la couleur d'accent ; point = fermée, un point plein
-  d'accent (centre) et rien à 20 px.
+- Hors écran avec le vrai qs (outils/rendu-ile.py, « -p ») : la pilule rend les états dans leurs tailles respectives ;
+  l'encoche touche le bord haut, le rectangle a un coin rempli, le cadre a un voile lisible et un bord d'accent,
+  le point fermé est plein au centre et transparent à 20 px.
 - nc-reglages : les 5 valeurs acceptées, les autres refusées, clé acceptée dans un thème, pas dans DISTANT_PERMIS."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
+from concurrent.futures import ThreadPoolExecutor
 import importlib.machinery
 import importlib.util
-import os
+import json
 import shutil
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from tests.test_rendu_ile import lire_png
+from tests.test_rendu_ile import charger_outil, est_unie, lire_png
 
 DEPOT = Path(__file__).resolve().parents[1]
-OUTIL = DEPOT / "outils/rendu-ile.py"
-REF = "3c8f7e3"
 FORMES = ("pilule", "encoche", "rectangle", "cadre", "point")
 
 
@@ -34,39 +30,6 @@ def charger_reglages():
 def pixel(png, x, y):
     w, _, lignes = png
     return tuple(lignes[y][x * 4:x * 4 + 4])
-
-
-# Pages coupées par défaut depuis le commit de référence (Reglages.qml, pagesCoupees) : rouvertes pour comparer à égalité
-PAGES_REF = "".join("ILE_PAGE_%s=oui\n" % n.upper() for n in ("assistant", "claude", "sante", "jeu", "appel", "terminal",
-                                                               "fenetres", "minuteur"))
-
-
-def rendre(outil, dossier, etat, forme=None, en_plus=""):
-    env = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "LC_ALL")}
-    cmd = [sys.executable, str(outil), "--sortie", str(dossier)]
-    if forme:
-        conf = Path(dossier) / ("%s.conf" % forme)
-        conf.write_text("ILE_FORME=%s\n" % forme + en_plus)
-        cmd += ["--reglages", str(conf)]
-    r = subprocess.run(cmd + [etat], capture_output=True, text=True, env=env, timeout=240)
-    assert r.returncode == 0, r.stderr
-    return Path(dossier) / (etat + ".png")
-
-
-def rendre_brut(dossier, forme):
-    """Rend l'état « fermee » sans recadrage : (png, cadre de l'île dans la fenêtre)."""
-    l = importlib.machinery.SourceFileLoader("rendu_ile_brut", str(OUTIL))
-    m = importlib.util.module_from_spec(importlib.util.spec_from_loader("rendu_ile_brut", l))
-    l.exec_module(m)
-    vus = []
-    m.recadrer = lambda png, cadre, forcer_alpha=False: vus.append(cadre)   # image brute : pas de recadrage
-    d = Path(dossier) / ("brut-" + forme)
-    d.mkdir()
-    conf = d / "r.conf"
-    conf.write_text("ILE_FORME=%s\n" % forme)
-    png, journal = m.rendre("fermee", str(d), str(conf), None)
-    assert png and vus, journal[-800:]
-    return lire_png(png), vus[0]
 
 
 class Reglage(unittest.TestCase):
@@ -96,25 +59,41 @@ class Rendu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.t = Path(tempfile.mkdtemp(prefix="nct-"))
+        cls.addClassCleanup(shutil.rmtree, str(cls.t), True)
+        cls.outil = charger_outil()
+        # Les transitions sont couvertes par test_ile_une_ligne ; ici seules les tailles stabilisées comptent.
+        cls.outil.ATTENTE = 450
+        cls.outil.LIMITE = 8
         cls.png = {}
-        for f in FORMES:
-            d = cls.t / f
+        cls.cadres = {}
+
+        def capturer_forme(forme):
+            d = cls.t / forme
             d.mkdir()
-            cls.png[f] = lire_png(rendre(OUTIL, d, "fermee", f))
+            return cls.rendre(d, "fermee", forme)
+
+        with ThreadPoolExecutor(max_workers=3) as captures:
+            for forme, (png, cadre) in zip(FORMES, captures.map(capturer_forme, FORMES)):
+                cls.png[forme] = png
+                cls.cadres[forme] = cadre
 
     @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(str(cls.t), ignore_errors=True)
+    def rendre(cls, dossier, etat, forme="pilule"):
+        conf = dossier / "reglages.conf"
+        conf.write_text("ILE_FORME=%s\nEFFETS=aucun\n" % forme)
+        png, journal = cls.outil.rendre(etat, str(dossier), str(conf), None)
+        if png is None:
+            raise AssertionError(journal)
+        cadre = next(l.partition("CADRE ")[2] for l in journal.splitlines() if "CADRE " in l)
+        return lire_png(png), json.loads(cadre)
 
     def test_encoche_collee_au_bord_haut(self):
-        # le recadrage de rendu-ile cache le décalage : on le coupe et on lit la fenêtre entière
-        # pilule : l'île est à y = 9 de la fenêtre ; encoche : elle touche le bord haut (y = 0)
+        # Le cadrage garde MARGE pixels au-dessus de l'île, même lorsque celle-ci touche le bord de la fenêtre.
         for f, y_attendu in (("pilule", 9), ("encoche", 0)):
-            png, cadre = rendre_brut(self.t, f)
-            x, y, ew, eh, pw, ph = cadre
+            png = self.png[f]
+            x, y, ew, eh, pw, ph = self.cadres[f]
             self.assertEqual(y, y_attendu, f)
-            e = png[0] / pw
-            haut = pixel(png, int(round((x + ew / 2) * e)), 0)
+            haut = pixel(png, png[0] // 2, self.outil.MARGE - y_attendu)
             self.assertEqual(haut[3] > 200, y_attendu == 0, "%s %s" % (f, haut))
             if y_attendu == 0:
                 self.assertLess(max(haut[:3]), 60)   # la couleur de l'île (noir verre)
@@ -163,15 +142,37 @@ class Rendu(unittest.TestCase):
         wp, hp, _ = self.png["pilule"]
         self.assertGreater(pixel(self.png["pilule"], wp // 2 + 20, hp // 2)[3], 150)
 
-    def test_pilule_rend_tous_les_etats_proprement(self):
-        for etat in ("fermee", "page", "recherche"):
-            d = self.t / ("pilule-" + etat)
-            d.mkdir()
-            png = rendre(OUTIL, d, etat, "pilule")
-            w, h, lignes = lire_png(png)
-            self.assertGreater(w, 0, etat)
-            self.assertGreater(h, 0, etat)
-            self.assertEqual(pixel((w, h, lignes), 0, 0)[3], 0, etat + " : coin transparent attendu")
+    def test_pilule_rend_les_etats_a_la_bonne_taille(self):
+        d = self.t / "etats"
+        d.mkdir()
+        tailles = {"fermee": self.png["pilule"][:2]}
+        etats = ("musique", "survol", "volume", "essentiel", "lecteur", "page", "recherche")
+
+        def capturer_etat(etat):
+            dossier = d / etat
+            dossier.mkdir()
+            conf = dossier / "reglages.conf"
+            conf.write_text("ILE_FORME=pilule\nEFFETS=aucun\n")
+            # Pour vérifier les dimensions, une seule prise suffit, même si Qt produit du RGB.
+            return self.outil.essai(etat, str(dossier), str(conf), None, None, 1, forcer_alpha=True)
+
+        with ThreadPoolExecutor(max_workers=3) as captures:
+            for etat, (chemin, journal) in zip(etats, captures.map(capturer_etat, etats)):
+                with self.subTest(etat=etat):
+                    self.assertIsNotNone(chemin, journal)
+                    w, h, lignes = png = lire_png(chemin)
+                    self.assertFalse(est_unie(w, lignes), etat + " : image unie")
+                    self.assertEqual(pixel(png, 0, 0)[3], 0, etat + " : coin transparent attendu")
+                    tailles[etat] = (w, h)
+        if len(tailles) == 8:
+            wm, hm = tailles["musique"]
+            self.assertGreater(tailles["survol"][0], wm)
+            self.assertGreater(tailles["survol"][1], hm)
+            self.assertEqual(tailles["volume"][1], hm)
+            self.assertGreater(tailles["lecteur"][1], hm)
+            self.assertGreater(tailles["essentiel"][1], tailles["survol"][1])
+            self.assertGreater(tailles["page"][1], tailles["essentiel"][1])
+            self.assertGreater(tailles["recherche"][1], tailles["fermee"][1])
 
 if __name__ == "__main__":
     unittest.main()
