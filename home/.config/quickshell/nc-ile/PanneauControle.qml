@@ -746,8 +746,9 @@ PanelWindow {
                                     radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
                                     color: fen.petale ? (sel || zPrf.contientPointeur ? fen.actif : "transparent")
                                                      : (sel ? Couleurs.surfaceActive : (zPrf.contientPointeur ? Couleurs.carteSurvol : "transparent"))
-                                    border.width: sel && (fen.estNeon || fen.estEditorial) ? 1 : 0
-                                    border.color: fen.petale ? fen.filet : Couleurs.accent
+                                    border.width: sel && (PetalePanneaux.roseAube || fen.estNeon || fen.estEditorial) ? 1 : 0
+                                    border.color: fen.petale && !PetalePanneaux.roseAube ? fen.filet
+                                                : PetalePanneaux.roseAube ? PetalePanneaux.accent : Couleurs.accent
                                     Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 110 } }
                                     Row {
                                         anchors.centerIn: parent; spacing: 5

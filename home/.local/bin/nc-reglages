@@ -516,6 +516,10 @@ REGLAGES = [
       L("Choisir l’allure de l’île pour le thème Sakura.", "Choose the island’s appearance for the Sakura theme."),
       [("petale", L("Pétale", "Petal")), ("ticket", L("Ticket de thé", "Tea ticket")),
        ("bourgeons", L("Deux bourgeons", "Two buds"))]),
+    R("ILE_ROSE_AUBE_VARIANTE", "Île", L("Variante Rose Aube", "Dawn Rose variant"), "choix", "arche",
+      L("Choisir l’allure de l’île pour le thème Rose Aube.", "Choose the island’s appearance for the Dawn Rose theme."),
+      [("arche", L("Arche d’aube", "Dawn arch")), ("carnet", L("Carnet du matin", "Morning notebook")),
+       ("medaillon", L("Médaillon d’aube", "Dawn medallion"))]),
     R("ILE_CONTOUR", "Île", L("Contour quand elle est ouverte", "Outline when open"), "choix", "degrade",
       L("La teinte de l'accent, adoucie et légèrement nuancée : sobre même sur un fond d'écran très coloré.",
         "The accent tint, softened and slightly shaded: subtle even on a very colorful wallpaper."),
@@ -2000,6 +2004,7 @@ MATERIEL = {
     "VERROU_MUSIQUE": "verrou",
     "PAVE_PENDANT_FRAPPE": "pave", "PAVE_CLIC_MILIEU": "pave", "PARTAGE_DISCRET": "ile", "NPD_AUTO": "ile",
     "ILE_RESUME_REVEIL": "ile", "GARMIN_RESUME_MATIN": "ile", "ILE_CONCENTRATION": "ile", "ILE_SAKURA_VARIANTE": "ile",
+    "ILE_ROSE_AUBE_VARIANTE": "ile",
     # Réglages que seule l'île Quickshell lit (le plugin Noctalia nc/ile n'en lit aucun) : cachés sans elle
     **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
@@ -3015,9 +3020,11 @@ def valeur(vals, cle):
 
 
 def reglages_visibles(vals, tous_themes=False):
-    if tous_themes or style_vals().get("STYLE", vals.get("STYLE", PAR_CLE["STYLE"].defaut)) == "sakura":
+    if tous_themes:
         return VISIBLES
-    return [r for r in VISIBLES if r.cle != "ILE_SAKURA_VARIANTE"]
+    theme = style_vals().get("STYLE", vals.get("STYLE", PAR_CLE["STYLE"].defaut))
+    variantes = {"ILE_SAKURA_VARIANTE": "sakura", "ILE_ROSE_AUBE_VARIANTE": "rose-aube"}
+    return [r for r in VISIBLES if r.cle not in variantes or variantes[r.cle] == theme]
 
 
 def valeur_sure(vals, cle):

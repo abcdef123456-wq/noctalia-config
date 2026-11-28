@@ -545,7 +545,7 @@ ShellRoot {
         function volume(): void { Etat.activite("volume") }
         function media(): void {}
         function notifications(): void {
-            if (Couleurs.themeActif === "sakura") { page("notifications"); return }
+            if (PetalePanneaux.actif) { page("notifications"); return }
             Etat.basculer(Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : (Quickshell.screens.length ? Quickshell.screens[0].name : ""), true)
             Etat.aller("notifications")
         }
@@ -562,9 +562,9 @@ ShellRoot {
             if (Etat.vues.indexOf(cible) >= 0) {
                 if (cible === "assistant" && racine.jarvisFenetre) racine.jarvisFenetre.close()
                 if (Etat.ecranOuvert !== "" && !Etat.recherche && Etat.vueActive === cible) { Etat.fermer(); return }
-                if (Couleurs.themeActif === "sakura" && (cible === "notifications" || cible === "musique")) {
+                if (PetalePanneaux.actif && (cible === "notifications" || cible === "musique")) {
                     const ecran = Etat.ecranOuvert || Hyprland.focusedMonitor?.name || Quickshell.screens[0]?.name || ""
-                    Etat.ouvrirContexteSakura(ecran, cible)
+                    Etat.ouvrirContexte(ecran, cible)
                     return
                 }
                 if (Etat.ecranOuvert === "") basculer()

@@ -70,6 +70,19 @@ la palette de Pétale : fond ivoire rosé, texte prune et commandes actives fram
 leur disposition ; Santé Garmin garde sa rangée de jauges et ses cartes détaillées pleine largeur. Cet habillage dépend du thème Sakura,
 pas de la variante de l’île.
 
+### Rose Aube
+
+Dans **Réglages → Île et alertes → Île → Variante Rose Aube**, choisissez **Arche d’aube** (soleil levant et
+silhouette incurvée, par défaut), **Carnet du matin** (tranche de papier terracotta et titres à gauche) ou
+**Médaillon d’aube** (heure et météo fixes, activité et carte séparées). Le choix est indépendant de Sakura et
+conservé lorsqu’on change de thème. Par exemple : `nc-settings set ILE_ROSE_AUBE_VARIANTE medaillon`.
+
+Les trois variantes gardent les mêmes commandes : heure, météo, piste en cours, notifications et bouclier quand un
+VPN est connecté. Une notification peut être lue sans être retirée, retirée seule ou effacée avec toute la liste.
+La molette sur la pilule repliée règle le volume. La jauge et les notifications pop-up utilisent le même ivoire,
+la même encre et les mêmes accents Rose Aube que le Centre de contrôle, ses tiroirs, VPN, Cloud, Santé Garmin
+et les Réglages. Ces panneaux ne changent ni de disposition ni de palette quand on choisit une autre variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

@@ -6,12 +6,20 @@ import Quickshell.Widgets
 
 Item {
     id: b
+    objectName: "nc-ile-banniere"
     readonly property bool petale: PetalePanneaux.actif
     // La dernière notification reste dessinée pendant que la bannière se referme
     property var vue: null
     readonly property var notif: Notifs.banniere
     onNotifChanged: if (notif) vue = notif
     Component.onCompleted: vue = notif                  // chargée à la demande : la notification est déjà là
+
+    Rectangle {
+        anchors.top: parent.top; anchors.topMargin: 1
+        anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
+        visible: PetalePanneaux.roseAube
+        height: 2; radius: 1; color: PetalePanneaux.terracotta
+    }
 
     Rectangle {
         id: image

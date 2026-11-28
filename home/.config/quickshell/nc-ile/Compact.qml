@@ -22,7 +22,7 @@ Item {
     readonly property int margeDroite: horloge.plan.dessin === "obturateur" ? 10 : 0
     readonly property real largeur: Math.max(110, actif.implicitWidth + 32 + margeDroite)
     implicitHeight: 30
-    readonly property bool volumePetale: mode === "volume" && PetalePanneaux.actif && Couleurs.forme !== "point"
+    readonly property bool volumeThematique: mode === "volume" && PetalePanneaux.actif && Couleurs.forme !== "point"
     // Le point (x, y) de l'île tombe-t-il sur l'indicateur VPN de la pilule au repos ? (le clic ouvre alors le panneau VPN)
     function surVpn(x, y) {
         if (!c.visible || !pastilleVpn.visible || mode !== "repos") return false
@@ -217,27 +217,27 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             nom: jauge.vol ? (Etat.muet ? "volume_off" : (Etat.volume < 0.34 ? "volume_mute" : (Etat.volume < 0.67 ? "volume_down" : "volume_up"))) : "light_mode"
             taille: 18
-            color: c.volumePetale ? PetalePanneaux.accent : jauge.vol && Etat.muet ? Couleurs.texteSec : Couleurs.texte
+            color: c.volumeThematique ? PetalePanneaux.accent : jauge.vol && Etat.muet ? Couleurs.texteSec : Couleurs.texte
             Rectangle {
                 anchors.centerIn: parent; width: 24; height: 24; radius: 12; z: -1
-                visible: c.volumePetale; color: PetalePanneaux.rose
+                visible: c.volumeThematique; color: PetalePanneaux.rose
             }
         }
         Rectangle {
-            width: 130; height: 6; radius: c.volumePetale ? 3 : Couleurs.rayon(3, width, height)
-            color: c.volumePetale ? PetalePanneaux.rose : Couleurs.gris3
+            width: 130; height: 6; radius: c.volumeThematique ? 3 : Couleurs.rayon(3, width, height)
+            color: c.volumeThematique ? PetalePanneaux.rose : Couleurs.gris3
             anchors.verticalCenter: parent.verticalCenter
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, jauge.valeur)); height: parent.height
-                radius: c.volumePetale ? Math.min(3, width / 2) : Couleurs.rayon(3, width, height)
-                color: c.volumePetale ? PetalePanneaux.accent : Couleurs.jauge
+                radius: c.volumeThematique ? Math.min(3, width / 2) : Couleurs.rayon(3, width, height)
+                color: c.volumeThematique ? PetalePanneaux.accent : Couleurs.jauge
                 Behavior on width { SpringAnimation { spring: 5; damping: 0.5 } }
             }
         }
         Texte {
             anchors.verticalCenter: parent.verticalCenter; text: Math.round(jauge.valeur * 100) + Reglages.t(" %", "%")
             font.weight: Font.DemiBold; width: 42; horizontalAlignment: Text.AlignRight
-            color: c.volumePetale ? PetalePanneaux.encre : Couleurs.texte
+            color: c.volumeThematique ? PetalePanneaux.encre : Couleurs.texte
         }
     }
 

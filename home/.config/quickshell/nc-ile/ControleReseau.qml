@@ -16,7 +16,7 @@ Item {
     readonly property color secondaire: petale ? PetalePanneaux.secondaireConnexion : Couleurs.texteSec
     readonly property color accent: petale ? PetalePanneaux.accent : Couleurs.accent
     readonly property color filet: petale ? PetalePanneaux.filet : Couleurs.bordureSubtile
-    readonly property color erreur: petale ? PetalePanneaux.accent : Couleurs.rouge
+    readonly property color erreur: PetalePanneaux.roseAube ? PetalePanneaux.danger : (petale ? PetalePanneaux.accent : Couleurs.rouge)
     readonly property var s: Etat.sys
     readonly property bool masque: Partage.silence
     readonly property bool filaire: service && service.filaire || s.filaire === "1"
@@ -154,7 +154,7 @@ Item {
 
     component TitreSection: Texte {
         width: parent ? parent.width : 300
-        font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
+        font.family: PetalePanneaux.roseAube ? PetalePanneaux.titre : (vue.petale ? PetalePanneaux.corps : Couleurs.police)
         font.pixelSize: vue.petale ? 12 : (vue.estBrut ? 9 : 11)
         font.weight: Font.Bold
         font.letterSpacing: vue.petale ? 0 : (vue.estBrut ? 1.0 : 0.4)
@@ -446,6 +446,11 @@ Item {
                                 activeFocusOnTab: visible
                                 Accessible.name: Reglages.t("Mot de passe Wi-Fi", "Wi-Fi password")
                                 color: vue.encre; font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police; font.pixelSize: 12
+                                Binding {
+                                    when: PetalePanneaux.roseAube
+                                    champMdp.selectionColor: vue.accent
+                                    champMdp.selectedTextColor: PetalePanneaux.papier
+                                }
                                 onAccepted: vue.envoyerMotDePasse()
                                 Keys.onEscapePressed: { vue.annulerSaisie(); zAv.forceActiveFocus() }
                             }

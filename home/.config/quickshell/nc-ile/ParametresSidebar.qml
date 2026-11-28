@@ -229,7 +229,7 @@ Rectangle {
             TexteRail {
                 id: tMod; anchors.centerIn: parent
                 text: String(rail.nbModifies); font.pixelSize: 11; font.weight: Font.Bold
-                color: rail.filtreModifies ? rail.libelleActif : rail.encreRail
+                color: rail.filtreModifies && !PetalePanneaux.roseAube ? rail.libelleActif : rail.encreRail
             }
         }
         MouseArea {

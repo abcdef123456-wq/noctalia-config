@@ -221,7 +221,7 @@ Item {
             enabled: sakura.deployee
             width: parent.width
             height: item?.implicitHeight ?? 0
-            sourceComponent: ContenuSakura {
+            sourceComponent: ContenuIleContextuel {
                 variante: sakura.variante
                 page: sakura.separee && !sakura.deployee ? sakura.pageSatellite : sakura.page
             }

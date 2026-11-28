@@ -147,7 +147,7 @@ Item {
         default property alias contenu: colBloc.data
         width: parent.width
         height: colBloc.implicitHeight + 24
-        radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
+        radius: PetalePanneaux.roseAube ? Math.min(14, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonBloc, width, height)
         color: vue.petale ? PetalePanneaux.fondDoux : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce)
         border.width: 1; border.color: vue.filet
         Column { id: colBloc; x: 12; y: 12; width: parent.width - 24; spacing: 8 }
@@ -158,6 +158,7 @@ Item {
     }
     component Entete: Libelle {
         width: parent.width; font.pixelSize: 13; font.weight: Font.DemiBold
+        font.family: PetalePanneaux.roseAube ? PetalePanneaux.titre : (vue.petale ? PetalePanneaux.corps : Couleurs.police)
     }
     component Note: Libelle {
         width: parent.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: vue.petale ? 12 : 11
@@ -192,7 +193,8 @@ Item {
         Rectangle {
             width: parent.width; height: vue.estBrut ? 6 : 8
             radius: Couleurs.rayon(vue.estBrut ? 1 : 4, width, height)
-            color: vue.petale ? PetalePanneaux.rose : Qt.alpha(Couleurs.voile, 0.10)
+            color: PetalePanneaux.roseAube ? PetalePanneaux.filet
+                 : vue.petale ? PetalePanneaux.rose : Qt.alpha(Couleurs.voile, 0.10)
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, jauge.ratio))
                 height: parent.height; radius: parent.radius; color: jauge.teinte

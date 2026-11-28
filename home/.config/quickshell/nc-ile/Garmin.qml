@@ -116,7 +116,7 @@ FloatingWindow {
                                         anchors.centerIn: parent
                                         text: Reglages.t("DÉMO", "DEMO")
                                         font.pixelSize: 10; font.weight: Font.Bold
-                                        color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.orange
+                                        color: PetalePanneaux.roseAube ? PetalePanneaux.ambre : (PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.orange)
                                     }
                                 }
                             }
@@ -159,6 +159,7 @@ FloatingWindow {
                             objectName: "nc-garmin-reglages"
                             taille: 32
                             section: "Santé Garmin"
+                            petale: PetalePanneaux.roseAube
                             activeFocusOnTab: PetalePanneaux.actif
                             Keys.onReturnPressed: ouvrir()
                             Keys.onSpacePressed: ouvrir()
@@ -186,7 +187,7 @@ FloatingWindow {
                     objectName: "nc-garmin-erreur"
                     visible: GarminEtat.erreur !== ""
                     width: parent.width; wrapMode: Text.Wrap
-                    color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.rouge
+                    color: PetalePanneaux.roseAube ? PetalePanneaux.danger : (PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.rouge)
                     font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                     text: GarminEtat.erreur
                 }

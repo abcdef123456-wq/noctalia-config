@@ -226,9 +226,19 @@ ShellRoot {
         self.assertIn("VUES_DEFAUT:essentiel,notifications", out)
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
+        for theme in ("sakura", "rose-aube"):
+            with self.subTest(theme=theme):
+                self.verifier_palette_panneaux(theme)
+
+    def verifier_palette_panneaux(self, theme):
+        variante = "ILE_ROSE_AUBE_VARIANTE=carnet" if theme == "rose-aube" else "ILE_SAKURA_VARIANTE=petale"
         self.lancer_qml('''import QtQuick
 import Quickshell
 ShellRoot {
+    readonly property string theme: "@theme@"
+    readonly property bool roseAube: theme === "rose-aube"
+    readonly property string papier: roseAube ? "#fffaf3" : "#fff8f5"
+    readonly property string filet: roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {
         if (item.objectName === nom) return item
@@ -274,19 +284,20 @@ ShellRoot {
             const fond = trouver(ctrl.contentItem, "nc-controle-fond")
             const carte = fond.parent
             if (etape === 0) {
-                if (Couleurs.themeActif !== "sakura" || Couleurs.fond.toString() !== "#2a1a22" || ctrl.entree !== 1) return
-                verifier(fond.color.toString() === "#fff8f5" && fond.border.color.toString() === "#ebcad2",
-                         "le centre Sakura ne reprend pas le papier et le filet de Pétale")
+                if (Couleurs.themeActif !== theme || Couleurs.fond.toString() !== "#2a1a22" || ctrl.entree !== 1) return
+                verifier(fond.color.toString() === papier && fond.border.color.toString() === filet,
+                         "le centre ne reprend pas le papier et le filet de " + theme)
                 geometrie = Qt.rect(carte.x, carte.y, carte.width, carte.height)
-                Reglages.valeurs = { STYLE: "sakura", ILE_SAKURA_VARIANTE: "bourgeons", EFFETS: "aucun" }
+                Reglages.valeurs = roseAube ? { STYLE: theme, ILE_ROSE_AUBE_VARIANTE: "medaillon", EFFETS: "aucun" }
+                    : { STYLE: theme, ILE_SAKURA_VARIANTE: "bourgeons", EFFETS: "aucun" }
                 Etat.ouvrirControle("TEST", "reseau")
                 etape++
             } else if (etape === 1) {
                 const radio = trouver(fond, "nc-controle-reseau-radio")
-                verifier(radio && radio.visible && radio.border.color.toString() === "#ebcad2",
+                verifier(radio && radio.visible && radio.border.color.toString() === filet,
                          "la sous-vue réseau ne suit pas la palette commune")
                 verifierStatut(trouver(radio, "nc-controle-reseau-statut"), radio)
-                verifier(fond.color.toString() === "#fff8f5" && carte.x === geometrie.x && carte.y === geometrie.y
+                verifier(fond.color.toString() === papier && carte.x === geometrie.x && carte.y === geometrie.y
                           && carte.width === geometrie.width && carte.height === geometrie.height,
                          "la variante de l’île ou le passage au Wi-Fi a changé le cadre du centre")
                 Etat.allerControle("bluetooth")
@@ -303,7 +314,7 @@ ShellRoot {
                 etape++
             } else if (etape - 3 < tiroirs.length) {
                 const section = tiroirs[etape - 3]
-                verifier(ctrl.section === section && fond.color.toString() === "#fff8f5"
+                verifier(ctrl.section === section && fond.color.toString() === papier
                           && carte.width === geometrie.width && carte.height === geometrie.height,
                          "cadre incohérent : " + section)
                 const contenu = trouver(fond, "nc-controle-tiroir").item
@@ -312,15 +323,15 @@ ShellRoot {
                 if (etape - 3 < tiroirs.length) Etat.allerControle(tiroirs[etape - 3])
                 else Reglages.valeurs = { STYLE: "dracula", ILE_SAKURA_VARIANTE: "bourgeons", EFFETS: "aucun" }
             } else {
-                verifier(fond.color.toString() !== "#fff8f5" && carte.width < geometrie.width,
-                         "le style des panneaux Sakura a débordé sur Dracula")
+                verifier(fond.color.toString() !== papier && carte.width < geometrie.width,
+                         "le style des panneaux a débordé sur Dracula")
                 Qt.quit()
             }
         }
     }
     Timer { interval: 3000; running: true; onTriggered: Qt.exit(3) }
 }
-''', reglages="STYLE=sakura\nILE_SAKURA_VARIANTE=petale\nEFFETS=aucun\n",
+'''.replace("@theme@", theme), reglages=f"STYLE={theme}\n{variante}\nEFFETS=aucun\n",
             palette={"fond": "#2a1a22", "texte": "#f7dfe8", "texteSec": "#af9aa3"},
             faux_commandes={"nc-ile-etat": r"""#!/bin/sh
 case "$1" in

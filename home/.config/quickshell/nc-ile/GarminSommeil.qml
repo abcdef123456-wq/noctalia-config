@@ -7,7 +7,9 @@ Column {
     readonly property var durees: phases.map(v => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null)
     readonly property real total: durees.reduce((t, v) => t + (v || 0), 0)
     readonly property int segments: durees.filter(v => v > 0).length
-    readonly property var couleurs: PetalePanneaux.actif
+    readonly property var couleurs: PetalePanneaux.roseAube
+        ? [PetalePanneaux.encre, PetalePanneaux.sarcelle, PetalePanneaux.accent, PetalePanneaux.ambre]
+        : PetalePanneaux.actif
         ? [PetalePanneaux.boisRose, Qt.tint(PetalePanneaux.boisRose, Qt.alpha(PetalePanneaux.papier, 0.4)), PetalePanneaux.accent, PetalePanneaux.vert]
         : [Couleurs.bleu, Qt.tint(Couleurs.bleu, Qt.alpha(Couleurs.texte, 0.38)), Couleurs.violet, Couleurs.orange]
     readonly property var noms: [Reglages.t("Profond", "Deep"), Reglages.t("Léger", "Light"), "REM", Reglages.t("Éveil", "Awake")]

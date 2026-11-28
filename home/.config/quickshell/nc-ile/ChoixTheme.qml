@@ -88,7 +88,7 @@ FloatingWindow {
         Keys.onRightPressed: ct.aller(1)
         Keys.onReturnPressed: ct.valider()
         Keys.onEnterPressed: ct.valider()
-        Rectangle { anchors.fill: parent; color: Qt.alpha(Couleurs.fond, ct.verre ? 0.62 : 0.92) }
+        Rectangle { anchors.fill: parent; color: PetalePanneaux.roseAube ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, ct.verre ? 0.62 : 0.92) }
         MouseArea {
             anchors.fill: parent
             onWheel: wheel => { ct.aller(wheel.angleDelta.y < 0 || wheel.angleDelta.x < 0 ? 1 : -1) }
@@ -98,7 +98,8 @@ FloatingWindow {
             textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter; y: 14
             text: Reglages.t("Choisir un thème", "Choose a theme")
-            color: Couleurs.texte; font.pixelSize: 15; font.bold: true; font.family: Couleurs.police
+            color: PetalePanneaux.roseAube ? PetalePanneaux.encre : Couleurs.texte
+            font.pixelSize: 15; font.bold: true; font.family: PetalePanneaux.roseAube ? PetalePanneaux.titre : Couleurs.police
         }
         Text {
             textFormat: Text.PlainText
@@ -107,7 +108,9 @@ FloatingWindow {
             text: ct.echec ? Reglages.t("Le thème n'a pas pu être appliqué (voir nc-reglages). Rien n'a changé.",
                                         "The theme could not be applied (see nc-reglages). Nothing changed.")
                            : Reglages.t("← → choisir · Entrée appliquer · Échap fermer", "← → choose · Enter apply · Esc close")
-            color: ct.echec ? Couleurs.rouge : Couleurs.texteSec; font.pixelSize: 11; font.family: Couleurs.police
+            color: PetalePanneaux.roseAube ? (ct.echec ? PetalePanneaux.danger : PetalePanneaux.secondaire)
+                 : (ct.echec ? Couleurs.rouge : Couleurs.texteSec)
+            font.pixelSize: 11; font.family: PetalePanneaux.roseAube ? PetalePanneaux.corps : Couleurs.police
         }
 
         Repeater {
@@ -133,9 +136,9 @@ FloatingWindow {
 
                 Rectangle {
                     anchors.fill: parent; radius: Couleurs.rayon(16, width, height)
-                    color: Qt.alpha(Couleurs.carte, 0.9)
+                    color: PetalePanneaux.roseAube ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.carte, 0.9)
                     border.width: c.d === 0 ? 2 : 1
-                    border.color: c.d === 0 ? c.primaire : Couleurs.gris3
+                    border.color: c.d === 0 ? c.primaire : PetalePanneaux.roseAube ? PetalePanneaux.filet : Couleurs.gris3
                 }
                 // Le mini bureau
                 Rectangle {
@@ -197,7 +200,8 @@ FloatingWindow {
                     horizontalAlignment: Text.AlignHCenter; elide: Text.ElideNone
                     fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9
                     text: c.t ? ct.nomCourt(c.t.libelle) : ""
-                    color: Couleurs.texte; font.pixelSize: 13; font.bold: c.d === 0; font.family: Couleurs.police
+                    color: PetalePanneaux.roseAube ? PetalePanneaux.encre : Couleurs.texte
+                    font.pixelSize: 13; font.bold: c.d === 0; font.family: PetalePanneaux.roseAube ? PetalePanneaux.titre : Couleurs.police
                 }
                 Text {
                     objectName: "nc-themes-precision"
@@ -205,14 +209,16 @@ FloatingWindow {
                     anchors.horizontalCenter: parent.horizontalCenter; y: 166; width: parent.width - 16
                     horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                     text: c.t ? ct.precision(c.t.libelle) : ""
-                    color: Couleurs.texteSec; font.pixelSize: 10; font.family: Couleurs.police
+                    color: PetalePanneaux.roseAube ? PetalePanneaux.secondaire : Couleurs.texteSec
+                    font.pixelSize: 10; font.family: PetalePanneaux.roseAube ? PetalePanneaux.corps : Couleurs.police
                 }
                 Text {
                     textFormat: Text.PlainText
                     anchors.horizontalCenter: parent.horizontalCenter; y: 182
                     visible: c.t !== null && c.t.actif === true
                     text: Reglages.t("Actif", "Active")
-                    color: c.primaire; font.pixelSize: 11; font.family: Couleurs.police
+                    color: PetalePanneaux.roseAube ? PetalePanneaux.accent : c.primaire
+                    font.pixelSize: 11; font.family: PetalePanneaux.roseAube ? PetalePanneaux.corps : Couleurs.police
                 }
                 MouseArea {
                     anchors.fill: parent

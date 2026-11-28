@@ -17,7 +17,7 @@ Item {
     readonly property color filet: petale ? PetalePanneaux.filet : Couleurs.bordureSubtile
     readonly property color radioActive: petale ? accent : Couleurs.bleu
     readonly property color surRadio: petale ? PetalePanneaux.papier : Couleurs.surCouleur
-    readonly property color erreur: petale ? accent : Couleurs.rouge
+    readonly property color erreur: PetalePanneaux.roseAube ? PetalePanneaux.danger : (petale ? accent : Couleurs.rouge)
     readonly property string police: petale ? PetalePanneaux.corps : Couleurs.police
     readonly property var s: Etat.sys || ({})
     readonly property bool btAllume: Etat.valeur("bluetooth", s.bluetooth) === "on"
@@ -188,7 +188,7 @@ Item {
 
     component TitreSection: Texte {
         width: parent ? parent.width : 300
-        font.family: vue.police
+        font.family: PetalePanneaux.roseAube ? PetalePanneaux.titre : vue.police
         font.pixelSize: vue.petale ? 12 : (vue.estBrut ? 9 : 11)
         font.weight: Font.Bold
         font.letterSpacing: vue.estBrut ? 1.0 : 0.4
@@ -440,6 +440,11 @@ Item {
                             inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                             maximumLength: vue.invite === "cle" ? 6 : 16
                             color: vue.encre; font.family: vue.police
+                            Binding {
+                                when: PetalePanneaux.roseAube
+                                champCode.selectionColor: vue.accent
+                                champCode.selectedTextColor: PetalePanneaux.papier
+                            }
                             Accessible.name: Reglages.t("Code Bluetooth", "Bluetooth code")
                             onAccepted: vue.repondre(text)
                         }

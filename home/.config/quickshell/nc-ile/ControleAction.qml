@@ -28,7 +28,7 @@ AbstractButton {
         radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
         visible: action.visualFocus
         color: "transparent"
-        border.color: Couleurs.accent
+        border.color: PetalePanneaux.roseAube ? PetalePanneaux.accent : Couleurs.accent
         border.width: 2
     }
 }

@@ -166,7 +166,7 @@ Singleton {
         lirePage()
     }
 
-    function ouvrirContexteSakura(ecran, nom) {
+    function ouvrirContexte(ecran, nom) {
         if (!vues.includes(nom)) return
         fermerControle()
         // Choisir la vue avant d'ouvrir : pas d'étape intermédiaire dans l'ancien Centre.

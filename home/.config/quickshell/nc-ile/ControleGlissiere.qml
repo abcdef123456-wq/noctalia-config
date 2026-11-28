@@ -90,9 +90,11 @@ Item {
             width: parent.width
             height: glissiere.petale ? 6 : (glissiere.estEditorial ? 4 : (glissiere.estBrut ? 10 : (glissiere.compact ? 10 : 14)))
             radius: Couleurs.rayon(glissiere.estBrut ? 2 : height / 2, width, height)
-            color: glissiere.petale ? PetalePanneaux.rose : Qt.alpha(Couleurs.voile, Couleurs.sombre ? 0.11 : 0.10)
-            border.width: pisteZone.activeFocus ? 2 : (glissiere.estBrut ? 1 : 0)
-            border.color: pisteZone.activeFocus ? (glissiere.petale ? PetalePanneaux.accent : Couleurs.accent) : Couleurs.bordureSubtile
+            color: glissiere.petale ? (PetalePanneaux.roseAube ? PetalePanneaux.filet : PetalePanneaux.rose)
+                                    : Qt.alpha(Couleurs.voile, Couleurs.sombre ? 0.11 : 0.10)
+            border.width: pisteZone.activeFocus ? 2 : (glissiere.estBrut || glissiere.petale && PetalePanneaux.roseAube ? 1 : 0)
+            border.color: pisteZone.activeFocus ? (glissiere.petale ? PetalePanneaux.accent : Couleurs.accent)
+                         : glissiere.petale && PetalePanneaux.roseAube ? PetalePanneaux.secondaire : Couleurs.bordureSubtile
 
             Rectangle {
                 width: Math.max(glissiere.niveau > 0.01 ? height : 0, parent.width * glissiere.niveau)

@@ -9,17 +9,20 @@ Item {
     id: racine
     required property string variante
     required property string page
+    property bool roseAube: false
 
-    objectName: "nc-sakura-contenu"
+    readonly property string prefixe: roseAube ? "nc-rose-aube-" : "nc-sakura-"
+    objectName: prefixe + "contenu"
     implicitHeight: corps.item?.implicitHeight ?? 0
 
     readonly property bool ticket: variante === "ticket"
     readonly property bool petale: variante === "petale"
-    readonly property color encre: "#4A1F2C"
-    readonly property color encreDouce: "#74505A"
-    readonly property color accent: "#A32F57"
-    readonly property color rose: "#FDE4EC"
-    readonly property color rosePale: "#FBEBEB"
+    readonly property color encre: roseAube ? PetalePanneaux.encre : "#4A1F2C"
+    readonly property color encreDouce: roseAube ? PetalePanneaux.secondaire : "#74505A"
+    readonly property color accent: roseAube ? PetalePanneaux.accent : "#A32F57"
+    readonly property color rose: roseAube ? PetalePanneaux.rose : "#FDE4EC"
+    readonly property color rosePale: roseAube ? PetalePanneaux.fondDoux : "#FBEBEB"
+    readonly property color papier: roseAube ? PetalePanneaux.papier : "#FFF8F5"
 
     Loader {
         id: corps
@@ -29,6 +32,7 @@ Item {
 
     component Libelle: Texte {
         color: racine.encre
+        font.family: racine.roseAube ? PetalePanneaux.corps : Couleurs.police
         font.capitalization: Font.MixedCase
     }
 
@@ -75,6 +79,8 @@ Item {
         ColumnLayout {
             spacing: 6
             GridLayout {
+                id: enTete
+                visible: !racine.roseAube
                 Layout.fillWidth: true
                 columns: width >= 280 ? 2 : 1
                 columnSpacing: 8; rowSpacing: 2
@@ -85,33 +91,17 @@ Item {
                     font.weight: Font.DemiBold
                     Accessible.role: Accessible.Heading
                 }
-                Row {
-                    Layout.alignment: Qt.AlignRight
-                    visible: liste.aDesNotifications
-                    spacing: 2
-                    ActionReception {
-                        objectName: "nc-sakura-notifs-tout-lire"
-                        enabled: Notifs.nonLues > 0
-                        text: Reglages.t("Marquer comme lues", "Mark as read")
-                        onClicked: if (!Partage.silence) Notifs.toutLire()
-                    }
-                    ActionReception {
-                        objectName: "nc-sakura-notifs-tout-effacer"
-                        text: Reglages.t("Tout effacer", "Clear all")
-                        onClicked: if (!Partage.silence) Notifs.toutEffacer()
-                    }
-                }
             }
             ListView {
                 id: liste
-                objectName: "nc-sakura-notifs-liste"
+                objectName: racine.prefixe + "notifs-liste"
                 readonly property int hauteurLigne: 44
                 readonly property bool aDesNotifications: count > 0 && !Partage.silence
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.min(count, 2) * hauteurLigne + (count > 1 ? spacing : 0)
                 visible: aDesNotifications
                 model: Partage.silence ? null : Notifs.liste
-                spacing: racine.ticket ? 0 : 4
+                spacing: racine.ticket || (racine.roseAube && racine.variante === "medaillon") ? 0 : 4
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 activeFocusOnTab: true
@@ -137,6 +127,7 @@ Item {
                     readonly property string appli: Notifs.nomAppli(modelData)
                     readonly property string quand: Notifs.quand(modelData, Etat.minute.getTime())
                     readonly property string text: modelData.summary || appli
+                    readonly property string message: racine.roseAube ? (modelData.body || "").replace(/<[^>]*>/g, "") : ""
                     readonly property bool surlignee: ouvrir.contientPointeur || retirer.contientPointeur
                         || (liste.activeFocus && ListView.isCurrentItem)
 
@@ -144,8 +135,15 @@ Item {
                     height: liste.hauteurLigne
                     Rectangle {
                         anchors.fill: parent
-                        radius: racine.ticket ? 0 : 10
-                        color: carte.surlignee ? racine.rose : (racine.ticket ? "transparent" : racine.rosePale)
+                        radius: racine.ticket || (racine.roseAube && racine.variante === "medaillon") ? 0 : 10
+                        color: carte.surlignee ? racine.rose : racine.roseAube
+                            ? (carte.nonLue && racine.variante !== "medaillon" ? racine.rosePale : "transparent")
+                            : racine.ticket ? "transparent" : racine.rosePale
+                        Rectangle {
+                            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                            height: 1; color: PetalePanneaux.filet
+                            visible: racine.roseAube && racine.variante === "medaillon" && carte.index < liste.count - 1
+                        }
                         Shape {
                             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                             anchors.margins: 3
@@ -165,7 +163,15 @@ Item {
                     RowLayout {
                         anchors.fill: parent
                         spacing: 6
+                        Rectangle {
+                            visible: racine.roseAube
+                            Layout.leftMargin: 7
+                            Layout.preferredWidth: 4; Layout.preferredHeight: 4
+                            radius: width / 2
+                            color: carte.nonLue ? racine.accent : "transparent"
+                        }
                         Vignette {
+                            visible: !racine.roseAube
                             Layout.leftMargin: 6
                             Layout.preferredWidth: Math.min(30, carte.width * .25)
                             Layout.preferredHeight: Layout.preferredWidth
@@ -179,19 +185,27 @@ Item {
                             Libelle {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                text: carte.text
+                                text: racine.roseAube && carte.appli !== "" && carte.text !== carte.appli
+                                    ? carte.text + " · " + carte.appli : carte.text
                                 font.pixelSize: 13
                                 font.weight: carte.nonLue ? Font.DemiBold : Font.Normal
                             }
                             Libelle {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                text: carte.quand ? carte.quand + " · " + carte.appli : carte.appli
+                                text: racine.roseAube ? carte.message
+                                    : carte.quand ? carte.quand + " · " + carte.appli : carte.appli
+                                visible: !racine.roseAube || text !== ""
                                 font.pixelSize: 10
                                 color: racine.encreDouce
                             }
                         }
+                        Libelle {
+                            visible: racine.roseAube && carte.quand !== "" && carte.width >= 140
+                            text: carte.quand; font.pixelSize: 10; color: racine.encreDouce
+                        }
                         Rectangle {
+                            visible: !racine.roseAube
                             Layout.preferredWidth: 5
                             Layout.preferredHeight: 5
                             radius: width / 2
@@ -199,7 +213,7 @@ Item {
                         }
                         ControleAction {
                             id: retirer
-                            objectName: "nc-sakura-notif-retirer-" + carte.modelData.id
+                            objectName: racine.prefixe + "notif-retirer-" + carte.modelData.id
                             Layout.preferredWidth: 30
                             Layout.fillHeight: true
                             Layout.rightMargin: 3
@@ -218,17 +232,18 @@ Item {
                         id: ouvrir
                         anchors.fill: parent
                         anchors.rightMargin: retirer.width + 3
-                        objectName: "nc-sakura-notif-" + carte.modelData.id
+                        objectName: racine.prefixe + "notif-" + carte.modelData.id
                         text: carte.text
                         Accessible.name: text
                         Accessible.description: carte.appli + (carte.quand ? ", " + carte.quand : "")
+                            + (carte.message ? ", " + carte.message : "")
                             + (carte.nonLue ? Reglages.t(", non lue", ", unread") : "")
                         onClicked: if (!Partage.silence) Notifs.ouvrir(carte.modelData)
                     }
                 }
             }
             Libelle {
-                objectName: "nc-sakura-notifs-vide"
+                objectName: racine.prefixe + "notifs-vide"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 36
                 visible: !liste.aDesNotifications
@@ -236,6 +251,38 @@ Item {
                     : Reglages.t("Aucune notification", "No notifications")
                 color: racine.encreDouce
                 horizontalAlignment: Text.AlignHCenter
+            }
+            ColumnLayout {
+                id: pied
+                Layout.fillWidth: true
+                visible: racine.roseAube && liste.aDesNotifications
+                spacing: 2
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: PetalePanneaux.filet
+                }
+            }
+            RowLayout {
+                parent: racine.roseAube ? pied : enTete
+                Layout.fillWidth: racine.roseAube
+                Layout.alignment: Qt.AlignRight
+                visible: liste.aDesNotifications
+                spacing: 2
+                ActionReception {
+                    objectName: racine.prefixe + "notifs-tout-lire"
+                    Layout.minimumWidth: racine.roseAube ? 0 : implicitWidth
+                    enabled: Notifs.nonLues > 0
+                    text: Reglages.t("Marquer comme lues", "Mark as read")
+                    onClicked: if (!Partage.silence) Notifs.toutLire()
+                }
+                Item { visible: racine.roseAube; Layout.fillWidth: true }
+                ActionReception {
+                    objectName: racine.prefixe + "notifs-tout-effacer"
+                    Layout.minimumWidth: racine.roseAube ? 0 : implicitWidth
+                    text: Reglages.t("Tout effacer", "Clear all")
+                    onClicked: if (!Partage.silence) Notifs.toutEffacer()
+                }
             }
         }
     }
@@ -263,9 +310,9 @@ Item {
     Component {
         id: musique
         GridLayout {
-            id: lecteurSakura
+            id: lecteurIle
             readonly property var lecteur: Etat.lecteur
-            readonly property bool coteACote: !racine.petale && width >= 220
+            readonly property bool coteACote: width >= 220 && (racine.roseAube ? racine.variante === "medaillon" : !racine.petale)
             readonly property bool positionConnue: !!lecteur && lecteur.positionSupported
             readonly property real duree: lecteur && lecteur.lengthSupported ? Math.max(0, lecteur.length) : 0
             readonly property real position: positionConnue ? borner(lecteur.position) : 0
@@ -281,9 +328,10 @@ Item {
             }
 
             Vignette {
-                objectName: "nc-sakura-musique-pochette"
+                objectName: racine.prefixe + "musique-pochette"
                 Layout.row: 0; Layout.column: 0
-                Layout.preferredWidth: Math.min(racine.petale ? 54 : 42, racine.width * .28)
+                Layout.preferredWidth: Math.min(racine.roseAube ? (racine.variante === "medaillon" ? 42 : 48)
+                    : racine.petale ? 54 : 42, racine.width * .28)
                 Layout.preferredHeight: Layout.preferredWidth
                 illustration: Etat.pochette
                 repli: Etat.iconeLecteur
@@ -292,20 +340,21 @@ Item {
             }
             ColumnLayout {
                 Layout.row: 0; Layout.column: 1
-                Layout.columnSpan: lecteurSakura.coteACote ? 1 : 2
+                Layout.columnSpan: lecteurIle.coteACote ? 1 : 2
                 Layout.fillWidth: true; Layout.minimumWidth: 0
                 spacing: 2
                 Libelle {
-                    objectName: "nc-sakura-musique-titre"
+                    objectName: racine.prefixe + "musique-titre"
                     Layout.fillWidth: true; Layout.minimumWidth: 0
-                    text: Etat.titre || (lecteurSakura.lecteur ? Reglages.t("Sans titre", "Untitled") : Reglages.t("Aucun lecteur", "No player"))
-                    font.pixelSize: racine.petale ? 17 : 14
+                    text: Etat.titre || (lecteurIle.lecteur ? Reglages.t("Sans titre", "Untitled") : Reglages.t("Aucun lecteur", "No player"))
+                    font.family: racine.roseAube ? PetalePanneaux.titre : Couleurs.police
+                    font.pixelSize: racine.roseAube || racine.petale ? 17 : 14
                     font.weight: Font.DemiBold
                 }
                 Libelle {
-                    objectName: "nc-sakura-musique-artiste"
+                    objectName: racine.prefixe + "musique-artiste"
                     Layout.fillWidth: true; Layout.minimumWidth: 0
-                    text: Etat.artiste || (lecteurSakura.lecteur?.identity ?? "")
+                    text: Etat.artiste || (lecteurIle.lecteur?.identity ?? "")
                     visible: text !== ""
                     font.pixelSize: 11
                     color: racine.encreDouce
@@ -317,40 +366,41 @@ Item {
                 spacing: 0
                 Item {
                     id: progression
-                    readonly property real value: geste.pressed && geste.memePiste ? geste.apercu : lecteurSakura.position
+                    readonly property real value: geste.pressed && geste.memePiste ? geste.apercu : lecteurIle.position
                     readonly property real minimumValue: 0
-                    readonly property real maximumValue: lecteurSakura.duree
+                    readonly property real maximumValue: lecteurIle.duree
                     readonly property real stepSize: 5
                     readonly property real fraction: maximumValue > 0 ? value / maximumValue : 0
-                    objectName: "nc-sakura-musique-progression"
+                    objectName: racine.prefixe + "musique-progression"
                     Layout.fillWidth: true
                     Layout.preferredHeight: 17
-                    enabled: lecteurSakura.peutChercher
+                    enabled: lecteurIle.peutChercher
                     activeFocusOnTab: enabled
                     Accessible.role: enabled ? Accessible.Slider : Accessible.ProgressBar
                     Accessible.name: Reglages.t("Position de lecture", "Playback position")
                     Accessible.focusable: enabled
-                    Accessible.ignored: !lecteurSakura.positionConnue || maximumValue <= 0
-                    Accessible.onIncreaseAction: lecteurSakura.chercher(value + stepSize)
-                    Accessible.onDecreaseAction: lecteurSakura.chercher(value - stepSize)
-                    Keys.onRightPressed: lecteurSakura.chercher(value + stepSize)
-                    Keys.onLeftPressed: lecteurSakura.chercher(value - stepSize)
+                    Accessible.ignored: !lecteurIle.positionConnue || maximumValue <= 0
+                    Accessible.onIncreaseAction: lecteurIle.chercher(value + stepSize)
+                    Accessible.onDecreaseAction: lecteurIle.chercher(value - stepSize)
+                    Keys.onRightPressed: lecteurIle.chercher(value + stepSize)
+                    Keys.onLeftPressed: lecteurIle.chercher(value - stepSize)
                     Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Home) lecteurSakura.chercher(0)
-                        else if (event.key === Qt.Key_End) lecteurSakura.chercher(maximumValue)
+                        if (event.key === Qt.Key_Home) lecteurIle.chercher(0)
+                        else if (event.key === Qt.Key_End) lecteurIle.chercher(maximumValue)
                         else return
                         event.accepted = true
                     }
 
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width; height: 4; radius: 2
-                        color: Qt.alpha(racine.accent, .22)
+                        width: parent.width; height: racine.roseAube ? 3 : 4; radius: height / 2
+                        color: racine.roseAube ? PetalePanneaux.filet : Qt.alpha(racine.accent, .22)
                         Rectangle { width: parent.width * progression.fraction; height: parent.height; radius: 2; color: racine.accent }
                     }
                     Rectangle {
-                        visible: progression.enabled && (geste.containsMouse || progression.activeFocus || geste.pressed)
-                        width: Math.min(9, parent.width); height: width; radius: width / 2
+                        visible: progression.enabled && (geste.containsMouse || progression.activeFocus || geste.pressed
+                            || (racine.roseAube && racine.variante === "carnet"))
+                        width: Math.min(racine.roseAube ? 7 : 9, parent.width); height: width; radius: width / 2
                         x: Math.min(parent.width - width, Math.max(0, parent.width * progression.fraction - width / 2))
                         anchors.verticalCenter: parent.verticalCenter
                         color: racine.accent
@@ -363,18 +413,18 @@ Item {
                         property var lecteurDepart: null
                         property var pisteDepart
                         property real apercu: 0
-                        readonly property bool memePiste: !!lecteurSakura.lecteur && lecteurDepart === lecteurSakura.lecteur
-                            && pisteDepart === lecteurSakura.lecteur.uniqueId
-                        function valeur(x) { return lecteurSakura.borner(lecteurSakura.duree * x / Math.max(1, width)) }
+                        readonly property bool memePiste: !!lecteurIle.lecteur && lecteurDepart === lecteurIle.lecteur
+                            && pisteDepart === lecteurIle.lecteur.uniqueId
+                        function valeur(x) { return lecteurIle.borner(lecteurIle.duree * x / Math.max(1, width)) }
                         onPressed: event => {
                             progression.forceActiveFocus(Qt.MouseFocusReason)
-                            lecteurDepart = lecteurSakura.lecteur
-                            pisteDepart = lecteurSakura.lecteur.uniqueId
+                            lecteurDepart = lecteurIle.lecteur
+                            pisteDepart = lecteurIle.lecteur.uniqueId
                             apercu = valeur(event.x)
                         }
                         onPositionChanged: event => { if (pressed) apercu = valeur(event.x) }
                         onReleased: event => {
-                            if (memePiste) lecteurSakura.chercher(valeur(event.x))
+                            if (memePiste) lecteurIle.chercher(valeur(event.x))
                             lecteurDepart = null
                         }
                         onCanceled: lecteurDepart = null
@@ -386,13 +436,14 @@ Item {
                     Libelle {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
-                        text: lecteurSakura.positionConnue ? lecteurSakura.temps(progression.value) : "—:—"
+                        text: lecteurIle.positionConnue ? lecteurIle.temps(progression.value) : "—:—"
                         font.pixelSize: 10
                         color: racine.encreDouce
                     }
                     Libelle {
-                        text: lecteurSakura.positionConnue && lecteurSakura.duree > 0
-                            ? "−" + lecteurSakura.temps(lecteurSakura.duree - progression.value) : "—:—"
+                        text: lecteurIle.positionConnue && lecteurIle.duree > 0
+                            ? racine.roseAube ? lecteurIle.temps(lecteurIle.duree)
+                              : "−" + lecteurIle.temps(lecteurIle.duree - progression.value) : "—:—"
                         font.pixelSize: 10
                         color: racine.encreDouce
                     }
@@ -400,9 +451,9 @@ Item {
             }
             RowLayout {
                 id: transport
-                Layout.row: lecteurSakura.coteACote ? 0 : 2
-                Layout.column: lecteurSakura.coteACote ? 2 : 0
-                Layout.columnSpan: lecteurSakura.coteACote ? 1 : 3
+                Layout.row: lecteurIle.coteACote ? 0 : 2
+                Layout.column: lecteurIle.coteACote ? 2 : 0
+                Layout.columnSpan: lecteurIle.coteACote ? 1 : 3
                 Layout.alignment: Qt.AlignHCenter
                 spacing: racine.petale ? 9 : 2
                 Repeater {
@@ -410,10 +461,10 @@ Item {
                     delegate: ControleAction {
                         id: touche
                         required property int index
-                        objectName: "nc-sakura-transport-" + ["precedent", "lecture", "suivant"][index]
+                        objectName: racine.prefixe + "transport-" + ["precedent", "lecture", "suivant"][index]
                         readonly property bool lecture: index === 1
-                        enabled: !!lecteurSakura.lecteur && (index === 0 ? lecteurSakura.lecteur.canGoPrevious
-                            : lecture ? lecteurSakura.lecteur.canTogglePlaying : lecteurSakura.lecteur.canGoNext)
+                        enabled: !!lecteurIle.lecteur && (index === 0 ? lecteurIle.lecteur.canGoPrevious
+                            : lecture ? lecteurIle.lecteur.canTogglePlaying : lecteurIle.lecteur.canGoNext)
                         opacity: enabled ? 1 : .45
                         implicitWidth: Math.min(racine.petale ? (lecture ? 40 : 34) : 30,
                             Math.max(0, (racine.width - 2 * transport.spacing) / 3))
@@ -430,12 +481,12 @@ Item {
                             nom: touche.index === 0 ? "skip_previous"
                                 : touche.lecture ? (Etat.joue ? "pause" : "play_arrow") : "skip_next"
                             taille: Math.max(1, Math.min(touche.lecture ? 22 : 19, touche.width - 4))
-                            color: touche.lecture ? "#FFF8F5" : racine.accent
+                            color: touche.lecture ? racine.papier : racine.accent
                         }
                         onClicked: {
-                            if (index === 0 && lecteurSakura.lecteur?.canGoPrevious) lecteurSakura.lecteur.previous()
+                            if (index === 0 && lecteurIle.lecteur?.canGoPrevious) lecteurIle.lecteur.previous()
                             else if (index === 1) Etat.lecturePause()
-                            else if (index === 2 && lecteurSakura.lecteur?.canGoNext) lecteurSakura.lecteur.next()
+                            else if (index === 2 && lecteurIle.lecteur?.canGoNext) lecteurIle.lecteur.next()
                         }
                     }
                 }

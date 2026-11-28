@@ -1,4 +1,5 @@
 """Sakura : choix persistant, vues contextuelles utilisables et thème voisin intact."""
+import json
 from pathlib import Path
 import runpy
 import shutil
@@ -39,11 +40,24 @@ class ReglageSakura(unittest.TestCase):
             self.assertIn(CLE, cli("liste"))
             self.assertEqual(cli("get", CLE).strip(), "petale")
             cli("set", CLE, "bourgeons")
+            rose = "ILE_ROSE_AUBE_VARIANTE"
+            self.assertNotIn(rose, cli("liste"))
+            style.write_text("STYLE=rose-aube\n")
+            catalogue = cli("liste")
+            self.assertNotIn(CLE, catalogue)
+            choix = next(r for r in json.loads(cli("catalogue")) if r["cle"] == rose)["choix"]
+            self.assertEqual(choix, [["arche", "Arche d’aube"], ["carnet", "Carnet du matin"],
+                                     ["medaillon", "Médaillon d’aube"]])
+            self.assertEqual(cli("get", rose).strip(), "arche")
+            cli("set", rose, "medaillon")
             style.write_text("STYLE=dracula\n")
             self.assertNotIn(CLE, cli("liste"))
+            self.assertNotIn(rose, cli("liste"))
             style.write_text("STYLE=sakura\n")
             self.assertIn("Deux bourgeons", cli("liste"))
             self.assertEqual(cli("get", CLE).strip(), "bourgeons")
+            style.write_text("STYLE=rose-aube\n")
+            self.assertEqual(cli("get", rose).strip(), "medaillon")
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")

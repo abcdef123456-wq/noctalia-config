@@ -9,7 +9,7 @@ Column {
     readonly property var widgets: GarminEtat.widgetsActifs
     readonly property var jauges: widgets.filter(id => idsJauges.hasOwnProperty(id))
     readonly property bool petale: PetalePanneaux.actif
-    readonly property color ambre: petale ? "#845017" : Couleurs.orange
+    readonly property color ambre: PetalePanneaux.roseAube ? PetalePanneaux.ambre : (petale ? "#845017" : Couleurs.orange)
     visible: GarminEtat.panneauOuvert && GarminEtat.actif && GarminEtat.pret && !GarminEtat.masque && widgets.length > 0
     spacing: 14
 
@@ -63,7 +63,7 @@ Column {
             f.icone = "self_improvement"
             f.couleur = stress === null ? (petale ? PetalePanneaux.secondaire : Couleurs.texteSec)
                      : stress < 51 ? (petale ? PetalePanneaux.vert : Couleurs.vert)
-                     : stress < 76 ? ambre : (petale ? PetalePanneaux.accent : Couleurs.rouge)
+                     : stress < 76 ? ambre : (PetalePanneaux.roseAube ? PetalePanneaux.danger : (petale ? PetalePanneaux.accent : Couleurs.rouge))
             f.titre = t("Stress de la journée", "Daily Stress")
             f.sous = t("Niveau moyen sur la journée", "Daily average level")
             f.statut = niveau ? "· " + niveau : ""
