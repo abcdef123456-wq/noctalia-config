@@ -39,7 +39,9 @@ PanelWindow {
     // Hauteur de l'île fermée, sur une seule ligne : celle des pastilles de la barre du haut du thème (ILE_LIGNE, écrit
     // par nc-reglages) ; 30 sur la barre de base, dans la bande ILE_BANDE ou sans barre en haut
     readonly property int ligne: Reglages.val("ILE_BANDE", "non") === "oui" ? 30 : (parseInt(Reglages.val("ILE_LIGNE", "30")) || 30)
-    readonly property int hauteurPilule: sakuraActive ? 30 : ligne
+    readonly property bool volumePetale: !ouverte && !banniere && !enCarte && compact.volumePetale
+    readonly property bool surfacePetale: volumePetale || (themeSakura && banniere)
+    readonly property int hauteurPilule: sakuraActive || volumePetale ? 30 : ligne
     readonly property real largeurRepos: sakura.item?.largeurRepos ?? compact.largeur
 
     // Encombrement de la pilule fermée, indépendant des animations et des bulles qui apparaissent à côté.
@@ -203,7 +205,7 @@ PanelWindow {
     readonly property bool pilCachee: Etat.lanceurFondu === modelData.name
     // Le survol agrandit la pilule générique, sans ouvrir de page. Sakura garde ses propres commandes.
     property bool survolTenu: false
-    readonly property bool survolee: survolTenu && !sakuraActive && !ouverte && !banniere && !enCarte && !pilCachee
+    readonly property bool survolee: survolTenu && !sakuraActive && !surfacePetale && !ouverte && !banniere && !enCarte && !pilCachee
     readonly property real hauteurSurvol: survolee ? survolIle.hauteurEnPlus : 0
     mask: masqueIle
     Region {
@@ -357,7 +359,7 @@ PanelWindow {
             radius: ile.radius + modelData
             color: Qt.alpha(Couleurs.accent, 0.07 + (10 - modelData) * 0.012)
             opacity: fen.ouverte || (Couleurs.contourFermee && !fen.pilCachee) ? 1 : 0
-            visible: !fen.sakuraActive && !ile.fondDessine && opacity > 0.01
+            visible: !fen.sakuraActive && !fen.surfacePetale && !ile.fondDessine && opacity > 0.01
             Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour } }
         }
     }
@@ -369,7 +371,7 @@ PanelWindow {
         width: ile.width + 2 * e; height: ile.height + 2 * e
         radius: ile.radius + e
         opacity: Couleurs.aContour && e > 0 && (fen.ouverte || fen.banniere || fen.enCarte || (Couleurs.contourFermee && !fen.pilCachee)) ? 1 : 0
-        visible: !fen.sakuraActive && !ile.fondDessine && opacity > 0.01
+        visible: !fen.sakuraActive && !fen.surfacePetale && !ile.fondDessine && opacity > 0.01
         Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour } }
         gradient: Gradient {
             orientation: Gradient.Horizontal
@@ -385,13 +387,13 @@ PanelWindow {
         radius: ile.radius
         color: ile.color
         opacity: ile.opacity
-        visible: !fen.sakuraActive && !ile.fondDessine && (ile.pointFerme || Couleurs.forme !== "encoche")
-        border.width: Couleurs.forme === "cadre" ? 1 : 0
-        border.color: Couleurs.accent
+        visible: !fen.sakuraActive && !ile.fondDessine && (fen.surfacePetale || ile.pointFerme || Couleurs.forme !== "encoche")
+        border.width: fen.surfacePetale || Couleurs.forme === "cadre" ? 1 : 0
+        border.color: fen.surfacePetale ? PetalePanneaux.filet : Couleurs.accent
     }
     FormeIle {
         anchors.fill: ile
-        visible: !fen.sakuraActive && !ile.fondDessine && Couleurs.forme === "encoche"
+        visible: !fen.sakuraActive && !fen.surfacePetale && !ile.fondDessine && Couleurs.forme === "encoche"
         opacity: ile.opacity
         rayon: ile.radius
         couleur: ile.color
@@ -418,7 +420,7 @@ PanelWindow {
         anchors.alignWhenCentered: !fen.sakuraActive || fen.varianteSakura !== "bourgeons"
         // Encoche : collée au bord haut. Sinon centrée dans la barre du haut du thème (ILE_Y, écrit par nc-reglages ; 9 =
         // barre de base : 6 du bord, 36 de haut), ou dans la bande réservée de 42 px quand ILE_BANDE=oui
-        y: !fen.sakuraActive && Couleurs.forme === "encoche" ? 0 : (Reglages.val("ILE_BANDE", "non") === "oui" ? 6 : (parseInt(Reglages.val("ILE_Y", "9")) || 9))
+        y: !fen.sakuraActive && !fen.surfacePetale && Couleurs.forme === "encoche" ? 0 : (Reglages.val("ILE_BANDE", "non") === "oui" ? 6 : (parseInt(Reglages.val("ILE_Y", "9")) || 9))
         // Tailles voulues (le ressort y mène width et height) : lues par fen.revenue()
         // Forme « point » : fermée, l'île n'est qu'un point plein d'accent de 10 px (ouverte, bannière ou carte : comme d'habitude)
         // Survolé, le point redevient l'île d'une ligne, agrandie comme les autres formes
@@ -429,7 +431,7 @@ PanelWindow {
             const rayon = Reglages.valeurs["ILE_RAYON"]
             return !!Reglages.valeurs["ILE_FORME"] || (!!rayon && rayon !== "auto")
         }
-        readonly property bool fondDessine: !geometrieManuelle && (fen.nocturne
+        readonly property bool fondDessine: !fen.surfacePetale && !geometrieManuelle && (fen.nocturne
             ? (!pointFerme && !fen.recherche && !fen.banniere && !fen.enCarte
                 && (fen.ouverte || retour.running || (height >= 22 && height <= 40)))
             : (pageIdentite || (!fen.grandeVoulue && !pointFerme && width >= 100 && height >= 24 && height <= 36)))
@@ -453,8 +455,9 @@ PanelWindow {
             return retrait > Math.ceil(42 * (1 - Math.SQRT1_2)) ? retrait : 0
         }
         readonly property real rayonTheme: Couleurs.rayon(fen.ouverte ? (fen.recherche ? 28 : 42) : (fen.banniere || fen.enCarte ? 32 : (pointFerme ? 100 : fen.hauteurPilule / 2)), cibleLargeur, cibleHauteur)
-        property real radius: fen.ouverte && !fen.recherche ? Math.min(rayonTheme, 16 / (1 - Math.SQRT1_2)) : rayonTheme
-        property color color: (fen.ouverte ? scene.item?.papier?.paper : null)
+        property real radius: fen.surfacePetale ? (fen.banniere ? 22 : fen.hauteurPilule / 2)
+            : fen.ouverte && !fen.recherche ? Math.min(rayonTheme, 16 / (1 - Math.SQRT1_2)) : rayonTheme
+        property color color: fen.surfacePetale ? PetalePanneaux.papier : (fen.ouverte ? scene.item?.papier?.paper : null)
             ?? (pointFerme ? Couleurs.accent : Couleurs.forme === "cadre"
             ? Qt.alpha(Couleurs.fond, 0.72) : Qt.alpha(Couleurs.fond, Couleurs.verre))
         opacity: fen.pilCachee ? 0 : 1
@@ -467,7 +470,7 @@ PanelWindow {
         // Survol : après 120 ms sur l'île (juste passer dessus vers la barre ne l'agrandit pas) ; repliée dès la sortie
         HoverHandler {
             id: survol
-            enabled: !fen.sakuraActive && Reglages.val("ILE_SURVOL", "oui") !== "non" && !fen.pilCachee
+            enabled: !fen.sakuraActive && !fen.surfacePetale && Reglages.val("ILE_SURVOL", "oui") !== "non" && !fen.pilCachee
             onHoveredChanged: if (hovered) attenteSurvol.restart(); else { attenteSurvol.stop(); fen.survolTenu = false }
         }
         Timer {
@@ -475,7 +478,7 @@ PanelWindow {
             interval: 120
             onTriggered: fen.survolTenu = survol.hovered
         }
-        Behavior on color { enabled: !Notifs.enPause && fen.mouv.actif; ColorAnimation { duration: fen.mouv.duree } }
+        Behavior on color { enabled: !fen.surfacePetale && !Notifs.enPause && fen.mouv.actif; ColorAnimation { duration: fen.mouv.duree } }
         // Les deux pastilles et la carte sont déjà bornées par IleSakura, pas par son enveloppe animée.
         clip: !fen.sakuraActive || fen.varianteSakura !== "bourgeons"
         // Émail (île fermée : pilule, survol, bannière, carte) : lumière douce en haut et reflet fin sur l'arête, aux
@@ -483,7 +486,7 @@ PanelWindow {
         Rectangle {
             anchors.fill: parent
             radius: ile.radius
-            visible: !fen.sakuraActive && !ile.fondDessine && opacity > 0.01
+            visible: !fen.sakuraActive && !fen.surfacePetale && !ile.fondDessine && opacity > 0.01
                 && (Couleurs.forme === "pilule" || Couleurs.forme === "rectangle")
             opacity: fen.ouverte ? 0 : 1
             Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour } }
@@ -530,7 +533,7 @@ PanelWindow {
             anchors.top: parent.top
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
-            height: fen.ligne
+            height: fen.hauteurPilule
             // Un texte qui s'allonge (étape d'un agent) est là tout de suite, l'île le rejoint avec son ressort : le contenu
             // se réduit le temps qu'elle grandisse, au lieu d'être rogné des deux côtés (« 6:50 » ; long avec ILE_ANIM=doux)
             // Contenu de 32 px ou moins (forme « point ») ou largeur pas encore connue : échelle 1, jamais NaN ni 0 au repos
@@ -668,7 +671,18 @@ PanelWindow {
                                : (Etat.activiteType === "terminal-fini" && Terminal.fini ? Terminal.aller(Terminal.fini.pid)
                                // Un agent t'attend dans son terminal : sa question, directement
                                : (Agents.ouvrirAttente(fen.modelData.name) || Etat.basculer(fen.modelData.name, false)))))))))))
-            onWheel: w => Etat.reglerVolume(Etat.volume + (w.angleDelta.y > 0 ? 0.05 : -0.05))
+        }
+
+        // La molette est commune aux pilules fermées, sans intercepter les clics de Sakura.
+        MouseArea {
+            anchors.fill: parent
+            enabled: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
+            acceptedButtons: Qt.NoButton
+            onWheel: w => {
+                const dy = w.angleDelta.y
+                w.accepted = dy !== 0
+                if (dy) Etat.reglerVolume(Etat.volume + (dy > 0 ? 0.05 : -0.05))
+            }
         }
 
         // Des fichiers glissés sur l'île FERMÉE (Cloud JARVIS actif et associé) : cadre d'accent, puis au lâcher le panneau

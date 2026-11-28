@@ -228,6 +228,9 @@ Casque Bluetooth (AirPods…) sans micro : `nc-micro-bluetooth` le passe en mode
 
 Pour l’île Quickshell, **nc-settings → Pages de l’île** permet d’activer ou désactiver chaque page.
 Les [réglages de pages](docs/pages-ile.md) prennent effet sans redémarrage.
+Sur l’île repliée, la molette verticale règle le volume de sortie par pas de 5 points, y compris avec Sakura.
+Sous Sakura, la bannière des notifications et la pastille de volume reprennent les couleurs de Pétale,
+quelle que soit la variante de l’île.
 
 Avec Quickshell, **Super + C** (`nc-shell-msg control-center`) ouvre le centre de contrôle au bord de la
 barre de l'écran actif. Un clic sur Wi-Fi, Bluetooth ou Son dans la barre ouvre directement son tiroir près du bouton.

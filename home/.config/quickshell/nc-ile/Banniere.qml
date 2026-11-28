@@ -6,25 +6,35 @@ import Quickshell.Widgets
 
 Item {
     id: b
+    readonly property bool petale: PetalePanneaux.actif
     // La dernière notification reste dessinée pendant que la bannière se referme
     property var vue: null
     readonly property var notif: Notifs.banniere
     onNotifChanged: if (notif) vue = notif
     Component.onCompleted: vue = notif                  // chargée à la demande : la notification est déjà là
 
-    ClippingRectangle {
+    Rectangle {
         id: image
         anchors.left: parent.left; anchors.leftMargin: 16; anchors.verticalCenter: parent.verticalCenter
-        width: 42; height: 42; radius: Couleurs.rayon(11, width, height)
-        color: img.status === Image.Ready ? "transparent" : Couleurs.gris2
-        Image {
-            id: img
+        width: 42; height: 42; radius: b.petale ? 12 : Couleurs.rayon(11, width, height)
+        color: b.petale ? PetalePanneaux.rose : img.status === Image.Ready ? "transparent" : Couleurs.gris2
+        ClippingRectangle {
             anchors.fill: parent
-            source: Notifs.icone(b.vue)
-            sourceSize: Qt.size(84, 84)
-            fillMode: Image.PreserveAspectCrop
+            anchors.margins: b.petale ? 6 : 0
+            radius: b.petale ? 6 : image.radius
+            color: "transparent"
+            Image {
+                id: img
+                anchors.fill: parent
+                source: Notifs.icone(b.vue)
+                sourceSize: Qt.size(84, 84)
+                fillMode: Image.PreserveAspectCrop
+            }
         }
-        Ico { anchors.centerIn: parent; nom: "notifications"; taille: 22; visible: img.status !== Image.Ready }
+        Ico {
+            anchors.centerIn: parent; nom: "notifications"; taille: 22; visible: img.status !== Image.Ready
+            color: b.petale ? PetalePanneaux.accent : Couleurs.texte
+        }
     }
 
     Column {
@@ -35,21 +45,29 @@ Item {
         spacing: 1
         Item {
             width: parent.width; height: 16
-            Texte { text: b.vue ? Notifs.nomAppli(b.vue) : ""; textFormat: Text.PlainText; secondaire: true; font.pixelSize: 12; width: parent.width - 90 }
+            Texte {
+                text: b.vue ? Notifs.nomAppli(b.vue) : ""; font.pixelSize: 12; width: parent.width - 90
+                color: b.petale ? PetalePanneaux.accent : Couleurs.texteSec
+            }
             Texte {
                 anchors.right: parent.right
                 text: b.vue ? Notifs.quand(b.vue, Etat.minute.getTime()) : ""
-                secondaire: true; font.pixelSize: 12
+                color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteSec
+                font.pixelSize: 12
             }
         }
-        Texte { width: parent.width; text: b.vue ? b.vue.summary : ""; textFormat: Text.PlainText; font.pixelSize: 14; font.weight: Font.DemiBold }
+        Texte {
+            width: parent.width; text: b.vue ? b.vue.summary : ""; font.pixelSize: 14; font.weight: Font.DemiBold
+            font.family: b.petale ? PetalePanneaux.titre : Couleurs.police
+            color: b.petale ? PetalePanneaux.encre : Couleurs.texte
+        }
         Texte {
             width: parent.width
             // Balises retirées, puis entités décodées (&amp; en dernier : « &amp;lt; » doit rester « &lt; », pas devenir « < »)
             text: b.vue ? b.vue.body.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&") : ""
             textFormat: Text.PlainText
             visible: text !== ""
-            font.pixelSize: 13; color: Couleurs.texteDoux
+            font.pixelSize: 13; color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteDoux
             wrapMode: Text.Wrap; maximumLineCount: 2
         }
         // Boutons d'action (Supprimer, Ouvrir le dossier…)
@@ -60,9 +78,13 @@ Item {
                 model: Notifs.boutons(b.vue)
                 Rectangle {
                     required property var modelData
-                    width: lb.implicitWidth + 24; height: 28; radius: Couleurs.rayon(14, width, height)
-                    color: zb.pressed ? Couleurs.gris4 : Couleurs.gris2
-                    Texte { id: lb; anchors.centerIn: parent; text: parent.modelData.text; font.pixelSize: 13; font.weight: Font.DemiBold }
+                    width: lb.implicitWidth + 24; height: 28; radius: b.petale ? 14 : Couleurs.rayon(14, width, height)
+                    color: b.petale ? (zb.pressed ? PetalePanneaux.filet : PetalePanneaux.rose)
+                                    : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
+                    Texte {
+                        id: lb; anchors.centerIn: parent; text: parent.modelData.text; font.pixelSize: 13; font.weight: Font.DemiBold
+                        color: b.petale ? PetalePanneaux.accent : Couleurs.texte
+                    }
                     MouseArea { id: zb; anchors.fill: parent; onClicked: Notifs.agir(b.vue, parent.modelData) }
                 }
             }
