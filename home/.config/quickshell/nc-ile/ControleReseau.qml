@@ -11,6 +11,12 @@ Item {
 
     readonly property bool estBrut: Couleurs.styleBrut || Couleurs.styleTerminal
     readonly property bool estEditorial: Couleurs.styleEditorial
+    readonly property bool petale: PetalePanneaux.actif
+    readonly property color encre: petale ? PetalePanneaux.encre : Couleurs.texte
+    readonly property color secondaire: petale ? PetalePanneaux.secondaireConnexion : Couleurs.texteSec
+    readonly property color accent: petale ? PetalePanneaux.accent : Couleurs.accent
+    readonly property color filet: petale ? PetalePanneaux.filet : Couleurs.bordureSubtile
+    readonly property color erreur: petale ? PetalePanneaux.accent : Couleurs.rouge
     readonly property var s: Etat.sys
     readonly property bool masque: Partage.silence
     readonly property bool filaire: service && service.filaire || s.filaire === "1"
@@ -148,10 +154,11 @@ Item {
 
     component TitreSection: Texte {
         width: parent ? parent.width : 300
-        font.pixelSize: vue.estBrut ? 9 : 11
+        font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
+        font.pixelSize: vue.petale ? 12 : (vue.estBrut ? 9 : 11)
         font.weight: Font.Bold
-        font.letterSpacing: vue.estBrut ? 1.0 : 0.4
-        secondaire: true
+        font.letterSpacing: vue.petale ? 0 : (vue.estBrut ? 1.0 : 0.4)
+        color: vue.petale ? vue.encre : Couleurs.texteSec
         topPadding: 4; bottomPadding: 2
     }
 
@@ -161,20 +168,25 @@ Item {
         readonly property bool estActif: modelData.connecte
         width: parent ? parent.width : 300
         height: 44
-        radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-        color: estActif
-               ? (vue.estBrut ? Couleurs.accent : Couleurs.accentDoux)
-               : (zr.contientPointeur ? Couleurs.carteSurvol : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce))
-        border.width: (vue.estBrut || vue.estEditorial || estActif) ? 1 : 0
-        border.color: estActif ? Couleurs.accent : Couleurs.bordureSubtile
+        radius: vue.petale && !estActif ? 0 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+        color: vue.petale ? (estActif || zr.contientPointeur ? PetalePanneaux.fondDoux : "transparent")
+               : (estActif ? (vue.estBrut ? Couleurs.accent : Couleurs.accentDoux)
+               : (zr.contientPointeur ? Couleurs.carteSurvol : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce)))
+        border.width: vue.petale ? (estActif ? 1 : 0) : ((vue.estBrut || vue.estEditorial || estActif) ? 1 : 0)
+        border.color: estActif && !vue.petale ? Couleurs.accent : vue.filet
 
         readonly property bool plein: estActif && vue.estBrut
         readonly property bool enCours: !!modelData.objet && (vue.cibleConnexion === modelData.objet || modelData.objet.stateChanging)
 
+        Rectangle {
+            visible: vue.petale && !row.estActif
+            width: parent.width; height: 1; color: vue.filet
+        }
+
         Ico {
             x: 12; anchors.verticalCenter: parent.verticalCenter
             nom: vue.iconeSignal(row.modelData.signal); taille: 17
-            color: row.plein ? Couleurs.surAccent : (row.estActif ? Couleurs.accent : Couleurs.texteSec)
+            color: row.plein ? Couleurs.surAccent : (row.estActif ? vue.accent : vue.secondaire)
         }
         Column {
             x: 38; width: Math.max(0, actions.x - x - 6); anchors.verticalCenter: parent.verticalCenter
@@ -182,18 +194,20 @@ Item {
             Texte {
                 width: parent.width
                 text: vue.nomVisible(row.modelData)
-                font.pixelSize: 12; font.weight: row.estActif ? Font.DemiBold : Font.Medium
-                color: row.plein ? Couleurs.surAccent : Couleurs.texte
+                font.pixelSize: vue.petale ? 13 : 12; font.weight: row.estActif ? Font.DemiBold : Font.Medium
+                font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
+                color: row.plein ? Couleurs.surAccent : vue.encre
             }
             Texte {
                 width: parent.width
                 text: (row.enCours ? Reglages.t("Connexion…", "Connecting…")
                     : row.estActif ? Reglages.t("Connecté", "Connected")
-                    : row.modelData.connu ? Reglages.t("Enregistré", "Saved") : "") +
-                    (row.enCours || row.estActif || row.modelData.connu ? " · " : "") + row.modelData.signal + "%"
-                font.pixelSize: 10
-                secondaire: !row.plein
-                color: row.plein ? Qt.alpha(Couleurs.surAccent, 0.85) : Couleurs.texteSec
+                    : row.modelData.connu ? Reglages.t("Enregistré", "Saved")
+                    : vue.petale ? (row.modelData.protege ? Reglages.t("Sécurisé", "Secured") : Reglages.t("Ouvert", "Open")) : "") +
+                    (vue.petale || row.enCours || row.estActif || row.modelData.connu ? " · " : "") + row.modelData.signal + "%"
+                font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
+                font.pixelSize: vue.petale ? 12 : 10
+                color: row.plein ? Qt.alpha(Couleurs.surAccent, 0.85) : vue.secondaire
             }
         }
         Row {
@@ -206,18 +220,18 @@ Item {
                 visible: row.modelData.protege && !row.estActif
                 anchors.verticalCenter: parent.verticalCenter
                 nom: "lock"; taille: 13
-                color: Couleurs.texteSec
+                color: vue.secondaire
             }
             Rectangle {
                 visible: row.estActif
                 width: 24; height: 24
                 radius: Couleurs.rayon(vue.estBrut ? 2 : 12, width, height)
-                color: zDisc.contientPointeur ? Qt.alpha(Couleurs.rouge, 0.22) : "transparent"
+                color: zDisc.contientPointeur ? Qt.alpha(vue.erreur, 0.22) : "transparent"
                 Ico {
                     anchors.centerIn: parent
                     nom: zDisc.contientPointeur ? "link_off" : "check"
                     taille: 15
-                    color: zDisc.contientPointeur ? Couleurs.rouge : (row.plein ? Couleurs.surAccent : Couleurs.accent)
+                    color: zDisc.contientPointeur ? vue.erreur : (row.plein ? Couleurs.surAccent : vue.accent)
                 }
                 ControleAction {
                     id: zDisc; anchors.fill: parent
@@ -230,10 +244,10 @@ Item {
                 visible: row.modelData.connu && !!row.modelData.objet && !vue.masque
                 width: 24; height: 24
                 radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                color: oublier.contientPointeur ? Qt.alpha(Couleurs.rouge, 0.18) : "transparent"
+                color: oublier.contientPointeur ? Qt.alpha(vue.erreur, 0.18) : "transparent"
                 Ico {
                     anchors.centerIn: parent; nom: "delete"; taille: 14
-                    color: oublier.contientPointeur ? Couleurs.rouge : (row.plein ? Couleurs.surAccent : Couleurs.texteSec)
+                    color: oublier.contientPointeur ? vue.erreur : (row.plein ? Couleurs.surAccent : vue.secondaire)
                 }
                 ControleAction {
                     id: oublier; anchors.fill: parent
@@ -265,30 +279,42 @@ Item {
 
             // ── En-tête radio Wi-Fi + Scan ──
             Rectangle {
-                width: parent.width; height: 50
-                radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-                color: vue.estEditorial ? "transparent" : Couleurs.surfaceDouce
-                border.width: 1; border.color: Couleurs.bordureSubtile
+                objectName: "nc-controle-reseau-radio"
+                width: parent.width; height: vue.petale ? 58 : 50
+                radius: vue.petale ? Math.min(15, width / 2) : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                color: vue.petale ? (vue.wifiAllume || vue.filaire ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                                  : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce)
+                border.width: 1; border.color: vue.filet
 
                 Row {
                     x: 12; width: radioActions.x - x - 8; anchors.verticalCenter: parent.verticalCenter; spacing: 10
                     Rectangle {
                         width: 30; height: 30
                         radius: Couleurs.rayon(vue.estBrut ? 2 : 15, width, height)
-                        color: vue.wifiAllume ? Couleurs.accent : Qt.alpha(Couleurs.voile, 0.08)
-                        Ico { anchors.centerIn: parent; nom: vue.filaire ? "lan" : (vue.wifiAllume ? "wifi" : "wifi_off"); taille: 16; color: vue.wifiAllume ? Couleurs.surAccent : Couleurs.texteSec }
+                        color: vue.wifiAllume || (vue.petale && vue.filaire) ? vue.accent : (vue.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.voile, 0.08))
+                        Ico {
+                            anchors.centerIn: parent; nom: vue.filaire ? "lan" : (vue.wifiAllume ? "wifi" : "wifi_off"); taille: 16
+                            color: vue.petale ? (vue.wifiAllume || vue.filaire ? PetalePanneaux.papier : vue.secondaire)
+                                              : (vue.wifiAllume ? Couleurs.surAccent : Couleurs.texteSec)
+                        }
                     }
                     Column {
                         width: parent.width - 40; anchors.verticalCenter: parent.verticalCenter; spacing: 1
                         Texte {
                             width: parent.width
-                            text: vue.filaire ? Reglages.t("Ethernet connecté", "Ethernet connected") : "Wi-Fi"
-                            font.pixelSize: 13; font.weight: Font.DemiBold
+                            text: vue.filaire ? Reglages.t("Ethernet connecté", "Ethernet connected")
+                                : vue.petale && vue.wifiAllume && vue.actif.length ? vue.nomVisible(vue.actif[0]) : "Wi-Fi"
+                            color: vue.encre; font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
+                            font.pixelSize: vue.petale ? 14 : 13; font.weight: Font.DemiBold
                         }
                         Texte {
+                            objectName: "nc-controle-reseau-statut"
                             width: parent.width
-                            text: vue.wifiAllume ? (vue.actif.length ? vue.nomVisible(vue.actif[0]) : Reglages.t("Wi-Fi activé", "Wi-Fi enabled")) : Reglages.t("Wi-Fi désactivé", "Wi-Fi disabled")
-                            font.pixelSize: 10; secondaire: true
+                            text: vue.petale && !vue.filaire && vue.wifiAllume && vue.actif.length
+                                ? (vue.actif[0].protege ? Reglages.t("Connecté · Réseau sécurisé", "Connected · Secured network") : Reglages.t("Connecté · Réseau ouvert", "Connected · Open network"))
+                                : (vue.wifiAllume ? (vue.actif.length ? vue.nomVisible(vue.actif[0]) : Reglages.t("Wi-Fi activé", "Wi-Fi enabled")) : Reglages.t("Wi-Fi désactivé", "Wi-Fi disabled"))
+                            color: vue.secondaire; font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
+                            font.pixelSize: vue.petale ? 12 : 10
                         }
                     }
                 }
@@ -302,8 +328,8 @@ Item {
                         visible: vue.wifiAllume
                         width: 28; height: 28
                         radius: Couleurs.rayon(vue.estBrut ? 2 : 14, width, height)
-                        color: zScan.contientPointeur ? Couleurs.accentDoux : "transparent"
-                        Ico { anchors.centerIn: parent; nom: "refresh"; taille: 16; color: vue.scanEnCours ? Couleurs.accent : Couleurs.texteSec }
+                        color: zScan.contientPointeur ? (vue.petale ? PetalePanneaux.papier : Couleurs.accentDoux) : "transparent"
+                        Ico { anchors.centerIn: parent; nom: "refresh"; taille: 16; color: vue.petale || vue.scanEnCours ? vue.accent : vue.secondaire }
                         ControleAction {
                             id: zScan; anchors.fill: parent
                             enabled: !procScan.running
@@ -316,14 +342,17 @@ Item {
                     Rectangle {
                         width: 40; height: 22
                         radius: Couleurs.rayon(vue.estBrut ? 2 : 11, width, height)
-                        color: vue.wifiAllume ? Couleurs.accent : Couleurs.gris3
+                        color: vue.wifiAllume ? vue.accent : (vue.petale ? PetalePanneaux.papier : Couleurs.gris3)
+                        border.width: vue.petale && !vue.wifiAllume ? 1 : 0
+                        border.color: vue.secondaire
                         Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
                         Rectangle {
                             x: vue.wifiAllume ? parent.width - width - 3 : 3
                             anchors.verticalCenter: parent.verticalCenter
                             width: 16; height: 16
                             radius: Couleurs.rayon(vue.estBrut ? 1 : 8, width, height)
-                            color: vue.wifiAllume ? Couleurs.surAccent : Couleurs.texte
+                            color: vue.petale ? (vue.wifiAllume ? PetalePanneaux.papier : vue.secondaire)
+                                              : (vue.wifiAllume ? Couleurs.surAccent : Couleurs.texte)
                             Behavior on x { enabled: !Reglages.sobre; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                         }
                         ControleAction {
@@ -342,20 +371,22 @@ Item {
             Rectangle {
                 width: parent.width; height: 40
                 radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                color: VpnEtat.actif ? Qt.alpha(Couleurs.vert, 0.14) : (zVpn.contientPointeur ? Couleurs.carteSurvol : Couleurs.surfaceDouce)
-                border.width: 1; border.color: VpnEtat.actif ? Qt.alpha(Couleurs.vert, 0.45) : Couleurs.bordureSubtile
+                color: vue.petale ? (VpnEtat.actif || zVpn.contientPointeur ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                                  : (VpnEtat.actif ? Qt.alpha(Couleurs.vert, 0.14) : (zVpn.contientPointeur ? Couleurs.carteSurvol : Couleurs.surfaceDouce))
+                border.width: 1; border.color: VpnEtat.actif && !vue.petale ? Qt.alpha(Couleurs.vert, 0.45) : vue.filet
 
                 Row {
                     x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                    Ico { anchors.verticalCenter: parent.verticalCenter; nom: "shield_lock"; taille: 16; color: VpnEtat.actif ? Couleurs.vert : Couleurs.texteSec }
+                    Ico { anchors.verticalCenter: parent.verticalCenter; nom: "shield_lock"; taille: 16; color: VpnEtat.actif ? (vue.petale ? vue.accent : Couleurs.vert) : vue.secondaire }
                     Texte {
                         anchors.verticalCenter: parent.verticalCenter
                         text: VpnEtat.actif ? ("VPN · " + (!vue.masque && VpnEtat.libelle ? VpnEtat.libelle : Reglages.t("Actif", "Connected"))) : Reglages.t("VPN · Ouvrir les tunnels", "VPN · Manage tunnels")
                         font.pixelSize: 12; font.weight: Font.Medium
-                        color: VpnEtat.actif ? Couleurs.vert : Couleurs.texte
+                        color: VpnEtat.actif && !vue.petale ? Couleurs.vert : vue.encre
+                        font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
                     }
                 }
-                Ico { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; nom: "chevron_right"; taille: 16; color: Couleurs.texteSec }
+                Ico { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; nom: "chevron_right"; taille: 16; color: vue.secondaire }
                 ControleAction {
                     id: zVpn; anchors.fill: parent
                     text: Reglages.t("Gérer les tunnels VPN", "Manage VPN tunnels")
@@ -365,7 +396,8 @@ Item {
 
             Texte {
                 visible: vue.message !== ""
-                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11; color: Couleurs.orange
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: vue.petale ? 12 : 11
+                color: vue.petale ? vue.erreur : Couleurs.orange
                 text: vue.message
             }
 
@@ -374,8 +406,8 @@ Item {
                 visible: !!vue.cibleMdp
                 width: parent.width; height: 74
                 radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-                color: Couleurs.accentDoux
-                border.width: 1; border.color: Couleurs.accent
+                color: vue.petale ? PetalePanneaux.fondDoux : Couleurs.accentDoux
+                border.width: 1; border.color: vue.accent
 
                 Column {
                     anchors.fill: parent; anchors.margins: 10; spacing: 6
@@ -384,10 +416,12 @@ Item {
                         Texte {
                             text: vue.cibleMdp ? Reglages.t("Mot de passe pour ", "Password for ") + vue.cibleMdp.name : ""
                             font.pixelSize: 11; font.weight: Font.DemiBold; width: parent.width - 24
+                            color: vue.encre
+                            font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
                         }
                         Item {
                             width: 18; height: 18
-                            Ico { anchors.centerIn: parent; nom: "close"; taille: 14; color: Couleurs.texteSec }
+                            Ico { anchors.centerIn: parent; nom: "close"; taille: 14; color: vue.secondaire }
                             ControleAction {
                                 anchors.fill: parent
                                 text: Reglages.t("Annuler la saisie", "Cancel password entry")
@@ -400,7 +434,8 @@ Item {
                         Rectangle {
                             width: parent.width - 74; height: 30
                             radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                            color: Couleurs.fond; border.width: 1; border.color: Couleurs.accentBord
+                            color: vue.petale ? PetalePanneaux.papier : Couleurs.fond
+                            border.width: 1; border.color: vue.petale ? (champMdp.activeFocus ? vue.accent : vue.secondaire) : Couleurs.accentBord
                             TextInput {
                                 id: champMdp
                                 objectName: "nc-controle-mot-de-passe"
@@ -410,7 +445,7 @@ Item {
                                 inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                                 activeFocusOnTab: visible
                                 Accessible.name: Reglages.t("Mot de passe Wi-Fi", "Wi-Fi password")
-                                color: Couleurs.texte; font.family: Couleurs.police; font.pixelSize: 12
+                                color: vue.encre; font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police; font.pixelSize: 12
                                 onAccepted: vue.envoyerMotDePasse()
                                 Keys.onEscapePressed: { vue.annulerSaisie(); zAv.forceActiveFocus() }
                             }
@@ -418,8 +453,13 @@ Item {
                         Rectangle {
                             width: 68; height: 30
                             radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                            color: Couleurs.accent
-                            Texte { anchors.centerIn: parent; text: Reglages.t("Joindre", "Join"); font.pixelSize: 11; font.weight: Font.DemiBold; color: Couleurs.surAccent }
+                            color: vue.accent
+                            Texte {
+                                anchors.centerIn: parent; text: Reglages.t("Joindre", "Join")
+                                font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
+                                font.pixelSize: 11; font.weight: Font.DemiBold
+                                color: vue.petale ? PetalePanneaux.papier : Couleurs.surAccent
+                            }
                             ControleAction {
                                 anchors.fill: parent; enabled: champMdp.text !== ""
                                 text: Reglages.t("Joindre", "Join")
@@ -445,7 +485,10 @@ Item {
             }
 
             // ── Réseaux disponibles ──
-            TitreSection { visible: vue.wifiAllume && vue.autres.length > 0; text: Reglages.t("DISPONIBLES", "AVAILABLE") }
+            TitreSection {
+                visible: vue.wifiAllume && vue.autres.length > 0
+                text: vue.petale ? Reglages.t("Réseaux disponibles", "Available networks") : Reglages.t("DISPONIBLES", "AVAILABLE")
+            }
             Repeater {
                 model: vue.wifiAllume ? vue.autres : []
                 LigneReseau {}
@@ -454,7 +497,8 @@ Item {
             Texte {
                 visible: vue.wifiAllume && vue.reseaux.length === 0
                 width: parent.width; topPadding: 8; bottomPadding: 8
-                horizontalAlignment: Text.AlignHCenter; secondaire: true; font.pixelSize: 12
+                horizontalAlignment: Text.AlignHCenter; color: vue.secondaire; font.pixelSize: 12
+                font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
                 text: vue.scanEnCours ? Reglages.t("Recherche des réseaux…", "Scanning networks…") : Reglages.t("Aucun réseau Wi-Fi détecté.", "No Wi-Fi networks found.")
             }
 
@@ -462,12 +506,16 @@ Item {
             Rectangle {
                 width: parent.width; height: 34
                 radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                color: zAv.contientPointeur ? Couleurs.accentDoux : "transparent"
+                color: zAv.contientPointeur ? (vue.petale ? PetalePanneaux.rose : Couleurs.accentDoux) : "transparent"
                 Texte {
-                    anchors.centerIn: parent
-                    text: Reglages.t("Paramètres réseau avancés…", "Advanced network settings…")
-                    font.pixelSize: 11; font.weight: Font.Medium
-                    color: Couleurs.accent
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.horizontalCenter: vue.petale ? undefined : parent.horizontalCenter
+                    anchors.left: vue.petale ? parent.left : undefined
+                    anchors.leftMargin: 8
+                    text: vue.petale ? Reglages.t("Gérer les réseaux…", "Manage networks…") : Reglages.t("Paramètres réseau avancés…", "Advanced network settings…")
+                    font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
+                    font.pixelSize: vue.petale ? 12 : 11; font.weight: Font.Medium
+                    color: vue.accent
                 }
                 ControleAction {
                     id: zAv; anchors.fill: parent

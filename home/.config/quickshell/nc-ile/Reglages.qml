@@ -26,7 +26,7 @@ Singleton {
     // Pages coupées par défaut dans l'île (déplacées vers le Centre de contrôle dédié ; même liste dans nc-reglages).
     // Seul l'essentiel (essentiel, musique, notifications) reste sur l'île par défaut ; un « oui » dans reglages.conf les remet.
     readonly property var pagesCoupees: ["centre", "son", "reseau", "bluetooth", "systeme", "charge", "sante",
-                                         "calendrier", "meteo", "presse", "jeu", "concentration",
+                                         "calendrier", "meteo", "presse", "concentration",
                                          "assistant", "claude", "appel", "terminal", "fenetres", "minuteur"]
     function pageActive(nom) { return !(iaCoupee && (nom === "claude" || nom === "assistant")) && val("ILE_PAGE_" + nom.toUpperCase(), pagesCoupees.indexOf(nom) >= 0 ? "non" : "oui") !== "non" }
     function filtrerPages(pages) { return pages.filter(nom => pageActive(nom)) }

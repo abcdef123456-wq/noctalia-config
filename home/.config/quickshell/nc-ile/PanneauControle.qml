@@ -34,6 +34,13 @@ PanelWindow {
     readonly property bool estEditorial: Couleurs.styleEditorial
     readonly property bool estNeon: Couleurs.styleNeon
     readonly property bool estApple: Couleurs.styleApple
+    readonly property bool petale: PetalePanneaux.actif
+    readonly property color texte: petale ? PetalePanneaux.encre : Couleurs.texte
+    readonly property color secondaire: petale ? PetalePanneaux.secondaire : Couleurs.texteSec
+    readonly property color filet: petale ? PetalePanneaux.filet : Couleurs.bordureSubtile
+    readonly property color separateur: petale ? PetalePanneaux.filet : Couleurs.separateur
+    readonly property color actif: petale ? PetalePanneaux.rose : Couleurs.surfaceActive
+    readonly property color doux: petale ? PetalePanneaux.fondDoux : Couleurs.surfaceDouce
 
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
@@ -44,7 +51,7 @@ PanelWindow {
 
     function titreSection(id) {
         const titre = ({
-            reseau:        ["Réseau", "Network"],
+            reseau:        petale && !filaire ? ["Wi-Fi", "Wi-Fi"] : ["Réseau", "Network"],
             bluetooth:     ["Bluetooth", "Bluetooth"],
             son:           ["Audio & mixeur", "Audio & mixer"],
             systeme:       ["Système", "System"],
@@ -55,15 +62,14 @@ PanelWindow {
             calendrier:    ["Agenda", "Calendar"],
             presse:        ["Presse-papiers", "Clipboard"],
             minuteur:      ["Minuteur", "Timer"],
-            fenetres:      ["Fenêtres", "Windows"],
-            jeu:           ["Mode jeu", "Game Mode"]
+            fenetres:      ["Fenêtres", "Windows"]
         })[id]
         return titre ? Reglages.t(titre[0], titre[1]) : ""
     }
 
     readonly property string sectionReglages: ({
         bluetooth: "Son et luminosité", son: "Son et luminosité",
-        charge: "Énergie", jeu: "Énergie", concentration: "Notifications",
+        charge: "Énergie", concentration: "Notifications",
         calendrier: "Intégration Google", fenetres: "Fenêtres",
         sante: "Île", meteo: "Île", presse: "Île", minuteur: "Île"
     })[section] ?? ""
@@ -77,7 +83,6 @@ PanelWindow {
         if (PressePapiers.active && !Partage.silence)
             o.push({ id: "presse", ico: "content_paste", fr: "Presse-papiers", en: "Clipboard" })
         o.push({ id: "minuteur", ico: "timer", fr: "Minuteur", en: "Timer" })
-        o.push({ id: "jeu", ico: "sports_esports", fr: "Mode jeu", en: "Game Mode" })
         o.push({ id: "fenetres", ico: "view_agenda", fr: "Fenêtres", en: "Windows" })
         return o
     }
@@ -140,7 +145,7 @@ PanelWindow {
         readonly property real margeDroite: Math.max(0, fen.droiteReserve) + 12
         readonly property real margeHaute: Math.max(0, fen.hautReserve) + 12
         readonly property real margeBasse: Math.max(0, fen.basReserve) + 12
-        readonly property real largeurCible: Math.max(0, Math.min(392, fen.width - margeGauche - margeDroite))
+        readonly property real largeurCible: Math.max(0, Math.min(PetalePanneaux.actif ? 480 : 392, fen.width - margeGauche - margeDroite))
         readonly property real hauteurMax: Math.max(0, fen.height - margeHaute - margeBasse)
         // Même carte pour l'accueil et les tiroirs ; seul le contenu défile.
         readonly property real hauteurVoulue: Math.min(hauteurMax, 460)
@@ -184,14 +189,15 @@ PanelWindow {
         Rectangle {
             visible: !fen.estBrut
             anchors.fill: fond
-            anchors.margins: -3
-            radius: fond.radius + 3
-            color: Qt.alpha("#000000", Couleurs.sombre ? 0.34 : 0.14)
+            anchors.margins: fen.petale ? 0 : -3
+            transform: Translate { y: fen.petale ? 4 : 0 }
+            radius: fond.radius + (fen.petale ? 0 : 3)
+            color: fen.petale ? Qt.alpha(PetalePanneaux.encre, 0.15) : Qt.alpha("#000000", Couleurs.sombre ? 0.34 : 0.14)
         }
 
         // Contour dégradé / néon / accent extérieur
         Rectangle {
-            visible: Couleurs.aContour || fen.estNeon
+            visible: !fen.petale && (Couleurs.aContour || fen.estNeon)
             anchors.fill: fond
             anchors.margins: -Couleurs.epaisseurBordureCarte
             radius: fond.radius + Couleurs.epaisseurBordureCarte
@@ -207,16 +213,17 @@ PanelWindow {
         // Surface principale adaptée à l'archétype du thème actif
         Rectangle {
             id: fond
+            objectName: "nc-controle-fond"
             anchors.fill: parent
-            radius: Couleurs.rayon(Couleurs.rayonPanneau, width, height)
-            color: Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
+            radius: fen.petale ? Math.min(24, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonPanneau, width, height)
+            color: fen.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
             border.width: (fen.estBrut || fen.estEditorial || !Couleurs.aContour) ? Couleurs.epaisseurBordureCarte : 1
-            border.color: fen.estBrut ? Couleurs.accent : Couleurs.bordureSubtile
+            border.color: fen.estBrut ? Couleurs.accent : fen.filet
             clip: true
 
             // Finition supérieure par archétype (reflet verre Apple/Noctalia, ligne néon, sceau éditorial)
             Rectangle {
-                visible: !fen.estBrut
+                visible: !fen.estBrut && !fen.petale
                 anchors.top: parent.top
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: fen.estEditorial ? 44 : (fen.estNeon ? parent.width : Math.max(0, parent.width - parent.radius * 2))
@@ -246,29 +253,37 @@ PanelWindow {
             // ── En-tête du Centre de contrôle ──
             Item {
                 id: entete
-                anchors.top: parent.top; anchors.topMargin: 14
+                anchors.top: parent.top; anchors.topMargin: fen.petale ? 16 : 14
                 anchors.left: parent.left; anchors.right: parent.right
                 anchors.leftMargin: 16; anchors.rightMargin: 16
-                height: 36
+                height: fen.petale ? 46 : 36
 
                 Row {
                     width: actionsEntete.x - 8
                     anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
 
+                    Rectangle {
+                        visible: fen.petale && fen.surAccueil
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 38; height: 38; radius: 13; color: PetalePanneaux.rose
+                        Ico { anchors.centerIn: parent; nom: "tune"; taille: 19; color: PetalePanneaux.accent }
+                    }
+
                     // Bouton retour quand on est dans un tiroir natif
                     Rectangle {
                         objectName: "nc-controle-retour"
                         visible: !fen.surAccueil
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 28; height: 28
-                        radius: Couleurs.rayon(fen.estBrut ? 2 : 14, width, height)
-                        color: zRet.contientPointeur ? Couleurs.surfaceActive : Couleurs.surfaceDouce
-                        border.width: (fen.estBrut || fen.estEditorial) ? 1 : 0
-                        border.color: Couleurs.bordureSubtile
+                        width: fen.petale ? 38 : 28; height: width
+                        radius: fen.petale ? 13 : Couleurs.rayon(fen.estBrut ? 2 : 14, width, height)
+                        color: fen.petale ? (zRet.contientPointeur ? fen.doux : fen.actif)
+                                          : (zRet.contientPointeur ? fen.actif : fen.doux)
+                        border.width: !fen.petale && (fen.estBrut || fen.estEditorial) ? 1 : 0
+                        border.color: fen.filet
                         Ico {
                             anchors.centerIn: parent; nom: "arrow_back"; taille: 16
-                            color: zRet.contientPointeur ? Couleurs.texteSurSurfaceActive : Couleurs.texte
+                            color: fen.petale ? PetalePanneaux.accent : (zRet.contientPointeur ? Couleurs.texteSurSurfaceActive : Couleurs.texte)
                         }
                         ControleAction {
                             id: zRet; anchors.fill: parent
@@ -278,7 +293,7 @@ PanelWindow {
                     }
 
                     Column {
-                        width: parent.width - (fen.surAccueil ? 0 : 36)
+                        width: Math.max(0, parent.width - (fen.petale ? 46 : (fen.surAccueil ? 0 : 36)))
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 1
                         Texte {
@@ -287,16 +302,21 @@ PanelWindow {
                                   ? (fen.estBrut ? (Couleurs.styleTerminal ? "> CTRL // " + Couleurs.nomThemeAffiche.toUpperCase() : "CTRL // " + Couleurs.nomThemeAffiche.toUpperCase())
                                                  : Reglages.t("Centre de contrôle", "Control Center"))
                                   : (fen.estBrut ? fen.titreSection(fen.section).toUpperCase() : fen.titreSection(fen.section))
-                            font.pixelSize: fen.estBrut ? 11 : 15
-                            font.weight: Font.Bold
+                            font.family: fen.petale ? PetalePanneaux.titre : Couleurs.police
+                            font.pixelSize: fen.petale ? 23 : (fen.estBrut ? 11 : 15)
+                            font.weight: fen.petale ? Font.Medium : Font.Bold
                             font.letterSpacing: fen.estBrut ? 1.0 : -0.2
-                            color: Couleurs.styleTerminal ? Couleurs.accent : Couleurs.texte
+                            color: Couleurs.styleTerminal ? Couleurs.accent : fen.texte
                         }
                         Texte {
                             width: parent.width
-                            visible: fen.surAccueil && !fen.estBrut
-                            text: Etat.heure + " · " + Couleurs.nomThemeAffiche
-                            secondaire: true; font.pixelSize: 10
+                            visible: fen.petale || (fen.surAccueil && !fen.estBrut)
+                            text: fen.petale
+                                ? (fen.surAccueil ? Reglages.t("Commandes rapides", "Quick controls")
+                                                 : Reglages.t("Centre de contrôle", "Control Center"))
+                                : Etat.heure + " · " + Couleurs.nomThemeAffiche
+                            font.family: fen.petale ? PetalePanneaux.corps : Couleurs.police
+                            color: fen.secondaire; font.pixelSize: fen.petale ? 11 : 10
                             font.features: ({ "tnum": 1 })
                         }
                     }
@@ -313,10 +333,10 @@ PanelWindow {
                         objectName: "nc-controle-themes"
                         width: 30; height: 30
                         radius: Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
-                        color: zTh.contientPointeur ? Couleurs.surfaceActive : Couleurs.surfaceDouce
+                        color: zTh.contientPointeur ? fen.actif : fen.doux
                         border.width: (fen.estBrut || fen.estEditorial) ? 1 : 0
-                        border.color: Couleurs.bordureSubtile
-                        Ico { anchors.centerIn: parent; nom: "palette"; taille: 16; color: zTh.contientPointeur ? Couleurs.texteSurSurfaceActive : Couleurs.texteSec }
+                        border.color: fen.filet
+                        Ico { anchors.centerIn: parent; nom: "palette"; taille: 16; color: zTh.contientPointeur ? (fen.petale ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive) : fen.secondaire }
                         ControleAction {
                             id: zTh; anchors.fill: parent
                             text: Reglages.t("Thèmes du bureau", "Desktop themes")
@@ -328,9 +348,9 @@ PanelWindow {
                         visible: fen.section === "reseau"
                         width: 30; height: 30
                         radius: Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
-                        color: zRes.contientPointeur ? Couleurs.surfaceActive : Couleurs.surfaceDouce
-                        border.width: 1; border.color: Couleurs.bordureSubtile
-                        Ico { anchors.centerIn: parent; nom: "settings"; taille: 16; color: zRes.contientPointeur ? Couleurs.texteSurSurfaceActive : Couleurs.texteSec }
+                        color: zRes.contientPointeur ? fen.actif : fen.doux
+                        border.width: 1; border.color: fen.filet
+                        Ico { anchors.centerIn: parent; nom: "settings"; taille: 16; color: zRes.contientPointeur ? (fen.petale ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive) : fen.secondaire }
                         ControleAction {
                             id: zRes; anchors.fill: parent
                             objectName: "nc-controle-reglages-reseau"
@@ -343,6 +363,7 @@ PanelWindow {
                     BoutonReglages {
                         objectName: "nc-controle-reglages"
                         taille: 30
+                        petale: fen.petale
                         visible: fen.section !== "reseau"
                         section: fen.sectionReglages
                         aide: Reglages.t("Réglages du bureau", "Desktop settings")
@@ -351,21 +372,38 @@ PanelWindow {
                         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) ouvrir() }
                         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) ouvrir() }
                         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) ouvrir() }
-                        border.color: activeFocus ? Couleurs.accent : Couleurs.bordureSubtile
+                        border.color: fen.petale ? (activeFocus ? PetalePanneaux.accent : fen.filet)
+                                                 : (activeFocus ? Couleurs.accent : Couleurs.bordureSubtile)
                     }
 
                     Rectangle {
                         objectName: "nc-controle-session"
                         width: 30; height: 30
                         radius: Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
-                        color: zPow.contientPointeur ? Qt.alpha(Couleurs.rouge, 0.22) : Couleurs.surfaceDouce
+                        color: zPow.contientPointeur ? (fen.petale ? fen.actif : Qt.alpha(Couleurs.rouge, 0.22)) : fen.doux
                         border.width: (fen.estBrut || fen.estEditorial) ? 1 : 0
-                        border.color: zPow.contientPointeur ? Couleurs.rouge : Couleurs.bordureSubtile
-                        Ico { anchors.centerIn: parent; nom: "power_settings_new"; taille: 16; color: zPow.contientPointeur ? Couleurs.rouge : Couleurs.texteSec }
+                        border.color: zPow.contientPointeur ? (fen.petale ? PetalePanneaux.danger : Couleurs.rouge) : fen.filet
+                        Ico {
+                            anchors.centerIn: parent; nom: "power_settings_new"; taille: 16
+                            color: zPow.contientPointeur ? (fen.petale ? PetalePanneaux.danger : Couleurs.rouge) : fen.secondaire
+                        }
                         ControleAction {
                             id: zPow; anchors.fill: parent
                             text: Reglages.t("Verrouiller et mettre en veille", "Lock and suspend")
                             onClicked: { fen.fermer(); Quickshell.execDetached([Etat.bin + "nc-shell-msg", "session"]) }
+                        }
+                    }
+
+                    Rectangle {
+                        visible: fen.petale
+                        width: 30; height: 30; radius: 15
+                        color: zFerme.contientPointeur ? fen.actif : fen.doux
+                        border.width: 1; border.color: fen.filet
+                        Ico { anchors.centerIn: parent; nom: "close"; taille: 16; color: fen.secondaire }
+                        ControleAction {
+                            id: zFerme; anchors.fill: parent
+                            text: Reglages.t("Fermer le Centre de contrôle", "Close Control Center")
+                            onClicked: fen.fermer()
                         }
                     }
                 }
@@ -376,7 +414,7 @@ PanelWindow {
                 anchors.top: entete.bottom; anchors.topMargin: 10
                 anchors.left: parent.left; anchors.right: parent.right
                 anchors.leftMargin: 16; anchors.rightMargin: 16
-                height: 1; color: Couleurs.separateur
+                height: 1; color: fen.separateur
             }
 
             // ── Tableau de bord principal (accueil) ──
@@ -411,7 +449,11 @@ PanelWindow {
                             titre: fen.filaire ? "Ethernet" : "Wi-Fi"
                             sousTitre: fen.filaire
                                 ? (fen.wifiActif ? Reglages.t("Connecté", "Connected") : Reglages.t("Débranché", "Unplugged"))
-                                : (fen.wifiActif ? (fen.s.reseau || Reglages.t("Activé", "On")) : Reglages.t("Désactivé", "Off"))
+                                : (fen.wifiActif
+                                    ? (fen.s.reseau && (!fen.petale || !Partage.silence)
+                                        ? (fen.petale ? Reglages.t("Connecté · ", "Connected · ") : "") + fen.s.reseau
+                                        : Reglages.t("Activé", "On"))
+                                    : Reglages.t("Désactivé", "Off"))
                             actif: fen.wifiActif
                             aDetails: !fen.filaire
                             onBasculer: bouton => {
@@ -474,25 +516,29 @@ PanelWindow {
                             signal clic()
                             readonly property bool plein: actif && fen.estBrut
                             height: 52
-                            radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-                            color: plein ? couleur
+                            radius: fen.petale ? 13 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                            color: fen.petale ? (actif || zPr.contientPointeur ? fen.actif : fen.doux)
+                                 : plein ? couleur
                                  : (actif ? Qt.alpha(couleur, Couleurs.sombre ? 0.20 : 0.14)
                                           : (zPr.contientPointeur ? Couleurs.carteSurvol : (fen.estEditorial ? "transparent" : Couleurs.surfaceDouce)))
                             border.width: (fen.estBrut || fen.estEditorial || fen.estNeon || actif) ? 1 : 0
-                            border.color: actif ? (fen.estBrut || fen.estNeon ? couleur : Qt.alpha(couleur, 0.45)) : Couleurs.bordureSubtile
+                            border.color: fen.petale ? fen.filet : (actif ? (fen.estBrut || fen.estNeon ? couleur : Qt.alpha(couleur, 0.45)) : Couleurs.bordureSubtile)
                             Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 110 } }
                             Column {
                                 anchors.centerIn: parent; spacing: 3
                                 Ico {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     nom: pr.icone; taille: 17; plein: pr.actif
-                                    color: pr.plein ? Couleurs.surAccent : (pr.actif ? pr.couleur : Couleurs.texteSec)
+                                    color: fen.petale ? (pr.actif ? PetalePanneaux.accent : fen.secondaire)
+                                                     : (pr.plein ? Couleurs.surAccent : (pr.actif ? pr.couleur : Couleurs.texteSec))
                                 }
                                 Texte {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: fen.estBrut ? pr.libelle.toUpperCase() : pr.libelle
                                     font.pixelSize: fen.estBrut ? 8 : 10; font.weight: Font.DemiBold
-                                    color: pr.plein ? Couleurs.surAccent : (pr.actif ? Couleurs.texte : Couleurs.texteSec)
+                                    font.family: fen.petale ? PetalePanneaux.corps : Couleurs.police
+                                    color: fen.petale ? (pr.actif ? fen.texte : fen.secondaire)
+                                                     : (pr.plein ? Couleurs.surAccent : (pr.actif ? Couleurs.texte : Couleurs.texteSec))
                                 }
                             }
                             ControleAction {
@@ -545,35 +591,47 @@ PanelWindow {
                         visible: Etat.aMusique
                         width: parent.width; height: 64
                         radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-                        color: fen.estEditorial ? "transparent" : Couleurs.surfaceDouce
-                        border.width: 1; border.color: fen.estNeon ? Couleurs.accentBord : Couleurs.bordureSubtile
+                        color: fen.petale ? fen.doux : (fen.estEditorial ? "transparent" : Couleurs.surfaceDouce)
+                        border.width: 1; border.color: fen.estNeon ? Couleurs.accentBord : fen.filet
 
                         ClippingRectangle {
                             id: pochetteCtrl
                             x: 10; anchors.verticalCenter: parent.verticalCenter
                             width: 44; height: 44
                             radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                            color: Couleurs.gris2
+                            color: fen.petale ? fen.actif : Couleurs.gris2
                             Image {
                                 anchors.fill: parent
                                 source: Reglages.imagesLegeres ? "" : Etat.pochette
                                 fillMode: Image.PreserveAspectCrop; visible: status === Image.Ready
                             }
-                            Ico { anchors.centerIn: parent; nom: "music_note"; taille: 20; color: Couleurs.accent; visible: Reglages.imagesLegeres || Etat.pochette === "" }
+                            Ico {
+                                anchors.centerIn: parent; nom: "music_note"; taille: 20
+                                color: fen.petale ? PetalePanneaux.accent : Couleurs.accent
+                                visible: Reglages.imagesLegeres || Etat.pochette === ""
+                            }
                         }
                         Column {
                             anchors.left: pochetteCtrl.right; anchors.leftMargin: 10
                             anchors.right: btnsMedia.left; anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                            Texte { width: parent.width; text: Etat.titre; font.pixelSize: 12; font.weight: Font.DemiBold }
-                            Texte { width: parent.width; visible: Etat.artiste !== ""; text: Etat.artiste; secondaire: true; font.pixelSize: 10 }
+                            Texte {
+                                width: parent.width; text: Etat.titre; color: fen.texte
+                                font.family: fen.petale ? PetalePanneaux.corps : Couleurs.police
+                                font.pixelSize: 12; font.weight: Font.DemiBold
+                            }
+                            Texte {
+                                width: parent.width; visible: Etat.artiste !== ""; text: Etat.artiste; color: fen.secondaire
+                                font.family: fen.petale ? PetalePanneaux.corps : Couleurs.police
+                                font.pixelSize: fen.petale ? 12 : 10
+                            }
                             Rectangle {
                                 visible: !!Etat.lecteur && Etat.lecteur.length > 0
                                 width: parent.width; height: 3; radius: Couleurs.rayon(2, width, height)
-                                color: Qt.alpha(Couleurs.voile, 0.12)
+                                color: fen.petale ? fen.actif : Qt.alpha(Couleurs.voile, 0.12)
                                 Rectangle {
                                     width: parent.width * fen.progresMedia
-                                    height: parent.height; radius: parent.radius; color: Couleurs.accent
+                                    height: parent.height; radius: parent.radius; color: fen.petale ? PetalePanneaux.accent : Couleurs.accent
                                 }
                             }
                         }
@@ -583,8 +641,8 @@ PanelWindow {
                             anchors.verticalCenter: parent.verticalCenter; spacing: 2
                             Rectangle {
                                 width: 26; height: 26; radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                                color: zMp.contientPointeur ? Couleurs.accentDoux : "transparent"
-                                Ico { anchors.centerIn: parent; nom: "skip_previous"; taille: 16; color: Couleurs.texteSec }
+                                color: zMp.contientPointeur ? (fen.petale ? fen.actif : Couleurs.accentDoux) : "transparent"
+                                Ico { anchors.centerIn: parent; nom: "skip_previous"; taille: 16; color: fen.secondaire }
                                 ControleAction {
                                     id: zMp; anchors.fill: parent
                                     enabled: !!Etat.lecteur && Etat.lecteur.canGoPrevious
@@ -594,8 +652,8 @@ PanelWindow {
                             }
                             Rectangle {
                                 width: 30; height: 30; radius: Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
-                                color: Couleurs.accent
-                                Ico { anchors.centerIn: parent; nom: Etat.joue ? "pause" : "play_arrow"; taille: 17; color: Couleurs.surAccent }
+                                color: fen.petale ? PetalePanneaux.accent : Couleurs.accent
+                                Ico { anchors.centerIn: parent; nom: Etat.joue ? "pause" : "play_arrow"; taille: 17; color: fen.petale ? PetalePanneaux.papier : Couleurs.surAccent }
                                 ControleAction {
                                     anchors.fill: parent
                                     text: Etat.joue ? Reglages.t("Pause", "Pause") : Reglages.t("Lecture", "Play")
@@ -604,8 +662,8 @@ PanelWindow {
                             }
                             Rectangle {
                                 width: 26; height: 26; radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                                color: zMn.contientPointeur ? Couleurs.accentDoux : "transparent"
-                                Ico { anchors.centerIn: parent; nom: "skip_next"; taille: 16; color: Couleurs.texteSec }
+                                color: zMn.contientPointeur ? (fen.petale ? fen.actif : Couleurs.accentDoux) : "transparent"
+                                Ico { anchors.centerIn: parent; nom: "skip_next"; taille: 16; color: fen.secondaire }
                                 ControleAction {
                                     id: zMn; anchors.fill: parent
                                     enabled: !!Etat.lecteur && Etat.lecteur.canGoNext
@@ -621,8 +679,8 @@ PanelWindow {
                         width: parent.width
                         height: colGliss.implicitHeight + 18
                         radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-                        color: fen.estEditorial ? "transparent" : Couleurs.surfaceDouce
-                        border.width: 1; border.color: Couleurs.bordureSubtile
+                        color: fen.petale ? fen.doux : (fen.estEditorial ? "transparent" : Couleurs.surfaceDouce)
+                        border.width: 1; border.color: fen.filet
 
                         Column {
                             id: colGliss
@@ -630,6 +688,7 @@ PanelWindow {
 
                             ControleGlissiere {
                                 objectName: "nc-controle-glissiere-volume"
+                                petale: fen.petale
                                 width: parent.width
                                 icone: Etat.muet ? "volume_off" : (Etat.volume > 0.55 ? "volume_up" : "volume_down")
                                 titre: Reglages.t("Volume", "Volume")
@@ -643,11 +702,12 @@ PanelWindow {
 
                             Rectangle {
                                 visible: Etat.aLuminosite
-                                width: parent.width; height: 1; color: Couleurs.separateur
+                                width: parent.width; height: 1; color: fen.separateur
                             }
 
                             ControleGlissiere {
                                 objectName: "nc-controle-glissiere-luminosite"
+                                petale: fen.petale
                                 visible: Etat.aLuminosite
                                 width: parent.width
                                 icone: "brightness_6"
@@ -663,9 +723,9 @@ PanelWindow {
                     Rectangle {
                         visible: !Etat.profilsAbsents
                         width: parent.width; height: 38
-                        radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-                        color: fen.estEditorial ? "transparent" : Couleurs.surfaceDouce
-                        border.width: 1; border.color: Couleurs.bordureSubtile
+                        radius: fen.petale ? 12 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                        color: fen.petale ? fen.doux : (fen.estEditorial ? "transparent" : Couleurs.surfaceDouce)
+                        border.width: 1; border.color: fen.filet
 
                         Row {
                             anchors.fill: parent; anchors.margins: 3; spacing: 3
@@ -684,23 +744,27 @@ PanelWindow {
                                     width: (parent.width - (parent.choixProfils.length - 1) * 3) / parent.choixProfils.length
                                     height: parent.height
                                     radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                                    color: sel ? Couleurs.surfaceActive : (zPrf.contientPointeur ? Couleurs.carteSurvol : "transparent")
+                                    color: fen.petale ? (sel || zPrf.contientPointeur ? fen.actif : "transparent")
+                                                     : (sel ? Couleurs.surfaceActive : (zPrf.contientPointeur ? Couleurs.carteSurvol : "transparent"))
                                     border.width: sel && (fen.estNeon || fen.estEditorial) ? 1 : 0
-                                    border.color: Couleurs.accent
+                                    border.color: fen.petale ? fen.filet : Couleurs.accent
                                     Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 110 } }
                                     Row {
                                         anchors.centerIn: parent; spacing: 5
                                         Ico {
                                             anchors.verticalCenter: parent.verticalCenter
                                             nom: modelData.ico; taille: 14
-                                            color: parent.parent.sel ? Couleurs.texteSurSurfaceActive : Couleurs.texteSec
+                                            color: fen.petale ? (parent.parent.sel ? PetalePanneaux.accent : fen.secondaire)
+                                                             : (parent.parent.sel ? Couleurs.texteSurSurfaceActive : Couleurs.texteSec)
                                         }
                                         Texte {
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: fen.estBrut ? Reglages.t(modelData.fr, modelData.en).toUpperCase() : Reglages.t(modelData.fr, modelData.en)
                                             font.pixelSize: fen.estBrut ? 9 : 11
                                             font.weight: parent.parent.sel ? Font.DemiBold : Font.Medium
-                                            color: parent.parent.sel ? Couleurs.texteSurSurfaceActive : Couleurs.texteSec
+                                            font.family: fen.petale ? PetalePanneaux.corps : Couleurs.police
+                                            color: fen.petale ? (parent.parent.sel ? fen.texte : fen.secondaire)
+                                                             : (parent.parent.sel ? Couleurs.texteSurSurfaceActive : Couleurs.texteSec)
                                         }
                                     }
                                     ControleAction {
@@ -721,18 +785,20 @@ PanelWindow {
                                 required property var modelData
                                 objectName: "nc-controle-outil-" + modelData.id
                                 width: rowO.implicitWidth + 16; height: 28
-                                radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                                color: zO.contientPointeur ? Couleurs.accentDoux : (fen.estEditorial ? "transparent" : Couleurs.surfaceDouce)
-                                border.width: 1; border.color: zO.contientPointeur ? Couleurs.accentBord : Couleurs.bordureSubtile
+                                radius: fen.petale ? 10 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                                color: fen.petale ? (zO.contientPointeur ? fen.actif : fen.doux)
+                                                 : (zO.contientPointeur ? Couleurs.accentDoux : (fen.estEditorial ? "transparent" : Couleurs.surfaceDouce))
+                                border.width: 1; border.color: zO.contientPointeur && !fen.petale ? Couleurs.accentBord : fen.filet
                                 Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 100 } }
                                 Row {
                                     id: rowO; anchors.centerIn: parent; spacing: 5
-                                    Ico { anchors.verticalCenter: parent.verticalCenter; nom: modelData.ico; taille: 13; color: zO.contientPointeur ? Couleurs.accent : Couleurs.texteSec }
+                                    Ico { anchors.verticalCenter: parent.verticalCenter; nom: modelData.ico; taille: 13; color: zO.contientPointeur ? (fen.petale ? PetalePanneaux.accent : Couleurs.accent) : fen.secondaire }
                                     Texte {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: fen.estBrut ? Reglages.t(modelData.fr, modelData.en).toUpperCase() : Reglages.t(modelData.fr, modelData.en)
                                         font.pixelSize: fen.estBrut ? 9 : 11; font.weight: Font.Medium
-                                        color: zO.contientPointeur ? Couleurs.texte : Couleurs.texteDoux
+                                        font.family: fen.petale ? PetalePanneaux.corps : Couleurs.police
+                                        color: zO.contientPointeur ? fen.texte : (fen.petale ? fen.secondaire : Couleurs.texteDoux)
                                     }
                                 }
                                 ControleAction {

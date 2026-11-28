@@ -19,11 +19,16 @@ Item {
         if (VpnEtat.ksActif === false) return Reglages.t("inactif", "off")
         return Reglages.t("inconnu", "unknown")
     }
-    readonly property color couleurPoint: !VpnEtat.ksLu || !VpnEtat.ksInstalle ? Couleurs.gris5
-                                          : (VpnEtat.ksActif === true ? Couleurs.vert : (VpnEtat.ksActif === false ? Couleurs.gris5 : Couleurs.orange))
+    readonly property color couleurPoint: PetalePanneaux.actif
+        ? (!VpnEtat.ksLu || !VpnEtat.ksInstalle || VpnEtat.ksActif === false ? PetalePanneaux.secondaire
+           : VpnEtat.ksActif === true ? PetalePanneaux.vert : PetalePanneaux.ambre)
+        : (!VpnEtat.ksLu || !VpnEtat.ksInstalle ? Couleurs.gris5
+           : VpnEtat.ksActif === true ? Couleurs.vert : VpnEtat.ksActif === false ? Couleurs.gris5 : Couleurs.orange)
 
     Texte { id: titre; visible: b.montrer; anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-            text: Reglages.t("Protections", "Protections"); secondaire: true; font.pixelSize: 12 }
+            text: Reglages.t("Protections", "Protections"); secondaire: true; font.pixelSize: 12
+            color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+            font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
     VpnPastille {
         id: pastilleKs
         objectName: "nc-vpn-ks-pastille"
@@ -41,22 +46,28 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         text: Reglages.t("Bloque tout ce qui sort hors du VPN si le tunnel tombe.", "Blocks everything leaving outside the VPN if the tunnel drops.")
         secondaire: true; font.pixelSize: 12
+        color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
     }
     Rectangle {
         id: boutonImport
         objectName: "nc-vpn-importer"
         visible: VpnEtat.disponible
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-        width: importLibelle.implicitWidth + 44; height: 32; radius: Couleurs.rayon(16, width, height)
-        color: zoneImport.containsMouse ? Qt.alpha(Couleurs.accent, 0.25) : Qt.alpha(Couleurs.carte, 0.6)
-        border.width: 1; border.color: Qt.alpha(Couleurs.texte, 0.1)
+        width: importLibelle.implicitWidth + 44; height: 32; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+        color: PetalePanneaux.actif ? (zoneImport.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+             : zoneImport.containsMouse ? Qt.alpha(Couleurs.accent, 0.25) : Qt.alpha(Couleurs.carte, 0.6)
+        border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.1)
         Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
         Accessible.role: Accessible.Button
         Accessible.name: importLibelle.text
         Row {
             anchors.centerIn: parent; spacing: 7
-            Ico { anchors.verticalCenter: parent.verticalCenter; nom: "upload_file"; taille: 16; color: zoneImport.containsMouse ? Couleurs.accent : Couleurs.texteSec }
-            Texte { id: importLibelle; anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Importer un profil", "Import a profile"); font.pixelSize: 12 }
+            Ico { anchors.verticalCenter: parent.verticalCenter; nom: "upload_file"; taille: 16; plein: !PetalePanneaux.actif
+                  color: PetalePanneaux.actif ? PetalePanneaux.accent : zoneImport.containsMouse ? Couleurs.accent : Couleurs.texteSec }
+            Texte { id: importLibelle; anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Importer un profil", "Import a profile"); font.pixelSize: 12
+                    color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
         }
         MouseArea { id: zoneImport; anchors.fill: parent; hoverEnabled: true; onClicked: b.importer() }
     }

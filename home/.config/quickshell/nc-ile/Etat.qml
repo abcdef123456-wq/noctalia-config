@@ -19,7 +19,7 @@ Singleton {
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
 
     // ── Île ouverte (nom de l'écran, "" = fermée) et pages ──
-    // Comme sur iPhone : d'abord les activités en cours (musique, minuteur, recharge, mode jeu), puis le centre de
+    // Comme sur iPhone : d'abord les activités en cours (musique, minuteur, recharge), puis le centre de
     // contrôle et ses pages de détails ; on descend de l'une à l'autre (points sur le bord droit).
     property string ecranOuvert: ""
     // Panneau Centre de contrôle dédié (PanneauControle.qml) : séparé de l'île pour garder l'île sur l'essentiel
@@ -29,7 +29,7 @@ Singleton {
     property var controleAncre: null      // Rectangle du déclencheur dans le repère logique de l'écran.
     readonly property bool controleOuvert: controleEcran !== ""
     readonly property var pagesControle: ["centre", "reseau", "wifi", "bluetooth", "son", "systeme", "sante",
-                                          "charge", "meteo", "presse", "fenetres", "concentration", "jeu", "calendrier", "minuteur"]
+                                          "charge", "meteo", "presse", "fenetres", "concentration", "calendrier", "minuteur"]
     signal ouvertureControle()
     function normaliserSectionControle(nom) {
         if (nom === "wifi") return "reseau"
@@ -118,7 +118,6 @@ Singleton {
         if (Agents.aPage || Agents.demande !== null) a.push("claude")      // Claude Code (nc-claude)
         if (minuteurFin > 0) a.push("minuteur")
         if (enCharge) a.push("charge")
-        if (jeu) a.push("jeu")
         if (Terminal.enCours) a.push("terminal")                           // commande longue dans le terminal (Terminal.qml)
         if (Resume.actif) a.push("resume")                                 // « Bonjour » au réveil (Resume.qml)
         return a

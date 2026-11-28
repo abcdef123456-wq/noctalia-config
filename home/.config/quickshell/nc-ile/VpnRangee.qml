@@ -12,17 +12,20 @@ Rectangle {
     property bool changer: false                  // « Changer » au lieu de « Connecter »
     property bool occupe: false
     signal clic()
-    height: 46; radius: Couleurs.rayon(15, width, height)
-    color: zone.containsMouse && !actif ? Qt.alpha(Couleurs.accent, 0.16) : Qt.alpha(Couleurs.carte, actif ? 0.8 : 0.5)
-    border.width: actif ? 1 : 0; border.color: Qt.alpha(Couleurs.vert, 0.5)
+    height: 46; radius: PetalePanneaux.actif ? 12 : Couleurs.rayon(15, width, height)
+    color: PetalePanneaux.actif ? (actif ? PetalePanneaux.sauge : zone.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+         : zone.containsMouse && !actif ? Qt.alpha(Couleurs.accent, 0.16) : Qt.alpha(Couleurs.carte, actif ? 0.8 : 0.5)
+    border.width: PetalePanneaux.actif || actif ? 1 : 0
+    border.color: PetalePanneaux.actif ? (actif ? PetalePanneaux.vert : PetalePanneaux.filet) : Qt.alpha(Couleurs.vert, 0.5)
     Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
-    opacity: occupe ? 0.6 : 1
+    opacity: occupe && !PetalePanneaux.actif ? 0.6 : 1
 
     Rectangle {
         id: point
         x: 16; anchors.verticalCenter: parent.verticalCenter
         width: 9; height: 9; radius: Couleurs.rayon(5, width, height)
-        color: r.actif ? Couleurs.vert : Qt.alpha(Couleurs.texteSec, 0.5)
+        color: PetalePanneaux.actif ? (r.actif ? PetalePanneaux.vert : PetalePanneaux.secondaire)
+             : r.actif ? Couleurs.vert : Qt.alpha(Couleurs.texteSec, 0.5)
     }
     Texte {
         id: nomTexte
@@ -31,25 +34,36 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         text: (r.drapeau !== "" ? r.drapeau + "  " : "") + r.nom
         font.pixelSize: 14; font.weight: Font.DemiBold
+        color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
     }
     Row {
         id: droite
         anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
         spacing: 12
         Texte { anchors.verticalCenter: parent.verticalCenter; text: r.detail; secondaire: true; font.pixelSize: 12
+                color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                 width: Math.min(implicitWidth, 220) }
         Rectangle {
             objectName: "nc-vpn-rangee-bouton"
             anchors.verticalCenter: parent.verticalCenter
             visible: !r.actif
-            width: libelle.implicitWidth + 28; height: 30; radius: Couleurs.rayon(15, width, height)
-            color: zone.containsMouse ? Qt.alpha(Couleurs.accent, 0.35) : Qt.alpha(Couleurs.gris3, 0.7)
+            width: libelle.implicitWidth + 28; height: 30; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
+            color: PetalePanneaux.actif ? (zone.containsMouse ? PetalePanneaux.fondDoux : PetalePanneaux.rose)
+                 : zone.containsMouse ? Qt.alpha(Couleurs.accent, 0.35) : Qt.alpha(Couleurs.gris3, 0.7)
+            border.width: PetalePanneaux.actif ? 1 : 0
+            border.color: PetalePanneaux.filet
             Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
             Texte { id: libelle; anchors.centerIn: parent; font.pixelSize: 12
+                    color: PetalePanneaux.actif ? (r.occupe ? PetalePanneaux.secondaire : PetalePanneaux.accent) : Couleurs.texte
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                     text: r.occupe ? Reglages.t("En cours…", "Working…") : (r.changer ? Reglages.t("Changer", "Switch") : Reglages.t("Connecter", "Connect")) }
         }
         Texte { objectName: "nc-vpn-rangee-actif"; anchors.verticalCenter: parent.verticalCenter; visible: r.actif
-                text: Reglages.t("Connecté", "Connected"); color: Couleurs.vert; font.pixelSize: 12; font.weight: Font.DemiBold }
+                text: Reglages.t("Connecté", "Connected"); font.pixelSize: 12; font.weight: Font.DemiBold
+                color: PetalePanneaux.actif ? PetalePanneaux.vert : Couleurs.vert
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
     }
     MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; enabled: !r.actif && !r.occupe; onClicked: r.clic() }
 }

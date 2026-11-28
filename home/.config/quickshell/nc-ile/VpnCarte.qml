@@ -18,10 +18,11 @@ Rectangle {
     readonly property bool ipLigne: Reglages.val("VPN_IP_PUBLIQUE", "non") === "oui" && !VpnEtat.masque
     readonly property string indispo: Reglages.t("indisponible", "unavailable")
 
-    radius: Couleurs.rayon(22, width, height)
+    radius: PetalePanneaux.actif ? 16 : Couleurs.rayon(22, width, height)
     height: contenu.implicitHeight + 36
-    color: Qt.alpha(Qt.tint(Couleurs.fond, Qt.alpha(Couleurs.texte, 0.08)), 0.85)       // un peu plus clair que la page, même sans flou
-    border.width: 1; border.color: Qt.alpha(Couleurs.texte, 0.09)
+    color: PetalePanneaux.actif ? (monte ? PetalePanneaux.sauge : PetalePanneaux.fondDoux)
+         : Qt.alpha(Qt.tint(Couleurs.fond, Qt.alpha(Couleurs.texte, 0.08)), 0.85)
+    border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.09)
 
     function titre() {
         if (!monte) return Reglages.t("Déconnecté", "Disconnected")
@@ -84,9 +85,12 @@ Rectangle {
                     objectName: "nc-vpn-point"
                     anchors.verticalCenter: parent.verticalCenter
                     width: 12; height: 12; radius: 6
-                    color: c.monte ? Couleurs.vert : Couleurs.gris4
+                    color: PetalePanneaux.actif ? (c.monte ? PetalePanneaux.vert : PetalePanneaux.secondaire)
+                         : c.monte ? Couleurs.vert : Couleurs.gris4
                 }
                 Texte { objectName: "nc-vpn-titre-etat"; anchors.verticalCenter: parent.verticalCenter; text: c.titre(); font.pixelSize: 18; font.weight: Font.Bold
+                        color: PetalePanneaux.actif ? (c.monte ? PetalePanneaux.vert : PetalePanneaux.encre) : Couleurs.texte
+                        font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police
                         width: Math.min(implicitWidth, parent.width - 22) }
             }
             Rectangle {
@@ -94,14 +98,18 @@ Rectangle {
                 objectName: "nc-vpn-tout"
                 visible: c.monte
                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                width: libelleTout.implicitWidth + 36; height: 38; radius: Couleurs.rayon(19, width, height)
-                color: zoneTout.containsMouse ? Qt.alpha(Couleurs.rouge, 0.34) : Qt.alpha(Couleurs.rouge, 0.18)
-                border.width: 1; border.color: Qt.alpha(Couleurs.rouge, 0.45)
-                opacity: c.libre ? 1 : 0.6
+                width: libelleTout.implicitWidth + 36; height: 38; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(19, width, height)
+                color: PetalePanneaux.actif ? (zoneTout.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                     : zoneTout.containsMouse ? Qt.alpha(Couleurs.rouge, 0.34) : Qt.alpha(Couleurs.rouge, 0.18)
+                border.width: 1
+                border.color: PetalePanneaux.actif ? (c.libre ? PetalePanneaux.danger : PetalePanneaux.filet) : Qt.alpha(Couleurs.rouge, 0.45)
+                opacity: c.libre || PetalePanneaux.actif ? 1 : 0.6
                 Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
                 Accessible.role: Accessible.Button
                 Accessible.name: libelleTout.text
-                Texte { id: libelleTout; anchors.centerIn: parent; text: Reglages.t("Tout déconnecter", "Disconnect all"); color: Couleurs.rouge
+                Texte { id: libelleTout; anchors.centerIn: parent; text: Reglages.t("Tout déconnecter", "Disconnect all")
+                        color: PetalePanneaux.actif ? (c.libre ? PetalePanneaux.danger : PetalePanneaux.secondaire) : Couleurs.rouge
+                        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                         font.pixelSize: 13; font.weight: Font.DemiBold }
                 MouseArea { id: zoneTout; anchors.fill: parent; hoverEnabled: true; enabled: c.libre; onClicked: VpnEtat.toutDeconnecter() }
             }
@@ -110,6 +118,8 @@ Rectangle {
             objectName: "nc-vpn-aucun"
             visible: !c.monte
             width: parent.width; secondaire: true; font.pixelSize: 12
+            color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+            font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
             text: Reglages.t("Aucun tunnel actif : choisis un pays ou un profil dans la liste.", "No active tunnel: pick a country or a profile from the list.")
         }
         Column {

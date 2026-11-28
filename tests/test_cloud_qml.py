@@ -206,9 +206,9 @@ class HorsEcran(unittest.TestCase):
     def lancer(self, corps, reglages=None, associe=True, suppression=True, features=None, page=None, notifier=False, sous=None, fichiers=False, recents=None, voir_recents=False,
                etat_echec_apres=None, mode_copie=None, parent_absent=False, copie_etat=None, presse_outil=False):
         with tempfile.TemporaryDirectory(prefix="nc-cloudqml-") as d:
-            root = H.preparer(d, ("Couleurs", "Texte", "Ico", "BoutonReglages", *COMPOSANTS),
+            root = H.preparer(d, ("Couleurs", "PetalePanneaux", "Texte", "Ico", "BoutonReglages", *COMPOSANTS),
                               extra={"CloudEtat.qml": lire("CloudEtat.qml"), "CloudPanneau.qml": panneau_hors_fenetre()},
-                              singletons=("CloudEtat",))
+                              singletons=("CloudEtat", "PetalePanneaux"))
             bin_ = root / "home/.local/bin"
             bin_.mkdir(parents=True)
             f = features if features is not None else {"file_delete": suppression, "entry_by_id": True}
@@ -256,6 +256,49 @@ class HorsEcran(unittest.TestCase):
         function ouvrir() { var c = Qt.createComponent("CloudPanneau.qml"); verifier(c.status === Component.Ready, c.errorString())
                             fen = c.createObject(racine) }
     '''
+
+    def test_sakura_papier_contraste_et_retour_au_theme(self):
+        self.lancer(self.OUVRIR + '''
+            function luminance(c) {
+                function canal(x) { return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4) }
+                return 0.2126 * canal(c.r) + 0.7152 * canal(c.g) + 0.0722 * canal(c.b)
+            }
+            function lisible(texte, fond) {
+                var x = luminance(texte), y = luminance(fond)
+                return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) >= 4.5
+            }
+            Timer { interval: 80; running: true; repeat: true; onTriggered: {
+                if (etape === 0) { ouvrir(); etape++; return }
+                if (CloudEtat.occupe || CloudEtat.suites.length || !CloudEtat.lu) return
+                var corps = fen.contentItem
+                var fond = trouver(corps, "nc-cloud-fond")
+                var titre = trouver(corps, "nc-cloud-titre")
+                var carte = trouver(corps, "nc-cloud-connexion")
+                if (etape === 1) {
+                    verifier(Qt.colorEqual(fond.color, "#fff8f5") && fond.color.a === 1, "papier opaque")
+                    verifier(titre.font.family === "Noto Serif" && lisible(titre.color, fond.color), "titre contrasté")
+                    var statut = trouver(carte, "nc-cloud-connexion-statut")
+                    verifier(Qt.colorEqual(carte.color, "#fcf0f2") && lisible(statut.color, carte.color), "carte et état lisibles")
+                    trouver(corps, "nc-cloud-nouveau-fichier").clic()
+                    var champ = trouver(corps, "nc-cloud-nom-dossier")
+                    verifier(champ.visible && lisible(champ.color, champ.parent.color)
+                             && lisible(champ.selectedTextColor, champ.selectionColor), "champ et sélection lisibles")
+                    CloudEtat.choisir(CloudEtat.entrees[1])
+                    var id = CloudEtat.entrees[1].id
+                    verifier(Qt.colorEqual(trouver(corps, "nc-cloud-entree-" + id).color, "#fde4ec"), "ligne sélectionnée")
+                    trouver(corps, "nc-cloud-supprimer-" + id).clic()
+                    var confirmer = trouver(corps, "nc-cloud-confirmer-" + id)
+                    verifier(confirmer.visible && Qt.colorEqual(confirmer.color, "#973749")
+                             && lisible(confirmer.encre, confirmer.color), "confirmation destructive contrastée")
+                    Reglages.valeurs = { CLOUD_JARVIS: "oui", STYLE: "noctalia" }
+                    etape++; return
+                }
+                verifier(Qt.colorEqual(fond.color, Qt.alpha(Couleurs.fond, 0.62))
+                         && Qt.colorEqual(titre.color, Couleurs.texte)
+                         && titre.font.family === Couleurs.police, "rendu initial hors Sakura")
+                console.log("FINI"); Qt.exit(0)
+            } }
+        ''', reglages={"CLOUD_JARVIS": "oui", "STYLE": "sakura"})
 
     def test_coupe_rien_ne_tourne(self):
         j = self.lancer(self.OUVRIR + '''

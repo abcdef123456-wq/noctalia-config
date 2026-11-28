@@ -225,6 +225,115 @@ ShellRoot {
 ''')
         self.assertIn("VUES_DEFAUT:essentiel,notifications", out)
 
+    def test_panneaux_petale_independants_de_la_variante_ile(self):
+        self.lancer_qml('''import QtQuick
+import Quickshell
+ShellRoot {
+    PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
+    function trouver(item, nom) {
+        if (item.objectName === nom) return item
+        for (const enfant of item.children) {
+            const trouve = trouver(enfant, nom)
+            if (trouve) return trouve
+        }
+        return null
+    }
+    function verifier(ok, message) {
+        if (!ok) { console.error(message); Qt.exit(2); throw new Error(message) }
+    }
+    function luminance(c) {
+        const lineaire = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+        return 0.2126 * lineaire(c.r) + 0.7152 * lineaire(c.g) + 0.0722 * lineaire(c.b)
+    }
+    function verifierStatut(texte, fond) {
+        verifier(texte && texte.visible && texte.font.pixelSize >= 12, "statut absent ou trop petit")
+        const clair = luminance(fond.color), sombre = luminance(texte.color)
+        verifier(fond.color.a === 1 && (clair + 0.05) / (sombre + 0.05) >= 7, "contraste insuffisant : " + texte.text)
+    }
+    function verifierTextes(item, fond) {
+        if (!item.visible || !item.enabled) return 0
+        const surface = item instanceof Rectangle && item.color.a === 1 ? item.color : fond
+        const arrierePlan = item.background
+        const sousFond = arrierePlan && arrierePlan.color && arrierePlan.color.a === 1 ? arrierePlan.color : surface
+        let compte = 0
+        if (item instanceof Text && item.text) {
+            const rapport = (luminance(sousFond) + 0.05) / (luminance(item.color) + 0.05)
+            verifier(rapport >= 4.5, "contraste insuffisant (" + ctrl.section + ") : " + item.text)
+            compte++
+        }
+        for (const enfant of item.children) compte += verifierTextes(enfant, sousFond)
+        return compte
+    }
+    Timer {
+        interval: 80; running: true; repeat: true
+        property int etape: 0
+        property rect geometrie
+        readonly property var tiroirs: ["son", "charge", "calendrier", "systeme", "sante", "meteo",
+                                         "concentration", "presse", "minuteur", "fenetres"]
+        onTriggered: {
+            const fond = trouver(ctrl.contentItem, "nc-controle-fond")
+            const carte = fond.parent
+            if (etape === 0) {
+                if (Couleurs.themeActif !== "sakura" || Couleurs.fond.toString() !== "#2a1a22" || ctrl.entree !== 1) return
+                verifier(fond.color.toString() === "#fff8f5" && fond.border.color.toString() === "#ebcad2",
+                         "le centre Sakura ne reprend pas le papier et le filet de Pétale")
+                geometrie = Qt.rect(carte.x, carte.y, carte.width, carte.height)
+                Reglages.valeurs = { STYLE: "sakura", ILE_SAKURA_VARIANTE: "bourgeons", EFFETS: "aucun" }
+                Etat.ouvrirControle("TEST", "reseau")
+                etape++
+            } else if (etape === 1) {
+                const radio = trouver(fond, "nc-controle-reseau-radio")
+                verifier(radio && radio.visible && radio.border.color.toString() === "#ebcad2",
+                         "la sous-vue réseau ne suit pas la palette commune")
+                verifierStatut(trouver(radio, "nc-controle-reseau-statut"), radio)
+                verifier(fond.color.toString() === "#fff8f5" && carte.x === geometrie.x && carte.y === geometrie.y
+                          && carte.width === geometrie.width && carte.height === geometrie.height,
+                         "la variante de l’île ou le passage au Wi-Fi a changé le cadre du centre")
+                Etat.allerControle("bluetooth")
+                etape++
+            } else if (etape === 2) {
+                const radio = trouver(fond, "nc-controle-bluetooth-radio")
+                const statut = trouver(fond, "nc-controle-bluetooth-appareil-statut")
+                if (!statut) return
+                verifierStatut(trouver(radio, "nc-controle-bluetooth-statut"), radio)
+                verifierStatut(statut, statut.parent.parent)
+                Etat.capteursSante = true
+                Etat.meteo = { temp: 18, icone: "cloud", heures: [{ h: "14:00", t: 19, icone: "cloud" }] }
+                Etat.allerControle(tiroirs[0])
+                etape++
+            } else if (etape - 3 < tiroirs.length) {
+                const section = tiroirs[etape - 3]
+                verifier(ctrl.section === section && fond.color.toString() === "#fff8f5"
+                          && carte.width === geometrie.width && carte.height === geometrie.height,
+                         "cadre incohérent : " + section)
+                const contenu = trouver(fond, "nc-controle-tiroir").item
+                verifier(contenu && verifierTextes(contenu, fond.color) > 0, "tiroir vide : " + section)
+                etape++
+                if (etape - 3 < tiroirs.length) Etat.allerControle(tiroirs[etape - 3])
+                else Reglages.valeurs = { STYLE: "dracula", ILE_SAKURA_VARIANTE: "bourgeons", EFFETS: "aucun" }
+            } else {
+                verifier(fond.color.toString() !== "#fff8f5" && carte.width < geometrie.width,
+                         "le style des panneaux Sakura a débordé sur Dracula")
+                Qt.quit()
+            }
+        }
+    }
+    Timer { interval: 3000; running: true; onTriggered: Qt.exit(3) }
+}
+''', reglages="STYLE=sakura\nILE_SAKURA_VARIANTE=petale\nEFFETS=aucun\n",
+            palette={"fond": "#2a1a22", "texte": "#f7dfe8", "texteSec": "#af9aa3"},
+            faux_commandes={"nc-ile-etat": r"""#!/bin/sh
+case "$1" in
+  sans-media) printf 'bluetooth=on\nwifi=on\n' ;;
+  bt) printf 'bt=10:20:30:40:50:60\tCasque de test\t1\taudio\t1\n' ;;
+esac
+""", "nc-conso": """#!/bin/sh
+case "$1" in
+  a-batterie) exit 0 ;;
+  suivre) printf '%s\\n' '{"batterie":{"pct":19,"statut":"Discharging","watts":8,"restant":2400}}' ;;
+esac
+"""})
+
     def test_panneau_controle_ancrage_et_clavier(self):
         out = self.lancer_qml('''import QtQuick
 import QtTest
@@ -389,7 +498,8 @@ ShellRoot {
         command: ["cat", Quickshell.env("HOME") + "/routes"]
         stdout: StdioCollector { id: journal }
         onExited: code => {
-            verifier(code === 0 && journal.text.trim() === "fenetre|Son et luminosité\\nnetwork-editor\\nmsg panel-open control-center network",
+            const commandes = journal.text.trim().split("\\n").sort()
+            verifier(code === 0 && commandes.join("\\n") === "eval nc.mode_jeu()\\nfenetre|Son et luminosité\\nmsg panel-open control-center network\\nnetwork-editor",
                      "commandes inattendues : " + journal.text)
             console.warn("ROUTES_CONTROLE_OK")
             Qt.quit()
@@ -415,6 +525,11 @@ ShellRoot {
                 clic("nc-controle-reglages-reseau")
                 verifier(r.fermetures === 2 && !Etat.controleOuvert, "les réglages réseau ne sont pas un tiroir natif")
                 Etat.ouvrirControle("TEST", "accueil")
+                Etat.allerControle("jeu")
+                verifier(ctrl.surAccueil && !ctrl.outils.some(outil => outil.id === "jeu"),
+                         "le Mode jeu a encore un tiroir en plus du bouton")
+                clic("nc-controle-tuile-jeu")
+                verifier(ctrl.surAccueil && Etat.controleOuvert, "le bouton Jeu ne reste pas sur l’accueil")
             } else if (r.etape === 3) {
                 const tuile = trouver(ctrl.contentItem, "nc-controle-tuile-vpn")
                 verifier(!tuile.aDetails, "la tuile VPN a encore deux boutons pour la même fenêtre")
@@ -431,6 +546,7 @@ ShellRoot {
             faux_commandes={
                 "nm-connection-editor": '#!/bin/sh\necho network-editor >> "$HOME/routes"\nexit 1\n',
                 "noctalia": '#!/bin/sh\n[ "$1 $2" != "msg panel-open" ] || echo "$*" >> "$HOME/routes"\n',
+                "hyprctl": '#!/bin/sh\n[ "$1" != eval ] || echo "$*" >> "$HOME/routes"\n',
             })
         self.assertIn("ROUTES_CONTROLE_OK", out)
 

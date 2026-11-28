@@ -2,7 +2,7 @@
 // (FloatingWindow), titre « Garmin » (stable : les règles de Hyprland la reconnaissent à ce titre exact, regles.lua et
 // automatismes.lua). Jauges et cartes du tableau (GarminTableau.qml) dans l'ordre choisi, avec un tiroir
 // « Personnaliser » (GarminTiroir.qml) et une carte d'accueil hors connexion (GarminAccueil.qml).
-// Rien ne tourne fermé ; Échap ferme. Verre : fond de la palette à 62 % (92 % sans flou) ; bordure et coins : ceux de Hyprland.
+// Rien ne tourne fermé ; Échap ferme. Hyprland dessine le contour et découpe les coins pour tous les thèmes.
 import QtQuick
 import Quickshell
 
@@ -44,11 +44,12 @@ FloatingWindow {
         id: carte
         anchors.fill: parent
         Keys.onEscapePressed: garmin.quitter()
-        // Un seul fond, plein, sans arrondi ni contour : Hyprland dessine la bordure et découpe les coins
+        // Un seul fond, sans arrondi ni contour QML : le compositeur les applique à la fenêtre.
         Rectangle {
-            id: fondVerre
+            objectName: "nc-garmin-fond"
             anchors.fill: parent
-            color: Qt.alpha(Couleurs.fond, garmin.verre ? 0.62 : 0.92)
+            color: PetalePanneaux.actif ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, garmin.verre ? 0.62 : 0.92)
+            border.width: 0
         }
 
         // Le focus clavier de départ
@@ -86,7 +87,8 @@ FloatingWindow {
                         GarminIcone {
                             taille: 26
                             anchors.verticalCenter: parent.verticalCenter
-                            color: GarminEtat.pret ? Couleurs.accent : Couleurs.gris5
+                            color: PetalePanneaux.actif ? PetalePanneaux.accent
+                                 : GarminEtat.pret ? Couleurs.accent : Couleurs.gris5
                         }
                         Column {
                             id: libelle
@@ -97,6 +99,8 @@ FloatingWindow {
                                 Texte {
                                     objectName: "nc-garmin-titre"
                                     text: Reglages.t("Santé Garmin", "Garmin Health")
+                                    color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
+                                    font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police
                                     font.pixelSize: 24; font.weight: Font.Bold
                                 }
                                 Rectangle {
@@ -104,13 +108,15 @@ FloatingWindow {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: demo.implicitWidth + 14; height: 20
                                     radius: Couleurs.rayon(10, width, height)
-                                    color: Qt.alpha(Couleurs.orange, 0.22)
-                                    border.width: 1; border.color: Qt.alpha(Couleurs.orange, 0.5)
+                                    color: PetalePanneaux.actif ? PetalePanneaux.rose : Qt.alpha(Couleurs.orange, 0.22)
+                                    border.width: 1
+                                    border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.orange, 0.5)
                                     Texte {
                                         id: demo
                                         anchors.centerIn: parent
                                         text: Reglages.t("DÉMO", "DEMO")
-                                        font.pixelSize: 10; font.weight: Font.Bold; color: Couleurs.orange
+                                        font.pixelSize: 10; font.weight: Font.Bold
+                                        color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.orange
                                     }
                                 }
                             }
@@ -119,6 +125,8 @@ FloatingWindow {
                                 objectName: "nc-garmin-sous-titre"
                                 width: parent.width
                                 text: garmin.sousTitre; secondaire: true; font.pixelSize: 12
+                                color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+                                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                             }
                         }
                     }
@@ -147,9 +155,23 @@ FloatingWindow {
                             onClic: GarminEtat.actualiser()
                         }
                         BoutonReglages {
+                            id: boutonReglages
                             objectName: "nc-garmin-reglages"
                             taille: 32
                             section: "Santé Garmin"
+                            activeFocusOnTab: PetalePanneaux.actif
+                            Keys.onReturnPressed: ouvrir()
+                            Keys.onSpacePressed: ouvrir()
+                            HoverHandler { id: surReglages }
+                            Binding on color {
+                                when: PetalePanneaux.actif
+                                value: surReglages.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux
+                            }
+                            Binding {
+                                target: boutonReglages; property: "border.color"
+                                when: PetalePanneaux.actif
+                                value: boutonReglages.activeFocus ? PetalePanneaux.accent : PetalePanneaux.filet
+                            }
                         }
                         GarminBouton {
                             objectName: "nc-garmin-fermer"
@@ -163,7 +185,10 @@ FloatingWindow {
                 Texte {
                     objectName: "nc-garmin-erreur"
                     visible: GarminEtat.erreur !== ""
-                    width: parent.width; wrapMode: Text.Wrap; color: Couleurs.rouge; text: GarminEtat.erreur
+                    width: parent.width; wrapMode: Text.Wrap
+                    color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.rouge
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
+                    text: GarminEtat.erreur
                 }
                 GarminTiroir {
                     objectName: "nc-garmin-tiroir"
@@ -177,6 +202,8 @@ FloatingWindow {
                 Texte {
                     visible: GarminEtat.lu && !GarminEtat.actif
                     width: parent.width; wrapMode: Text.Wrap; secondaire: true
+                    color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                     text: Reglages.t("La santé Garmin est désactivée dans les réglages.", "Garmin health is turned off in the settings.")
                 }
                 GarminTableau { objectName: "nc-garmin-tableau"; width: parent.width }

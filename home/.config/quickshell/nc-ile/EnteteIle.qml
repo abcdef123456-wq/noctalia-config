@@ -41,7 +41,6 @@ Item {
             meteo:         { ico: "partly_cloudy_day",     fr: "Météo",     en: "Weather" },
             presse:        { ico: "content_paste",         fr: "Presse",    en: "Clipboard" },
             fenetres:      { ico: "view_agenda",           fr: "Fenêtres",  en: "Windows" },
-            jeu:           { ico: "sports_esports",        fr: "Jeu",       en: "Game" },
             claude:        { ico: "auto_awesome",          fr: "Agents",    en: "Agents" },
             assistant:     { ico: "smart_toy",             fr: "JARVIS",    en: "JARVIS" },
             terminal:      { ico: "terminal",              fr: "Terminal",  en: "Terminal" },

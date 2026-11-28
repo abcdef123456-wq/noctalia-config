@@ -18,6 +18,14 @@ Item {
     readonly property bool masque: Partage.silence
     readonly property bool estBrut: Couleurs.styleBrut || Couleurs.styleTerminal
     readonly property bool estEditorial: Couleurs.styleEditorial
+    readonly property bool petale: PetalePanneaux.actif
+    readonly property color texte: petale ? PetalePanneaux.encre : Couleurs.texte
+    readonly property color secondaire: petale ? PetalePanneaux.secondaire : Couleurs.texteSec
+    readonly property color accent: petale ? PetalePanneaux.accent : Couleurs.accent
+    readonly property color filet: petale ? PetalePanneaux.filet : Couleurs.bordureSubtile
+    readonly property color danger: petale ? PetalePanneaux.danger : Couleurs.rouge
+    readonly property color alerte: petale ? PetalePanneaux.ambre : Couleurs.orange
+    readonly property color positif: petale ? PetalePanneaux.vert : Couleurs.vert
     readonly property bool meteoActive: Reglages.val("ILE_METEO", "oui") !== "non"
     readonly property bool agendaActif: !masque && Reglages.val("GOOGLE_INTEGRATION", "non") === "oui"
                                          && Reglages.val("GOOGLE_CALENDRIER", "oui") !== "non"
@@ -40,15 +48,14 @@ Item {
         { id: PowerProfile.Balanced, nom: Reglages.t("Équilibré", "Balanced") },
         { id: PowerProfile.Performance, nom: "Performance" }
     ]
-    readonly property string commandeMesure: section === "sante" && Etat.capteursSante ? "sante" : section === "jeu" && Etat.jeu ? "jeu" : ""
-    onCommandeMesureChanged: mesures = ({})
+    readonly property bool mesuresActives: actif && section === "sante" && Etat.capteursSante
+    onMesuresActivesChanged: if (!mesuresActives) mesures = ({})
     Process {
         id: telemetry
-        property string typeMesure: ""
-        command: [Etat.bin + "nc-ile-etat", typeMesure]
+        command: [Etat.bin + "nc-ile-etat", "sante"]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (telemetry.typeMesure !== vue.commandeMesure) return
+                if (!vue.mesuresActives) return
                 const r = { temperatures: [], ventilateurs: [] }
                 for (const ligne of text.split("\n")) {
                     const p = ligne.indexOf("=")
@@ -64,11 +71,8 @@ Item {
     }
     Timer {
         interval: 2000; repeat: true; triggeredOnStart: true
-        running: vue.actif && vue.commandeMesure !== ""
-        onTriggered: if (!telemetry.running) {
-            telemetry.typeMesure = vue.commandeMesure
-            telemetry.running = true
-        }
+        running: vue.mesuresActives
+        onTriggered: if (!telemetry.running) telemetry.running = true
     }
     Process {
         running: vue.actif && vue.section === "charge" && Etat.batteriePc
@@ -144,27 +148,31 @@ Item {
         width: parent.width
         height: colBloc.implicitHeight + 24
         radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-        color: vue.estEditorial ? "transparent" : Couleurs.surfaceDouce
-        border.width: 1; border.color: Couleurs.bordureSubtile
+        color: vue.petale ? PetalePanneaux.fondDoux : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce)
+        border.width: 1; border.color: vue.filet
         Column { id: colBloc; x: 12; y: 12; width: parent.width - 24; spacing: 8 }
     }
-    component Entete: Texte {
+    component Libelle: Texte {
+        color: secondaire ? vue.secondaire : vue.texte
+        font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
+    }
+    component Entete: Libelle {
         width: parent.width; font.pixelSize: 13; font.weight: Font.DemiBold
     }
-    component Note: Texte {
-        width: parent.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 11
+    component Note: Libelle {
+        width: parent.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: vue.petale ? 12 : 11
     }
     component Valeur: Item {
         id: ligne
         property string libelle: ""
         property string valeur: ""
-        property color teinte: Couleurs.texte
+        property color teinte: vue.texte
         width: parent.width; height: 20
-        Texte {
+        Libelle {
             anchors.left: parent.left; anchors.right: chiffre.left; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
-            text: ligne.libelle; secondaire: true; font.pixelSize: 11
+            text: ligne.libelle; secondaire: true; font.pixelSize: vue.petale ? 12 : 11
         }
-        Texte {
+        Libelle {
             id: chiffre
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, parent.width * 0.60)
@@ -178,13 +186,13 @@ Item {
         property string libelle: ""
         property string valeur: ""
         property real ratio: 0
-        property color teinte: Couleurs.accent
+        property color teinte: vue.accent
         width: parent.width; spacing: 4
         Valeur { libelle: jauge.libelle; valeur: jauge.valeur; teinte: jauge.teinte }
         Rectangle {
             width: parent.width; height: vue.estBrut ? 6 : 8
             radius: Couleurs.rayon(vue.estBrut ? 1 : 4, width, height)
-            color: Qt.alpha(Couleurs.voile, 0.10)
+            color: vue.petale ? PetalePanneaux.rose : Qt.alpha(Couleurs.voile, 0.10)
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, jauge.ratio))
                 height: parent.height; radius: parent.radius; color: jauge.teinte
@@ -201,8 +209,10 @@ Item {
         width: parent.width; height: 32
         background: Rectangle {
             radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-            color: bouton.choisi || bouton.contientPointeur ? Couleurs.accentDoux : "transparent"
-            border.width: 1; border.color: bouton.choisi ? Couleurs.accent : Couleurs.bordureSubtile
+            color: bouton.choisi || bouton.contientPointeur
+                ? (vue.petale ? PetalePanneaux.rose : Couleurs.accentDoux) : "transparent"
+            border.width: 1
+            border.color: bouton.choisi || (vue.petale && bouton.contientPointeur) ? vue.accent : vue.filet
         }
         contentItem: Item {
             opacity: bouton.enabled ? 1 : 0.5
@@ -211,14 +221,15 @@ Item {
                 anchors.left: parent.left; anchors.leftMargin: bouton.text ? 9 : (parent.width - width) / 2
                 anchors.verticalCenter: parent.verticalCenter
                 visible: bouton.glyphe !== ""; nom: bouton.glyphe; taille: 15
-                color: bouton.critique ? Couleurs.rouge : Couleurs.accent
+                color: bouton.critique ? vue.danger : vue.accent
             }
-            Texte {
+            Libelle {
                 anchors.left: bouton.glyphe === "" ? parent.left : ic.right; anchors.leftMargin: 6
                 anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
                 horizontalAlignment: bouton.glyphe === "" ? Text.AlignHCenter : Text.AlignLeft
-                text: bouton.text; font.pixelSize: 11; font.weight: bouton.choisi ? Font.Bold : Font.Medium
-                color: bouton.critique ? Couleurs.rouge : (bouton.choisi ? Couleurs.accent : Couleurs.texte)
+                text: bouton.text; font.pixelSize: vue.petale ? 12 : 11
+                font.weight: bouton.choisi ? Font.Bold : Font.Medium
+                color: bouton.critique ? vue.danger : (bouton.choisi ? vue.accent : vue.texte)
             }
         }
     }
@@ -255,12 +266,12 @@ Item {
                 BarreJauge {
                     libelle: Reglages.t("Processeur (CPU)", "Processor (CPU)")
                     valeur: vue.pct(vue.systeme.cpu); ratio: (Number(vue.systeme.cpu) || 0) / 100
-                    teinte: ratio > 0.8 ? Couleurs.rouge : Couleurs.accent
+                    teinte: ratio > 0.8 ? vue.danger : vue.accent
                 }
                 BarreJauge {
                     libelle: Reglages.t("Mémoire (RAM)", "Memory (RAM)")
                     valeur: vue.pct(vue.systeme.ram); ratio: (Number(vue.systeme.ram) || 0) / 100
-                    teinte: ratio > 0.85 ? Couleurs.orange : Couleurs.bleu
+                    teinte: ratio > 0.85 ? vue.alerte : (vue.petale ? PetalePanneaux.boisRose : Couleurs.bleu)
                 }
                 Valeur {
                     visible: !!vue.systeme.ram_totale
@@ -270,7 +281,7 @@ Item {
                 BarreJauge {
                     libelle: Reglages.t("Disque principal", "Root disk")
                     valeur: vue.pct(vue.systeme.disque); ratio: (Number(vue.systeme.disque) || 0) / 100
-                    teinte: ratio > 0.9 ? Couleurs.rouge : Couleurs.vert
+                    teinte: ratio > 0.9 ? vue.danger : vue.positif
                 }
                 Valeur { visible: !!vue.systeme.disque_libre; libelle: Reglages.t("Espace disponible", "Free space"); valeur: vue.go(vue.systeme.disque_libre) }
             }
@@ -278,7 +289,7 @@ Item {
                 visible: vue.section === "systeme"
                 Valeur { libelle: Reglages.t("Température du processeur", "CPU temperature"); valeur: vue.deg(vue.systeme.temperature) }
                 Valeur { visible: !!vue.systeme.allume; libelle: Reglages.t("Allumé depuis", "Uptime"); valeur: vue.systeme.allume || "" }
-                Valeur { libelle: Reglages.t("Thème actif", "Active theme"); valeur: Couleurs.nomThemeAffiche; teinte: Couleurs.accent }
+                Valeur { libelle: Reglages.t("Thème actif", "Active theme"); valeur: Couleurs.nomThemeAffiche; teinte: vue.accent }
             }
 
             CarteBloc {
@@ -289,7 +300,7 @@ Item {
                     libelle: vue.chargeReelle ? Reglages.t("En charge", "Charging")
                         : vue.secteur ? Reglages.t("Branchée sur secteur", "Plugged in") : Reglages.t("Sur batterie", "On battery")
                     valeur: vue.pct(vue.niveauBat); ratio: (vue.niveauBat || 0) / 100
-                    teinte: vue.chargeReelle ? Couleurs.vert : ratio <= 0.2 ? Couleurs.rouge : Couleurs.accent
+                    teinte: vue.chargeReelle ? vue.positif : ratio <= 0.2 ? vue.danger : vue.accent
                 }
                 Valeur {
                     visible: typeof (vue.bat && vue.bat.watts) === "number"
@@ -310,7 +321,7 @@ Item {
                 visible: vue.section === "sante"
                 Entete {
                     text: Chaleur.alerte ? Reglages.t("Alerte thermique", "Thermal warning") : Reglages.t("Capteurs & thermique", "Thermal & sensors")
-                    color: Chaleur.alerte ? Couleurs.rouge : Couleurs.texte
+                    color: Chaleur.alerte ? vue.danger : vue.texte
                 }
                 Note {
                     visible: !(vue.mesures.temperatures || []).length && !(vue.mesures.ventilateurs || []).length
@@ -328,7 +339,7 @@ Item {
                         required property var modelData
                         libelle: vue.capteur(modelData[0])
                         valeur: vue.deg(modelData[1]) + (modelData[2] ? " / " + vue.deg(modelData[2]) : "")
-                        teinte: Number(modelData[1]) >= (Number(modelData[2]) || 90) - 15 ? Couleurs.orange : Couleurs.texte
+                        teinte: Number(modelData[1]) >= (Number(modelData[2]) || 90) - 15 ? vue.alerte : vue.texte
                     }
                 }
                 Valeur { visible: vue.mesures.gpu === "veille"; libelle: vue.capteur("gpu"); valeur: Reglages.t("En veille", "Asleep") }
@@ -402,11 +413,11 @@ Item {
                 }
                 Row {
                     width: parent.width; spacing: 12; visible: vue.meteoActive && Etat.meteo.temp !== undefined
-                    Ico { anchors.verticalCenter: parent.verticalCenter; nom: Etat.meteo.icone || "cloud"; taille: 34; color: Couleurs.accent }
+                    Ico { anchors.verticalCenter: parent.verticalCenter; nom: Etat.meteo.icone || "cloud"; taille: 34; color: vue.accent }
                     Column {
                         width: parent.width - 46; spacing: 3
                         Entete { text: !vue.masque && Etat.meteo.ville ? Etat.meteo.ville : Reglages.t("Météo locale", "Local weather") }
-                        Texte { text: vue.deg(Etat.meteo.temp); color: Couleurs.accent; font.pixelSize: 27; font.weight: Font.Bold }
+                        Libelle { text: vue.deg(Etat.meteo.temp); color: vue.accent; font.pixelSize: 27; font.weight: Font.Bold }
                         Note { visible: !Reglages.en && !!Etat.meteo.texte; text: Etat.meteo.texte || "" }
                         Note { text: Reglages.t("Ressenti ", "Feels like ") + vue.deg(Etat.meteo.ressenti) + " · " + vue.deg(Etat.meteo.min) + " / " + vue.deg(Etat.meteo.max) }
                     }
@@ -427,9 +438,9 @@ Item {
                             id: heureMeteo
                             required property var modelData
                             width: previsions.width / Math.max(1, modelHeures.count); spacing: 3
-                            Texte { anchors.horizontalCenter: parent.horizontalCenter; text: heureMeteo.modelData.h; secondaire: true; font.pixelSize: 11 }
-                            Ico { anchors.horizontalCenter: parent.horizontalCenter; nom: heureMeteo.modelData.icone; taille: 18 }
-                            Texte { anchors.horizontalCenter: parent.horizontalCenter; text: heureMeteo.modelData.t + "°"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                            Libelle { anchors.horizontalCenter: parent.horizontalCenter; text: heureMeteo.modelData.h; secondaire: true; font.pixelSize: vue.petale ? 12 : 11 }
+                            Ico { anchors.horizontalCenter: parent.horizontalCenter; nom: heureMeteo.modelData.icone; taille: 18; color: vue.texte }
+                            Libelle { anchors.horizontalCenter: parent.horizontalCenter; text: heureMeteo.modelData.t + "°"; font.pixelSize: 12; font.weight: Font.DemiBold }
                         }
                     }
                 }
@@ -477,7 +488,7 @@ Item {
                     readonly property real cellule: (width - 12) / 7
                     Repeater {
                         model: vue.section !== "calendrier" ? [] : Reglages.en ? ["M", "T", "W", "T", "F", "S", "S"] : ["L", "M", "M", "J", "V", "S", "D"]
-                        Texte { required property string modelData; width: parent.cellule; horizontalAlignment: Text.AlignHCenter; text: modelData; secondaire: true }
+                        Libelle { required property string modelData; width: parent.cellule; horizontalAlignment: Text.AlignHCenter; text: modelData; secondaire: true }
                     }
                     Repeater { model: vue.section === "calendrier" ? vue.decalageJours : 0; Item { width: parent.cellule; height: 28 } }
                     Repeater {
@@ -493,7 +504,7 @@ Item {
                             onClicked: vue.jourChoisi = numero
                             Rectangle {
                                 visible: jour.evenements.length > 0
-                                width: 4; height: 4; radius: 2; color: Couleurs.accent
+                                width: 4; height: 4; radius: 2; color: vue.accent
                                 anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 3
                             }
                         }
@@ -567,10 +578,10 @@ Item {
                     text: !Etat.pomodoro ? Reglages.t("Minuteur", "Timer")
                         : (Etat.pomoPause ? Reglages.t("Pause · ", "Break · ") : "") + "Pomodoro " + Etat.pomoSeance
                 }
-                Texte {
+                Libelle {
                     visible: Etat.minuteurFin > 0; width: parent.width; horizontalAlignment: Text.AlignHCenter
                     text: Etat.duree(Etat.minuteurReste)
-                    font.pixelSize: 32; font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: Couleurs.accent
+                    font.pixelSize: 32; font.weight: Font.Bold; font.features: ({ "tnum": 1 }); color: vue.accent
                 }
                 Row {
                     visible: Etat.minuteurFin > 0; width: parent.width; spacing: 6
@@ -605,30 +616,6 @@ Item {
                         choisi: Hyprland.activeToplevel === modelData
                         onClicked: vue.ouvrirFenetre(modelData)
                     }
-                }
-            }
-
-            CarteBloc {
-                visible: vue.section === "jeu"
-                Bouton {
-                    glyphe: "sports_esports"; choisi: Etat.jeu
-                    text: Etat.jeu ? Reglages.t("Désactiver le mode jeu", "Turn Game Mode off") : Reglages.t("Activer le mode jeu", "Turn Game Mode on")
-                    onClicked: Etat.faire(["hyprctl", "eval", "nc.mode_jeu()"])
-                }
-                BarreJauge {
-                    visible: vue.mesures.cpu !== undefined
-                    libelle: Reglages.t("Charge CPU", "CPU load")
-                    valeur: vue.pct(vue.mesures.cpu); ratio: (Number(vue.mesures.cpu) || 0) / 100
-                }
-                Valeur {
-                    visible: vue.mesures.cpu_temp !== undefined
-                    libelle: Reglages.t("Température du processeur", "CPU temperature"); valeur: vue.deg(vue.mesures.cpu_temp)
-                }
-                Valeur {
-                    visible: vue.mesures.gpu !== undefined
-                    libelle: vue.mesures.gpu_nom || vue.capteur("gpu")
-                    valeur: vue.mesures.gpu === "veille" ? Reglages.t("En veille", "Asleep")
-                        : vue.pct(vue.mesures.gpu) + (vue.mesures.gpu_temp ? " · " + vue.deg(vue.mesures.gpu_temp) : "")
                 }
             }
         }

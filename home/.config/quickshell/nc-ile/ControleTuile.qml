@@ -17,12 +17,14 @@ Rectangle {
     readonly property bool estBrut: Couleurs.styleBrut || Couleurs.styleTerminal
     readonly property bool estEditorial: Couleurs.styleEditorial
     readonly property bool estNeon: Couleurs.styleNeon
+    readonly property bool petale: PetalePanneaux.actif
     readonly property bool pleinActif: actif && estBrut
 
-    implicitHeight: compact ? 48 : 56
+    implicitHeight: compact ? 48 : (petale ? 60 : 56)
     height: implicitHeight
-    radius: Couleurs.rayon(estBrut ? 3 : (compact ? 14 : 16), width, height)
+    radius: petale ? Math.min(16, width / 2) : Couleurs.rayon(estBrut ? 3 : (compact ? 14 : 16), width, height)
     color: {
+        if (petale) return actif || zm.contientPointeur ? PetalePanneaux.rose : PetalePanneaux.fondDoux
         if (pleinActif) return zm.contientPointeur ? Qt.lighter(couleurActive, 1.08) : couleurActive
         if (actif) return zm.contientPointeur ? Qt.alpha(couleurActive, Couleurs.sombre ? 0.28 : 0.20)
                                              : Qt.alpha(couleurActive, Couleurs.sombre ? (estNeon ? 0.22 : 0.17) : 0.13)
@@ -31,6 +33,7 @@ Rectangle {
     }
     border.width: (estBrut || estEditorial || estNeon || actif) ? Couleurs.epaisseurBordureCarte : 1
     border.color: {
+        if (petale) return PetalePanneaux.filet
         if (actif) return estBrut || estNeon ? couleurActive : Qt.alpha(couleurActive, Couleurs.sombre ? 0.45 : 0.36)
         return zm.contientPointeur ? Couleurs.accentBord : Couleurs.bordureSubtile
     }
@@ -54,16 +57,19 @@ Rectangle {
         width: tuile.compact ? 28 : 32
         height: width
         radius: Couleurs.rayon(tuile.estBrut ? 2 : width / 2, width, height)
-        color: tuile.pleinActif
-               ? Qt.alpha(Couleurs.surAccent, 0.18)
-               : (tuile.actif ? tuile.couleurActive : (Couleurs.sombre ? Qt.alpha(Couleurs.voile, 0.08) : Qt.alpha(Couleurs.voile, 0.07)))
+        color: tuile.petale ? (tuile.actif ? PetalePanneaux.accent : PetalePanneaux.papier)
+               : (tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.18)
+               : (tuile.actif ? tuile.couleurActive : (Couleurs.sombre ? Qt.alpha(Couleurs.voile, 0.08) : Qt.alpha(Couleurs.voile, 0.07))))
+        border.width: tuile.petale && !tuile.actif ? 1 : 0
+        border.color: PetalePanneaux.filet
         Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
 
         Ico {
             anchors.centerIn: parent
             nom: tuile.icone
             taille: tuile.compact ? 15 : 17
-            color: tuile.pleinActif ? Couleurs.surAccent : (tuile.actif ? Couleurs.surCouleur : Couleurs.texte)
+            color: tuile.petale ? (tuile.actif ? PetalePanneaux.papier : PetalePanneaux.secondaire)
+                               : (tuile.pleinActif ? Couleurs.surAccent : (tuile.actif ? Couleurs.surCouleur : Couleurs.texte))
             plein: tuile.actif
         }
     }
@@ -78,18 +84,21 @@ Rectangle {
         Texte {
             width: parent.width
             text: tuile.estBrut ? tuile.titre.toUpperCase() : tuile.titre
-            font.pixelSize: tuile.estBrut ? 10 : (tuile.compact ? 11 : 12)
+            font.family: tuile.petale ? PetalePanneaux.corps : Couleurs.police
+            font.pixelSize: tuile.petale ? 13 : (tuile.estBrut ? 10 : (tuile.compact ? 11 : 12))
             font.weight: Font.DemiBold
             font.letterSpacing: tuile.estBrut ? 0.6 : 0
-            color: tuile.pleinActif ? Couleurs.surAccent : Couleurs.texte
+            color: tuile.petale ? PetalePanneaux.encre : (tuile.pleinActif ? Couleurs.surAccent : Couleurs.texte)
         }
         Texte {
             width: parent.width
             visible: tuile.sousTitre !== ""
             text: tuile.sousTitre
-            font.pixelSize: 10
+            font.family: tuile.petale ? PetalePanneaux.corps : Couleurs.police
+            font.pixelSize: tuile.petale ? 11 : 10
             secondaire: !tuile.pleinActif
-            color: tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.85) : (tuile.actif ? Couleurs.texteDoux : Couleurs.texteSec)
+            color: tuile.petale ? PetalePanneaux.secondaire
+                               : (tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.85) : (tuile.actif ? Couleurs.texteDoux : Couleurs.texteSec))
         }
     }
 
@@ -101,6 +110,7 @@ Rectangle {
         width: 30
 
         Rectangle {
+            visible: !tuile.petale
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
             width: 1; height: parent.height - 20
             color: tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.25) : Couleurs.separateur
@@ -110,13 +120,14 @@ Rectangle {
             width: 22; height: 22
             radius: Couleurs.rayon(tuile.estBrut ? 2 : 11, width, height)
             color: zd.contientPointeur
-                   ? (tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.22) : Qt.alpha(Couleurs.voile, 0.12))
+                   ? (tuile.petale ? PetalePanneaux.papier : (tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.22) : Qt.alpha(Couleurs.voile, 0.12)))
                    : "transparent"
         }
         Ico {
             anchors.centerIn: parent
             nom: "chevron_right"; taille: 16
-            color: tuile.pleinActif ? Couleurs.surAccent : (zd.contientPointeur ? Couleurs.texte : Couleurs.texteSec)
+            color: tuile.petale ? (tuile.actif || zd.contientPointeur ? PetalePanneaux.accent : PetalePanneaux.secondaire)
+                               : (tuile.pleinActif ? Couleurs.surAccent : (zd.contientPointeur ? Couleurs.texte : Couleurs.texteSec))
         }
         ControleAction {
             id: zd

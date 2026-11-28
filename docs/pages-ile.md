@@ -25,12 +25,13 @@ Seul un **bouton extérieur de la barre** fournit une ancre : sous la barre haut
 vers l’intérieur d’une barre latérale, sur le même écran. Si la place manque, la carte cherche un autre côté.
 Depuis la barre native Noctalia, l’ancre est le point du clic. Depuis l’île ou le raccourci, le centre s’ouvre à son
 emplacement normal. Dans le centre, les détails et le retour utilisent la même carte, sans la déplacer.
+Le **Mode jeu** s’active et se désactive avec le bouton **Jeu**, sans page dédiée dans l’île ou dans le Centre.
 
 Dans **Réglages**, une action qui retourne des informations ou qui échoue affiche son résultat dans une boîte de
 dialogue nommée, avec un texte sélectionnable. Une édition ordinaire continue d’afficher un statut discret.
 
 Dans `nc-settings` (ou `nc-reglages`), **Pages de l’île** (île Quickshell seulement : le plugin Noctalia n'a pas ces
-pages) permet tout de même de réactiver ou masquer à la carte chacune des 20 pages sur l’île. Les choix sont conservés
+pages) permet tout de même de réactiver ou masquer à la carte chacune des 19 pages sur l’île. Les choix sont conservés
 dans `~/.config/nc/reglages.conf` et relus sans redémarrage. Un « oui » déjà réglé est gardé. Exemple :
 
 ```sh
@@ -58,6 +59,13 @@ de la pilule n’ouvre pas le lecteur. Dans les notifications, **×** retire une
 liste ; **Marquer comme lues** les conserve. Les vues s’ouvrent directement, sans passer par le Centre de contrôle,
 qui reste accessible par `Super + C`. Les Réglages gardent leur propre fenêtre. Les autres thèmes ne changent pas.
 L’animation suit le profil de mouvement choisi, avec un repli légèrement plus rapide que l’ouverture.
+Quand un VPN est effectivement connecté, le bouclier ouvre directement le panneau VPN. Il respecte le réglage
+**VPN : bouclier dans la pilule** et n’affiche ni le fournisseur ni le pays.
+
+Le **Centre de contrôle** et tous ses tiroirs, **VPN**, **Cloud**, **Santé Garmin** et les **Réglages** reprennent
+la palette de Pétale : fond ivoire rosé, texte prune et commandes actives framboise. Les panneaux conservent
+leur disposition ; Santé Garmin garde sa rangée de jauges et ses cartes détaillées pleine largeur. Cet habillage dépend du thème Sakura,
+pas de la variante de l’île.
 
 ### Autres pages
 

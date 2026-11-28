@@ -210,7 +210,7 @@ PanelWindow {
     readonly property var hauteurs: ({
         essentiel: Math.max(0, Etat.hauteurs.essentiel ?? 0), musique: 66,
         minuteur: Etat.minuteurFin > 0 ? 118 : 302, charge: adaptee("charge", 108),
-        jeu: 218, centre: adaptee("centre", 462), son: adaptee("son", 268), reseau: adaptee("reseau", 228),
+        centre: adaptee("centre", 462), son: adaptee("son", 268), reseau: adaptee("reseau", 228),
         bluetooth: adaptee("bluetooth", 188), notifications: adaptee("notifications", 168),
         systeme: 568, sante: adaptee("sante", 268), calendrier: adaptee("calendrier", 378),
         claude: adaptee("claude", 148), assistant: 530, meteo: 298, presse: adaptee("presse", 168),
@@ -755,7 +755,7 @@ PanelWindow {
                     anchors.fill: parent
                     asynchronous: true
                     active: !fen.sakuraActive && (pageIle.visible || pageIle.active || (fen.ouverte && (pageIle.dejaVue || pageIle.voisine)))
-                    sourceComponent: ({ essentiel: pEssentiel, concentration: pConcentration, musique: pMusique, minuteur: pMinuteur, charge: pCharge, jeu: pJeu, centre: pCentre,
+                    sourceComponent: ({ essentiel: pEssentiel, concentration: pConcentration, musique: pMusique, minuteur: pMinuteur, charge: pCharge, centre: pCentre,
                                         son: pSon, notifications: pNotifs, reseau: pReseau, bluetooth: pBluetooth, systeme: pSysteme,
                                         sante: pSante, calendrier: pCalendrier, claude: pClaude, assistant: pAssistant, meteo: pMeteo, presse: pPresse, fenetres: pFenetres,
                                         appel: pAppel, terminal: pTerminal, resume: pResume })[pageIle.modelData] || pEssentiel
@@ -779,7 +779,6 @@ PanelWindow {
         }
         Component { id: pMinuteur; Minuteur {} }
         Component { id: pCharge; Charge {} }
-        Component { id: pJeu; Jeu {} }
         Component { id: pCentre; Centre {} }
         Component { id: pSon; Son {} }
         Component { id: pNotifs; PageNotifs { dansScene: true } }

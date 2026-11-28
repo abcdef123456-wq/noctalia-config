@@ -14,6 +14,24 @@ FloatingWindow {
     minimumSize: Qt.size(Gabarit.largeurMini, Gabarit.hauteurMini)
     color: "transparent"
 
+    readonly property color accentReglages: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent
+    readonly property color filetReglages: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.bordureSubtile
+    readonly property color fondControle: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.surfaceDouce
+    readonly property real epaisseurFilet: PetalePanneaux.actif ? 1 : Couleurs.epaisseurBordureCarte
+    readonly property color encreReglages: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
+    readonly property color texteSecondaire: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+    readonly property string policeReglages: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
+
+    component TexteReglages: Texte {
+        font.family: fen.policeReglages
+        font.capitalization: !PetalePanneaux.actif && Couleurs.majuscules ? Font.AllUppercase : Font.MixedCase
+        color: secondaire ? fen.texteSecondaire : fen.encreReglages
+    }
+
+    readonly property string aideVariante: Reglages.t("La variante ne change que l’île, pas les autres panneaux.",
+                                                      "The variant changes only the island, not the other panels.")
+    readonly property var prioritesIleSakura: ["ILE_SAKURA_VARIANTE", "ILE_METEO", "ILE_DATE"]
+
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     property var catalogueBrut: []
     // Garder les choix hors thème en mémoire pour que la bascule soit immédiate.
@@ -181,10 +199,15 @@ FloatingWindow {
             if (section !== "ile") return lignes
             const groupes = [[], [], [], []]
             for (const r of lignes) groupes[groupeIle(r.cle)].push(r)
+            if (PetalePanneaux.actif) {
+                const enTete = prioritesIleSakura.map(cle => groupes[0].find(r => r.cle === cle)).filter(Boolean)
+                groupes[0] = enTete.concat(groupes[0].filter(r => !enTete.includes(r)))
+            }
             return groupes[0].concat(groupes[1], groupes[2], groupes[3])
         }
         var exacts = catalogue.filter(r => {
-            var t = normaliser(r.nom + " " + r.aide + " " + r.cle + " " + r.sectionNom + " " + r.affiche)
+            var t = normaliser(r.nom + " " + r.aide + " " + r.cle + " " + r.sectionNom + " " + r.affiche
+                               + (r.cle === "ILE_SAKURA_VARIANTE" ? " " + aideVariante : ""))
             return mots.every(m => t.indexOf(m) >= 0)
         })
         if (!prepAide || (!Aide.estQuestion(recherche) && exacts.length >= 3)) return exacts
@@ -538,13 +561,54 @@ FloatingWindow {
         // Surface verre / thème (floutée par Hyprland quand FENETRES_FLOU=oui)
         Rectangle {
             anchors.fill: parent
-            color: Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
+            color: PetalePanneaux.actif ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
+            border.width: PetalePanneaux.actif ? 1 : 0
+            border.color: PetalePanneaux.filet
+        }
+
+        Item {
+            id: enteteFenetre
+            visible: PetalePanneaux.actif
+            anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
+            height: visible ? 72 : 0
+
+            Row {
+                anchors.left: parent.left; anchors.leftMargin: 20; anchors.verticalCenter: parent.verticalCenter
+                spacing: 12
+                Rectangle {
+                    width: 40; height: 40; radius: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: PetalePanneaux.rose
+                    Ico { anchors.centerIn: parent; nom: "settings"; taille: 20; color: PetalePanneaux.accent }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    TexteReglages {
+                        text: Reglages.t("Réglages", "Settings")
+                        font.family: PetalePanneaux.titre; font.pixelSize: 26; font.weight: Font.DemiBold
+                    }
+                    TexteReglages {
+                        text: Reglages.t("Préférences du bureau", "Desktop preferences") + " · "
+                            + (fen.catalogue.length > 0
+                               ? fen.catalogue.length + Reglages.t(" options · ", " options · ") + Couleurs.nomThemeAffiche
+                               : Couleurs.nomThemeAffiche)
+                        secondaire: true; font.pixelSize: 12
+                    }
+                }
+            }
+            Rectangle {
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                anchors.leftMargin: 20; anchors.rightMargin: 20
+                height: 1; color: PetalePanneaux.filet
+            }
         }
 
         // ── Volet gauche : rail de navigation par catégories ──
         ParametresSidebar {
             id: sidebar
-            anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left
+            anchors.top: enteteFenetre.bottom; anchors.bottom: parent.bottom; anchors.left: parent.left
+            anchors.margins: PetalePanneaux.actif ? 1 : 0
+            anchors.topMargin: 0
             width: Math.max(216, Math.min(264, Math.round(tout.width * 0.25)))
             domaines: fen.navigation.domaines
             domaineActif: fen.domaineCourant ? fen.domaineCourant.id : ""
@@ -575,7 +639,7 @@ FloatingWindow {
         // ── Scène : accueil, menu du domaine ou préférences ──
         Item {
             id: scene
-            anchors.top: parent.top; anchors.bottom: parent.bottom
+            anchors.top: enteteFenetre.bottom; anchors.bottom: parent.bottom
             anchors.left: sidebar.right; anchors.right: parent.right
 
             component LienReglages: AbstractButton {
@@ -590,16 +654,19 @@ FloatingWindow {
                 Keys.onReturnPressed: clicked()
                 Keys.onEnterPressed: clicked()
                 background: Rectangle {
-                    radius: Couleurs.rayonBouton
-                    color: lien.courant ? Couleurs.surfaceActive : (lien.hovered || lien.activeFocus ? Couleurs.surfaceDouce : "transparent")
-                    border.width: lien.activeFocus ? 2 : (lien.courant ? Couleurs.epaisseurBordureCarte : 0)
-                    border.color: lien.activeFocus ? Couleurs.accent : Couleurs.accentBord
+                    radius: PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                    color: lien.courant ? (PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive)
+                        : (lien.hovered || lien.activeFocus ? fen.fondControle : "transparent")
+                    border.width: lien.activeFocus ? 2 : (lien.courant ? fen.epaisseurFilet : 0)
+                    border.color: lien.activeFocus ? fen.accentReglages
+                        : PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.accentBord
                 }
-                contentItem: Texte {
+                contentItem: TexteReglages {
                     id: etiquette
                     horizontalAlignment: Text.AlignHCenter
                     text: lien.text; font.pixelSize: 12; font.weight: Font.DemiBold
-                    color: lien.courant ? Couleurs.texteSurSurfaceActive : Couleurs.texteDoux
+                    color: PetalePanneaux.actif ? (lien.courant ? PetalePanneaux.accent : PetalePanneaux.secondaire)
+                        : lien.courant ? Couleurs.texteSurSurfaceActive : Couleurs.texteDoux
                 }
             }
 
@@ -611,7 +678,8 @@ FloatingWindow {
                 Column {
                     id: enteteContenu
                     anchors.left: parent.left; anchors.leftMargin: 24
-                    anchors.right: boutonsFenetre.left; anchors.rightMargin: 12
+                    anchors.right: PetalePanneaux.actif ? parent.right : boutonsFenetre.left
+                    anchors.rightMargin: PetalePanneaux.actif ? 24 : 12
                     y: 10; spacing: 6
 
                     Row {
@@ -626,7 +694,7 @@ FloatingWindow {
                         }
                         Ico {
                             id: separateurAccueil
-                            anchors.verticalCenter: parent.verticalCenter; nom: "chevron_right"; taille: 13; color: Couleurs.texteSec
+                            anchors.verticalCenter: parent.verticalCenter; nom: "chevron_right"; taille: 13; color: fen.texteSecondaire
                         }
                         LienReglages {
                             id: lienDomaine
@@ -637,9 +705,9 @@ FloatingWindow {
                         Ico {
                             id: separateurDomaine
                             visible: !fen.vueRecherche && !fen.filtreModifies && !!fen.sectionCourante && !!fen.domaineCourant
-                            anchors.verticalCenter: parent.verticalCenter; nom: "chevron_right"; taille: 13; color: Couleurs.texteSec
+                            anchors.verticalCenter: parent.verticalCenter; nom: "chevron_right"; taille: 13; color: fen.texteSecondaire
                         }
-                        Texte {
+                        TexteReglages {
                             width: Math.max(0, parent.width - lienAccueil.width - separateurAccueil.width - parent.spacing * 2
                                             - (lienDomaine.visible ? lienDomaine.width + separateurDomaine.width + parent.spacing * 2 : 0))
                             anchors.verticalCenter: parent.verticalCenter
@@ -653,6 +721,7 @@ FloatingWindow {
                         width: parent.width; spacing: 12
                         Rectangle {
                             id: iconeScene
+                            visible: !PetalePanneaux.actif
                             width: 40; height: 40
                             radius: Couleurs.rayonBloc
                             color: Couleurs.surfaceActive
@@ -665,18 +734,29 @@ FloatingWindow {
                             }
                         }
                         Column {
-                            width: Math.max(0, parent.width - iconeScene.width - parent.spacing)
+                            width: PetalePanneaux.actif ? parent.width : Math.max(0, parent.width - iconeScene.width - parent.spacing)
                             spacing: 2
-                            Texte {
+                            TexteReglages {
+                                visible: PetalePanneaux.actif && !!fen.sectionCourante && !fen.vueRecherche && !fen.filtreModifies
+                                width: parent.width
+                                text: fen.domaineCourant ? fen.domaineCourant.nom : ""
+                                font.capitalization: Font.AllUppercase
+                                font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.2
+                                color: PetalePanneaux.accent
+                            }
+                            TexteReglages {
                                 objectName: "nc-reglages-titre-section"
                                 width: parent.width
                                 text: fen.vueRecherche ? Reglages.t("Résultats pour « ", "Results for “") + fen.recherche.trim() + Reglages.t(" »", "”")
                                     : fen.filtreModifies ? Reglages.t("Réglages modifiés", "Modified settings")
+                                    : PetalePanneaux.actif && fen.section === "ile" ? Reglages.t("Île dynamique", "Dynamic Island")
                                     : fen.sectionCourante ? fen.sectionCourante.nom
                                     : fen.domaineCourant ? fen.domaineCourant.nom : Reglages.t("Accueil", "Home")
-                                font.pixelSize: Couleurs.styleEditorial ? 25 : 22; font.weight: Font.Bold
+                                font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police
+                                font.pixelSize: PetalePanneaux.actif ? 28 : (Couleurs.styleEditorial ? 25 : 22)
+                                font.weight: PetalePanneaux.actif ? Font.DemiBold : Font.Bold
                             }
-                            Texte {
+                            TexteReglages {
                                 width: parent.width
                                 wrapMode: Text.Wrap; elide: Text.ElideNone
                                 secondaire: true; font.pixelSize: 12
@@ -696,12 +776,25 @@ FloatingWindow {
                 // Boutons de fenêtre en haut à droite
                 Row {
                     id: boutonsFenetre
+                    parent: PetalePanneaux.actif ? enteteFenetre : enteteScene
                     anchors.right: parent.right; anchors.rightMargin: 20
-                    y: 15
+                    y: PetalePanneaux.actif ? (enteteFenetre.height - height) / 2 : 15
                     spacing: 8
                     AssistantCommande {
+                        id: fermerFenetre
+                        objectName: "nc-reglages-fermer"
                         rond: true; width: 34; height: 34; icone: "close"
                         aide: Reglages.t("Fermer (Échap)", "Close (Esc)")
+                        accent: fen.accentReglages
+                        HoverHandler { id: survolFermer }
+                        Binding on color {
+                            when: PetalePanneaux.actif
+                            value: survolFermer.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux
+                        }
+                        Binding on border.color {
+                            when: PetalePanneaux.actif
+                            value: fermerFenetre.activeFocus ? PetalePanneaux.accent : PetalePanneaux.filet
+                        }
                         onClic: fen.close()
                     }
                 }
@@ -709,7 +802,7 @@ FloatingWindow {
                 Rectangle {
                     anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                     anchors.leftMargin: 24; anchors.rightMargin: 24
-                    height: 1; color: Couleurs.separateur
+                    height: 1; color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.separateur
                 }
             }
 
@@ -763,13 +856,13 @@ FloatingWindow {
                 anchors.left: parent.left; anchors.right: parent.right
                 anchors.bottom: pied.top; anchors.bottomMargin: 8
                 anchors.leftMargin: 24; anchors.rightMargin: 24
-                clip: true; spacing: 10; model: modeleCles
+                clip: true; spacing: PetalePanneaux.actif ? 4 : 10; model: modeleCles
                 boundsBehavior: Flickable.StopAtBounds
                 currentIndex: 0
                 highlightMoveDuration: 80
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                 section.property: "groupe"
-                section.delegate: Texte {
+                section.delegate: TexteReglages {
                     required property string section
                     width: liste.width; height: section === "" ? 0 : 24
                     visible: section !== ""
@@ -810,8 +903,8 @@ FloatingWindow {
                 Column {
                     anchors.centerIn: parent; spacing: 8
                     visible: liste.count === 0
-                    Ico { anchors.horizontalCenter: parent.horizontalCenter; nom: fen.recherche.trim() ? "search_off" : "tune"; taille: 32; color: Couleurs.texteSec; opacity: 0.6 }
-                    Texte {
+                    Ico { anchors.horizontalCenter: parent.horizontalCenter; nom: fen.recherche.trim() ? "search_off" : "tune"; taille: 32; color: fen.texteSecondaire; opacity: 0.6 }
+                    TexteReglages {
                         anchors.horizontalCenter: parent.horizontalCenter; secondaire: true; font.pixelSize: 14
                         text: fen.recherche.trim()
                             ? Reglages.t("Aucun réglage ne correspond.", "No setting matches.")
@@ -830,19 +923,28 @@ FloatingWindow {
                     property bool deplie: false
                     property bool aConfirmer: false
                     readonly property bool estCourante: ListView.isCurrentItem
+                    readonly property bool varianteSakura: PetalePanneaux.actif && cle === "ILE_SAKURA_VARIANTE"
+                    readonly property bool surlignee: estCourante && liste.activeFocus
                     // Choix nombreux ou longs : placés proprement sous la description pour ne jamais écraser le texte
                     readonly property bool choixEnDessous: (r.genre === "choix" || r.genre === "hz")
+                        && !varianteSakura
                         && (r.choix.length > 4 || r.choix.some(c => String(c[1]).length > 14))
                     onEstCouranteChanged: if (!estCourante) aConfirmer = false
 
                     width: liste.width
-                    height: Math.max(66, blocLigne.implicitHeight + 28)
-                    radius: Couleurs.rayonBloc
-                    color: r.genre === "doc" ? Couleurs.accentDoux
-                         : (estCourante && liste.activeFocus ? Couleurs.carteSurvol : Couleurs.surfaceDouce)
-                    border.width: estCourante && liste.activeFocus ? 2 : Couleurs.epaisseurBordureCarte
-                    border.color: estCourante && liste.activeFocus ? Couleurs.accent : Couleurs.bordureSubtile
+                    height: Math.max(66, blocLigne.implicitHeight + (PetalePanneaux.actif ? 20 : 28))
+                    radius: PetalePanneaux.actif ? (surlignee ? 9 : 0) : Couleurs.rayonBloc
+                    color: PetalePanneaux.actif ? (surlignee || r.genre === "doc" ? PetalePanneaux.rose : "transparent")
+                        : r.genre === "doc" ? Couleurs.accentDoux : surlignee ? Couleurs.carteSurvol : Couleurs.surfaceDouce
+                    border.width: surlignee ? 2 : PetalePanneaux.actif ? 0 : fen.epaisseurFilet
+                    border.color: surlignee ? fen.accentReglages : fen.filetReglages
                     Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 110 } }
+
+                    Rectangle {
+                        visible: PetalePanneaux.actif && !ligne.surlignee
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                        height: 1; color: PetalePanneaux.filet
+                    }
 
                     function editer() { saisie.forceActiveFocus(); saisie.selectAll() }
                     MouseArea { anchors.fill: parent; z: -1; onClicked: { liste.currentIndex = ligne.index; liste.forceActiveFocus() } }
@@ -851,7 +953,8 @@ FloatingWindow {
                         id: blocLigne
                         anchors.left: parent.left; anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 18; anchors.rightMargin: 16
+                        anchors.leftMargin: PetalePanneaux.actif ? 10 : 18
+                        anchors.rightMargin: PetalePanneaux.actif ? 10 : 16
                         spacing: 10
 
                         // Rangée supérieure : texte à gauche, contrôle principal à droite
@@ -868,7 +971,7 @@ FloatingWindow {
                                 y: parent.empiler ? 0 : (parent.height - height) / 2
                                 spacing: 4
 
-                                Texte {
+                                TexteReglages {
                                     width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideNone
                                     text: ligne.r.nom
                                     font.weight: Font.DemiBold; font.pixelSize: 14
@@ -881,10 +984,10 @@ FloatingWindow {
                                     Rectangle {
                                         visible: (fen.recherche.trim() !== "" || fen.filtreModifies) && ligne.r.sectionNom !== ""
                                         width: Math.min(sec.implicitWidth + 14, parent.width); height: 20
-                                        radius: Couleurs.rayonBouton
-                                        color: Couleurs.surfaceDouce
-                                        border.width: Couleurs.epaisseurBordureCarte; border.color: Couleurs.bordureSubtile
-                                        Texte {
+                                        radius: PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                        color: fen.fondControle
+                                        border.width: fen.epaisseurFilet; border.color: fen.filetReglages
+                                        TexteReglages {
                                             id: sec; anchors.centerIn: parent; width: Math.max(0, parent.width - 14)
                                             text: ligne.r.sectionNom; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 11; secondaire: true
                                         }
@@ -893,20 +996,24 @@ FloatingWindow {
                                     Rectangle {
                                         visible: ligne.r.modifie
                                         width: badgeMod.implicitWidth + 12; height: 19
-                                        radius: Couleurs.rayonBouton
-                                        color: Couleurs.surfaceActive
-                                        Texte { id: badgeMod; anchors.centerIn: parent; text: Reglages.t("Modifié", "Modified"); font.pixelSize: 10; font.weight: Font.DemiBold; color: Couleurs.texteSurSurfaceActive }
+                                        radius: PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                        color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
+                                        TexteReglages {
+                                            id: badgeMod; anchors.centerIn: parent
+                                            text: Reglages.t("Modifié", "Modified"); font.pixelSize: 10; font.weight: Font.DemiBold
+                                            color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive
+                                        }
                                     }
                                 }
 
-                                Texte {
-                                    visible: ligne.r.aide !== "" && ligne.r.genre !== "rapport"
+                                TexteReglages {
+                                    visible: !ligne.varianteSakura && ligne.r.aide !== "" && ligne.r.genre !== "rapport"
                                         && !(ligne.r.genre === "raccourci" && ligne.groupe !== "")
                                     width: parent.width
                                     text: ligne.r.aide; secondaire: true; font.pixelSize: 12
                                     wrapMode: Text.Wrap; elide: Text.ElideNone
                                 }
-                                Texte {
+                                TexteReglages {
                                     visible: ligne.aConfirmer
                                     objectName: "nc-reglage-question-" + ligne.r.cle
                                     width: parent.width
@@ -921,10 +1028,10 @@ FloatingWindow {
                                     width: parent.width
                                     text: ligne.r.genre === "rapport" ? AssistantEtat.sansReseau(ligne.r.aide || "") : ""
                                     textFormat: Text.MarkdownText
-                                    wrapMode: Text.Wrap; color: Couleurs.texte
-                                    font.family: Couleurs.police; font.pixelSize: 13
+                                    wrapMode: Text.Wrap; color: fen.encreReglages
+                                    font.family: fen.policeReglages; font.pixelSize: 13
                                 }
-                                Texte {
+                                TexteReglages {
                                     visible: ligne.r.genre === "rapport" && !!ligne.r.ia
                                     text: Reglages.t("Résumé par ", "Summary by ") + (ligne.r.ia || "")
                                     secondaire: true; font.pixelSize: 11
@@ -934,7 +1041,7 @@ FloatingWindow {
                                     width: parent.width; spacing: 4; topPadding: 6
                                     Repeater {
                                         model: ligne.r.genre === "rapport" && ligne.deplie ? (ligne.r.details || []) : []
-                                        Texte {
+                                        TexteReglages {
                                             required property string modelData
                                             width: parent.width; text: "• " + modelData
                                             secondaire: true; font.pixelSize: 12
@@ -956,15 +1063,18 @@ FloatingWindow {
                                     visible: ligne.r.genre === "ouinon"
                                     anchors.verticalCenter: parent.verticalCenter
                                     readonly property bool oui: ligne.r.valeur === "oui"
-                                    width: 48; height: 26; radius: Couleurs.rayonBouton
-                                    color: oui ? Couleurs.accent : Couleurs.gris3
-                                    border.width: oui ? 0 : 1; border.color: Couleurs.bordureSubtile
+                                    width: 48; height: 26
+                                    radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayonBouton
+                                    color: oui ? fen.accentReglages : PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.gris3
+                                    border.width: oui ? 0 : 1; border.color: fen.filetReglages
                                     Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 130 } }
                                     Rectangle {
                                         x: parent.oui ? parent.width - width - 3 : 3
                                         anchors.verticalCenter: parent.verticalCenter
-                                        width: 20; height: 20; radius: Math.min(Couleurs.rayonBouton, width / 2)
-                                        color: parent.oui ? Couleurs.surAccent : Couleurs.texte
+                                        width: 20; height: 20
+                                        radius: PetalePanneaux.actif ? width / 2 : Math.min(Couleurs.rayonBouton, width / 2)
+                                        color: PetalePanneaux.actif ? (parent.oui ? PetalePanneaux.papier : PetalePanneaux.secondaire)
+                                            : parent.oui ? Couleurs.surAccent : Couleurs.texte
                                         Behavior on x { enabled: !Reglages.sobre; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                                     }
                                     MouseArea {
@@ -975,30 +1085,31 @@ FloatingWindow {
 
                                 // 2. Barre segmentée compacte (2 à 4 choix courts)
                                 Rectangle {
-                                    visible: (ligne.r.genre === "choix" || ligne.r.genre === "hz") && !ligne.choixEnDessous
+                                    visible: (ligne.r.genre === "choix" || ligne.r.genre === "hz") && !ligne.choixEnDessous && !ligne.varianteSakura
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: segRow.implicitWidth + 6; height: 34
-                                    radius: Couleurs.rayonBouton
-                                    color: Couleurs.surfaceDouce
-                                    border.width: Couleurs.epaisseurBordureCarte; border.color: Couleurs.bordureSubtile
+                                    radius: PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+                                    color: fen.fondControle
+                                    border.width: fen.epaisseurFilet; border.color: fen.filetReglages
                                     Row {
                                         id: segRow
                                         anchors.centerIn: parent; spacing: 3
                                         Repeater {
-                                            model: (ligne.r.genre === "choix" || ligne.r.genre === "hz") && !ligne.choixEnDessous ? ligne.r.choix : []
+                                            model: (ligne.r.genre === "choix" || ligne.r.genre === "hz") && !ligne.choixEnDessous && !ligne.varianteSakura ? ligne.r.choix : []
                                             Rectangle {
                                                 id: seg
                                                 required property var modelData
                                                 readonly property bool estActif: ligne.r.valeur === modelData[0]
                                                 width: segTxt.implicitWidth + 18; height: 26
-                                                radius: Couleurs.rayonBouton
-                                                color: estActif ? Couleurs.surfaceActive : (zSeg.containsMouse ? Couleurs.gris3 : "transparent")
+                                                radius: PetalePanneaux.actif ? 7 : Couleurs.rayonBouton
+                                                color: PetalePanneaux.actif ? (estActif ? PetalePanneaux.accent : zSeg.containsMouse ? PetalePanneaux.rose : "transparent")
+                                                    : estActif ? Couleurs.surfaceActive : (zSeg.containsMouse ? Couleurs.gris3 : "transparent")
                                                 Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 110 } }
-                                                Texte {
+                                                TexteReglages {
                                                     id: segTxt; anchors.centerIn: parent
                                                     text: seg.modelData[1]
                                                     font.pixelSize: 12; font.weight: seg.estActif ? Font.DemiBold : Font.Medium
-                                                    color: seg.estActif ? Couleurs.texteSurSurfaceActive : Couleurs.texteSec
+                                                    color: seg.estActif ? (PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.texteSurSurfaceActive) : fen.texteSecondaire
                                                 }
                                                 MouseArea {
                                                     id: zSeg; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -1016,10 +1127,11 @@ FloatingWindow {
                                     spacing: 8
 
                                     Rectangle {
-                                        width: 26; height: 26; radius: Couleurs.rayonBouton
+                                        width: 26; height: 26; radius: PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
                                         anchors.verticalCenter: parent.verticalCenter
-                                        color: zMoins.containsMouse ? Couleurs.gris3 : Couleurs.gris2
-                                        Ico { anchors.centerIn: parent; nom: "remove"; taille: 15; color: Couleurs.texte }
+                                        color: PetalePanneaux.actif ? (zMoins.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                                            : zMoins.containsMouse ? Couleurs.gris3 : Couleurs.gris2
+                                        Ico { anchors.centerIn: parent; nom: "remove"; taille: 15; color: fen.encreReglages }
                                         MouseArea { id: zMoins; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { liste.currentIndex = ligne.index; fen.changer(ligne.r, -1) } }
                                     }
                                     Item {
@@ -1027,19 +1139,21 @@ FloatingWindow {
                                         readonly property real frac: ligne.r.maxi > ligne.r.mini ? Math.max(0, Math.min(1, (Number(ligne.r.valeur) - ligne.r.mini) / (ligne.r.maxi - ligne.r.mini))) : 0
                                         Rectangle {
                                             anchors.verticalCenter: parent.verticalCenter
-                                            width: parent.width; height: 6; radius: Couleurs.rayon(3, width, height)
-                                            color: Couleurs.gris2
+                                            width: parent.width; height: 6
+                                            radius: PetalePanneaux.actif ? 3 : Couleurs.rayon(3, width, height)
+                                            color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.gris2
                                             Rectangle {
                                                 width: Math.max(height, parent.width * parent.parent.frac)
-                                                height: parent.height; radius: Couleurs.rayon(3, width, height)
-                                                color: Couleurs.jauge
+                                                height: parent.height; radius: PetalePanneaux.actif ? 3 : Couleurs.rayon(3, width, height)
+                                                color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.jauge
                                             }
                                         }
                                         Rectangle {
                                             x: Math.max(0, Math.min(parent.width - width, parent.width * parent.frac - width / 2))
                                             anchors.verticalCenter: parent.verticalCenter
                                             width: 14; height: 14; radius: width / 2
-                                            color: Couleurs.texte; border.width: 2; border.color: Couleurs.accent
+                                            color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texte
+                                            border.width: 2; border.color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.accent
                                         }
                                         MouseArea {
                                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -1052,18 +1166,20 @@ FloatingWindow {
                                         }
                                     }
                                     Rectangle {
-                                        width: 26; height: 26; radius: Couleurs.rayonBouton
+                                        width: 26; height: 26; radius: PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
                                         anchors.verticalCenter: parent.verticalCenter
-                                        color: zPlus.containsMouse ? Couleurs.gris3 : Couleurs.gris2
-                                        Ico { anchors.centerIn: parent; nom: "add"; taille: 15; color: Couleurs.texte }
+                                        color: PetalePanneaux.actif ? (zPlus.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                                            : zPlus.containsMouse ? Couleurs.gris3 : Couleurs.gris2
+                                        Ico { anchors.centerIn: parent; nom: "add"; taille: 15; color: fen.encreReglages }
                                         MouseArea { id: zPlus; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { liste.currentIndex = ligne.index; fen.changer(ligne.r, 1) } }
                                     }
                                     Rectangle {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: Math.max(54, valEntier.implicitWidth + 16); height: 28
-                                        radius: Couleurs.rayonBouton
-                                        color: Couleurs.gris2; border.width: 1; border.color: Couleurs.bordureSubtile
-                                        Texte {
+                                        radius: PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                        color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.gris2
+                                        border.width: 1; border.color: fen.filetReglages
+                                        TexteReglages {
                                             id: valEntier; anchors.centerIn: parent
                                             text: ligne.r.affiche; font.pixelSize: 12; font.weight: Font.DemiBold
                                             font.features: ({ "tnum": 1 })
@@ -1075,16 +1191,16 @@ FloatingWindow {
                                 Rectangle {
                                     visible: ligne.r.genre === "texte" || ligne.r.genre === "dossier"
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: 230; height: 34; radius: Couleurs.rayonBouton
-                                    color: Couleurs.surfaceDouce
-                                    border.width: saisie.activeFocus ? 2 : Couleurs.epaisseurBordureCarte
-                                    border.color: saisie.activeFocus ? Couleurs.accent : Couleurs.bordureSubtile
+                                    width: 230; height: 34; radius: PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+                                    color: fen.fondControle
+                                    border.width: saisie.activeFocus ? 2 : fen.epaisseurFilet
+                                    border.color: saisie.activeFocus ? fen.accentReglages : fen.filetReglages
                                     TextInput {
                                         id: saisie
                                         anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 11
                                         verticalAlignment: TextInput.AlignVCenter; clip: true; selectByMouse: true
-                                        color: Couleurs.texte; selectionColor: Couleurs.accent
-                                        font.family: Couleurs.police; font.pixelSize: 13
+                                        color: fen.encreReglages; selectionColor: fen.accentReglages
+                                        font.family: fen.policeReglages; font.pixelSize: 13
                                         text: ligne.r.valeur
                                         onAccepted: { fen.regler(ligne.r.cle, text); liste.forceActiveFocus() }
                                         Keys.onEscapePressed: { text = ligne.r.valeur; liste.forceActiveFocus() }
@@ -1096,9 +1212,9 @@ FloatingWindow {
                                     visible: ligne.r.genre === "info"
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Math.min(340, infoTxt.implicitWidth + 22); height: 30
-                                    radius: Couleurs.rayonBouton
-                                    color: Couleurs.surfaceDouce; border.width: Couleurs.epaisseurBordureCarte; border.color: Couleurs.bordureSubtile
-                                    Texte {
+                                    radius: PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                    color: fen.fondControle; border.width: fen.epaisseurFilet; border.color: fen.filetReglages
+                                    TexteReglages {
                                         id: infoTxt
                                         objectName: "nc-reglage-info-" + ligne.r.cle
                                         visible: ligne.r.genre === "info"
@@ -1151,10 +1267,10 @@ FloatingWindow {
                                         Rectangle {
                                             required property string modelData
                                             width: kTxt.implicitWidth + 16; height: 28
-                                            radius: Couleurs.rayonBouton
-                                            color: Couleurs.gris2
-                                            border.width: 1; border.color: Couleurs.gris4
-                                            Texte {
+                                            radius: PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                            color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.gris2
+                                            border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.gris4
+                                            TexteReglages {
                                                 id: kTxt; anchors.centerIn: parent
                                                 text: parent.modelData
                                                 font.pixelSize: 12; font.weight: Font.DemiBold
@@ -1185,11 +1301,48 @@ FloatingWindow {
                                 // 9. Bouton ↺ (remettre la valeur de la config)
                                 AssistantCommande {
                                     rond: true; width: 30; height: 30; icone: "restart_alt"
+                                    accent: fen.accentReglages; contour: PetalePanneaux.actif
                                     visible: ligne.r.modifie && !(ligne.r.genre === "raccourci" && (ligne.r.desactive || ligne.r.mien !== ""))
                                     aide: ligne.r.genre === "raccourci" ? Reglages.t("Touches d'origine", "Original keys") : Reglages.t("Valeur de la config", "Config value")
                                     onClic: { liste.currentIndex = ligne.index; fen.remettreLigne(ligne.r) }
                                 }
                             }
+                        }
+
+                        Rectangle {
+                            objectName: "nc-reglages-sakura-variantes"
+                            visible: ligne.varianteSakura
+                            width: parent.width; height: 42; radius: 11
+                            color: PetalePanneaux.fondDoux
+                            border.width: 1; border.color: PetalePanneaux.filet
+                            Row {
+                                id: barreVariantes
+                                anchors.fill: parent; anchors.margins: 4
+                                spacing: 4
+                                Repeater {
+                                    model: ligne.varianteSakura ? ligne.r.choix : []
+                                    ParametresBouton {
+                                        required property var modelData
+                                        objectName: "nc-reglages-sakura-variante-" + modelData[0]
+                                        width: (barreVariantes.width - barreVariantes.spacing * (ligne.r.choix.length - 1)) / ligne.r.choix.length
+                                        height: barreVariantes.height
+                                        texte: modelData[1]
+                                        petit: true; segment: true
+                                        actif: ligne.r.valeur === modelData[0]
+                                        Accessible.checkable: true
+                                        Accessible.checked: actif
+                                        onClic: { liste.currentIndex = ligne.index; fen.regler(ligne.r.cle, modelData[0]) }
+                                    }
+                                }
+                            }
+                        }
+                        TexteReglages {
+                            objectName: "nc-reglages-sakura-variante-aide"
+                            visible: ligne.varianteSakura
+                            width: parent.width
+                            text: fen.aideVariante
+                            secondaire: true; font.pixelSize: 12
+                            wrapMode: Text.Wrap; elide: Text.ElideNone
                         }
 
                         // Choix nombreux / longs : rangée dédiée et aérée sous la description
@@ -1221,7 +1374,7 @@ FloatingWindow {
 
                 Rectangle {
                     anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
-                    height: 1; color: Couleurs.separateur
+                    height: 1; color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.separateur
                 }
 
                 Row {
@@ -1231,13 +1384,13 @@ FloatingWindow {
                         visible: fen.message !== ""
                         anchors.verticalCenter: parent.verticalCenter
                         nom: fen.erreur ? "error" : "check_circle"; taille: 16
-                        color: fen.erreur ? Couleurs.rouge : Couleurs.vert
+                        color: fen.erreur ? Couleurs.rouge : PetalePanneaux.actif ? PetalePanneaux.vert : Couleurs.vert
                     }
-                    Texte {
+                    TexteReglages {
                         anchors.verticalCenter: parent.verticalCenter
                         font.pixelSize: 12; elide: Text.ElideRight
                         width: Math.max(120, pied.width - 28)
-                        color: fen.erreur ? Couleurs.rouge : Couleurs.texteSec
+                        color: fen.erreur ? Couleurs.rouge : fen.texteSecondaire
                         text: fen.enCours && !fen.message ? Reglages.t("Application…", "Applying…")
                             : (fen.message || (fen.confirmation ? Reglages.t("Entrée : confirmer · Échap : annuler", "Enter: confirm · Esc: cancel")
                             : (fen.courant && fen.courant.genre === "raccourci" && liste.activeFocus
@@ -1258,7 +1411,8 @@ FloatingWindow {
         Popup {
             id: resultat
             property var courant: null
-            readonly property color teinte: courant && courant.echec ? Couleurs.rouge : Couleurs.vert
+            readonly property color teinte: courant && courant.echec ? Couleurs.rouge
+                : PetalePanneaux.actif ? PetalePanneaux.vert : Couleurs.vert
             parent: tout
             anchors.centerIn: tout
             width: Math.min(620, tout.width - 48)
@@ -1277,12 +1431,12 @@ FloatingWindow {
                 fen.focaliserScene()
                 Qt.callLater(fen.presenterResultat)
             }
-            Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.58) }
+            Overlay.modal: Rectangle { color: PetalePanneaux.actif ? Qt.alpha(PetalePanneaux.encre, 0.34) : Qt.rgba(0, 0, 0, 0.58) }
             background: Rectangle {
-                radius: Couleurs.rayonPanneau
-                color: Couleurs.carte
-                border.width: Couleurs.epaisseurBordureCarte
-                border.color: resultat.courant && resultat.courant.echec ? Couleurs.rouge : Couleurs.accent
+                radius: PetalePanneaux.actif ? 18 : Couleurs.rayonPanneau
+                color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.carte
+                border.width: fen.epaisseurFilet
+                border.color: resultat.courant && resultat.courant.echec ? Couleurs.rouge : fen.accentReglages
             }
             contentItem: Item {
                 Row {
@@ -1296,14 +1450,15 @@ FloatingWindow {
                     Column {
                         width: parent.width - iconeResultat.width - parent.spacing
                         spacing: 3
-                        Texte {
+                        TexteReglages {
                             objectName: "nc-reglages-resultat-titre"
                             width: parent.width
                             wrapMode: Text.Wrap; elide: Text.ElideNone
+                            font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police
                             font.pixelSize: 17; font.weight: Font.Bold
                             text: resultat.courant ? resultat.courant.titre : ""
                         }
-                        Texte {
+                        TexteReglages {
                             objectName: "nc-reglages-resultat-statut"
                             width: parent.width
                             wrapMode: Text.Wrap; elide: Text.ElideNone
@@ -1324,7 +1479,10 @@ FloatingWindow {
                     contentWidth: availableWidth
                     ScrollBar.vertical.policy: ScrollBar.AsNeeded
                     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                    background: Rectangle { color: Couleurs.fond; radius: Couleurs.rayonBouton }
+                    background: Rectangle {
+                        color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.fond
+                        radius: PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+                    }
                     TextArea {
                         id: sortieResultat
                         objectName: "nc-reglages-resultat-texte"
@@ -1334,9 +1492,9 @@ FloatingWindow {
                         KeyNavigation.priority: KeyNavigation.BeforeItem
                         KeyNavigation.tab: fermerResultat
                         textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
-                        font.family: Couleurs.police; font.pixelSize: 13
-                        color: Couleurs.texte
-                        selectionColor: Couleurs.accent; selectedTextColor: Couleurs.surAccent
+                        font.family: fen.policeReglages; font.pixelSize: 13
+                        color: fen.encreReglages
+                        selectionColor: fen.accentReglages; selectedTextColor: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.surAccent
                         background: null
                     }
                 }
@@ -1355,34 +1513,41 @@ FloatingWindow {
 
         // ── Modale de capture d'un nouveau raccourci clavier ──
         Rectangle {
-            anchors.fill: parent; visible: !!fen.capture; color: Qt.rgba(0, 0, 0, 0.58); z: 20
+            anchors.fill: parent; visible: !!fen.capture; z: 20
+            color: PetalePanneaux.actif ? Qt.alpha(PetalePanneaux.encre, 0.34) : Qt.rgba(0, 0, 0, 0.58)
             MouseArea { anchors.fill: parent; onClicked: fen.finCapture("") }
             Rectangle {
                 anchors.centerIn: parent
                 width: Math.min(520, parent.width - 80)
                 height: colCapture.implicitHeight + 52
-                radius: Couleurs.rayonPanneau
-                color: Couleurs.carte; border.width: Couleurs.epaisseurBordureCarte; border.color: Couleurs.accent
+                radius: PetalePanneaux.actif ? 18 : Couleurs.rayonPanneau
+                color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.carte
+                border.width: fen.epaisseurFilet; border.color: fen.accentReglages
                 Column {
                     id: colCapture
                     anchors.centerIn: parent; width: parent.width - 48; spacing: 12
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: 52; height: 52; radius: Couleurs.rayonBloc
-                        color: Couleurs.surfaceActive; border.width: Couleurs.epaisseurBordureCarte; border.color: Couleurs.accentBord
-                        Ico { anchors.centerIn: parent; nom: "keyboard"; taille: 28; color: Couleurs.texteSurSurfaceActive }
+                        width: 52; height: 52; radius: PetalePanneaux.actif ? 12 : Couleurs.rayonBloc
+                        color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
+                        border.width: fen.epaisseurFilet
+                        border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.accentBord
+                        Ico {
+                            anchors.centerIn: parent; nom: "keyboard"; taille: 28
+                            color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive
+                        }
                     }
-                    Texte {
+                    TexteReglages {
                         width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
                         font.pixelSize: 16; font.weight: Font.Bold
                         text: fen.capture ? fen.capture.nom : ""
                     }
-                    Texte {
+                    TexteReglages {
                         width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; secondaire: true
                         text: Reglages.t("Appuie sur la nouvelle combinaison (avec Super, Ctrl ou Alt). Échap : annuler.",
                                          "Press the new combination (with Super, Ctrl or Alt). Esc: cancel.")
                     }
-                    Texte {
+                    TexteReglages {
                         width: parent.width; horizontalAlignment: Text.AlignHCenter
                         visible: fen.captureMessage !== ""; color: Couleurs.rouge
                         text: fen.captureMessage

@@ -7,8 +7,8 @@ Rectangle {
     implicitHeight: colonne.implicitHeight + marge * 2
     height: implicitHeight
     radius: Couleurs.rayon(24, width, height)
-    color: Qt.alpha(Couleurs.carte, Reglages.sobre ? 1 : 0.86)
-    border.width: 1; border.color: Qt.alpha(Couleurs.texte, 0.09)
+    color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.carte, Reglages.sobre ? 1 : 0.86)
+    border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.09)
 
     Column {
         id: colonne

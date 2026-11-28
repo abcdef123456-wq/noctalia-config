@@ -55,6 +55,12 @@ class SakuraHorsEcran(unittest.TestCase):
             reglages = root / "reglages.conf"
             reglages.write_text("STYLE=sakura\nILE_ANIM=doux\nILE_RESUME_REVEIL=non\n")
             qml = outil["preparer"](root, "lecteur", reglages, None)
+            vpn = root / "home/.local/bin/nc-vpn"
+            vpn.unlink()
+            vpn.write_text("""#!/bin/sh
+[ "$1" != indicateur ] || printf '%s\\n' '{"disponible":true,"actif":true,"fournisseur":"VPN d’essai"}'
+""", encoding="utf-8")
+            vpn.chmod(0o755)
             journal_catalogue = instrumenter_catalogue(root)
             f = qml / "test_sakura.qml"
             f.write_text(H.ENTETE + 'import QtTest\nShellRoot {' + H.OUTILS + SCENARIO, encoding="utf-8")
@@ -92,6 +98,8 @@ SCENARIO = r'''
     property real centreRepos: 0
     property real centreCarte: 0
     property bool carteEnRepli: false
+    property int ouverturesVpn: 0
+    Connections { target: VpnEtat; function onOuvrirPanneau() { test.ouverturesVpn++ } }
     Connections {
         target: Etat
         function onPageSysChanged() {
@@ -117,6 +125,7 @@ SCENARIO = r'''
             const s = test.element("nc-sakura")
             if (test.etape === 0) {
                 if (!s || !Reglages.valeurs.ILE_ANIM || !Etat.aMusique || !Notifs.pret) return
+                if (!VpnEtat.lu || !VpnEtat.indicateur) return
                 if (preferences.enCours || preferences.section !== "ile" || !preferences.reglage("ILE_SAKURA_VARIANTE")) return
                 Notifs.revenues = [
                     { id: "sakura-a", appName: "Agenda", summary: "Réunion dans 10 min", actions: [], synthetique: true },
@@ -131,6 +140,9 @@ SCENARIO = r'''
                 if (!verifier(test.element("nc-sakura-meteo").text === "14°", "météo perdue avec la musique")) return
                 if (!verifier(test.element("nc-sakura-ouvrir-musique").visible, "titre de musique absent")) return
                 if (variante === "bourgeons") test.centreRepos = test.centre(s.zonePrincipale)
+                if (!test.cliquer("nc-sakura-vpn")
+                    || !verifier(test.ouverturesVpn === test.indice + 1 && !fen.ouverte,
+                                 "le bouclier n’ouvre pas le panneau VPN directement")) return
                 if (test.cliquer("nc-sakura-ouvrir-notifications")) test.etape++
             } else if (test.etape === 2) {
                 const liste = test.element("nc-sakura-notifs-liste")
@@ -199,6 +211,11 @@ SCENARIO = r'''
             } else if (test.etape === 6 && s) {
                 if (!verifier(s.variante === "bourgeons", "choix Sakura perdu après Dracula")) return
                 if (!verifier(preferences.visible && preferences.section === "ile", "les Réglages ont perdu la rubrique Île")) return
+                VpnEtat.indActif = false
+                if (!verifier(!test.element("nc-sakura-vpn")?.visible, "bouclier affiché sans tunnel")) return
+                VpnEtat.indActif = true
+                Reglages.valeurs = Object.assign({}, Reglages.valeurs, { VPN_INDICATEUR: "non" })
+                if (!verifier(!test.element("nc-sakura-vpn")?.visible, "réglage d’indicateur ignoré")) return
                 console.warn("SAKURA_OK")
                 Qt.quit()
             }

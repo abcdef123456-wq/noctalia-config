@@ -201,7 +201,7 @@ class Sources(unittest.TestCase):
         self.assertNotRegex(self.vpn, r"anchors\.margins:\s*-", "rien ne déborde du fond")
         self.assertEqual(fond.count("Rectangle {"), 1, "un seul fond")
         self.assertNotIn("Couleurs.aContour", self.vpn)
-        self.assertRegex(self.vpn, r"id: fondVerre\s*anchors\.fill: parent\s*color: Qt\.alpha\(Couleurs\.fond, vpn\.verre \? 0\.62 : 0\.92\)\s*\}")
+        self.assertRegex(fond, r'id: fondVerre\s*objectName: "nc-vpn-fond"\s*anchors\.fill: parent')
 
     def test_aucune_ligne_de_shell_construite_avec_un_nom(self):
         # deux seulement : l'enveloppe de zenity (texte fixe, fichier choisi jamais dedans) et l'écriture du fichier d'état de la barre
@@ -216,8 +216,9 @@ class HorsEcran(unittest.TestCase):
     def lancer(self, corps, etats=None, reglages=None, delai=30, ks=None, sysfs=None, croissance=False, nmcli=FAUX_NMCLI, delais=None):
         """etats : {0: état de départ, 1: état à la 2e lecture…} ; renvoie (journal de qs, appels de nc-vpn, appels de nmcli)."""
         with tempfile.TemporaryDirectory(prefix="nc-vpnqml-") as d:
-            root = H.preparer(d, ("Couleurs", "Texte", "Ico", "BoutonReglages") + NOMS_VPN,
-                              extra={"Vpn.qml": panneau_hors_fenetre(), "Partage.qml": FAUX_PARTAGE}, singletons=("VpnEtat", "Partage"))
+            root = H.preparer(d, ("Couleurs", "Texte", "Ico", "BoutonReglages", "PetalePanneaux") + NOMS_VPN,
+                              extra={"Vpn.qml": panneau_hors_fenetre(), "Partage.qml": FAUX_PARTAGE},
+                              singletons=("VpnEtat", "Partage", "PetalePanneaux"))
             home = root / "home"
             (home / ".local/bin").mkdir(parents=True)
             for nom, texte, ou in (("nc-vpn", FAUX_NC_VPN, home / ".local/bin"), ("nc-assistant-install", FAUX_INSTALLEUR, home / ".local/bin"), ("nmcli", nmcli, root / "bin"),
@@ -513,6 +514,80 @@ class HorsEcran(unittest.TestCase):
                     console.log("FINI"); Qt.exit(0) }
             } }
         ''', etats={0: etat})
+
+    def test_sakura_panneau_papier_et_contraste_des_etats(self):
+        etat = etat_deux_tunnels()
+        etat["fournisseurs"] = [
+            dict(id="nord", nom="NordVPN", etat="absent", message="", pays_actif="", connecte=False, peut_login=False,
+                 installation=dict(mode="guide", lien="https://support.nordvpn.com/hc/en-us/articles/1-x", etapes=["Première étape."]))
+        ]
+        self.lancer('''
+            function element(nom) { return trouver(fen.contentItem, "nc-vpn-" + nom) }
+            function luminance(c) {
+                function canal(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
+                return 0.2126 * canal(c.r) + 0.7152 * canal(c.g) + 0.0722 * canal(c.b)
+            }
+            function verifierContraste(texte, fond, nom) {
+                var clair = luminance(fond), sombre = luminance(texte)
+                var rapport = (Math.max(clair, sombre) + 0.05) / (Math.min(clair, sombre) + 0.05)
+                verifier(texte.a === 1 && fond.a === 1 && rapport >= 4.5, nom + " : contraste " + rapport)
+            }
+            function lireSur(item, fond) {
+                if (!item.visible) return
+                if (item.border !== undefined) fond = item.color
+                if (item.text && item.color !== undefined) verifierContraste(item.color, fond, item.text)
+                for (var i = 0; i < item.children.length; i++) lireSur(item.children[i], fond)
+            }
+            Timer { interval: 100; running: true; repeat: true; onTriggered: {
+                ticks++
+                if (etape === 0) {
+                    var k = Qt.createComponent("Vpn.qml")
+                    if (!verifier(k.status === Component.Ready, k.errorString())) return
+                    fen = k.createObject(racine); etape++; return
+                }
+                if (ticks < 3 || !VpnEtat.lu || !VpnEtat.ksLu) return
+                var fond = element("fond"), champ = element("recherche"), carte = element("carte")
+                if (etape <= 6) lireSur(element("contenu"), fond.color)
+                if (etape === 1) {
+                    verifier(Qt.colorEqual(fond.color, PetalePanneaux.papier), "fond ivoire opaque")
+                    verifier(element("titre").font.family === PetalePanneaux.titre && element("pied").font.family === PetalePanneaux.corps,
+                             "typographie Pétale")
+                    verifier(Qt.colorEqual(carte.color, PetalePanneaux.sauge) && element("rangee-actif") !== null,
+                             "connexions actives sur une surface sauge")
+                    champ.forceActiveFocus()
+                    verifier(Qt.colorEqual(champ.parent.border.color, PetalePanneaux.accent), "focus de recherche visible")
+                    verifierContraste(champ.selectedTextColor, champ.selectionColor, "sélection dans la recherche")
+                    champ.text = "introuvable"
+                } else if (etape === 2) {
+                    verifier(element("vide").visible, "état vide de la recherche")
+                    champ.text = ""
+                    t.mouseClick(element("filtre-nord"))
+                } else if (etape === 3) {
+                    verifier(element("carte-fournisseur").visible && element("filtre-nord").choisi && !element("filtre-tous").choisi,
+                             "la pastille choisie affiche la carte du fournisseur")
+                    verifier(Qt.colorEqual(element("filtre-nord").border.color, PetalePanneaux.accent), "sélection du filtre lisible")
+                    t.mouseClick(element("installer-voir"))
+                } else if (etape === 4) {
+                    verifier(element("installer-etapes").visible, "guide développé")
+                    t.mouseClick(element("filtre-tous"))
+                    t.mouseClick(element("ks-pastille"))
+                } else if (etape === 5) {
+                    verifier(element("protections").visible, "protections dépliées")
+                    t.mouseClick(element("ks-bascule"))
+                } else if (etape === 6) {
+                    verifier(element("ks-confirmation").visible
+                             && Qt.colorEqual(element("ks-confirmer").border.color, PetalePanneaux.danger),
+                             "confirmation visible et destructive")
+                    Reglages.valeurs = ({ STYLE: "noctalia", FENETRES_FLOU: "non" })
+                } else {
+                    verifier(Math.abs(fond.color.a - 0.92) < 0.01 && Math.abs(carte.color.a - 0.85) < 0.01
+                             && Qt.colorEqual(element("titre").color, Couleurs.texte)
+                             && element("titre").font.family === Couleurs.police, "hors Sakura : verre et palette d'origine")
+                    console.log("FINI"); Qt.exit(0); return
+                }
+                etape++; ticks = 0
+            } }
+        ''', reglages={"STYLE": "sakura"}, etats={0: etat}, nmcli=NMCLI_MUET)
 
     def test_fournisseurs_pas_prets_cartes_d_etat_sans_faux_bouton(self):
         etat = dict(disponible=True, connexions=[], actives=[], mullvad=False)

@@ -10,6 +10,12 @@ Item {
 
     readonly property bool estBrut: Couleurs.styleBrut || Couleurs.styleTerminal
     readonly property bool estEditorial: Couleurs.styleEditorial
+    readonly property bool petale: PetalePanneaux.actif
+    readonly property color texte: petale ? PetalePanneaux.encre : Couleurs.texte
+    readonly property color secondaire: petale ? PetalePanneaux.secondaire : Couleurs.texteSec
+    readonly property color accent: petale ? PetalePanneaux.accent : Couleurs.accent
+    readonly property color carte: petale ? PetalePanneaux.fondDoux : (estEditorial ? "transparent" : Couleurs.surfaceDouce)
+    readonly property color filet: petale ? PetalePanneaux.filet : Couleurs.bordureSubtile
     readonly property var noeuds: Pipewire.nodes.values
     readonly property var sorties: noeuds.filter(n => n.type === PwNodeType.AudioSink)
     readonly property var entrees: noeuds.filter(n => n.type === PwNodeType.AudioSource)
@@ -45,9 +51,15 @@ Item {
         return Quickshell.iconPath(p["application.icon-name"] || (p["application.process.binary"] || "").toLowerCase() || "audio-x-generic", "audio-x-generic")
     }
 
-    component TitreSection: Texte {
+    component Libelle: Texte {
+        color: secondaire ? vue.secondaire : vue.texte
+        font.family: vue.petale ? PetalePanneaux.corps : Couleurs.police
+        font.pixelSize: vue.petale ? 12 : 11
+    }
+
+    component TitreSection: Libelle {
         width: parent ? parent.width : 300
-        font.pixelSize: vue.estBrut ? 9 : 11
+        font.pixelSize: vue.petale ? 12 : (vue.estBrut ? 9 : 11)
         font.weight: Font.Bold
         font.letterSpacing: vue.estBrut ? 1.0 : 0.4
         secondaire: true
@@ -63,26 +75,27 @@ Item {
         readonly property string libelle: vue.nomAppareil(modelData, entree) + (entree ? "" : vue.batSortie(modelData))
         width: col.width; height: 42
         radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-        color: actif ? (vue.estBrut ? Couleurs.accent : Couleurs.accentDoux)
-             : (choisir.contientPointeur ? Couleurs.carteSurvol : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce))
-        border.width: (vue.estBrut || vue.estEditorial || actif) ? 1 : 0
-        border.color: actif ? Couleurs.accent : Couleurs.bordureSubtile
+        color: vue.petale ? (actif || choisir.contientPointeur ? PetalePanneaux.rose : vue.carte)
+             : actif ? (vue.estBrut ? Couleurs.accent : Couleurs.accentDoux)
+             : (choisir.contientPointeur ? Couleurs.carteSurvol : vue.carte)
+        border.width: (vue.petale || vue.estBrut || vue.estEditorial || actif) ? 1 : 0
+        border.color: actif ? vue.accent : vue.filet
 
         Ico {
             x: 12; anchors.verticalCenter: parent.verticalCenter
             nom: appareil.entree ? "mic" : vue.iconeSortie(appareil.modelData); taille: 17
-            color: appareil.plein ? Couleurs.surAccent : (appareil.actif ? Couleurs.accent : Couleurs.texteSec)
+            color: appareil.plein ? Couleurs.surAccent : (appareil.actif ? vue.accent : vue.secondaire)
         }
-        Texte {
+        Libelle {
             x: 38; width: parent.width - 72; anchors.verticalCenter: parent.verticalCenter
             text: appareil.libelle
             font.pixelSize: 12; font.weight: appareil.actif ? Font.DemiBold : Font.Medium
-            color: appareil.plein ? Couleurs.surAccent : Couleurs.texte
+            color: appareil.plein ? Couleurs.surAccent : vue.texte
         }
         Ico {
             visible: appareil.actif
             anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-            nom: "check"; taille: 16; color: appareil.plein ? Couleurs.surAccent : Couleurs.accent
+            nom: "check"; taille: 16; color: appareil.plein ? Couleurs.surAccent : vue.accent
         }
         ControleAction {
             id: choisir; anchors.fill: parent
@@ -112,10 +125,11 @@ Item {
             Rectangle {
                 width: parent.width; height: 54
                 radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-                color: vue.estEditorial ? "transparent" : Couleurs.surfaceDouce
-                border.width: 1; border.color: Couleurs.bordureSubtile
+                color: vue.carte
+                border.width: 1; border.color: vue.filet
 
                 ControleGlissiere {
+                    petale: vue.petale
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.left: parent.left; anchors.right: parent.right
                     anchors.leftMargin: 10; anchors.rightMargin: 10
@@ -131,18 +145,18 @@ Item {
 
             // ── Sorties audio ──
             TitreSection { text: Reglages.t("SORTIE AUDIO", "OUTPUT DEVICE") }
-            Texte {
+            Libelle {
                 visible: vue.sorties.length === 0
-                width: parent.width; secondaire: true; font.pixelSize: 11
+                width: parent.width; secondaire: true
                 text: Reglages.t("Aucune sortie audio disponible.", "No audio output available.")
             }
             Repeater { model: vue.sorties; LigneAudio {} }
 
             // ── Microphone ──
             TitreSection { text: Reglages.t("ENTRÉE AUDIO", "INPUT DEVICE") }
-            Texte {
+            Libelle {
                 visible: vue.entrees.length === 0
-                width: parent.width; secondaire: true; font.pixelSize: 11
+                width: parent.width; secondaire: true
                 text: Reglages.t("Aucune entrée audio disponible.", "No audio input available.")
             }
             Repeater { model: vue.entrees; LigneAudio { entree: true } }
@@ -153,8 +167,8 @@ Item {
                 readonly property bool coupe: lie ? vue.micro.audio.muted : true
                 width: parent.width; height: 84
                 radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-                color: vue.estEditorial ? "transparent" : Couleurs.surfaceDouce
-                border.width: 1; border.color: Couleurs.bordureSubtile
+                color: vue.carte
+                border.width: 1; border.color: vue.filet
 
                 Column {
                     anchors.fill: parent; anchors.margins: 10; spacing: 6
@@ -164,9 +178,10 @@ Item {
                             id: microIcone
                             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                             nom: carteMicro.coupe ? "mic_off" : "mic"; taille: 16
-                            color: !carteMicro.lie ? Couleurs.texteSec : (carteMicro.coupe ? Couleurs.rouge : Couleurs.accent)
+                            color: !carteMicro.lie ? vue.secondaire
+                                : (carteMicro.coupe ? (vue.petale ? PetalePanneaux.danger : Couleurs.rouge) : vue.accent)
                         }
-                        Texte {
+                        Libelle {
                             anchors.left: microIcone.right; anchors.leftMargin: 8
                             anchors.right: basculeMicro.left; anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter
@@ -178,13 +193,16 @@ Item {
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                             width: 36; height: 20
                             radius: Couleurs.rayon(vue.estBrut ? 2 : 10, width, height)
-                            color: carteMicro.coupe ? Couleurs.gris3 : Couleurs.accent
+                            color: carteMicro.coupe ? (vue.petale ? PetalePanneaux.rose : Couleurs.gris3) : vue.accent
+                            border.width: vue.petale && carteMicro.coupe ? 1 : 0
+                            border.color: vue.secondaire
                             Rectangle {
                                 x: carteMicro.coupe ? 2 : parent.width - width - 2
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 16; height: 16
                                 radius: Couleurs.rayon(vue.estBrut ? 1 : 8, width, height)
-                                color: carteMicro.coupe ? Couleurs.texte : Couleurs.surAccent
+                                color: carteMicro.coupe ? (vue.petale ? vue.secondaire : Couleurs.texte)
+                                                        : (vue.petale ? PetalePanneaux.papier : Couleurs.surAccent)
                             }
                             ControleAction {
                                 anchors.fill: parent
@@ -195,6 +213,7 @@ Item {
                         }
                     }
                     ControleGlissiere {
+                        petale: vue.petale
                         width: parent.width; compact: true
                         enabled: carteMicro.lie
                         icone: carteMicro.coupe ? "mic_off" : "mic"
@@ -209,10 +228,10 @@ Item {
 
             // ── Mixeur applications ──
             TitreSection { text: Reglages.t("APPLICATIONS", "APPLICATIONS") }
-            Texte {
+            Libelle {
                 visible: vue.applis.length === 0
                 width: parent.width; topPadding: 4; bottomPadding: 4
-                secondaire: true; font.pixelSize: 11
+                secondaire: true
                 text: Reglages.t("Aucune application ne joue de son.", "No apps are playing audio.")
             }
             Repeater {
@@ -222,8 +241,8 @@ Item {
                     required property var modelData
                     width: col.width; height: 58
                     radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                    color: vue.estEditorial ? "transparent" : Couleurs.surfaceDouce
-                    border.width: 1; border.color: Couleurs.bordureSubtile
+                    color: vue.carte
+                    border.width: 1; border.color: vue.filet
 
                     Column {
                         anchors.fill: parent; anchors.margins: 8; spacing: 2
@@ -234,14 +253,15 @@ Item {
                                 width: 18; height: 18; sourceSize: Qt.size(36, 36)
                                 source: vue.iconeAppli(apCard.modelData)
                             }
-                            Texte {
+                            Libelle {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 28
                                 text: vue.nomAppli(apCard.modelData)
-                                font.pixelSize: 11; font.weight: Font.DemiBold
+                                font.weight: Font.DemiBold
                             }
                         }
                         ControleGlissiere {
+                            petale: vue.petale
                             width: parent.width; compact: true
                             enabled: !!apCard.modelData.audio
                             icone: apCard.modelData.audio && apCard.modelData.audio.muted ? "volume_off" : "volume_up"

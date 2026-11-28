@@ -11,6 +11,7 @@ Item {
     property bool muet: false
     property bool aDetails: false
     property bool compact: false
+    property bool petale: false
     signal changer(real v)
     signal basculerMuet()
     signal ouvrirDetails(Item bouton)
@@ -29,9 +30,10 @@ Item {
         width: glissiere.compact ? 26 : 32
         height: width
         radius: Couleurs.rayon(glissiere.estBrut ? 2 : width / 2, width, height)
-        color: zIco.contientPointeur ? Couleurs.accentDoux
-             : (glissiere.estEditorial ? "transparent" : Qt.alpha(Couleurs.voile, Couleurs.sombre ? 0.07 : 0.06))
-        border.width: (glissiere.estBrut || glissiere.estEditorial) ? 1 : 0
+        color: glissiere.petale ? (zIco.contientPointeur ? PetalePanneaux.rose : "transparent")
+             : (zIco.contientPointeur ? Couleurs.accentDoux
+             : (glissiere.estEditorial ? "transparent" : Qt.alpha(Couleurs.voile, Couleurs.sombre ? 0.07 : 0.06)))
+        border.width: !glissiere.petale && (glissiere.estBrut || glissiere.estEditorial) ? 1 : 0
         border.color: zIco.contientPointeur ? Couleurs.accent : Couleurs.bordureSubtile
         Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 110 } }
 
@@ -39,7 +41,8 @@ Item {
             anchors.centerIn: parent
             nom: glissiere.icone
             taille: glissiere.compact ? 15 : 17
-            color: glissiere.muet ? Couleurs.texteSec : Couleurs.accent
+            color: glissiere.petale ? (glissiere.muet ? PetalePanneaux.secondaire : PetalePanneaux.accent)
+                                    : (glissiere.muet ? Couleurs.texteSec : Couleurs.accent)
         }
         ControleAction {
             id: zIco
@@ -49,10 +52,20 @@ Item {
         }
     }
 
+    Texte {
+        id: etiquette
+        visible: glissiere.petale && !glissiere.compact && glissiere.width >= 285
+        anchors.left: boutonIco.right; anchors.verticalCenter: parent.verticalCenter
+        width: visible ? 88 : 0
+        text: glissiere.titre
+        color: PetalePanneaux.encre
+        font.family: PetalePanneaux.corps; font.pixelSize: 12; font.weight: Font.DemiBold
+    }
+
     // Piste interactive (épaisse capsule façon Apple/M3, ou rail net sur Brutaliste/Terminal/Éditorial)
     Item {
         id: pisteZone
-        anchors.left: boutonIco.right; anchors.leftMargin: 10
+        anchors.left: etiquette.right; anchors.leftMargin: 10
         anchors.right: pct.left; anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         height: glissiere.compact ? 24 : 30
@@ -75,17 +88,18 @@ Item {
             id: fondPiste
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
-            height: glissiere.estEditorial ? 4 : (glissiere.estBrut ? 10 : (glissiere.compact ? 10 : 14))
+            height: glissiere.petale ? 6 : (glissiere.estEditorial ? 4 : (glissiere.estBrut ? 10 : (glissiere.compact ? 10 : 14)))
             radius: Couleurs.rayon(glissiere.estBrut ? 2 : height / 2, width, height)
-            color: Qt.alpha(Couleurs.voile, Couleurs.sombre ? 0.11 : 0.10)
+            color: glissiere.petale ? PetalePanneaux.rose : Qt.alpha(Couleurs.voile, Couleurs.sombre ? 0.11 : 0.10)
             border.width: pisteZone.activeFocus ? 2 : (glissiere.estBrut ? 1 : 0)
-            border.color: pisteZone.activeFocus ? Couleurs.accent : Couleurs.bordureSubtile
+            border.color: pisteZone.activeFocus ? (glissiere.petale ? PetalePanneaux.accent : Couleurs.accent) : Couleurs.bordureSubtile
 
             Rectangle {
                 width: Math.max(glissiere.niveau > 0.01 ? height : 0, parent.width * glissiere.niveau)
                 height: parent.height
                 radius: parent.radius
-                color: glissiere.muet ? Couleurs.gris4 : (glissiere.estNeon || glissiere.estBrut ? Couleurs.accent : Couleurs.jauge)
+                color: glissiere.petale ? (glissiere.muet ? PetalePanneaux.secondaire : PetalePanneaux.accent)
+                                       : (glissiere.muet ? Couleurs.gris4 : (glissiere.estNeon || glissiere.estBrut ? Couleurs.accent : Couleurs.jauge))
                 Behavior on width { enabled: !dragPiste.pressed && !Reglages.sobre; NumberAnimation { duration: 80; easing.type: Easing.OutCubic } }
             }
         }
@@ -95,14 +109,16 @@ Item {
             id: curseur
             x: Math.max(0, Math.min(parent.width - width, parent.width * glissiere.niveau - width / 2))
             anchors.verticalCenter: parent.verticalCenter
-            width: dragPiste.pressed || dragPiste.containsMouse
+            width: glissiere.petale ? (dragPiste.pressed || dragPiste.containsMouse ? 14 : 12)
+                   : (dragPiste.pressed || dragPiste.containsMouse
                    ? (glissiere.estBrut ? 12 : 18)
-                   : (glissiere.estEditorial ? 14 : (glissiere.estBrut ? 10 : 16))
+                   : (glissiere.estEditorial ? 14 : (glissiere.estBrut ? 10 : 16)))
             height: glissiere.estBrut ? 16 : width
             radius: Couleurs.rayon(glissiere.estBrut ? 2 : width / 2, width, height)
-            color: Couleurs.sombre ? "#ffffff" : Couleurs.fond
-            border.width: 2
-            border.color: glissiere.muet ? Couleurs.gris4 : Couleurs.accent
+            color: glissiere.petale ? (glissiere.muet ? PetalePanneaux.secondaire : PetalePanneaux.accent)
+                                   : (Couleurs.sombre ? "#ffffff" : Couleurs.fond)
+            border.width: glissiere.petale ? 1 : 2
+            border.color: glissiere.petale ? PetalePanneaux.papier : (glissiere.muet ? Couleurs.gris4 : Couleurs.accent)
             Behavior on width { enabled: !Reglages.sobre; NumberAnimation { duration: 90 } }
         }
 
@@ -131,8 +147,9 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 36
         horizontalAlignment: Text.AlignRight
-        text: Math.round(glissiere.niveau * 100) + "%"
-        secondaire: glissiere.muet
+        text: Math.round(glissiere.niveau * 100) + (glissiere.petale && !Reglages.en ? " %" : "%")
+        color: glissiere.petale ? PetalePanneaux.secondaire : (glissiere.muet ? Couleurs.texteSec : Couleurs.texte)
+        font.family: glissiere.petale ? PetalePanneaux.corps : Couleurs.police
         font.pixelSize: glissiere.estBrut ? 11 : 12
         font.weight: Font.DemiBold
         font.features: ({ "tnum": 1 })
@@ -144,8 +161,12 @@ Item {
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
         width: 26; height: 26
         radius: Couleurs.rayon(glissiere.estBrut ? 2 : 13, width, height)
-        color: zDet.contientPointeur ? Couleurs.accentDoux : "transparent"
-        Ico { anchors.centerIn: parent; nom: "chevron_right"; taille: 17; color: zDet.contientPointeur ? Couleurs.accent : Couleurs.texteSec }
+        color: zDet.contientPointeur ? (glissiere.petale ? PetalePanneaux.rose : Couleurs.accentDoux) : "transparent"
+        Ico {
+            anchors.centerIn: parent; nom: "chevron_right"; taille: 17
+            color: glissiere.petale ? (zDet.contientPointeur ? PetalePanneaux.accent : PetalePanneaux.secondaire)
+                                   : (zDet.contientPointeur ? Couleurs.accent : Couleurs.texteSec)
+        }
         ControleAction {
             id: zDet
             anchors.fill: parent

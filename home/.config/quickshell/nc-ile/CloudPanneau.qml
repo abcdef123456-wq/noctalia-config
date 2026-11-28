@@ -43,7 +43,7 @@ FloatingWindow {
         focus: true
         Keys.onEscapePressed: if (!selection.annuler()) cloud.fermer()
         // Un seul fond, plein, sans arrondi ni contour : Hyprland dessine la bordure et découpe les coins
-        Rectangle { anchors.fill: parent; color: Qt.alpha(Couleurs.fond, cloud.verre ? 0.62 : 0.92) }
+        Rectangle { objectName: "nc-cloud-fond"; anchors.fill: parent; color: PetalePanneaux.actif ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, cloud.verre ? 0.62 : 0.92) }
 
         Item {
             id: entete
@@ -52,10 +52,11 @@ FloatingWindow {
             Rectangle {
                 id: iconeTitre
                 width: 42; height: 42; radius: Couleurs.rayon(14, width, height)
-                color: Qt.alpha(Couleurs.accent, 0.16)
-                Ico { anchors.centerIn: parent; nom: "cloud"; taille: 25; color: Couleurs.accent }
+                color: PetalePanneaux.actif ? PetalePanneaux.rose : Qt.alpha(Couleurs.accent, 0.16)
+                Ico { anchors.centerIn: parent; nom: "cloud"; taille: 25; color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent }
             }
             Texte {
+                font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
                 objectName: "nc-cloud-titre"
                 anchors.left: iconeTitre.right; anchors.leftMargin: 10
                 anchors.right: fermerBouton.left; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
@@ -79,12 +80,12 @@ FloatingWindow {
             z: 10
             visible: Drag.active
             width: Math.min(260, nomFantome.implicitWidth + 50); height: 34; radius: Couleurs.rayon(17, width, height)
-            color: Couleurs.carteSurvol; border.width: 1; border.color: Couleurs.accent; opacity: 0.94
+            color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.carteSurvol; border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent; opacity: 0.94
             Drag.keys: ["nc-cloud-entree"]
             Drag.hotSpot.x: 16; Drag.hotSpot.y: 17
             Ico { x: 12; anchors.verticalCenter: parent.verticalCenter; taille: 16
-                  nom: apercuGlisser.entree && apercuGlisser.entree.kind === "file" ? "description" : "folder"; color: Couleurs.accent }
-            Texte { id: nomFantome; x: 36; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 210)
+                  nom: apercuGlisser.entree && apercuGlisser.entree.kind === "file" ? "description" : "folder"; color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent }
+            Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte; id: nomFantome; x: 36; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, 210)
                     elide: Text.ElideMiddle; text: apercuGlisser.entree ? apercuGlisser.entree.name : "" }
         }
 
@@ -96,7 +97,12 @@ FloatingWindow {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            ScrollBar.vertical: ScrollBar {
+                id: barreDefilement
+                policy: ScrollBar.AsNeeded
+                Binding { when: PetalePanneaux.actif; barreDefilement.palette.mid: PetalePanneaux.secondaire }
+                Binding { when: PetalePanneaux.actif; barreDefilement.palette.dark: PetalePanneaux.accent }
+            }
             Column {
                 id: contenu
                 objectName: "nc-cloud-contenu"
@@ -105,11 +111,13 @@ FloatingWindow {
 
                 CloudConnexion { width: parent.width; pret: cloud.pret; taille: cloud.taille }
                 Texte {
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                     objectName: "nc-cloud-erreur"
                     visible: CloudEtat.erreur !== ""
-                    width: parent.width; wrapMode: Text.WrapAnywhere; color: Couleurs.rouge; text: CloudEtat.erreur
+                    width: parent.width; wrapMode: Text.WrapAnywhere; color: PetalePanneaux.actif ? PetalePanneaux.danger : Couleurs.rouge; text: CloudEtat.erreur
                 }
                 Texte {
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
                     objectName: "nc-cloud-message"
                     visible: CloudEtat.message !== "" && CloudEtat.erreur === ""
                     width: parent.width; wrapMode: Text.WrapAnywhere; secondaire: true; text: CloudEtat.message
@@ -120,8 +128,8 @@ FloatingWindow {
                 Rectangle {
                     objectName: "nc-cloud-annulable"
                     visible: cloud.pret && CloudEtat.annulable !== null
-                    width: parent.width; height: 40; radius: Couleurs.rayon(14, width, height); color: Couleurs.carte
-                    Texte { anchors.left: parent.left; anchors.leftMargin: 14; anchors.right: annulerSuppression.left; anchors.rightMargin: 8
+                    width: parent.width; height: 40; radius: Couleurs.rayon(14, width, height); color: PetalePanneaux.actif ? PetalePanneaux.sauge : Couleurs.carte
+                    Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte; anchors.left: parent.left; anchors.leftMargin: 14; anchors.right: annulerSuppression.left; anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideMiddle
                             text: Reglages.t("Supprimé : ", "Deleted: ") + (CloudEtat.annulable ? CloudEtat.annulable.nom : "") }
                     CloudBouton { id: annulerSuppression; objectName: "nc-cloud-annuler-suppression"
@@ -159,7 +167,7 @@ FloatingWindow {
                     width: parent.width; spacing: 6
                     Item {
                         width: parent.width; height: 30
-                        Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Envois", "Uploads"); font.weight: Font.DemiBold }
+                        Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte; anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Envois", "Uploads"); font.weight: Font.DemiBold }
                         Row {
                             anchors.right: parent.right; spacing: 8
                             CloudBouton { objectName: "nc-cloud-envois-annuler"; visible: CloudEtat.envoie; danger: true
@@ -176,15 +184,21 @@ FloatingWindow {
                             required property var modelData
                             required property int index
                             objectName: "nc-cloud-envoi-" + index
-                            width: parent.width; height: colEnvoi.implicitHeight + 16; radius: Couleurs.rayon(12, width, height); color: Couleurs.carte
+                            width: parent.width; height: colEnvoi.implicitHeight + 16; radius: Couleurs.rayon(12, width, height); color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.carte
                             readonly property real part: modelData.taille > 0 ? Math.min(1, modelData.envoye / modelData.taille) : 0
                             Column {
                                 id: colEnvoi
                                 x: 12; y: 8; width: parent.width - 24; spacing: 6
                                 Item {
                                     width: parent.width; height: 20
-                                    Texte { width: parent.width - etatEnvoi.implicitWidth - 12; elide: Text.ElideMiddle; text: envoi.modelData.nom }
+                                    Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte; width: parent.width - etatEnvoi.implicitWidth - 12; elide: Text.ElideMiddle; text: envoi.modelData.nom }
                                     Texte {
+                                        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
+                                        color: !PetalePanneaux.actif ? Couleurs.texteSec
+                                               : envoi.modelData.etat === "publie" ? PetalePanneaux.vert
+                                               : ["echec", "refuse"].includes(envoi.modelData.etat) ? PetalePanneaux.danger
+                                               : ["conflit", "interrompu", "inconnu"].includes(envoi.modelData.etat) ? PetalePanneaux.ambre
+                                               : envoi.modelData.etat === "en_cours" ? PetalePanneaux.accent : PetalePanneaux.secondaire
                                         id: etatEnvoi
                                         objectName: "nc-cloud-envoi-etat-" + envoi.index
                                         anchors.right: parent.right; secondaire: true; font.pixelSize: 12
@@ -198,10 +212,12 @@ FloatingWindow {
                                 }
                                 Rectangle {
                                     visible: envoi.modelData.etat === "en_cours"
-                                    width: parent.width; height: 4; radius: Couleurs.rayon(2, width, height); color: Couleurs.gris2
-                                    Rectangle { width: parent.width * envoi.part; height: parent.height; radius: Couleurs.rayon(2, width, height); color: Couleurs.accent }
+                                    width: parent.width; height: 4; radius: Couleurs.rayon(2, width, height); color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.gris2
+                                    Rectangle { width: parent.width * envoi.part; height: parent.height; radius: Couleurs.rayon(2, width, height); color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent }
                                 }
                                 Texte {
+                                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
+                                    color: PetalePanneaux.actif ? (envoi.modelData.etat === "inconnu" ? PetalePanneaux.ambre : PetalePanneaux.danger) : Couleurs.texteSec
                                     visible: ["echec", "refuse", "inconnu"].indexOf(envoi.modelData.etat) >= 0 && envoi.modelData.message !== ""
                                     width: parent.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 12; text: envoi.modelData.message
                                 }
@@ -230,7 +246,7 @@ FloatingWindow {
                     width: parent.width; spacing: 6
                     Item {
                         width: parent.width; height: 26
-                        Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Récents", "Recent"); secondaire: true; font.pixelSize: 12 }
+                        Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec; anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Récents", "Recent"); secondaire: true; font.pixelSize: 12 }
                         CloudBouton { objectName: "nc-cloud-effacer-recents"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                                       texte: Reglages.t("Effacer les récents", "Clear recent"); enabled: !CloudEtat.occupe
                                       onClic: CloudEtat.effacerRecents() }
@@ -256,8 +272,8 @@ FloatingWindow {
                     objectName: "nc-cloud-corbeille"
                     visible: cloud.pret && CloudEtat.corbeille.length > 0
                     width: parent.width; spacing: 6
-                    Texte { text: Reglages.t("Corbeille locale", "Local trash"); secondaire: true; font.pixelSize: 12 }
-                    Texte { width: parent.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 11
+                    Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec; text: Reglages.t("Corbeille locale", "Local trash"); secondaire: true; font.pixelSize: 12 }
+                    Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec; width: parent.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 11
                             text: Reglages.t("Remis au même endroit, avec un nouvel identifiant : l'historique des versions est perdu.",
                                              "Put back in the same place, with a new identifier: the version history is lost.") }
                     Flow {
@@ -272,6 +288,7 @@ FloatingWindow {
                                 // Refusée : le fichier est toujours sur le serveur, la ligne est grisée
                                 opacity: modelData.etat === "refuse" ? 0.55 : 1
                                 Texte {
+                                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
                                     visible: copieLigne.modelData.etat !== "supprime" || copieLigne.modelData.abimee
                                     objectName: "nc-cloud-etat-copie-" + copieLigne.modelData.copie
                                     anchors.verticalCenter: parent.verticalCenter; secondaire: true; font.pixelSize: 11
@@ -313,7 +330,7 @@ FloatingWindow {
                     objectName: "nc-cloud-presse"
                     visible: cloud.pret
                     width: parent.width; spacing: 6
-                    Texte { text: Reglages.t("Presse-papiers", "Clipboard"); secondaire: true; font.pixelSize: 12 }
+                    Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec; text: Reglages.t("Presse-papiers", "Clipboard"); secondaire: true; font.pixelSize: 12 }
                     Row {
                         spacing: 6
                         CloudBouton { objectName: "nc-cloud-presse-envoyer"; texte: Reglages.t("Envoyer mon presse-papiers", "Send my clipboard")
@@ -324,13 +341,14 @@ FloatingWindow {
                     Rectangle {
                         objectName: "nc-cloud-presse-confirmation"
                         visible: CloudEtat.presse !== null
-                        width: parent.width; radius: Couleurs.rayon(14, width, height); color: Couleurs.carte
+                        width: parent.width; radius: Couleurs.rayon(14, width, height); color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.carte
                         height: presseColonne.implicitHeight + 20
                         Column {
                             id: presseColonne
                             x: 10; y: 10; width: parent.width - 20; spacing: 6
                             readonly property var p: CloudEtat.presse || ({ sens: "", caracteres: 0, lignes: 0, caches: 0, retires: 0, apercu: "" })
                             Texte {
+                                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
                                 objectName: "nc-cloud-presse-question"
                                 width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12; font.weight: Font.DemiBold
                                 readonly property string compte: presseColonne.p.caracteres + Reglages.t(" caractère(s), ", " character(s), ")
@@ -350,7 +368,7 @@ FloatingWindow {
                                          ? Reglages.t(" " + presseColonne.p.retires + " caractère(s) invisible(s) retiré(s).",
                                                       " " + presseColonne.p.retires + " invisible character(s) removed.") : "")
                             }
-                            Texte { objectName: "nc-cloud-presse-apercu"; width: parent.width; wrapMode: Text.WrapAnywhere
+                            Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec; objectName: "nc-cloud-presse-apercu"; width: parent.width; wrapMode: Text.WrapAnywhere
                                     secondaire: true; font.pixelSize: 11; text: presseColonne.p.apercu }   // tout l'aperçu : rien de caché
                             Row {
                                 spacing: 6
@@ -361,7 +379,7 @@ FloatingWindow {
                             }
                         }
                     }
-                    Texte { objectName: "nc-cloud-presse-message"; visible: CloudEtat.presseMessage !== "" && CloudEtat.presse === null
+                    Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec; objectName: "nc-cloud-presse-message"; visible: CloudEtat.presseMessage !== "" && CloudEtat.presse === null
                             width: parent.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 11; text: CloudEtat.presseMessage }
                 }
 

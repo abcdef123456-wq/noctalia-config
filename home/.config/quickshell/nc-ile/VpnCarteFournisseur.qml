@@ -51,9 +51,9 @@ Rectangle {
         return Reglages.t("L'application " + modele.fournisseur + " n'est pas installée. Installe-la avec le gestionnaire de paquets de ta distribution, puis rouvre cette fenêtre.",
                           "The " + modele.fournisseur + " app is not installed. Install it with your distribution's package manager, then reopen this window.")
     }
-    height: contenu.implicitHeight + 36; radius: Couleurs.rayon(18, width, height)
-    color: Qt.alpha(Qt.tint(Couleurs.fond, Qt.alpha(Couleurs.texte, 0.08)), 0.85)       // un peu plus clair que la page, même sans flou
-    border.width: 1; border.color: Qt.alpha(Couleurs.texte, 0.09)
+    height: contenu.implicitHeight + 36; radius: PetalePanneaux.actif ? 16 : Couleurs.rayon(18, width, height)
+    color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Qt.tint(Couleurs.fond, Qt.alpha(Couleurs.texte, 0.08)), 0.85)
+    border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.09)
 
     Row {
         id: contenu
@@ -61,22 +61,36 @@ Rectangle {
         Ico {
             anchors.top: parent.top
             nom: k.etatTexte === "attente" ? "progress_activity" : k.etatTexte === "bientot" ? "schedule" : k.abonnement ? "credit_card_off" : (k.etatTexte === "sans_compte" ? "person_off" : (k.etatTexte === "pilote_appli" ? "open_in_new" : "download"))
-            taille: 26; color: Couleurs.texteSec
+            taille: 26; plein: !PetalePanneaux.actif
+            color: !PetalePanneaux.actif ? Couleurs.texteSec
+                 : k.etatTexte === "attente" ? PetalePanneaux.accent
+                 : k.etatTexte === "bientot" ? PetalePanneaux.boisRose
+                 : k.etatTexte === "pilote_appli" ? (k.modele.connecte === true ? PetalePanneaux.vert : PetalePanneaux.boisRose)
+                 : PetalePanneaux.ambre
         }
         Column {
             width: parent.width - 40; spacing: 4
-            Texte { objectName: "nc-vpn-fournisseur-titre"; width: parent.width; text: k.titre; font.pixelSize: 15; font.weight: Font.DemiBold }
+            Texte { objectName: "nc-vpn-fournisseur-titre"; width: parent.width; text: k.titre; font.pixelSize: 15; font.weight: Font.DemiBold
+                    color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police }
             Rectangle {
                 objectName: "nc-vpn-fournisseur-login"
                 visible: k.modele.peutLogin === true && k.modele.etat === "sans_compte" && !k.modele.bientot && !k.modele.attente && !k.abonnement
-                width: libelleLogin.implicitWidth + 32; height: 32; radius: Couleurs.rayon(16, width, height)
-                color: zoneLogin.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
-                opacity: VpnEtat.cible === "" ? 1 : 0.6
-                Texte { id: libelleLogin; anchors.centerIn: parent; text: Reglages.t("Se connecter au compte", "Log in to the account"); font.pixelSize: 12; font.weight: Font.DemiBold }
+                width: libelleLogin.implicitWidth + 32; height: 32; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+                color: PetalePanneaux.actif ? (zoneLogin.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
+                     : zoneLogin.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
+                border.width: PetalePanneaux.actif ? 1 : 0
+                border.color: PetalePanneaux.filet
+                opacity: VpnEtat.cible === "" || PetalePanneaux.actif ? 1 : 0.6
+                Texte { id: libelleLogin; anchors.centerIn: parent; text: Reglages.t("Se connecter au compte", "Log in to the account"); font.pixelSize: 12; font.weight: Font.DemiBold
+                        color: PetalePanneaux.actif ? (VpnEtat.cible === "" ? PetalePanneaux.accent : PetalePanneaux.secondaire) : Couleurs.texte
+                        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
                 MouseArea { id: zoneLogin; anchors.fill: parent; hoverEnabled: true; enabled: VpnEtat.cible === ""; onClicked: k.connecterCompte(k.modele.id) }
             }
             Texte { objectName: "nc-vpn-fournisseur-message"; width: parent.width; text: k.message; wrapMode: Text.Wrap; elide: Text.ElideNone
-                    secondaire: true; font.pixelSize: 12 }
+                    secondaire: true; font.pixelSize: 12
+                    color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
             VpnInstaller {
                 objectName: "nc-vpn-fournisseur-installer"
                 visible: k.modele.etat === "absent" && !k.modele.bientot && !k.modele.attente && k.modele.installation !== undefined && k.modele.installation !== null
@@ -89,12 +103,17 @@ Rectangle {
             Rectangle {
                 objectName: "nc-vpn-fournisseur-ouvrir"
                 visible: k.modele.peutLogin === true && k.modele.etat === "pilote_appli" && !k.modele.bientot && !k.modele.attente
-                width: libelleOuvrir.implicitWidth + 32; height: 32; radius: Couleurs.rayon(16, width, height)
-                color: zoneOuvrir.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
-                opacity: VpnEtat.cible === "" ? 1 : 0.6
+                width: libelleOuvrir.implicitWidth + 32; height: 32; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+                color: PetalePanneaux.actif ? (zoneOuvrir.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
+                     : zoneOuvrir.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
+                border.width: PetalePanneaux.actif ? 1 : 0
+                border.color: PetalePanneaux.filet
+                opacity: VpnEtat.cible === "" || PetalePanneaux.actif ? 1 : 0.6
                 Accessible.role: Accessible.Button
                 Accessible.name: libelleOuvrir.text
                 Texte { id: libelleOuvrir; anchors.centerIn: parent; text: Reglages.t("Ouvrir " + k.modele.fournisseur, "Open " + k.modele.fournisseur)
+                        color: PetalePanneaux.actif ? (VpnEtat.cible === "" ? PetalePanneaux.accent : PetalePanneaux.secondaire) : Couleurs.texte
+                        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                         font.pixelSize: 12; font.weight: Font.DemiBold }
                 MouseArea { id: zoneOuvrir; anchors.fill: parent; hoverEnabled: true; enabled: VpnEtat.cible === ""; onClicked: k.connecterCompte(k.modele.id) }
             }

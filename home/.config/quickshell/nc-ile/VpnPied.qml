@@ -19,7 +19,11 @@ Item {
         text: Reglages.t("Profils NetworkManager et clients installés · Débits mesurés sur le tunnel", "NetworkManager profiles and installed clients · Speeds measured on the tunnel")
               + (p.ipActive ? " · " + Reglages.t("IP via ", "IP via ") + p.hote : "")
         secondaire: true; font.pixelSize: 11
+        color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
     }
     Texte { id: echap; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            text: Reglages.t("Échap pour fermer", "Esc to close"); secondaire: true; font.pixelSize: 11 }
+            text: Reglages.t("Échap pour fermer", "Esc to close"); secondaire: true; font.pixelSize: 11
+            color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+            font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
 }

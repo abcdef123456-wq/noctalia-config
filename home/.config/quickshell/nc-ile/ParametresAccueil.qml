@@ -13,6 +13,18 @@ Flickable {
     readonly property var cartes: domaine ? domaine.sections : domaines
     readonly property bool apparenceDisponible: domaines.some(d => d.sections.some(s => s.id === "apparence"))
 
+    readonly property color filetAccueil: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.bordureSubtile
+    readonly property real epaisseurFilet: PetalePanneaux.actif ? 1 : Couleurs.epaisseurBordureCarte
+    readonly property color surfaceAccueil: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.surfaceDouce
+    readonly property color accentAccueil: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent
+    readonly property color secondaireAccueil: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+
+    component TexteAccueil: Texte {
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
+        font.capitalization: !PetalePanneaux.actif && Couleurs.majuscules ? Font.AllUppercase : Font.MixedCase
+        color: secondaire ? page.secondaireAccueil : PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
+    }
+
     signal choisirDomaine(string id)
     signal choisirSection(string id)
     signal montrerModifies()
@@ -64,10 +76,12 @@ Flickable {
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
         background: Rectangle {
-            radius: Couleurs.rayonBouton
-            color: action.principale ? Couleurs.surfaceActive : (action.hovered ? Couleurs.carteSurvol : Couleurs.surfaceDouce)
-            border.width: action.activeFocus ? 2 : Couleurs.epaisseurBordureCarte
-            border.color: action.activeFocus ? Couleurs.texte : (action.principale ? Couleurs.accentBord : Couleurs.bordureSubtile)
+            radius: PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+            color: PetalePanneaux.actif ? (action.principale ? PetalePanneaux.accent : action.hovered ? PetalePanneaux.rose : page.surfaceAccueil)
+                : action.principale ? Couleurs.surfaceActive : (action.hovered ? Couleurs.carteSurvol : Couleurs.surfaceDouce)
+            border.width: action.activeFocus ? 2 : page.epaisseurFilet
+            border.color: PetalePanneaux.actif ? (action.activeFocus ? PetalePanneaux.encre : page.filetAccueil)
+                : action.activeFocus ? Couleurs.texte : (action.principale ? Couleurs.accentBord : Couleurs.bordureSubtile)
         }
         contentItem: Item {
             Row {
@@ -78,11 +92,12 @@ Flickable {
                     nom: action.icone; taille: 15
                     color: label.color
                 }
-                Texte {
+                TexteAccueil {
                     id: label
                     anchors.verticalCenter: parent.verticalCenter
                     text: action.text; font.pixelSize: 12; font.weight: Font.DemiBold
-                    color: action.principale ? Couleurs.texteSurSurfaceActive : Couleurs.texte
+                    color: PetalePanneaux.actif ? (action.principale ? PetalePanneaux.papier : PetalePanneaux.encre)
+                        : action.principale ? Couleurs.texteSurSurfaceActive : Couleurs.texte
                 }
             }
         }
@@ -99,12 +114,13 @@ Flickable {
             visible: !page.domaine
             width: parent.width
             height: apercu.implicitHeight + 36
-            radius: Couleurs.rayonPanneau
-            color: Couleurs.surfaceDouce
-            border.width: Couleurs.epaisseurBordureCarte; border.color: Couleurs.bordureSubtile
+            radius: PetalePanneaux.actif ? 15 : Couleurs.rayonPanneau
+            color: page.surfaceAccueil
+            border.width: page.epaisseurFilet; border.color: page.filetAccueil
             clip: true
 
             Rectangle {
+                visible: !PetalePanneaux.actif
                 anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
                 anchors.margins: Couleurs.epaisseurBordureCarte
                 height: Couleurs.styleBrut || Couleurs.styleTerminal ? 3 : 2
@@ -127,17 +143,18 @@ Flickable {
                         anchors.left: parent.left; anchors.right: miniature.left; anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 4
-                        Texte {
+                        TexteAccueil {
                             width: parent.width
                             text: Reglages.t("THÈME ACTIF", "ACTIVE THEME")
-                            color: Couleurs.accent; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.2
+                            color: page.accentAccueil; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.2
                         }
-                        Texte {
+                        TexteAccueil {
                             width: parent.width; elide: Text.ElideNone; wrapMode: Text.Wrap
                             text: Couleurs.nomThemeAffiche
+                            font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police
                             font.pixelSize: Couleurs.styleEditorial ? 30 : 27; font.weight: Font.Bold
                         }
-                        Texte {
+                        TexteAccueil {
                             width: parent.width; elide: Text.ElideNone; wrapMode: Text.Wrap
                             text: Couleurs.libelleArchetype + " · " + (Couleurs.sombre ? Reglages.t("Palette sombre", "Dark palette") : Reglages.t("Palette claire", "Light palette"))
                             secondaire: true; font.pixelSize: 12
@@ -205,11 +222,12 @@ Flickable {
 
         Row {
             width: parent.width; spacing: 10
-            Texte {
+            TexteAccueil {
                 text: page.domaine ? Reglages.t("Rubriques", "Sections") : Reglages.t("Domaines", "Categories")
+                font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police
                 font.pixelSize: 16; font.weight: Font.Bold
             }
-            Texte {
+            TexteAccueil {
                 anchors.verticalCenter: parent.verticalCenter
                 text: page.domaine ? page.nombreSections(page.cartes.length) : page.nombreOptions(page.total)
                 secondaire: true; font.pixelSize: 12
@@ -256,34 +274,40 @@ Flickable {
                     }
 
                     background: Rectangle {
-                        radius: Couleurs.rayonBloc
-                        color: carte.hovered || carte.activeFocus ? Couleurs.carteSurvol : Couleurs.surfaceDouce
-                        border.width: carte.activeFocus ? 2 : Couleurs.epaisseurBordureCarte
-                        border.color: carte.hovered || carte.activeFocus ? Couleurs.accent : Couleurs.bordureSubtile
+                        radius: PetalePanneaux.actif ? 12 : Couleurs.rayonBloc
+                        color: carte.hovered || carte.activeFocus
+                            ? (PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.carteSurvol) : page.surfaceAccueil
+                        border.width: carte.activeFocus ? 2 : page.epaisseurFilet
+                        border.color: carte.hovered || carte.activeFocus ? page.accentAccueil : page.filetAccueil
                     }
                     contentItem: Item {
                         Rectangle {
                             id: iconeCarte
                             x: 14; y: 15; width: 36; height: 36
-                            radius: Couleurs.rayonBouton; color: Couleurs.surfaceActive
-                            border.width: Couleurs.epaisseurBordureCarte; border.color: Couleurs.accentBord
-                            Ico { anchors.centerIn: parent; nom: carte.modelData.icone; taille: 19; color: Couleurs.texteSurSurfaceActive }
+                            radius: PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+                            color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
+                            border.width: page.epaisseurFilet
+                            border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.accentBord
+                            Ico {
+                                anchors.centerIn: parent; nom: carte.modelData.icone; taille: 19
+                                color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive
+                            }
                         }
                         Ico {
                             id: fleche
                             anchors.right: parent.right; anchors.rightMargin: 12; y: 18
-                            nom: "chevron_right"; taille: 18; color: carte.hovered ? Couleurs.accent : Couleurs.texteSec
+                            nom: "chevron_right"; taille: 18; color: carte.hovered ? page.accentAccueil : page.secondaireAccueil
                         }
                         Column {
                             id: texteCarte
                             anchors.left: iconeCarte.right; anchors.leftMargin: 12; anchors.right: fleche.left; anchors.rightMargin: 5
                             y: 14; spacing: 4
-                            Texte { width: parent.width; text: carte.text; font.pixelSize: 14; font.weight: Font.Bold }
-                            Texte {
+                            TexteAccueil { width: parent.width; text: carte.text; font.pixelSize: 14; font.weight: Font.Bold }
+                            TexteAccueil {
                                 width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideNone
                                 text: carte.modelData.description; secondaire: true; font.pixelSize: 12
                             }
-                            Texte {
+                            TexteAccueil {
                                 width: parent.width
                                 text: {
                                     const s = carte.chiffres
@@ -292,7 +316,7 @@ Flickable {
                                     return n + " · " + (page.domaine ? page.nombreModifies(s.modifies)
                                         : s.modifies + Reglages.t(s.modifies === 1 ? " option modifiée" : " options modifiées", s.modifies === 1 ? " modified option" : " modified options"))
                                 }
-                                color: carte.chiffres && carte.chiffres.modifies ? Couleurs.accent : Couleurs.texteSec
+                                color: carte.chiffres && carte.chiffres.modifies ? page.accentAccueil : page.secondaireAccueil
                                 font.pixelSize: 11; font.weight: Font.DemiBold
                             }
                         }
@@ -300,7 +324,7 @@ Flickable {
                 }
             }
         }
-        Texte {
+        TexteAccueil {
             visible: page.cartes.length === 0
             width: parent.width; secondaire: true
             text: page.enCours ? Reglages.t("Chargement du catalogue…", "Loading the settings catalogue…")

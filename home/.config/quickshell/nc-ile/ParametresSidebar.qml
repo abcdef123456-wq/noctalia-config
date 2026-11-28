@@ -33,7 +33,22 @@ Rectangle {
     signal demarrerRecherche(string lettre)
     signal relire()
 
-    color: Couleurs.surfaceDouce
+    color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.surfaceDouce
+
+    readonly property color accentRail: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent
+    readonly property color encreRail: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
+    readonly property color secondaireRail: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+    readonly property color filetRail: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.separateur
+    readonly property color selectionRail: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
+    readonly property color libelleActif: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive
+    readonly property real rayonRail: PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+    readonly property string policeRail: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
+
+    component TexteRail: Texte {
+        font.family: rail.policeRail
+        font.capitalization: !PetalePanneaux.actif && Couleurs.majuscules ? Font.AllUppercase : Font.MixedCase
+        color: secondaire ? rail.secondaireRail : rail.encreRail
+    }
 
     function deplier(id, oui) {
         if (!!domainesDeplies[id] === oui) return
@@ -84,12 +99,13 @@ Rectangle {
     // Filet de séparation sur le bord droit du rail
     Rectangle {
         anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right
-        width: 1; color: Couleurs.separateur
+        width: 1; color: rail.filetRail
     }
 
     // ── En-tête du rail ──
     Row {
         id: enteteRail
+        visible: !PetalePanneaux.actif
         x: 16; y: 16; width: parent.width - 32; height: 38; spacing: 10
 
         Rectangle {
@@ -122,25 +138,26 @@ Rectangle {
     // ── Champ de recherche intégré ──
     Rectangle {
         id: blocRecherche
-        x: 14; y: enteteRail.y + enteteRail.height + 12
+        x: 14; y: PetalePanneaux.actif ? 16 : enteteRail.y + enteteRail.height + 12
         width: parent.width - 28; height: 36
-        radius: Couleurs.rayonBouton
-        color: Couleurs.surfaceDouce
-        border.width: champInput.activeFocus ? 2 : Couleurs.epaisseurBordureCarte
-        border.color: champInput.activeFocus ? Couleurs.accent : Couleurs.bordureSubtile
+        radius: rail.rayonRail
+        color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.surfaceDouce
+        border.width: champInput.activeFocus ? 2 : PetalePanneaux.actif ? 1 : Couleurs.epaisseurBordureCarte
+        border.color: champInput.activeFocus ? rail.accentRail : PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.bordureSubtile
 
         Ico {
             x: 10; anchors.verticalCenter: parent.verticalCenter
             nom: "search"; taille: 16
-            color: champInput.activeFocus ? Couleurs.accent : Couleurs.texteSec
+            color: champInput.activeFocus ? rail.accentRail : rail.secondaireRail
         }
         TextInput {
             id: champInput
             objectName: "nc-reglages-recherche"
             anchors.fill: parent; anchors.leftMargin: 32; anchors.rightMargin: 30
             verticalAlignment: TextInput.AlignVCenter; clip: true; selectByMouse: true
-            color: Couleurs.texte; selectionColor: Couleurs.accent; selectedTextColor: Couleurs.surAccent
-            font.family: Couleurs.police; font.pixelSize: 13
+            color: rail.encreRail; selectionColor: rail.accentRail
+            selectedTextColor: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.surAccent
+            font.family: rail.policeRail; font.pixelSize: 13
             Accessible.name: Reglages.t("Chercher dans tous les réglages", "Search all settings")
             onTextChanged: rail.changerRecherche(text)
             Keys.onDownPressed: {
@@ -153,7 +170,7 @@ Rectangle {
             Text {
                 anchors.fill: parent; verticalAlignment: Text.AlignVCenter
                 visible: !champInput.text
-                color: Couleurs.texteSec; font: champInput.font
+                color: rail.secondaireRail; font: champInput.font
                 textFormat: Text.PlainText
                 text: Reglages.t("Chercher (Ctrl+F)…", "Search (Ctrl+F)…")
             }
@@ -161,9 +178,9 @@ Rectangle {
         Rectangle {
             visible: champInput.text !== ""
             anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter
-            width: 24; height: 24; radius: Couleurs.rayonBouton
-            color: zClr.containsMouse ? Couleurs.gris3 : "transparent"
-            Ico { anchors.centerIn: parent; nom: "close"; taille: 14; color: Couleurs.texteSec }
+            width: 24; height: 24; radius: rail.rayonRail
+            color: zClr.containsMouse ? (PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.gris3) : "transparent"
+            Ico { anchors.centerIn: parent; nom: "close"; taille: 14; color: rail.secondaireRail }
             MouseArea {
                 id: zClr; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onClicked: { champInput.text = ""; champInput.forceActiveFocus() }
@@ -178,10 +195,13 @@ Rectangle {
         visible: rail.nbModifies > 0 || rail.filtreModifies
         x: 14; y: blocRecherche.y + blocRecherche.height + 8
         width: parent.width - 28; height: visible ? 32 : 0
-        radius: Couleurs.rayonBouton
-        color: rail.filtreModifies ? Couleurs.surfaceActive : (zMod.containsMouse || activeFocus ? Couleurs.carteSurvol : Couleurs.surfaceDouce)
-        border.width: activeFocus ? 2 : Couleurs.epaisseurBordureCarte
-        border.color: activeFocus ? Couleurs.accent : rail.filtreModifies ? Couleurs.accentBord : Couleurs.bordureSubtile
+        radius: rail.rayonRail
+        color: rail.filtreModifies ? rail.selectionRail : PetalePanneaux.actif
+            ? (zMod.containsMouse || activeFocus ? PetalePanneaux.rose : PetalePanneaux.papier)
+            : (zMod.containsMouse || activeFocus ? Couleurs.carteSurvol : Couleurs.surfaceDouce)
+        border.width: activeFocus ? 2 : PetalePanneaux.actif ? 1 : Couleurs.epaisseurBordureCarte
+        border.color: activeFocus ? rail.accentRail
+            : PetalePanneaux.actif ? PetalePanneaux.filet : rail.filtreModifies ? Couleurs.accentBord : Couleurs.bordureSubtile
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: Reglages.t("Modifiés uniquement", "Modified only")
@@ -194,22 +214,22 @@ Rectangle {
         Row {
             anchors.left: parent.left; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter
             spacing: 7
-            Ico { anchors.verticalCenter: parent.verticalCenter; nom: "edit"; taille: 14; color: rail.filtreModifies ? Couleurs.texteSurSurfaceActive : Couleurs.texteSec }
-            Texte {
+            Ico { anchors.verticalCenter: parent.verticalCenter; nom: "edit"; taille: 14; color: rail.filtreModifies ? rail.libelleActif : rail.secondaireRail }
+            TexteRail {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Reglages.t("Modifiés uniquement", "Modified only")
                 font.pixelSize: 12; font.weight: rail.filtreModifies ? Font.DemiBold : Font.Medium
-                color: rail.filtreModifies ? Couleurs.texteSurSurfaceActive : Couleurs.texteSec
+                color: rail.filtreModifies ? rail.libelleActif : rail.secondaireRail
             }
         }
         Rectangle {
             anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(20, tMod.implicitWidth + 10); height: 20; radius: Couleurs.rayonBouton
-            color: rail.filtreModifies ? Qt.alpha(Couleurs.texteSurSurfaceActive, 0.16) : Couleurs.gris3
-            Texte {
+            width: Math.max(20, tMod.implicitWidth + 10); height: 20; radius: rail.rayonRail
+            color: rail.filtreModifies ? Qt.alpha(rail.libelleActif, 0.16) : PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.gris3
+            TexteRail {
                 id: tMod; anchors.centerIn: parent
                 text: String(rail.nbModifies); font.pixelSize: 11; font.weight: Font.Bold
-                color: rail.filtreModifies ? Couleurs.texteSurSurfaceActive : Couleurs.texte
+                color: rail.filtreModifies ? rail.libelleActif : rail.encreRail
             }
         }
         MouseArea {
@@ -288,18 +308,20 @@ Rectangle {
                     readonly property bool deployee: estDomaine && !!rail.domainesDeplies[modelData.id]
                     readonly property var compte: rail.chiffres[estSection ? modelData.id : modelData.cle]
                     readonly property int nbMod: compte ? compte.modifies : 0
-                    readonly property color encre: estActif ? Couleurs.texteSurSurfaceActive : Couleurs.texte
+                    readonly property color encre: estActif ? rail.libelleActif : rail.encreRail
 
                     objectName: estDomaine ? "nc-reglages-domaine-" + modelData.id
                         : estSection ? "nc-reglages-tab-" + modelData.id : "nc-reglages-tab-accueil"
                     x: estSection ? 15 : 0
                     width: listeSections.width - x
                     height: estSection ? 32 : 37
-                    radius: Couleurs.rayonBouton
-                    color: estActif ? Couleurs.surfaceActive
-                        : (zSec.containsMouse || zDeplier.containsMouse || estFocusClavier) ? Couleurs.carteSurvol : "transparent"
-                    border.width: estFocusClavier ? 2 : estActif ? Couleurs.epaisseurBordureCarte : 0
-                    border.color: estFocusClavier ? (estActif ? encre : Couleurs.accent) : Couleurs.accentBord
+                    radius: rail.rayonRail
+                    color: estActif ? rail.selectionRail
+                        : (zSec.containsMouse || zDeplier.containsMouse || estFocusClavier)
+                            ? (PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.carteSurvol) : "transparent"
+                    border.width: estFocusClavier ? 2 : estActif && !PetalePanneaux.actif ? Couleurs.epaisseurBordureCarte : 0
+                    border.color: estFocusClavier ? (estActif ? encre : rail.accentRail)
+                        : PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.accentBord
                     Accessible.role: Accessible.Button
                     Accessible.name: modelData.nom
                     Accessible.onPressAction: rail.choisir(modelData)
@@ -308,34 +330,34 @@ Rectangle {
                         visible: itemRail.estSection && !itemRail.estActif
                         x: 1; anchors.verticalCenter: parent.verticalCenter
                         width: 1; height: parent.height
-                        color: Couleurs.separateur
+                        color: rail.filetRail
                     }
                     Ico {
                         id: icoSec
                         x: 11; anchors.verticalCenter: parent.verticalCenter
                         nom: itemRail.modelData.icone; taille: itemRail.estSection ? 15 : 17
-                        color: itemRail.estActif ? itemRail.encre : Couleurs.texteSec
+                        color: itemRail.estActif ? itemRail.encre : rail.secondaireRail
                     }
-                    Texte {
+                    TexteRail {
                         anchors.left: icoSec.right; anchors.leftMargin: 8
                         anchors.right: pastilleMod.visible ? pastilleMod.left : controleDroit.left
                         anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
                         text: itemRail.modelData.nom
                         font.pixelSize: itemRail.estSection ? 12 : 13
                         font.weight: itemRail.estSection && !itemRail.estActif ? Font.Medium : Font.DemiBold
-                        color: itemRail.encre
+                        color: PetalePanneaux.actif && !itemRail.estActif ? rail.secondaireRail : itemRail.encre
                     }
                     Rectangle {
                         id: pastilleMod
                         visible: itemRail.nbMod > 0
                         anchors.right: controleDroit.left; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(18, tNb.implicitWidth + 8); height: 18
-                        radius: Couleurs.rayonBouton
-                        color: itemRail.estActif ? Qt.alpha(itemRail.encre, 0.16) : Couleurs.gris3
-                        Texte {
+                        radius: rail.rayonRail
+                        color: itemRail.estActif ? Qt.alpha(itemRail.encre, 0.16) : PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.gris3
+                        TexteRail {
                             id: tNb; anchors.centerIn: parent
                             text: String(itemRail.nbMod); font.pixelSize: 10; font.weight: Font.Bold
-                            color: itemRail.estActif ? itemRail.encre : Couleurs.accent
+                            color: itemRail.estActif ? itemRail.encre : rail.accentRail
                         }
                     }
 
@@ -357,7 +379,7 @@ Rectangle {
                         Accessible.onPressAction: rail.basculerDomaine(itemRail.modelData)
                         Rectangle {
                             anchors.centerIn: parent
-                            width: 25; height: 25; radius: Couleurs.rayonBouton
+                            width: 25; height: 25; radius: rail.rayonRail
                             color: zDeplier.containsMouse ? Qt.alpha(itemRail.encre, 0.16) : "transparent"
                             Ico {
                                 anchors.centerIn: parent
@@ -385,7 +407,7 @@ Rectangle {
         Rectangle {
             anchors.top: parent.top; anchors.left: parent.left; anchors.right: parent.right
             anchors.leftMargin: 14; anchors.rightMargin: 14
-            height: 1; color: Couleurs.separateur
+            height: 1; color: rail.filetRail
         }
 
         Row {
@@ -393,10 +415,11 @@ Rectangle {
             spacing: 6
             AssistantCommande {
                 rond: true; width: 30; height: 30; icone: "refresh"
+                accent: rail.accentRail; contour: PetalePanneaux.actif
                 aide: Reglages.t("Relire", "Reload"); enabled: !rail.enCours
                 onClic: rail.relire()
             }
-            Texte {
+            TexteRail {
                 anchors.verticalCenter: parent.verticalCenter
                 secondaire: true; font.pixelSize: 11
                 text: rail.enCours ? Reglages.t("Synchronisation…", "Syncing…") : Reglages.t("À jour", "Up to date")

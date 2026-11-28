@@ -10,6 +10,15 @@ Item {
 
     readonly property bool estBrut: Couleurs.styleBrut || Couleurs.styleTerminal
     readonly property bool estEditorial: Couleurs.styleEditorial
+    readonly property bool petale: PetalePanneaux.actif
+    readonly property color encre: petale ? PetalePanneaux.encre : Couleurs.texte
+    readonly property color secondaire: petale ? PetalePanneaux.secondaireConnexion : Couleurs.texteSec
+    readonly property color accent: petale ? PetalePanneaux.accent : Couleurs.accent
+    readonly property color filet: petale ? PetalePanneaux.filet : Couleurs.bordureSubtile
+    readonly property color radioActive: petale ? accent : Couleurs.bleu
+    readonly property color surRadio: petale ? PetalePanneaux.papier : Couleurs.surCouleur
+    readonly property color erreur: petale ? accent : Couleurs.rouge
+    readonly property string police: petale ? PetalePanneaux.corps : Couleurs.police
     readonly property var s: Etat.sys || ({})
     readonly property bool btAllume: Etat.valeur("bluetooth", s.bluetooth) === "on"
     readonly property var appareils: (Etat.liste || []).filter(e => e.genre === "bt")
@@ -179,10 +188,11 @@ Item {
 
     component TitreSection: Texte {
         width: parent ? parent.width : 300
-        font.pixelSize: vue.estBrut ? 9 : 11
+        font.family: vue.police
+        font.pixelSize: vue.petale ? 12 : (vue.estBrut ? 9 : 11)
         font.weight: Font.Bold
         font.letterSpacing: vue.estBrut ? 1.0 : 0.4
-        secondaire: true
+        color: vue.petale ? vue.encre : vue.secondaire
         topPadding: 4; bottomPadding: 2
     }
 
@@ -196,25 +206,27 @@ Item {
         readonly property bool enCours: vue.adresse === champs[0]
 
         width: parent ? parent.width : 300
-        height: 46
-        radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-        color: estConnecte
-               ? (vue.estBrut ? Couleurs.accent : Couleurs.accentDoux)
+        height: vue.petale ? 48 : 46
+        radius: vue.petale ? Math.min(12, width / 2) : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+        color: vue.petale ? (estConnecte || zb.contientPointeur ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+               : estConnecte ? (vue.estBrut ? Couleurs.accent : Couleurs.accentDoux)
                : (zb.contientPointeur ? Couleurs.carteSurvol : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce))
-        border.width: (vue.estBrut || vue.estEditorial || estConnecte) ? 1 : 0
-        border.color: estConnecte ? Couleurs.accent : Couleurs.bordureSubtile
+        border.width: (vue.petale || vue.estBrut || vue.estEditorial || estConnecte) ? 1 : 0
+        border.color: estConnecte && !vue.petale ? Couleurs.accent : vue.filet
 
         Rectangle {
             id: pastille
             x: 10; anchors.verticalCenter: parent.verticalCenter
             width: 28; height: 28
             radius: Couleurs.rayon(vue.estBrut ? 2 : 14, width, height)
-            color: row.plein ? Qt.alpha(Couleurs.surAccent, 0.18)
+            color: vue.petale ? (row.estConnecte ? vue.accent : PetalePanneaux.papier)
+                 : row.plein ? Qt.alpha(Couleurs.surAccent, 0.18)
                  : (row.estConnecte ? Couleurs.accent : Qt.alpha(Couleurs.voile, 0.08))
             Ico {
                 anchors.centerIn: parent
                 nom: vue.iconeBt(row.champs); taille: 15
-                color: row.plein || row.estConnecte ? Couleurs.surAccent : Couleurs.texteSec
+                color: vue.petale ? (row.estConnecte ? vue.surRadio : vue.secondaire)
+                     : row.plein || row.estConnecte ? Couleurs.surAccent : vue.secondaire
             }
         }
 
@@ -226,18 +238,20 @@ Item {
             Texte {
                 width: parent.width
                 text: vue.nomVisible(row.champs)
-                font.pixelSize: 12; font.weight: row.estConnecte ? Font.DemiBold : Font.Medium
-                color: row.plein ? Couleurs.surAccent : Couleurs.texte
+                font.family: vue.police
+                font.pixelSize: vue.petale ? 13 : 12; font.weight: row.estConnecte ? Font.DemiBold : Font.Medium
+                color: row.plein ? Couleurs.surAccent : vue.encre
             }
             Texte {
+                objectName: "nc-controle-bluetooth-appareil-statut"
                 width: parent.width
                 text: row.enCours ? (row.estConnecte ? Reglages.t("Déconnexion…", "Disconnecting…")
                                     : row.estAssocie ? Reglages.t("Connexion…", "Connecting…") : Reglages.t("Association…", "Pairing…"))
                     : (row.estConnecte ? Reglages.t("Connecté", "Connected")
                     : (row.estAssocie ? Reglages.t("Associé", "Paired") : Reglages.t("À proximité", "Nearby")))
-                font.pixelSize: 10
-                secondaire: !row.plein
-                color: row.plein ? Qt.alpha(Couleurs.surAccent, 0.85) : Couleurs.texteSec
+                font.family: vue.police
+                font.pixelSize: vue.petale ? 12 : 10
+                color: row.plein ? Qt.alpha(Couleurs.surAccent, 0.85) : vue.secondaire
             }
         }
 
@@ -252,27 +266,28 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: txtBat.implicitWidth + 10; height: 20
                 radius: Couleurs.rayon(vue.estBrut ? 2 : 10, width, height)
-                color: row.bat <= 20 ? Qt.alpha(Couleurs.rouge, 0.18) : Qt.alpha(Couleurs.voile, 0.10)
+                color: vue.petale ? PetalePanneaux.papier : (row.bat <= 20 ? Qt.alpha(Couleurs.rouge, 0.18) : Qt.alpha(Couleurs.voile, 0.10))
                 Texte {
                     id: txtBat; anchors.centerIn: parent
                     text: row.bat + "%"
-                    font.pixelSize: 10; font.weight: Font.DemiBold; font.features: ({ "tnum": 1 })
-                    color: row.bat <= 20 ? Couleurs.rouge : (row.plein ? Couleurs.surAccent : Couleurs.texte)
+                    font.family: vue.police
+                    font.pixelSize: vue.petale ? 11 : 10; font.weight: Font.DemiBold; font.features: ({ "tnum": 1 })
+                    color: row.bat <= 20 ? vue.erreur : (row.plein ? Couleurs.surAccent : vue.encre)
                 }
             }
             Ico {
                 anchors.verticalCenter: parent.verticalCenter
                 nom: row.estConnecte ? (zb.contientPointeur ? "link_off" : "bluetooth_connected") : "chevron_right"
                 taille: 16
-                color: row.estConnecte && zb.contientPointeur ? Couleurs.rouge : (row.plein ? Couleurs.surAccent : Couleurs.texteSec)
+                color: row.estConnecte && zb.contientPointeur ? vue.erreur : (row.plein ? Couleurs.surAccent : vue.secondaire)
             }
             Rectangle {
                 visible: row.estAssocie && !vue.masque
                 anchors.verticalCenter: parent.verticalCenter
                 width: 24; height: 24
                 radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                color: zbOublier.contientPointeur ? Qt.alpha(Couleurs.rouge, 0.18) : "transparent"
-                Ico { anchors.centerIn: parent; nom: "delete"; taille: 14; color: row.plein ? Couleurs.surAccent : Couleurs.texteSec }
+                color: zbOublier.contientPointeur ? Qt.alpha(vue.erreur, 0.18) : "transparent"
+                Ico { anchors.centerIn: parent; nom: "delete"; taille: 14; color: row.plein ? Couleurs.surAccent : vue.secondaire }
                 ControleAction {
                     id: zbOublier; anchors.fill: parent; enabled: !vue.adresse
                     text: Reglages.t("Oublier ", "Forget ") + vue.nomVisible(row.champs)
@@ -304,27 +319,36 @@ Item {
 
             // ── En-tête Bluetooth + Scan ──
             Rectangle {
-                width: parent.width; height: 50
-                radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-                color: vue.estEditorial ? "transparent" : Couleurs.surfaceDouce
-                border.width: 1; border.color: Couleurs.bordureSubtile
+                objectName: "nc-controle-bluetooth-radio"
+                width: parent.width; height: vue.petale ? 58 : 50
+                radius: vue.petale ? Math.min(15, width / 2) : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                color: vue.petale ? (vue.btAllume ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                                  : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce)
+                border.width: 1; border.color: vue.filet
 
                 Row {
                     x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 10
                     Rectangle {
                         width: 30; height: 30
                         radius: Couleurs.rayon(vue.estBrut ? 2 : 15, width, height)
-                        color: vue.btAllume ? Couleurs.bleu : Qt.alpha(Couleurs.voile, 0.08)
-                        Ico { anchors.centerIn: parent; nom: vue.btAllume ? "bluetooth" : "bluetooth_disabled"; taille: 16; color: vue.btAllume ? Couleurs.surCouleur : Couleurs.texteSec }
+                        color: vue.btAllume ? vue.radioActive : (vue.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.voile, 0.08))
+                        Ico {
+                            anchors.centerIn: parent; nom: vue.btAllume ? "bluetooth" : "bluetooth_disabled"; taille: 16
+                            color: vue.btAllume ? vue.surRadio : vue.secondaire
+                        }
                     }
                     Column {
                         anchors.verticalCenter: parent.verticalCenter; spacing: 1
-                        Texte { text: "Bluetooth"; font.pixelSize: 13; font.weight: Font.DemiBold }
                         Texte {
+                            text: "Bluetooth"; color: vue.encre; font.family: vue.police
+                            font.pixelSize: vue.petale ? 14 : 13; font.weight: Font.DemiBold
+                        }
+                        Texte {
+                            objectName: "nc-controle-bluetooth-statut"
                             text: !vue.btAllume ? Reglages.t("Désactivé", "Disabled")
                                 : (vue.connectes.length > 0 ? vue.connectes.length + " " + Reglages.t(vue.connectes.length > 1 ? "connectés" : "connecté", "connected")
                                 : Reglages.t("Prêt à connecter", "Ready to connect"))
-                            font.pixelSize: 10; secondaire: true
+                            color: vue.secondaire; font.family: vue.police; font.pixelSize: vue.petale ? 12 : 10
                         }
                     }
                 }
@@ -337,16 +361,18 @@ Item {
                         visible: vue.btAllume
                         width: rowScan.implicitWidth + 16; height: 26
                         radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                        color: vue.recherche ? Couleurs.accentDoux : (zScan.contientPointeur ? Couleurs.carteSurvol : "transparent")
-                        border.width: 1; border.color: vue.recherche ? Couleurs.accent : Couleurs.bordureSubtile
+                        color: vue.petale ? (vue.recherche || zScan.contientPointeur ? PetalePanneaux.papier : "transparent")
+                                          : (vue.recherche ? Couleurs.accentDoux : (zScan.contientPointeur ? Couleurs.carteSurvol : "transparent"))
+                        border.width: 1; border.color: vue.recherche ? vue.accent : vue.filet
                         Row {
                             id: rowScan; anchors.centerIn: parent; spacing: 4
-                            Ico { anchors.verticalCenter: parent.verticalCenter; nom: "radar"; taille: 13; color: vue.recherche ? Couleurs.accent : Couleurs.texteSec }
+                            Ico { anchors.verticalCenter: parent.verticalCenter; nom: "radar"; taille: 13; color: vue.recherche ? vue.accent : vue.secondaire }
                             Texte {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: vue.recherche ? Reglages.t("Analyse…", "Scanning…") : Reglages.t("Scanner", "Scan")
-                                font.pixelSize: 10; font.weight: Font.DemiBold
-                                color: vue.recherche ? Couleurs.accent : Couleurs.texte
+                                font.family: vue.police
+                                font.pixelSize: vue.petale ? 12 : 10; font.weight: Font.DemiBold
+                                color: vue.recherche ? vue.accent : vue.encre
                             }
                         }
                         ControleAction {
@@ -360,14 +386,16 @@ Item {
                     Rectangle {
                         width: 40; height: 22
                         radius: Couleurs.rayon(vue.estBrut ? 2 : 11, width, height)
-                        color: vue.btAllume ? Couleurs.bleu : Couleurs.gris3
+                        color: vue.btAllume ? vue.radioActive : (vue.petale ? PetalePanneaux.papier : Couleurs.gris3)
+                        border.width: vue.petale && !vue.btAllume ? 1 : 0
+                        border.color: vue.secondaire
                         Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
                         Rectangle {
                             x: vue.btAllume ? parent.width - width - 3 : 3
                             anchors.verticalCenter: parent.verticalCenter
                             width: 16; height: 16
                             radius: Couleurs.rayon(vue.estBrut ? 1 : 8, width, height)
-                            color: vue.btAllume ? Couleurs.surCouleur : Couleurs.texte
+                            color: vue.btAllume ? vue.surRadio : (vue.petale ? vue.secondaire : Couleurs.texte)
                             Behavior on x { enabled: !Reglages.sobre; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                         }
                         ControleAction {
@@ -384,13 +412,14 @@ Item {
                 visible: (vue.operation === "agent" || vue.operation === "pair") && !vue.masque
                 width: parent.width; height: choix.implicitHeight + 20
                 radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
-                color: Couleurs.accentDoux
-                border.width: 1; border.color: Couleurs.accent
+                color: vue.petale ? PetalePanneaux.fondDoux : Couleurs.accentDoux
+                border.width: 1; border.color: vue.accent
                 Column {
                     id: choix
                     width: parent.width - 20; x: 10; y: 10; spacing: 8
                     Texte {
                         width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12
+                        color: vue.encre; font.family: vue.police
                         text: vue.invite === "confirmation"
                             ? (vue.code ? Reglages.t("Le code correspond-il ? ", "Does the code match? ") + vue.code : Reglages.t("Accepter l’association ?", "Accept pairing?"))
                             : vue.invite === "affichage" ? Reglages.t("Saisissez ce code sur l’appareil : ", "Enter this code on the device: ") + vue.code
@@ -400,7 +429,8 @@ Item {
                     Rectangle {
                         visible: vue.invite === "pin" || vue.invite === "cle"
                         width: parent.width; height: 30; radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
-                        color: Couleurs.fond; border.width: 1; border.color: Couleurs.accent
+                        color: vue.petale ? PetalePanneaux.papier : Couleurs.fond
+                        border.width: 1; border.color: vue.petale && !champCode.activeFocus ? vue.secondaire : vue.accent
                         TextInput {
                             id: champCode
                             anchors.fill: parent; anchors.margins: 5
@@ -409,7 +439,7 @@ Item {
                             echoMode: TextInput.Password
                             inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                             maximumLength: vue.invite === "cle" ? 6 : 16
-                            color: Couleurs.texte; font.family: Couleurs.police
+                            color: vue.encre; font.family: vue.police
                             Accessible.name: Reglages.t("Code Bluetooth", "Bluetooth code")
                             onAccepted: vue.repondre(text)
                         }
@@ -423,13 +453,13 @@ Item {
                             ControleAction {
                                 required property var modelData
                                 width: libelle.implicitWidth + 12; height: 28; text: modelData.nom
-                                Texte { id: libelle; anchors.centerIn: parent; text: parent.text; color: Couleurs.accent; font.weight: Font.DemiBold }
+                                Texte { id: libelle; anchors.centerIn: parent; text: parent.text; color: vue.accent; font.family: vue.police; font.weight: Font.DemiBold }
                                 onClicked: vue.repondre(modelData.commande === "code" ? champCode.text : modelData.commande)
                             }
                         }
                         ControleAction {
                             width: annuler.implicitWidth + 12; height: 28; text: Reglages.t("Annuler", "Cancel")
-                            Texte { id: annuler; anchors.centerIn: parent; text: parent.text; secondaire: true }
+                            Texte { id: annuler; anchors.centerIn: parent; text: parent.text; color: vue.secondaire; font.family: vue.police }
                             onClicked: vue.annulerAppairage()
                         }
                     }
@@ -437,7 +467,7 @@ Item {
             }
             Texte {
                 visible: vue.message !== ""; width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 11
-                color: Couleurs.orange; text: vue.message
+                color: vue.petale ? vue.erreur : Couleurs.orange; font.family: vue.police; text: vue.message
             }
 
             TitreSection { visible: vue.btAllume && vue.connectes.length > 0; text: Reglages.t("CONNECTÉS", "CONNECTED") }
@@ -461,7 +491,7 @@ Item {
             Texte {
                 visible: vue.btAllume && vue.appareils.length === 0
                 width: parent.width; topPadding: 10; bottomPadding: 10
-                horizontalAlignment: Text.AlignHCenter; secondaire: true; font.pixelSize: 12
+                horizontalAlignment: Text.AlignHCenter; color: vue.secondaire; font.family: vue.police; font.pixelSize: 12
                 text: vue.recherche ? Reglages.t("Recherche d'appareils à proximité…", "Searching for nearby devices…")
                                     : Reglages.t("Aucun appareil Bluetooth détecté.", "No Bluetooth devices found.")
             }

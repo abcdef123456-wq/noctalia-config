@@ -20,14 +20,23 @@ Column {
     onVisibleChanged: if (!visible) confirmation = false
     onActifChanged: confirmation = false
 
-    Texte { width: parent.width; font.pixelSize: 13; font.weight: Font.DemiBold; text: Reglages.t("Kill switch", "Kill switch") }
+    Texte { width: parent.width; font.pixelSize: 13; font.weight: Font.DemiBold; text: Reglages.t("Kill switch", "Kill switch")
+            color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
+            font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police }
     Rectangle {
         objectName: "nc-vpn-ks-bascule"
         visible: !p.pasInstalle
-        width: parent.width; height: 34; radius: Couleurs.rayon(17, width, height)
-        color: zoneKs.containsMouse ? Qt.alpha(p.actif ? Couleurs.rouge : Couleurs.accent, 0.3) : Qt.alpha(Couleurs.gris3, 0.55)
-        opacity: p.libre && (p.coupable || p.activable) ? 1 : 0.5
+        width: parent.width; height: 34; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(17, width, height)
+        color: PetalePanneaux.actif ? (zoneKs.containsMouse || p.confirmation ? PetalePanneaux.rose : p.actif ? PetalePanneaux.sauge : PetalePanneaux.papier)
+             : zoneKs.containsMouse ? Qt.alpha(p.actif ? Couleurs.rouge : Couleurs.accent, 0.3) : Qt.alpha(Couleurs.gris3, 0.55)
+        border.width: PetalePanneaux.actif ? 1 : 0
+        border.color: p.actif ? PetalePanneaux.vert : p.confirmation ? PetalePanneaux.accent : PetalePanneaux.filet
+        opacity: (p.libre && (p.coupable || p.activable)) || PetalePanneaux.actif ? 1 : 0.5
         Texte { anchors.centerIn: parent; font.pixelSize: 13; font.weight: Font.DemiBold
+                color: !PetalePanneaux.actif ? Couleurs.texte : !zoneKs.enabled ? PetalePanneaux.secondaire
+                     : p.coupable && zoneKs.containsMouse ? PetalePanneaux.danger
+                     : p.actif ? PetalePanneaux.vert : p.inconnu ? PetalePanneaux.ambre : PetalePanneaux.accent
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                 text: p.inconnu ? Reglages.t("Couper le kill switch (état inconnu)", "Turn the kill switch off (unknown state)")
                                 : (p.actif ? Reglages.t("Actif : ", "On: ") : "") + Reglages.t("Bloquer tout hors du VPN", "Block everything outside the VPN") }
         MouseArea {
@@ -40,7 +49,10 @@ Column {
     Texte {
         objectName: "nc-vpn-ks-etat"
         width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12
-        color: p.actif ? Couleurs.accent : (VpnEtat.ksRefus !== "" && VpnEtat.ksVoulu ? Couleurs.orange : Couleurs.texte)
+        color: PetalePanneaux.actif
+             ? (p.actif ? PetalePanneaux.vert : p.inconnu || (VpnEtat.ksRefus !== "" && VpnEtat.ksVoulu) ? PetalePanneaux.ambre : PetalePanneaux.encre)
+             : p.actif ? Couleurs.accent : (VpnEtat.ksRefus !== "" && VpnEtat.ksVoulu ? Couleurs.orange : Couleurs.texte)
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
         text: {
             if (p.pasInstalle) return Reglages.t("Pas installé : l'assistant se pose avec ton accord", "Not installed: the helper is set up with your consent")
             if (p.actif) return Reglages.t("Actif : rien ne sort hors du tunnel. Un clic sur l'interrupteur le coupe.",
@@ -57,10 +69,15 @@ Column {
     Rectangle {
         objectName: "nc-vpn-ks-installer"
         visible: p.pasInstalle
-        width: libelleInstaller.implicitWidth + 28; height: 30; radius: Couleurs.rayon(15, width, height)
-        opacity: VpnEtat.installationEnCours ? 0.5 : 1
-        color: zoneInstaller.containsMouse ? Qt.alpha(Couleurs.accent, 0.3) : Qt.alpha(Couleurs.gris3, 0.7)
+        width: libelleInstaller.implicitWidth + 28; height: 30; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
+        opacity: VpnEtat.installationEnCours && !PetalePanneaux.actif ? 0.5 : 1
+        color: PetalePanneaux.actif ? (zoneInstaller.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
+             : zoneInstaller.containsMouse ? Qt.alpha(Couleurs.accent, 0.3) : Qt.alpha(Couleurs.gris3, 0.7)
+        border.width: PetalePanneaux.actif ? 1 : 0
+        border.color: PetalePanneaux.filet
         Texte { id: libelleInstaller; anchors.centerIn: parent; font.pixelSize: 12; font.weight: Font.DemiBold
+                color: PetalePanneaux.actif ? (zoneInstaller.enabled ? PetalePanneaux.accent : PetalePanneaux.secondaire) : Couleurs.texte
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                 text: Reglages.t("Installer l'assistant…", "Install the helper…") }
         MouseArea { id: zoneInstaller; anchors.fill: parent; hoverEnabled: true; enabled: !VpnEtat.installationEnCours
                     onClicked: VpnEtat.installerAssistant() }
@@ -71,7 +88,9 @@ Column {
         width: parent.width; spacing: 2
         Repeater {
             model: VpnEtat.ksLimites
-            Texte { width: p.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 11; text: "• " + modelData }
+            Texte { width: p.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 11; text: "• " + modelData
+                    color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
         }
     }
     // Confirmation explicite avant d'activer
@@ -80,23 +99,35 @@ Column {
         visible: p.confirmation && !p.coupable
         width: parent.width; spacing: 6
         Texte { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12
+                color: PetalePanneaux.actif ? PetalePanneaux.ambre : Couleurs.texte
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                 text: Reglages.t("Bloquer toute sortie de l'ordinateur hors du VPN ? Si le tunnel tombe, plus rien ne sort. Les limites ci-dessus s'appliquent.",
                                  "Block everything leaving this computer outside the VPN? If the tunnel drops, nothing gets out. The limits above apply.") }
         Row {
             spacing: 8
             Rectangle {
                 objectName: "nc-vpn-ks-confirmer"
-                width: libelleOui.implicitWidth + 28; height: 30; radius: Couleurs.rayon(15, width, height)
-                color: zoneOui.containsMouse ? Qt.alpha(Couleurs.rouge, 0.35) : Qt.alpha(Couleurs.gris3, 0.7)
-                Texte { id: libelleOui; anchors.centerIn: parent; font.pixelSize: 12; text: Reglages.t("Oui, bloquer", "Yes, block") }
+                width: libelleOui.implicitWidth + 28; height: 30; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
+                color: PetalePanneaux.actif ? (zoneOui.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
+                     : zoneOui.containsMouse ? Qt.alpha(Couleurs.rouge, 0.35) : Qt.alpha(Couleurs.gris3, 0.7)
+                border.width: PetalePanneaux.actif ? 1 : 0
+                border.color: p.libre ? PetalePanneaux.danger : PetalePanneaux.filet
+                Texte { id: libelleOui; anchors.centerIn: parent; font.pixelSize: 12; text: Reglages.t("Oui, bloquer", "Yes, block")
+                        color: PetalePanneaux.actif ? (p.libre ? PetalePanneaux.danger : PetalePanneaux.secondaire) : Couleurs.texte
+                        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
                 MouseArea { id: zoneOui; anchors.fill: parent; hoverEnabled: true; enabled: p.libre
                             onClicked: { p.confirmation = false; VpnEtat.killswitchActiver() } }
             }
             Rectangle {
                 objectName: "nc-vpn-ks-annuler"
-                width: libelleNon.implicitWidth + 28; height: 30; radius: Couleurs.rayon(15, width, height)
-                color: zoneNon.containsMouse ? Qt.alpha(Couleurs.accent, 0.25) : Qt.alpha(Couleurs.carte, 0.6)
-                Texte { id: libelleNon; anchors.centerIn: parent; font.pixelSize: 12; text: Reglages.t("Annuler", "Cancel") }
+                width: libelleNon.implicitWidth + 28; height: 30; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
+                color: PetalePanneaux.actif ? (zoneNon.containsMouse ? PetalePanneaux.rose : PetalePanneaux.papier)
+                     : zoneNon.containsMouse ? Qt.alpha(Couleurs.accent, 0.25) : Qt.alpha(Couleurs.carte, 0.6)
+                border.width: PetalePanneaux.actif ? 1 : 0
+                border.color: PetalePanneaux.filet
+                Texte { id: libelleNon; anchors.centerIn: parent; font.pixelSize: 12; text: Reglages.t("Annuler", "Cancel")
+                        color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
+                        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
                 MouseArea { id: zoneNon; anchors.fill: parent; hoverEnabled: true; onClicked: p.confirmation = false }
             }
         }

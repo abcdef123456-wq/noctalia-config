@@ -10,8 +10,8 @@ import warnings
 
 REPO = Path(__file__).resolve().parents[1]
 QML = REPO / "home/.config/quickshell/nc-ile"
-COUPEES = "centre son reseau bluetooth systeme charge sante calendrier meteo presse jeu assistant claude appel terminal fenetres minuteur".split()
-PAGES = "essentiel musique notifications centre son reseau bluetooth charge systeme sante calendrier meteo presse fenetres minuteur jeu claude assistant appel terminal".split()
+COUPEES = "centre son reseau bluetooth systeme charge sante calendrier meteo presse assistant claude appel terminal fenetres minuteur".split()
+PAGES = "essentiel musique notifications centre son reseau bluetooth charge systeme sante calendrier meteo presse fenetres minuteur claude assistant appel terminal".split()
 
 class ReglagesPages(unittest.TestCase):
     def test_all_pages_are_registered_with_safe_defaults(self):
@@ -21,6 +21,7 @@ class ReglagesPages(unittest.TestCase):
                 warnings.simplefilter("ignore", ResourceWarning)
                 settings = runpy.run_path(str(REPO / "home/.local/bin/nc-reglages"))
             keys = settings["PAR_CLE"]
+            self.assertNotIn("ILE_PAGE_JEU", keys)
             for page in PAGES:
                 r = keys["ILE_PAGE_" + page.upper()]
                 self.assertEqual(r.valider("non"), "non")
@@ -85,8 +86,8 @@ ShellRoot {
   visible: true; width: 500; height: 700
   NavigationIle {
    id: nav; x: 450; y: 32; width: 18; height: 76
-   pages: ["musique","claude","minuteur","charge","jeu","centre","assistant","notifications","son","reseau","bluetooth","systeme","sante","calendrier","meteo","presse","fenetres"]
-   courant: 7
+   pages: ["musique","claude","minuteur","charge","centre","assistant","notifications","son","reseau","bluetooth","systeme","sante","calendrier","meteo","presse","fenetres"]
+   courant: 6
    onChoisir: nom => courant = pages.indexOf(nom)
   }
  }
@@ -112,8 +113,8 @@ ShellRoot {
 if(etape===0){etape++;return}
 function controler(){
  var ps=points(), visibles=ps.filter(p=>p.visible)
- verifier(ps.length===17,"pages perdues")
- verifier(visibles.length>1&&visibles.length<17,"fenêtre de points non bornée")
+ verifier(ps.length===16,"pages perdues")
+ verifier(visibles.length>1&&visibles.length<16,"fenêtre de points non bornée")
  var actif=ps.find(p=>p.index===nav.courant)
  verifier(actif.visible&&actif.opacity===1,"page active masquée")
  visibles.forEach(p=>verifier(p.y>=0&&p.y+p.height<=nav.height,"point hors du padding"))
@@ -151,6 +152,7 @@ Qt.quit()
 if(etape===0){Reglages.valeurs={ILE_PAGE_ASSISTANT:"oui",ILE_PAGE_JEU:"oui",ILE_PAGE_CHARGE:"oui",ILE_PAGE_CENTRE:"oui",ILE_PAGE_MINUTEUR:"oui",ILE_PAGE_METEO:"oui"};Etat.enCharge=true;Etat.jeu=true;Etat.minuteurFin=Date.now()+10000;Etat.meteo={temp:20};etape++}
 else if(etape===1){
  verifier(Etat.vues.indexOf("charge")>=0,"activité absente")
+ verifier(!Etat.vues.includes("jeu"),"un ancien réglage rétablit la page Jeu")
  Etat.basculer("TEST",true);Etat.aller("assistant")
  Reglages.valeurs={ILE_PAGE_ASSISTANT:"non",ILE_PAGE_CHARGE:"non",ILE_PAGE_CENTRE:"non"};etape++
 }else if(etape===2){

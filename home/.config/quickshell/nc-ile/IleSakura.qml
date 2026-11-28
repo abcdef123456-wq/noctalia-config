@@ -138,9 +138,19 @@ Item {
                     text: Etat.meteo.temp + "°"; color: sakura.secondaire; font.pixelSize: 12
                 }
             }
+            BoutonSakura {
+                id: bouclierVpn
+                objectName: "nc-sakura-vpn"
+                visible: VpnEtat.indicateur
+                actif: true
+                symbole: "shield_lock"
+                text: Reglages.t("VPN connecté · Ouvrir les tunnels", "VPN connected · Manage tunnels")
+                onClicked: VpnEtat.demanderPanneau()
+            }
         }
         ControleAction {
-            x: reperes.x; y: 0; width: reperes.width; height: bandeau.height
+            x: reperes.x; y: 0; height: bandeau.height
+            width: bouclierVpn.visible ? bouclierVpn.x : reperes.width
             visible: sakura.page !== ""
             text: Reglages.t("Replier l’île", "Collapse island")
             onClicked: sakura.replier()
