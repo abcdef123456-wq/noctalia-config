@@ -338,6 +338,7 @@ esac
         out = self.lancer_qml('''import QtQuick
 import QtTest
 import Quickshell
+import "DispositionPanneaux.js" as Disposition
 ShellRoot {
     id: r
     property bool ferme: false
@@ -365,6 +366,16 @@ ShellRoot {
     function clic(item) {
         verifier(item && item.visible && item.enabled, "bouton non interactif")
         clavier.mouseClick(item, item.width / 2, item.height / 2)
+    }
+    Component.onCompleted: {
+        const calques = { levels: { 1: [{ namespace: "nc-ile", x: -950, y: 0, w: 800, h: 56 }],
+            2: [{ namespace: "noctalia-bar-left", x: -1000, y: 0, w: 36, h: 700 }],
+            3: [{ namespace: "noctalia-bar-default", x: -1000, y: 660, w: 1000, h: 40 }] } }
+        const selection = Disposition.barreNativeControle(calques, -1000, 0, 1000, 700, Qt.point(22, 320))
+        verifier(selection?.bord === "left" && selection.emprise === 36, "barre au point du widget sur le second écran")
+        const principale = Disposition.barreNativeControle(calques, -1000, 0, 1000, 700)
+        verifier(principale?.bord === "bottom" && principale.emprise === 40, "barre native par défaut sous l’écran")
+        verifier(Disposition.barreNativeControle(null, 0, 0, 1000, 700) === null, "absence de barre native")
     }
     PanneauControle {
         id: ctrl

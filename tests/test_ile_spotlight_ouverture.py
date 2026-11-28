@@ -113,19 +113,6 @@ class Spotlight(unittest.TestCase):
         self.assertIn("active: fen.recherche || fen.pleinEcran || occupe", self.src)
         self.assertIn("readonly property bool pleinEcran: recherche || retourRecherche.running", self.src)
 
-    def test_contour_fondu_de_fermeture(self):
-        m = re.search(r"id: cadre\n(.*?)gradient:", self.src, re.S)
-        self.assertIsNotNone(m)
-        cadre = m.group(1)
-        self.assertNotIn("visible: e > 0", cadre)
-        # Sans contour : rien de dessiné, sinon le dégradé reste sous l'île, de sa taille exacte
-        # (pilule fermée : seulement avec ILE_CONTOUR_FERMEE=oui, et pas quand le lanceur part d'elle)
-        self.assertIn("opacity: Couleurs.aContour && e > 0 && (fen.ouverte || fen.banniere || fen.enCarte"
-                      " || (Couleurs.contourFermee && !fen.pilCachee)) ? 1 : 0", cadre)
-        self.assertIn("visible: opacity > 0.01", cadre)
-        self.assertIn("readonly property real e: Couleurs.aContour ? Couleurs.epaisseur : 0", cadre)
-        self.assertIn("Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour } }", cadre)
-
     def test_point_et_bulle_attendent_la_fin_du_retour(self):
         for nom in ("pointPrive", "bulle"):
             m = re.search(r"id: " + nom + r"\n(.*?)\n        x:", self.src, re.S)

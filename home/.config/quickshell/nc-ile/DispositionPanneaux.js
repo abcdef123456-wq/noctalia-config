@@ -44,10 +44,20 @@ function barreControle(barres, definitions, bord) {
 
 // hyprctl -j layers donne des coordonnées globales en pixels logiques.
 function barreNativeControle(calques, x, y, largeur, hauteur, ancre) {
-    const barres = Object.values(calques?.levels ?? {}).flat().filter(c => c.namespace?.startsWith("noctalia-bar-") && c.w > 1 && c.h > 1)
-    const barre = (ancre && barres.find(c => x + ancre.x >= c.x && x + ancre.x < c.x + c.w
-                                        && y + ancre.y >= c.y && y + ancre.y < c.y + c.h))
-        || barres.find(c => c.namespace === "noctalia-bar-default") || barres[0]
+    let premiere = null, principale = null, selection = null
+    const ax = ancre ? x + ancre.x : 0, ay = ancre ? y + ancre.y : 0
+    chercher: for (const niveau of Object.values(calques?.levels ?? {})) {
+        for (const c of niveau) {
+            if (!c.namespace?.startsWith("noctalia-bar-") || !(c.w > 1 && c.h > 1)) continue
+            if (ancre && ax >= c.x && ax < c.x + c.w && ay >= c.y && ay < c.y + c.h) {
+                selection = c
+                break chercher
+            }
+            if (!premiere) premiere = c
+            if (!principale && c.namespace === "noctalia-bar-default") principale = c
+        }
+    }
+    const barre = selection ?? principale ?? premiere
     if (!barre) return null
     if (barre.w >= barre.h) {
         const haut = barre.y - y, bas = y + hauteur - barre.y - barre.h

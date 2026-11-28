@@ -14,6 +14,8 @@ pour les activités intégrées et [Impasto](https://github.com/andreumassanet/i
 
 - **Île fermée** : heure, date optionnelle, météo brève, notifications non lues et réactions en direct
   (musique, volume, luminosité, minuteur, appel, enregistrement vidéo, agents actifs).
+  Sur la pilule générique, le survol peut agrandir la ligne pour montrer la loupe et la progression musicale.
+  Il n’ouvre ni les pages ni le lanceur ; la loupe ouvre le lanceur au clic.
 - **Île ouverte** : par défaut **Essentiel**, **Notifications** et **Musique** (lorsqu’un lecteur est actif),
   plus un accès direct au **Centre de contrôle** et à la **Recherche**.
 
@@ -57,7 +59,8 @@ La pilule garde l’heure et, quand elle est disponible et activée, la météo.
 ouvre les notifications récentes ; un second clic sur le même bouton ou Échap replie l’île. Le bouton lecture/pause
 de la pilule n’ouvre pas le lecteur. Dans les notifications, **×** retire une entrée et **Tout effacer** vide la
 liste ; **Marquer comme lues** les conserve. Les vues s’ouvrent directement, sans passer par le Centre de contrôle,
-qui reste accessible par `Super + C`. Les Réglages gardent leur propre fenêtre. Les autres thèmes ne changent pas.
+qui reste accessible par `Super + C`. Les Réglages gardent leur propre fenêtre. Le survol générique ne remplace
+pas les commandes de la pilule Sakura.
 L’animation suit le profil de mouvement choisi, avec un repli légèrement plus rapide que l’ouverture.
 Quand un VPN est effectivement connecté, le bouclier ouvre directement le panneau VPN. Il respecte le réglage
 **VPN : bouclier dans la pilule** et n’affiche ni le fournisseur ni le pays.
