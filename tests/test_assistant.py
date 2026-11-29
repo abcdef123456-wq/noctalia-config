@@ -957,6 +957,7 @@ class ReglagesAssistant(unittest.TestCase):
             warnings.simplefilter("ignore", ResourceWarning)
             m = charger("nc-reglages")
         e = m.Ecran.__new__(m.Ecran)
+        e.vals = {}
         e.sec = m.SECTIONS.index("Agents IA (coucou)")
         items = e.items()
         self.assertEqual(items[0]["action"], "configurer")
@@ -981,6 +982,7 @@ class ReglagesAssistant(unittest.TestCase):
             warnings.simplefilter("ignore", ResourceWarning)  # lectures de matériel préexistantes dans nc-reglages
             m = charger("nc-reglages")
         e = m.Ecran.__new__(m.Ecran)
+        e.vals = {}
         e.sec = m.SECTIONS.index("Agents IA (coucou)")
         item = e.items()[0]
         self.assertEqual(item["genre"], "assistant")

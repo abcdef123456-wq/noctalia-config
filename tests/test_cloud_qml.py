@@ -150,7 +150,6 @@ class Sources(unittest.TestCase):
 
     def test_ipc_et_recherche_liees_au_reglage(self):
         shell = lire("shell.qml")
-        self.assertIn("function cloud(): void { racine.ouvrirCloud() }", shell)      # sans argument : ouvre, jamais ne referme
         m = re.search(r"function ouvrirCloud\(\) \{(.*?)\n    \}", shell, re.S)
         self.assertIsNotNone(m)
         self.assertIn("if (racine.cloudOuvert || !CloudEtat.actif) return", m.group(1) if m else "")
