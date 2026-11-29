@@ -20,7 +20,7 @@ Rectangle {
     signal valider(bool nouveau)
     signal clicDroit()
     signal supprimer()
-    radius: atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 3) : Couleurs.rayon(8, width, height)
+    radius: atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier || PetalePanneaux.kanagawa ? 0 : 3) : Couleurs.rayon(8, width, height)
     color: confirme ? Qt.tint(atlas ? PetalePanneaux.papier : Couleurs.fond, Qt.alpha(erreur, 0.14))
         : !choisi ? "transparent"
         : selectionJaune ? PetalePanneaux.accent : atlas ? PetalePanneaux.rose : Couleurs.gris2

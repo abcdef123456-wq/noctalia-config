@@ -41,9 +41,9 @@ Rectangle {
     readonly property color filetRail: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.separateur
     readonly property color selectionRail: PetalePanneaux.brut ? PetalePanneaux.accent
         : PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
-    readonly property color libelleActif: PetalePanneaux.brut ? PetalePanneaux.papier
+    readonly property color libelleActif: PetalePanneaux.brut ? PetalePanneaux.papier : PetalePanneaux.kanagawa ? PetalePanneaux.encre
         : PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive
-    readonly property real rayonRail: PetalePanneaux.brut ? 0
+    readonly property real rayonRail: PetalePanneaux.kanagawa ? 4 : PetalePanneaux.brut ? 0
         : PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
     readonly property string policeRail: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
 
@@ -330,10 +330,13 @@ Rectangle {
                     Accessible.onPressAction: rail.choisir(modelData)
 
                     Rectangle {
-                        visible: itemRail.estSection && !itemRail.estActif
-                        x: 1; anchors.verticalCenter: parent.verticalCenter
-                        width: 1; height: parent.height
-                        color: rail.filetRail
+                        readonly property bool repereChenal: PetalePanneaux.kanagawa && itemRail.estActif
+                        visible: (itemRail.estSection && !itemRail.estActif) || repereChenal
+                        x: repereChenal ? 3 : 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: repereChenal ? 2 : 1
+                        height: repereChenal ? parent.height - 10 : parent.height
+                        color: repereChenal ? rail.accentRail : rail.filetRail
                     }
                     Ico {
                         id: icoSec

@@ -44,6 +44,7 @@ Item {
     id: r
     property bool actif: false
     property bool atlas: false
+    readonly property bool chenal: atlas && PetalePanneaux.kanagawa
     readonly property int hauteurLigne: atlas ? 29 : 42
     readonly property int marge: atlas ? 10 : 18
     readonly property int espaceResultats: atlas ? 4 : 8
@@ -1701,7 +1702,7 @@ Item {
     Column {
         id: liste
         anchors.top: zoneReponse.visible ? zoneReponse.bottom : onglets.bottom; anchors.topMargin: r.espaceResultats
-        x: r.marge; width: parent.width - 2 * x; spacing: r.atlas ? 1 : 2
+        x: r.marge + (r.chenal ? 8 : 0); width: Math.max(0, parent.width - x - r.marge); spacing: r.atlas ? 1 : 2
         Repeater {
             model: r.resultats
             LanceurLigne {
@@ -1716,6 +1717,13 @@ Item {
                 onSupprimer: r.demanderSuppr(index)
             }
         }
+    }
+    Rectangle {
+        visible: r.chenal && liste.height > 0
+        anchors.top: liste.top
+        anchors.right: liste.left; anchors.rightMargin: 5
+        width: 1; height: liste.height
+        color: PetalePanneaux.filet
     }
     LanceurPied {
         id: pied

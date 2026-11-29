@@ -192,6 +192,7 @@ ShellRoot {
         ["everforest", "foret", "ILE_FORET_VARIANTE", ["canopee", "sentier", "clairiere"]],
         ["cyberjaune", "cyberjaune", "ILE_CYBERJAUNE_VARIANTE", ["signal", "balise", "circuit"]],
         ["clair-neutre", "neutre", "ILE_NEUTRE_VARIANTE", ["ligne", "cartouche", "galerie"]],
+        ["kanagawa", "kanagawa", "ILE_KANAGAWA_VARIANTE", ["estampe", "cartouche", "ecume"]],
         ["brutaliste", "brut", "", ["bloc"]]
     ]
     Ile { id: ile; modelData: ({ name: "ECRAN-2", width: 800, height: 680 })
@@ -248,6 +249,29 @@ ShellRoot {
                         Etat.fermer()
                         souris.wait(40)
                     }
+                    if (style === "kanagawa") {
+                        const pilule = Etat.pilules["ECRAN-2"]
+                        const centre = pilule.xEcran + pilule.width / 2
+                        const fermee = trouver(ile.contentItem, prefixe + variante)
+                        verifier(fermee && Math.abs(centre - 400) <= 1,
+                                 "Kanagawa : l’île n’est plus centrée")
+                        const horloge = trouver(fermee, prefixe + "heure")
+                        souris.mouseMove(horloge, horloge.width / 2, horloge.height / 2)
+                        souris.wait(180)
+                        cliquer("nc-ile-loupe")
+                        verifier(ile.recherche, "Kanagawa : la loupe n’ouvre pas le lanceur")
+                        let champ = trouver(ile.contentItem, "nc-spotlight-champ")
+                        for (let i = 0; !champ?.activeFocus && i < 20; i++) {
+                            souris.wait(60)
+                            champ = trouver(ile.contentItem, "nc-spotlight-champ")
+                        }
+                        verifier(champ?.activeFocus, "Kanagawa : la saisie ne prend pas le focus")
+                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - centre) <= 1
+                                 && pilule.radius === 7 && Qt.colorEqual(pilule.color, "#162f32"),
+                                 "Kanagawa : le lanceur n’est pas un cadre d’encre centré")
+                        Etat.fermer()
+                        souris.wait(40)
+                    }
                     cliquer(prefixe + "heure")
                     verifier(Etat.controleEcran === "ECRAN-2" && Etat.controleSection === "accueil" && !ile.ouverte,
                              style + "/" + variante + " : le Centre séparé ne s’ouvre pas sur le bon écran")
@@ -259,6 +283,12 @@ ShellRoot {
                     const notif = trouver(ile.contentItem, prefixe + "notif-agenda")
                     verifier(notif && notif.width > 0 && notif.height > 0 && notif.text === "Réunion",
                              style + "/" + variante + " : contenu visible absent de la carte compacte")
+                    if (style === "kanagawa") {
+                        cliquer(prefixe + "replier")
+                        souris.wait(40)
+                        verifier(!ile.ouverte && trouver(ile.contentItem, prefixe + "heure"),
+                                 "Kanagawa : la carte ne revient pas à la pilule")
+                    }
                     if (style === "brutaliste") {
                         const pilule = Etat.pilules["ECRAN-2"]
                         verifier(pilule.xEcran === 16 && pilule.yEcran > ile.reserveHauteBrut,
@@ -279,7 +309,7 @@ ShellRoot {
             faux_commandes={"nc-ile-memo": "#!/bin/sh\nexit 0\n"})
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
-        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice", "everforest", "cyberjaune", "clair-neutre", "brutaliste"):
+        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice", "everforest", "cyberjaune", "clair-neutre", "brutaliste", "kanagawa"):
             with self.subTest(theme=theme):
                 self.verifier_palette_panneaux(theme)
 
@@ -297,6 +327,7 @@ ShellRoot {
             "cyberjaune": ("ILE_CYBERJAUNE_VARIANTE", "signal", "circuit"),
             "clair-neutre": ("ILE_NEUTRE_VARIANTE", "ligne", "galerie"),
             "brutaliste": ("", "", ""),
+            "kanagawa": ("ILE_KANAGAWA_VARIANTE", "estampe", "ecume"),
         }[theme]
         self.lancer_qml('''import QtQuick
 import Quickshell
@@ -305,9 +336,9 @@ ShellRoot {
     readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
     readonly property bool penombre: theme === "penombre"
-    readonly property string papier: theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#fafbfc" : theme === "cyberjaune" ? "#15150e" : theme === "everforest" ? "#242f2a" : theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
+    readonly property string papier: theme === "kanagawa" ? "#162f32" : theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#fafbfc" : theme === "cyberjaune" ? "#15150e" : theme === "everforest" ? "#242f2a" : theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
         : penombre ? "#2a1917" : theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property string filet: theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#c7ced4" : theme === "cyberjaune" ? "#71612b" : theme === "everforest" ? "#506750" : theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
+    readonly property string filet: theme === "kanagawa" ? "#6c8076" : theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#c7ced4" : theme === "cyberjaune" ? "#71612b" : theme === "everforest" ? "#506750" : theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
         : penombre ? "#755046" : theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {
@@ -362,6 +393,8 @@ ShellRoot {
                 if (penombre) verifier(fond.color.a === 1 && fond.radius > 2, "papier opaque aux coins doux")
                 if (theme === "brutaliste") verifier(fond.color.a === 1 && fond.radius === 0 && fond.border.width === 1,
                                                      "Brut : cadre plein et carré avec un seul filet")
+                if (theme === "kanagawa") verifier(fond.radius === 7 && fond.border.width === 1,
+                                                   "Kanagawa : le centre a perdu son filet aux coins adoucis")
                 geometrie = Qt.rect(carte.x, carte.y, carte.width, carte.height)
                 Reglages.valeurs = Object.assign({ STYLE: theme, EFFETS: "aucun" },
                     "@cle@" ? { "@cle@": "@suivante@" } : {})
@@ -711,6 +744,19 @@ ShellRoot {
                     || !Qt.colorEqual(p.accentReglages, "#e1977e") || titre.font.family !== PetalePanneaux.titre) {
                     console.error("les réglages ne reprennent pas le papier, les contrôles et les titres sépia")
                     Qt.exit(7)
+                    return
+                }
+                Reglages.valeurs = { STYLE: "kanagawa" }
+                r.etape++
+                return
+            }
+            if (r.etape === 4) {
+                const fond = trouver(p.contentItem, "nc-reglages-tout").children[0]
+                const actif = trouver(p.contentItem, "nc-reglages-tab-fenetres")
+                if (!Qt.colorEqual(fond.color, "#162f32") || !Qt.colorEqual(fond.border.color, "#6c8076")
+                    || !actif?.visible || !Qt.colorEqual(actif.color, "#274447")) {
+                    console.error("Kanagawa : les réglages perdent le cadre d’encre ou la sélection du rail")
+                    Qt.exit(8)
                     return
                 }
                 console.warn("PARAMETRES_REFONTE_OK")

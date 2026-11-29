@@ -37,7 +37,7 @@ FloatingWindow {
         : PetalePanneaux.themePapier ? "ILE_PAPIER_VARIANTE" : PetalePanneaux.ocean ? "ILE_OCEAN_VARIANTE"
         : PetalePanneaux.matrice ? "ILE_MATRICE_VARIANTE" : PetalePanneaux.foret ? "ILE_FORET_VARIANTE"
         : PetalePanneaux.cyberJaune ? "ILE_CYBERJAUNE_VARIANTE" : PetalePanneaux.neutre ? "ILE_NEUTRE_VARIANTE"
-        : ""
+        : PetalePanneaux.kanagawa ? "ILE_KANAGAWA_VARIANTE" : ""
 
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     property var catalogueBrut: []
@@ -47,7 +47,7 @@ FloatingWindow {
             && r.cle !== "ILE_RETRO_VARIANTE" && r.cle !== "ILE_PLUIE_VERTE_VARIANTE"
             && r.cle !== "ILE_PENOMBRE_VARIANTE" && r.cle !== "ILE_PAPIER_VARIANTE" && r.cle !== "ILE_OCEAN_VARIANTE"
             && r.cle !== "ILE_MATRICE_VARIANTE" && r.cle !== "ILE_FORET_VARIANTE" && r.cle !== "ILE_CYBERJAUNE_VARIANTE"
-            && r.cle !== "ILE_NEUTRE_VARIANTE"))
+            && r.cle !== "ILE_NEUTRE_VARIANTE" && r.cle !== "ILE_KANAGAWA_VARIANTE"))
     // `section` est un identifiant stable de la fenêtre, jamais un libellé traduit.
     property string domaine: ""
     property string section: ""
@@ -572,6 +572,7 @@ FloatingWindow {
         // Surface verre / thème (floutée par Hyprland quand FENETRES_FLOU=oui)
         Rectangle {
             anchors.fill: parent
+            radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : 0
             color: PetalePanneaux.actif ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
             border.width: PetalePanneaux.actif ? 1 : 0
             border.color: PetalePanneaux.filet
@@ -620,6 +621,7 @@ FloatingWindow {
             anchors.top: enteteFenetre.bottom; anchors.bottom: parent.bottom; anchors.left: parent.left
             anchors.margins: PetalePanneaux.actif ? 1 : 0
             anchors.topMargin: 0
+            anchors.bottomMargin: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : anchors.margins
             width: Math.max(216, Math.min(264, Math.round(tout.width * 0.25)))
             domaines: fen.navigation.domaines
             domaineActif: fen.domaineCourant ? fen.domaineCourant.id : ""

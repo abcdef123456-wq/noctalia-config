@@ -195,6 +195,17 @@ L’heure ouvre le Centre de contrôle, la molette règle le volume et la forme 
 Le Centre et ses tiroirs, les Réglages, Cloud, VPN, Santé Garmin, les pop-up et la jauge de volume reprennent
 la palette anthracite, olive et jaune pâle. Le Centre et les Réglages gardent leurs propres fenêtres.
 
+### Kanagawa
+
+Dans **Réglages → Île → Variante Kanagawa**, trois formes partagent les titres crème à empattements :
+
+- **Estampe** (par défaut) : un toit en forme de vague sur la pilule et ses cartes.
+- **Cartouche d’encre** : un cadre droit à double filet, marqué aux quatre coins.
+- **Écume** : deux capsules séparées, l’une pour l’heure, l’autre pour les activités ; la carte s’ouvre en dessous.
+
+Le lanceur conserve le style **Chenal d’encre** et s’ouvre avec le même raccourci. L’heure ouvre le Centre de contrôle ;
+**Notifications** et **Musique** restent dans l’île. La variante ne change ni le Centre, ni les Réglages, ni les alertes.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

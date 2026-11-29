@@ -30,7 +30,7 @@ PanelWindow {
     readonly property bool wifiActif: filaire ? s.filaire === "1" : Etat.valeur("wifi", s.wifi) === "on"
     readonly property bool btActif: Etat.valeur("bluetooth", s.bluetooth) === "on"
     readonly property bool cloudDispo: CloudEtat.actif && CloudEtat.associe
-    readonly property bool estBrut: !PetalePanneaux.penombre && (Couleurs.styleBrut || Couleurs.styleTerminal)
+    readonly property bool estBrut: !PetalePanneaux.penombre && !PetalePanneaux.kanagawa && (Couleurs.styleBrut || Couleurs.styleTerminal)
     readonly property bool estEditorial: Couleurs.styleEditorial
     readonly property bool estNeon: Couleurs.styleNeon
     readonly property bool estApple: Couleurs.styleApple
@@ -158,8 +158,10 @@ PanelWindow {
 
         readonly property real decalage: (1 - fen.entree) * 16
 
-        x: placement.x + (placement.bord === "left" ? -decalage : (placement.bord === "right" ? decalage : 0))
-        y: placement.y + (placement.bord === "bottom" ? decalage : (placement.bord === "top" ? -decalage : 0))
+        x: placement.x + (PetalePanneaux.kanagawa ? (placement.bord === "left" ? decalage : -decalage)
+            : placement.bord === "left" ? -decalage : placement.bord === "right" ? decalage : 0)
+        y: placement.y + (PetalePanneaux.kanagawa ? 0
+            : placement.bord === "bottom" ? decalage : placement.bord === "top" ? -decalage : 0)
         opacity: fen.entree
 
         // Raccourcis clavier immédiats (focus exclusif Wayland)
@@ -215,7 +217,7 @@ PanelWindow {
             id: fond
             objectName: "nc-controle-fond"
             anchors.fill: parent
-            radius: PetalePanneaux.brut ? 0 : PetalePanneaux.angulaire ? 2
+            radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : PetalePanneaux.brut ? 0 : PetalePanneaux.angulaire ? 2
                 : fen.petale ? Math.min(24, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonPanneau, width, height)
             color: fen.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
             border.width: PetalePanneaux.brut || PetalePanneaux.penombre ? 1
@@ -236,7 +238,7 @@ PanelWindow {
 
             // Repères d'angle CRT / Terminal
             Repeater {
-                model: Couleurs.styleTerminal && !PetalePanneaux.penombre ? 4 : 0
+                model: Couleurs.styleTerminal && !PetalePanneaux.penombre && !PetalePanneaux.kanagawa ? 4 : 0
                 Item {
                     required property int index
                     readonly property bool droite: index % 2 === 1
@@ -312,7 +314,7 @@ PanelWindow {
                             font.weight: fen.petale ? Font.Medium : Font.Bold
                             font.letterSpacing: fen.estBrut && !PetalePanneaux.brut ? 1.0 : -0.2
                             color: PetalePanneaux.angulaire ? PetalePanneaux.accent
-                                 : Couleurs.styleTerminal && !PetalePanneaux.penombre ? Couleurs.accent : fen.texte
+                                 : Couleurs.styleTerminal && !PetalePanneaux.penombre && !PetalePanneaux.kanagawa ? Couleurs.accent : fen.texte
                         }
                         Texte {
                             width: parent.width

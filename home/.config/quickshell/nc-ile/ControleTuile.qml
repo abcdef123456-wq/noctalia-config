@@ -14,7 +14,7 @@ Rectangle {
     signal basculer(Item bouton)
     signal ouvrirDetails(Item bouton)
 
-    readonly property bool estBrut: Couleurs.styleBrut || Couleurs.styleTerminal
+    readonly property bool estBrut: !PetalePanneaux.kanagawa && (Couleurs.styleBrut || Couleurs.styleTerminal)
     readonly property bool estEditorial: Couleurs.styleEditorial
     readonly property bool estNeon: Couleurs.styleNeon
     readonly property bool petale: PetalePanneaux.actif
@@ -23,7 +23,7 @@ Rectangle {
 
     implicitHeight: compact ? 48 : (petale ? 60 : 56)
     height: implicitHeight
-    radius: PetalePanneaux.brut ? 0 : PetalePanneaux.angulaire ? 2
+    radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : PetalePanneaux.brut ? 0 : PetalePanneaux.angulaire ? 2
         : petale ? Math.min(16, width / 2) : Couleurs.rayon(estBrut ? 3 : (compact ? 14 : 16), width, height)
     color: {
         if (selectionBrut) return PetalePanneaux.accent
@@ -36,7 +36,7 @@ Rectangle {
     }
     border.width: (estBrut || estEditorial || estNeon || actif) ? Couleurs.epaisseurBordureCarte : 1
     border.color: {
-        if (selectionBrut) return PetalePanneaux.accent
+        if (selectionBrut || (PetalePanneaux.kanagawa && actif)) return PetalePanneaux.accent
         if (petale) return PetalePanneaux.filet
         if (actif) return estBrut || estNeon ? couleurActive : Qt.alpha(couleurActive, Couleurs.sombre ? 0.45 : 0.36)
         return zm.contientPointeur ? Couleurs.accentBord : Couleurs.bordureSubtile
@@ -60,7 +60,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: tuile.compact ? 28 : 32
         height: width
-        radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(tuile.estBrut ? 2 : width / 2, width, height)
+        radius: PetalePanneaux.kanagawa ? 4 : PetalePanneaux.angulaire ? 2 : Couleurs.rayon(tuile.estBrut ? 2 : width / 2, width, height)
         color: tuile.selectionBrut ? PetalePanneaux.papier
                : tuile.petale ? (tuile.actif ? PetalePanneaux.accent : PetalePanneaux.papier)
                : (tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.18)

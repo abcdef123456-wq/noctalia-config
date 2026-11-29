@@ -20,8 +20,9 @@ Item {
     property bool cyberJaune: false
     property bool neutre: false
     property bool brut: false
+    property bool kanagawa: false
 
-    readonly property bool paletteEtendue: roseAube || terminalRetro || pluieVerte || penombre || papierEditorial || ocean || matrice || foret || cyberJaune || neutre || brut
+    readonly property bool paletteEtendue: roseAube || terminalRetro || pluieVerte || penombre || papierEditorial || ocean || matrice || foret || cyberJaune || neutre || brut || kanagawa
     readonly property bool tube: terminalRetro && variante === "tube"
     readonly property bool dos: terminalRetro && variante === "dos"
     readonly property bool vumetre: terminalRetro && variante === "vumetre"
@@ -43,12 +44,13 @@ Item {
     readonly property bool cyberCircuit: cyberJaune && variante === "circuit"
     readonly property bool neutreCartouche: neutre && variante === "cartouche"
     readonly property bool neutreGalerie: neutre && variante === "galerie"
-    readonly property bool ligneDense: terminalRetro || pluieVerte || penombre || papierEditorial || ocean || matrice || foret || cyberJaune || (neutre && !neutreGalerie) || brut
-    readonly property bool actionsFlexibles: pluieVerte || penombre || papierEditorial || ocean || matrice || foret || cyberJaune || neutre || brut
+    readonly property bool kanagawaCartouche: kanagawa && variante === "cartouche"
+    readonly property bool ligneDense: terminalRetro || pluieVerte || penombre || papierEditorial || ocean || matrice || foret || cyberJaune || (neutre && !neutreGalerie) || brut || kanagawa
+    readonly property bool actionsFlexibles: pluieVerte || penombre || papierEditorial || ocean || matrice || foret || cyberJaune || neutre || brut || kanagawa
     readonly property bool ligneCarree: dos || journal || matriceConsole || sentier || cyberJaune || brut
     readonly property bool barreSegmentee: tube || vumetre || averse || matriceTrame || matriceConsole || cyberBalise
 
-    readonly property string prefixe: brut ? "nc-brut-" : neutre ? "nc-neutre-" : cyberJaune ? "nc-cyberjaune-" : foret ? "nc-foret-" : matrice ? "nc-matrice-" : ocean ? "nc-ocean-" : papierEditorial ? "nc-papier-" : penombre ? "nc-penombre-" : pluieVerte ? "nc-pluie-verte-"
+    readonly property string prefixe: kanagawa ? "nc-kanagawa-" : brut ? "nc-brut-" : neutre ? "nc-neutre-" : cyberJaune ? "nc-cyberjaune-" : foret ? "nc-foret-" : matrice ? "nc-matrice-" : ocean ? "nc-ocean-" : papierEditorial ? "nc-papier-" : penombre ? "nc-penombre-" : pluieVerte ? "nc-pluie-verte-"
         : terminalRetro ? "nc-retro-" : roseAube ? "nc-rose-aube-" : "nc-sakura-"
     objectName: prefixe + "contenu"
     implicitHeight: corps.item?.implicitHeight ?? 0
@@ -81,7 +83,7 @@ Item {
         property string repli: ""
         property int resolution: 64
         color: racine.rose
-        radius: Math.min(racine.brut ? 0 : racine.cyberJaune ? 1 : racine.sentier ? 3 : racine.matrice ? (racine.matriceNoeuds ? 4 : 2) : racine.ocean ? (racine.oceanSonar ? 4 : 8) : racine.papierEditorial ? (racine.epreuvePapier ? 2 : 5)
+        radius: Math.min(racine.kanagawa ? 4 : racine.brut ? 0 : racine.cyberJaune ? 1 : racine.sentier ? 3 : racine.matrice ? (racine.matriceNoeuds ? 4 : 2) : racine.ocean ? (racine.oceanSonar ? 4 : 8) : racine.papierEditorial ? (racine.epreuvePapier ? 2 : 5)
             : racine.pluieVerte ? (racine.colonnes ? 4 : 2)
             : racine.terminalRetro ? (racine.tube ? 5 : 2) : racine.pli ? 3 : 10, width / 3)
         Accessible.ignored: true
@@ -181,7 +183,7 @@ Item {
                     height: liste.hauteurLigne
                     Rectangle {
                         anchors.fill: parent
-                        radius: racine.brut || racine.cyberJaune || racine.sentier ? 0 : racine.matrice ? (racine.matriceNoeuds ? 3 : 0) : racine.ocean ? (racine.oceanSonar ? 0 : 8) : racine.papierEditorial ? (racine.fichePapier ? 2 : 0)
+                        radius: racine.kanagawa ? 4 : racine.brut || racine.cyberJaune || racine.sentier ? 0 : racine.matrice ? (racine.matriceNoeuds ? 3 : 0) : racine.ocean ? (racine.oceanSonar ? 0 : 8) : racine.papierEditorial ? (racine.fichePapier ? 2 : 0)
                             : racine.pluieVerte ? (racine.colonnes ? 4 : 0)
                             : racine.terminalRetro ? (racine.tube ? 5 : 0)
                             : racine.pli || racine.ticket || (racine.roseAube && racine.variante === "medaillon") ? 0 : 10
@@ -190,7 +192,8 @@ Item {
                         bottomLeftRadius: racine.neutreGalerie && carte.index < liste.count - 1 ? 0 : radius
                         bottomRightRadius: bottomLeftRadius
                         color: carte.surlignee ? racine.rose
-                            : racine.brut ? (carte.nonLue ? racine.rosePale : "transparent")
+                            : racine.kanagawaCartouche ? racine.rosePale
+                            : racine.brut || racine.kanagawa ? (carte.nonLue ? racine.rosePale : "transparent")
                             : racine.neutre ? (racine.neutreGalerie ? racine.rosePale : "transparent")
                             : racine.cyberJaune ? (!racine.cyberBalise || carte.nonLue ? racine.rosePale : "transparent")
                             : racine.foret ? (!racine.sentier || carte.nonLue ? racine.rosePale : "transparent")
@@ -397,7 +400,7 @@ Item {
         Accessible.name: text
         background: Rectangle {
             color: action.contientPointeur ? racine.rose : action.surFond ? racine.rosePale : "transparent"
-            radius: racine.brut ? 0 : racine.matrice || racine.sentier ? 2 : racine.ocean ? (racine.oceanSonar ? 3 : 8) : racine.papierEditorial || racine.pluieVerte || racine.pli || (racine.terminalRetro && !racine.tube) ? 2 : height / 2
+            radius: racine.kanagawa ? 4 : racine.brut ? 0 : racine.matrice || racine.sentier ? 2 : racine.ocean ? (racine.oceanSonar ? 3 : 8) : racine.papierEditorial || racine.pluieVerte || racine.pli || (racine.terminalRetro && !racine.tube) ? 2 : height / 2
         }
         contentItem: Libelle {
             text: action.text
@@ -416,7 +419,7 @@ Item {
             readonly property bool coteACote: width >= 220 && !racine.brut && (racine.neutre ? racine.neutreGalerie : racine.cyberJaune ? racine.cyberCircuit : racine.foret ? racine.clairiere : racine.matrice ? racine.matriceNoeuds : racine.ocean ? racine.oceanArchipel : racine.papierEditorial ? racine.fichePapier
                 : racine.pluieVerte ? racine.journal
                 : racine.terminalRetro ? racine.dos : racine.roseAube ? racine.variante === "medaillon"
-                : racine.penombre ? racine.pli : !racine.petale)
+                : racine.penombre ? racine.pli : racine.kanagawa ? racine.variante === "ecume" : !racine.petale)
             readonly property bool positionConnue: !!lecteur && lecteur.positionSupported
             readonly property real duree: lecteur && lecteur.lengthSupported ? Math.max(0, lecteur.length) : 0
             readonly property real position: positionConnue ? borner(lecteur.position) : 0
@@ -634,7 +637,7 @@ Item {
                             : lecture ? (Etat.joue ? "Pause" : Reglages.t("Lecture", "Play")) : Reglages.t("Suivant", "Next")
                         Accessible.name: text
                         background: Rectangle {
-                            radius: racine.brut ? 0 : racine.matrice ? 2 : racine.oceanSonar ? 4 : racine.epreuvePapier ? 3 : racine.pluieVerte ? (racine.colonnes || racine.averse ? 4 : 2)
+                            radius: racine.brut ? 0 : racine.kanagawaCartouche ? 4 : racine.matrice ? 2 : racine.oceanSonar ? 4 : racine.epreuvePapier ? 3 : racine.pluieVerte ? (racine.colonnes || racine.averse ? 4 : 2)
                                 : racine.pli ? 3 : racine.terminalRetro && !racine.tube ? (racine.dos ? 2 : 4) : height / 2
                             color: touche.lecture && !racine.neutreCartouche
                                 ? (racine.neutreGalerie && touche.contientPointeur ? PetalePanneaux.encre : racine.accent)

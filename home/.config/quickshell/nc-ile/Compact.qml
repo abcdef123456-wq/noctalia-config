@@ -218,6 +218,7 @@ Item {
         readonly property bool oceanique: c.volumePetale && PetalePanneaux.ocean
         readonly property bool sousBois: c.volumePetale && PetalePanneaux.foret
         readonly property bool neutre: c.volumePetale && PetalePanneaux.neutre
+        readonly property bool chenal: c.volumePetale && PetalePanneaux.kanagawa
         montre: c.mode === "volume" || c.mode === "luminosite"
         Ico {
             anchors.verticalCenter: parent.verticalCenter
@@ -257,11 +258,11 @@ Item {
             }
         }
         Rectangle {
-            objectName: jauge.neutre ? "nc-neutre-volume" : jauge.sousBois ? "nc-foret-volume" : jauge.oceanique ? "nc-ocean-volume" : jauge.editorial ? "nc-papier-volume" : jauge.cire ? "nc-penombre-volume" : ""
+            objectName: jauge.chenal ? "nc-kanagawa-volume" : jauge.neutre ? "nc-neutre-volume" : jauge.sousBois ? "nc-foret-volume" : jauge.oceanique ? "nc-ocean-volume" : jauge.editorial ? "nc-papier-volume" : jauge.cire ? "nc-penombre-volume" : ""
             visible: !jauge.segmentsActifs
             width: 130; height: jauge.editorial ? 2 : 6
             radius: jauge.editorial ? 0 : c.volumePetale ? 3 : Couleurs.rayon(3, width, height)
-            color: jauge.cire || jauge.editorial || jauge.oceanique || jauge.sousBois || jauge.neutre ? PetalePanneaux.filet : c.volumePetale ? PetalePanneaux.rose : Couleurs.gris3
+            color: jauge.cire || jauge.editorial || jauge.oceanique || jauge.sousBois || jauge.neutre || jauge.chenal ? PetalePanneaux.filet : c.volumePetale ? PetalePanneaux.rose : Couleurs.gris3
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: jauge.editorial ? -2 : 0
             Rectangle {
@@ -297,7 +298,7 @@ Item {
         Texte {
             anchors.verticalCenter: parent.verticalCenter; text: Math.round(jauge.valeur * 100) + Reglages.t(" %", "%")
             font.weight: Font.DemiBold; width: 42; horizontalAlignment: Text.AlignRight
-            font.family: jauge.editorial ? PetalePanneaux.titre : jauge.segmentsActifs || jauge.cire || jauge.oceanique || jauge.sousBois || jauge.neutre ? PetalePanneaux.corps : Couleurs.police
+            font.family: jauge.editorial ? PetalePanneaux.titre : jauge.segmentsActifs || jauge.cire || jauge.oceanique || jauge.sousBois || jauge.neutre || jauge.chenal ? PetalePanneaux.corps : Couleurs.police
             color: c.volumePetale ? PetalePanneaux.encre : Couleurs.texte
         }
     }

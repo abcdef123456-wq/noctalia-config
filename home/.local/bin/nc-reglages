@@ -553,6 +553,10 @@ REGLAGES = [
     R("ILE_NEUTRE_VARIANTE", "Île", L("Variante Neutre", "Neutral variant"), "choix", "ligne",
       L("Choisir l’allure de l’île pour le thème Neutre.", "Choose the island’s appearance for the Neutral theme."),
       [("ligne", L("Ligne", "Line")), ("cartouche", L("Cartouche", "Inset")), ("galerie", L("Galerie", "Gallery"))]),
+    R("ILE_KANAGAWA_VARIANTE", "Île", L("Variante Kanagawa", "Kanagawa variant"), "choix", "estampe",
+      L("Choisir l’allure de l’île pour le thème Kanagawa.", "Choose the island’s appearance for the Kanagawa theme."),
+      [("estampe", L("Estampe", "Woodblock print")), ("cartouche", L("Cartouche d’encre", "Ink cartouche")),
+       ("ecume", L("Écume", "Sea foam"))]),
     R("ILE_CONTOUR", "Île", L("Contour quand elle est ouverte", "Outline when open"), "choix", "degrade",
       L("La teinte de l'accent, adoucie et légèrement nuancée : sobre même sur un fond d'écran très coloré.",
         "The accent tint, softened and slightly shaded: subtle even on a very colorful wallpaper."),
@@ -2047,6 +2051,7 @@ MATERIEL = {
     "ILE_FORET_VARIANTE": "ile",
     "ILE_CYBERJAUNE_VARIANTE": "ile",
     "ILE_NEUTRE_VARIANTE": "ile",
+    "ILE_KANAGAWA_VARIANTE": "ile",
     # Réglages que seule l'île Quickshell lit (le plugin Noctalia nc/ile n'en lit aucun) : cachés sans elle
     **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
@@ -3070,7 +3075,7 @@ def reglages_visibles(vals, tous_themes=False):
                  "ILE_PENOMBRE_VARIANTE": "penombre", "ILE_PAPIER_VARIANTE": "papier",
                  "ILE_OCEAN_VARIANTE": "ocean", "ILE_MATRICE_VARIANTE": "matrice",
                  "ILE_FORET_VARIANTE": "everforest", "ILE_CYBERJAUNE_VARIANTE": "cyberjaune",
-                 "ILE_NEUTRE_VARIANTE": "clair-neutre"}
+                 "ILE_NEUTRE_VARIANTE": "clair-neutre", "ILE_KANAGAWA_VARIANTE": "kanagawa"}
     return [r for r in VISIBLES if r.cle not in variantes or variantes[r.cle] == theme]
 
 

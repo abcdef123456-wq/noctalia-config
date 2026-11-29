@@ -19,7 +19,7 @@ CapsuleIle {
 
     component Libelle: Texte {
         color: secondaire ? PetalePanneaux.secondaire : PetalePanneaux.encre
-        font.family: PetalePanneaux.corps
+        font.family: PetalePanneaux.kanagawa ? PetalePanneaux.titre : PetalePanneaux.corps
         font.capitalization: Font.MixedCase
         font.pixelSize: 13
     }
@@ -31,6 +31,7 @@ CapsuleIle {
         height: ile.hauteurRepos
         padding: 0
         background: Rectangle {
+            radius: PetalePanneaux.kanagawa ? 4 : 0
             color: bouton.contientPointeur ? PetalePanneaux.rose : "transparent"
         }
         contentItem: Ico { nom: bouton.glyphe; taille: 15; color: bouton.encre }
@@ -46,6 +47,7 @@ CapsuleIle {
             anchors.verticalCenter: parent.verticalCenter
             visible: !ile.musique
             width: vignette.width; height: width
+            radius: PetalePanneaux.kanagawa ? 4 : 0
             color: ile.accent
         }
         ControleAction {
@@ -59,6 +61,7 @@ CapsuleIle {
             Accessible.description: Etat.titre
             onClicked: ile.basculerPage("musique")
             background: Rectangle {
+                radius: PetalePanneaux.kanagawa ? 4 : 0
                 color: morceau.contientPointeur ? PetalePanneaux.rose : "transparent"
             }
             contentItem: Row {
@@ -67,6 +70,7 @@ CapsuleIle {
                     id: vignette
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(18, ile.hauteurRepos - 8); height: width
+                    radius: PetalePanneaux.kanagawa ? 4 : 0
                     color: ile.accent
                     ClippingRectangle {
                         anchors.fill: parent; radius: vignette.radius
@@ -109,6 +113,7 @@ CapsuleIle {
             Accessible.description: Etat.heure
             onClicked: ile.activerHorloge()
             background: Rectangle {
+                radius: PetalePanneaux.kanagawa ? 4 : 0
                 color: horloge.contientPointeur ? PetalePanneaux.fondDoux : "transparent"
             }
             contentItem: Item {
