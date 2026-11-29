@@ -7,6 +7,8 @@ import QtQuick
 Item {
     id: s
     property bool montre: false
+    property bool atlas: false
+    signal chercher()
     property int ligne: 30
     property var mouv: ({ actif: false, dureeCourte: 0, courbe: Easing.OutCubic })
     readonly property bool musique: Etat.aMusique && Etat.lecteur !== null && Etat.lecteur.length > 0
@@ -34,9 +36,14 @@ Item {
         objectName: "nc-ile-loupe"
         x: s.width - width - 12
         y: (s.ligne - height) / 2
-        nom: "search"; taille: 17; color: Couleurs.texteDoux
+        nom: "search"; taille: 17; color: s.atlas ? PetalePanneaux.secondaire : Couleurs.texteDoux
         Accessible.role: Accessible.Button
         Accessible.name: Reglages.t("Rechercher", "Search")
+        MouseArea {
+            anchors.fill: parent
+            enabled: s.atlas && s.montre
+            onClicked: s.chercher()
+        }
     }
 
     // Progression du morceau : rail, temps écoulé et durée ; la position est relue chaque seconde tant qu'on la montre
@@ -49,11 +56,23 @@ Item {
         readonly property real f: s.musique ? Math.max(0, Math.min(1, Etat.lecteur.position / Etat.lecteur.length)) : 0
         Rectangle {
             id: rail
-            width: parent.width; height: 3; radius: Couleurs.rayon(1.5, width, height); color: Couleurs.gris3
-            Rectangle { width: rail.width * progression.f; height: parent.height; radius: parent.radius; color: Couleurs.jauge }
+            width: parent.width; height: 3; radius: Couleurs.rayon(1.5, width, height)
+            color: s.atlas ? PetalePanneaux.filet : Couleurs.gris3
+            Rectangle {
+                width: rail.width * progression.f; height: parent.height; radius: parent.radius
+                color: s.atlas ? PetalePanneaux.accent : Couleurs.jauge
+            }
         }
-        Texte { y: 8; text: s.temps(s.musique ? Etat.lecteur.position : 0); secondaire: true; font.pixelSize: 10; font.features: { "tnum": 1 } }
-        Texte { y: 8; anchors.right: parent.right; text: s.temps(s.musique ? Etat.lecteur.length : 0); secondaire: true; font.pixelSize: 10; font.features: { "tnum": 1 } }
+        Texte {
+            y: 8; text: s.temps(s.musique ? Etat.lecteur.position : 0)
+            secondaire: true; color: s.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
+            font.pixelSize: 10; font.features: { "tnum": 1 }
+        }
+        Texte {
+            y: 8; anchors.right: parent.right; text: s.temps(s.musique ? Etat.lecteur.length : 0)
+            secondaire: true; color: s.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
+            font.pixelSize: 10; font.features: { "tnum": 1 }
+        }
     }
     Timer {
         interval: 1000; repeat: true; triggeredOnStart: true

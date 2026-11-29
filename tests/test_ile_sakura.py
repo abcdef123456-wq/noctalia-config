@@ -175,7 +175,8 @@ SCENARIO = r'''
                 Etat.meteo = { temp: 14, icone: "cloud" }
                 test.etape++
             } else if (test.etape === 1) {
-                if (!s || !test.element("nc-sakura-ouvrir-notifications")?.visible) return
+                if (!s || Math.abs(s.width - s.largeurRepos) > .5
+                    || !test.element("nc-sakura-ouvrir-notifications")?.visible) return
                 const variante = test.variantes[test.indice]
                 if (!verifier(s.variante === variante && s.height === 30, "mauvais choix au repos : " + variante)) return
                 if (!verifier(test.element("nc-sakura-meteo").text === "14°", "météo perdue avec la musique")) return

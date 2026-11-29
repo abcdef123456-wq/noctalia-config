@@ -39,19 +39,7 @@ class Surface(unittest.TestCase):
     def setUp(self):
         self.ile = (QML / "Ile.qml").read_text()
 
-    def test_ancrage(self):
-        # Ancrée en haut seulement, toujours : changer les ancres faisait disparaître l'île quelques images. En recherche,
-        # la surface prend la taille de l'écran, et la garde jusqu'à ce que l'île soit revenue (sinon elle sautait de côté)
-        self.assertIn("    anchors.top: true\n", self.ile)
-        self.assertEqual(re.findall(r"(?m)^    anchors\b.*$", self.ile), ["    anchors.top: true"])   # ancres de la fenêtre
-        self.assertIn("readonly property bool pleinEcran: recherche || retourRecherche.running", self.ile)
-        self.assertIn("implicitWidth: pleinEcran ? modelData.width", self.ile)
-        self.assertIn("implicitHeight: pleinEcran ? modelData.height", self.ile)
-        # Le masque suit la recherche, pas pleinEcran : après la fermeture, l'écran ne bloque pas les clics
-        self.assertIn("mask: Region { item: fen.recherche ? fondClic : ile", self.ile)
-
     def test_tailles(self):
-        self.assertIn("(grande ? 700 : 56)", self.ile)
         # Largeur FIXE hors Spotlight (issue #13 : un changement de largeur faisait sauter l'île de côté en se fermant)
         self.assertIn("implicitWidth: pleinEcran ? modelData.width : Math.min(modelData.width, 800)", self.ile)
         # enCarte : demande de Claude Code ou confirmation du mode graphique (île fermée étirée en carte)

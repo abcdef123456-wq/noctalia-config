@@ -1,5 +1,5 @@
-// Ligne de résultat du lanceur (Recherche.qml), 42 px : icône 26 px, titre, sous-titre et aide à droite. Choisie : fond
-// teinté, filet d'accent et repère de 2 px. Suppression demandée : la question sur la ligne même, en rouge.
+// Ligne de résultat du lanceur : titre, sous-titre et aide à droite. La confirmation reste sur la ligne même.
+// Dans l'atlas, un aplat sur toute la largeur remplace le cadre et le repère latéral.
 import QtQuick
 
 Rectangle {
@@ -8,49 +8,67 @@ Rectangle {
     required property int index
     property bool choisi: false
     property bool confirme: false
+    property bool atlas: false
+    property bool numerote: false
+    readonly property bool selectionJaune: atlas && choisi && !confirme && (PetalePanneaux.cyberJaune || PetalePanneaux.brut)
+    readonly property color encre: atlas ? (selectionJaune ? PetalePanneaux.papier : PetalePanneaux.encre) : Couleurs.texte
+    readonly property color secondaire: atlas ? (selectionJaune ? encre : PetalePanneaux.secondaire) : Couleurs.texteSec
+    readonly property color erreur: atlas ? PetalePanneaux.danger : Couleurs.rouge
+    readonly property string corps: atlas ? PetalePanneaux.corps : Couleurs.police
     readonly property bool supprimable: !!modelData.suppr
     signal survol(var point)              // position dans la fenêtre : la sélection ne suit que si la souris a bougé
     signal valider(bool nouveau)
     signal clicDroit()
     signal supprimer()
-    radius: Couleurs.rayon(8, width, height)
-    // En confirmation : le fond de l'île à peine teinté de rouge (le texte rouge y garde son contraste)
-    color: confirme ? Qt.tint(Couleurs.fond, Qt.alpha(Couleurs.rouge, 0.14)) : choisi ? Couleurs.gris2 : "transparent"
-    border.width: choisi && !confirme ? 1 : 0
+    radius: atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 3) : Couleurs.rayon(8, width, height)
+    color: confirme ? Qt.tint(atlas ? PetalePanneaux.papier : Couleurs.fond, Qt.alpha(erreur, 0.14))
+        : !choisi ? "transparent"
+        : selectionJaune ? PetalePanneaux.accent : atlas ? PetalePanneaux.rose : Couleurs.gris2
+    border.width: !atlas && choisi && !confirme ? 1 : 0
     border.color: Qt.alpha(Couleurs.accent, 0.48)
     Rectangle {
-        visible: ligne.choisi && !ligne.confirme
+        visible: !ligne.atlas && ligne.choisi && !ligne.confirme
         x: 6; anchors.verticalCenter: parent.verticalCenter
         width: 2; height: 16; radius: Couleurs.rayon(1, width, height); color: Couleurs.texte
     }
     Item {
         id: ic
-        x: 13; anchors.verticalCenter: parent.verticalCenter
-        width: 26; height: 26
+        x: ligne.atlas ? 7 : 13; anchors.verticalCenter: parent.verticalCenter
+        width: ligne.atlas ? 20 : 26; height: width
         Image {
             id: img
             anchors.fill: parent
-            source: (ligne.modelData.icone || "").toLowerCase().endsWith(".jxl") ? "" : (ligne.modelData.icone || "")
+            source: ligne.numerote || (ligne.modelData.icone || "").toLowerCase().endsWith(".jxl") ? "" : (ligne.modelData.icone || "")
             sourceSize: Qt.size(52, 52)
             visible: status === Image.Ready
         }
-        Ico { anchors.centerIn: parent; nom: ligne.modelData.glyphe || "search"; taille: 20; color: Couleurs.texteDoux; visible: img.status !== Image.Ready && !ligne.modelData.emoji }
-        Texte { objectName: "nc-spotlight-emoji"; anchors.centerIn: parent; visible: !!ligne.modelData.emoji; text: ligne.modelData.emoji || ""; font.pixelSize: 22 }
+        Ico { anchors.centerIn: parent; nom: ligne.modelData.glyphe || "search"; taille: ligne.atlas ? 15 : 20
+              color: ligne.atlas ? ligne.secondaire : Couleurs.texteDoux
+              visible: !ligne.numerote && img.status !== Image.Ready && !ligne.modelData.emoji }
+        Texte { anchors.centerIn: parent; visible: ligne.numerote
+                text: ligne.numerote ? String(ligne.index + 1).padStart(2, "0") : ""; color: ligne.secondaire
+                font.family: ligne.corps; font.pixelSize: 10; font.features: ({ "tnum": 1 }) }
+        Texte { objectName: "nc-spotlight-emoji"; anchors.centerIn: parent; visible: !!ligne.modelData.emoji
+                text: ligne.modelData.emoji || ""; font.pixelSize: ligne.atlas ? 17 : 22 }
     }
     Texte {
         visible: !ligne.confirme
         anchors.left: ic.right; anchors.leftMargin: 5; anchors.verticalCenter: parent.verticalCenter
-        width: parent.width - 44 - sous.width - 24 - (moins.visible ? 32 : 0)
+        width: Math.max(0, sous.x - x - (ligne.atlas ? 8 : 12))
         textFormat: Text.PlainText      // titres et sous-titres viennent du bilan, de systemctl, des fenêtres : jamais du HTML
-        text: ligne.modelData.titre; font.pixelSize: 14; font.weight: Font.Medium
+        text: ligne.modelData.titre; font.pixelSize: ligne.atlas ? 13 : 14; font.weight: Font.Medium
+        font.family: ligne.atlas ? PetalePanneaux.titre : Couleurs.police; color: ligne.encre
     }
     Texte {
         id: sous
         visible: !ligne.confirme
-        anchors.right: parent.right; anchors.rightMargin: moins.visible ? 12 + 22 + 10 : 12; anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, 190)
+        anchors.right: parent.right; anchors.rightMargin: (ligne.atlas ? 8 : 12) + (moins.visible ? moins.width + 10 : 0)
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, ligne.atlas ? parent.width * 0.44 : 190)
         textFormat: Text.PlainText
-        text: ligne.modelData.sous + (ligne.choisi ? "  ·  " + (ligne.modelData.aide || "↵") : ""); secondaire: true; font.pixelSize: 12
+        text: ligne.modelData.sous + (ligne.choisi ? "  ·  " + (ligne.modelData.aide || "↵") : "")
+        secondaire: true; font.pixelSize: ligne.atlas ? 11 : 12
+        font.family: ligne.corps; color: ligne.secondaire
         horizontalAlignment: Text.AlignRight
     }
     Texte {
@@ -59,7 +77,8 @@ Rectangle {
         anchors.left: ic.right; anchors.leftMargin: 5; anchors.right: parent.right; anchors.rightMargin: 12
         anchors.verticalCenter: parent.verticalCenter
         text: ligne.confirme ? ligne.modelData.suppr.libelle + "  " + Reglages.t("↵ oui · Échap non", "↵ yes · Esc no") : ""
-        color: Couleurs.rouge; font.pixelSize: 14; font.weight: Font.DemiBold
+        color: ligne.erreur; font.family: ligne.corps
+        font.pixelSize: ligne.atlas ? 12 : 14; font.weight: Font.DemiBold
     }
     // Clic droit sur une appli : l'épingler au dock, ou l'en retirer
     MouseArea {
@@ -82,12 +101,13 @@ Rectangle {
         opacity: montre ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { enabled: !Reglages.sobre; NumberAnimation { duration: 120 } }
-        anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
-        width: 22; height: 22; radius: width / 2
-        color: zMoins.containsMouse ? Couleurs.carteSurvol : Couleurs.carte
-        border.width: 1; border.color: Qt.alpha(Couleurs.texte, 0.28)
-        Texte { anchors.centerIn: parent; text: "−"; font.pixelSize: 16; font.weight: Font.Bold
-                color: zMoins.containsMouse ? Couleurs.rouge : Couleurs.texte }
+        anchors.right: parent.right; anchors.rightMargin: ligne.atlas ? 8 : 12; anchors.verticalCenter: parent.verticalCenter
+        width: ligne.atlas ? 18 : 22; height: width; radius: width / 2
+        color: ligne.atlas ? (zMoins.containsMouse ? PetalePanneaux.rose : PetalePanneaux.papier)
+                          : zMoins.containsMouse ? Couleurs.carteSurvol : Couleurs.carte
+        border.width: 1; border.color: ligne.atlas ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.28)
+        Texte { anchors.centerIn: parent; text: "−"; font.pixelSize: ligne.atlas ? 14 : 16; font.weight: Font.Bold
+                color: zMoins.containsMouse ? ligne.erreur : ligne.atlas ? PetalePanneaux.encre : Couleurs.texte }
         MouseArea {
             id: zMoins
             anchors.fill: parent; anchors.margins: -4; hoverEnabled: true

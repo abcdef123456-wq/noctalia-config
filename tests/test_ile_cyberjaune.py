@@ -12,8 +12,8 @@ from tests.test_refonte_ile_controle_reglages import ECHECS_QML
 class VolumeEtTransportHorsEcran(unittest.TestCase):
     def test_volume_et_transport_sur_ecran_etroit(self):
         for theme, prefixe, cle, debut, fin, fond in (
-            ("cyberjaune", "cyberjaune", "ILE_CYBERJAUNE_VARIANTE", "signal", "circuit", "#15150e"),
-            ("clair-neutre", "neutre", "ILE_NEUTRE_VARIANTE", "ligne", "galerie", "#fafbfc"),
+            ("cyberjaune", "cyberjaune", "ILE_CYBERJAUNE_VARIANTE", "signal", "circuit", "#161616"),
+            ("clair-neutre", "neutre", "ILE_NEUTRE_VARIANTE", "ligne", "galerie", "#eef0f2"),
         ):
             with self.subTest(theme=theme), tempfile.TemporaryDirectory(prefix="nc-volume-") as dossier:
                 scenario = (SCENARIO.replace("@prefixe@", prefixe).replace("@cle@", cle)

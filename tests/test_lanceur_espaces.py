@@ -195,7 +195,7 @@ class EspacesHorsEcran(unittest.TestCase):
             (q / "CloudEtat.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property bool actif: false; property bool associe: false }')
             (q / "Rappels.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property var liste: []; property bool plein: false; function analyser(p) '
                                            '{ return {ok: false, raison: "heure"} } function quand(d) { return "" } function creer(t, d) { return false } function supprimer(i) {} }')
-            singletons = ("Reglages", "Etat", "Partage", "AssistantEtat", "Couleurs", "Connexion")
+            singletons = ("Reglages", "Etat", "Partage", "AssistantEtat", "Couleurs", "Connexion", "PetalePanneaux")
             noms = list(singletons) + ["Recherche", "LanceurOnglets", "LanceurLigne", "LanceurPied", "Emoji", "Diagnostic", "Etincelle", "Texte", "Ico"]
             (q / "qmldir").write_text("\n".join(("singleton " if n in singletons else "") + n + " 1.0 " + n + ".qml" for n in noms)
                                       + "\nsingleton CloudEtat 1.0 CloudEtat.qml\nsingleton Rappels 1.0 Rappels.qml")
@@ -237,6 +237,34 @@ class EspacesHorsEcran(unittest.TestCase):
         # nc-apps files : seulement dans l'espace Fichiers (« fire », puis « notebook » retrouvé après « note ») ; jamais
         # pour un préfixe (« ? quelle heure » passé en Fichiers), un calcul, ni dans Applis
         self.assertEqual([a for a in appels if a.startswith("files")], ["files fire", "files notebook"], appels)
+
+    def test_atlas_compact_et_trois_espaces_au_clavier(self):
+        shell = GABARIT.replace("width: 438; height: 600; actif: ACTIF", "width: 320; height: 600; actif: true; atlas: true")
+        self.jouer(shell.replace("SCENARIO", '''
+  if (etape === 0) {
+   if (!attendre(champ.activeFocus && spot.applisLues, "champ prêt")) return
+   champ.text = "fire"; etape++; return }
+  if (etape === 1) {
+   var zone = trouver(spot, "nc-spotlight-zone")
+   if (!attendre(zone && titres()[0] === "Firefox", "Firefox en tête")) return
+   var ligne = zone.parent
+   Reglages.v = { STYLE: "sakura" }
+   verifier(champ.font.pixelSize === 17 && Qt.colorEqual(champ.color, PetalePanneaux.encre), "saisie compacte, palette atlas")
+   verifier(ligne.width === spot.width - 2 * spot.marge && ligne.height === 29
+            && ligne.radius > 0 && ligne.border.width === 0 && Qt.colorEqual(ligne.color, PetalePanneaux.rose), "aplat pleine largeur")
+   Reglages.v = { STYLE: "papier" }
+   verifier(ligne.radius === 0 && ligne.numerote && champ.font.family === PetalePanneaux.titre, "composition éditoriale")
+   Reglages.v = { STYLE: "cyberjaune" }
+   verifier(ligne.radius === 0 && Qt.colorEqual(ligne.color, PetalePanneaux.accent)
+            && Qt.colorEqual(ligne.encre, PetalePanneaux.papier), "signal jaune")
+   for (const e of ["applis", "fichiers", "actions"])
+    verifier(trouver(spot, "nc-lanceur-onglet-" + e).visible, "onglet " + e)
+   clavier.keyClick(Qt.Key_Tab); verifier(spot.espace === "fichiers", "Tab : Fichiers")
+   clavier.keyClick(Qt.Key_Tab); verifier(spot.espace === "actions", "Tab : Actions")
+   clavier.keyClick(Qt.Key_Backtab, Qt.ShiftModifier); verifier(spot.espace === "fichiers", "Maj + Tab : Fichiers")
+   spot.atlas = false
+   verifier(champ.font.pixelSize === 27 && spot.hauteurLigne === 42, "profil non atlas laissé intact")
+   Qt.quit() }'''))
 
     def test_entree_en_attente_oubliee_hors_de_son_espace(self):
         # Liste d'applis lente : Entrée sur « verrouiller » dans Applis, puis Maj + Tab vers Actions. L'arrivée de la liste

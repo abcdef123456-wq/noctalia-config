@@ -261,16 +261,17 @@ class HorsEcran(unittest.TestCase):
 
     def test_panneau_opaque_contraste_et_retour_au_theme(self):
         for theme, couleurs in (
-            ("sakura", ("#fff8f5", "#fcf0f2", "#fde4ec", "#973749")),
-            ("retro", ("#0a0f0a", "#112016", "#192f20", "#ff9090")),
-            ("pluie-verte", ("#04100d", "#0a1c17", "#15372d", "#ffa7a5")),
+            ("sakura", ("#f9e9e7", "#f3dcdd", "#f1d1d3", "#973749")),
+            ("retro", ("#22160c", "#392817", "#4e341f", "#ff9090")),
+            ("pluie-verte", ("#071911", "#0f2519", "#173629", "#ffa7a5")),
             ("penombre", ("#2a1917", "#37211e", "#4a2d28", "#f3a5a8")),
-            ("papier", ("#f5efe0", "#e9e1cc", "#ddd2b5", "#8b1a1a")),
-            ("ocean", ("#06192e", "#0c2844", "#153a5e", "#ff8585")),
-            ("matrice", ("#050b07", "#0c1911", "#162d1e", "#ff8f8f")),
-            ("everforest", ("#242f2a", "#2e3d33", "#394b3a", "#eca6a1")),
-            ("cyberjaune", ("#15150e", "#252315", "#353018", "#ff9d98")),
-            ("clair-neutre", ("#fafbfc", "#f0f2f4", "#e4e9ed", "#802b36")),
+            ("papier", ("#fbf0db", "#efe4ca", "#e5d3b5", "#8b1a1a")),
+            ("ocean", ("#0e3143", "#133e4f", "#164356", "#ff9a9a")),
+            ("matrice", ("#0e1c17", "#142920", "#143423", "#ff8f8f")),
+            ("everforest", ("#1f352b", "#2d453b", "#355246", "#f1b0ab")),
+            ("cyberjaune", ("#161616", "#26271c", "#363822", "#ff9d98")),
+            ("clair-neutre", ("#eef0f2", "#e7edf0", "#e0e8eb", "#802b36")),
+            ("brutaliste", ("#282922", "#333427", "#45462f", "#ffa39a")),
         ):
             with self.subTest(theme=theme):
                 self.verifier_panneau_contraste(theme, couleurs)

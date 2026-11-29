@@ -1,5 +1,5 @@
-// Lanceur de l'île (Super + R) : la pilule s'étire en un lanceur de 438 px ; en tapant, quelques résultats compacts
-// s'ajoutent dessous. ↑ ↓ pour choisir, Entrée pour lancer, Échap pour refermer.
+// Lanceur de l'île (Super + R) : la pilule s'étire et les résultats s'ajoutent sous la saisie.
+// ↑ ↓ pour choisir, Entrée pour lancer, Échap pour refermer.
 // Trois espaces stricts, jamais mêlés : Applis (applis, fenêtres ouvertes, dock), Fichiers (nc-apps files, lancé
 // seulement dans cet espace), Actions (tout le reste : préfixes, calculs, pages, réglages, IA…). Tab / Maj + Tab ou un
 // clic changent d'espace ; ← → aussi quand la saisie est vide (ou avec Ctrl). Un préfixe tapé mène aux Actions, un
@@ -43,10 +43,16 @@ import "Saisies.js" as Saisies
 Item {
     id: r
     property bool actif: false
-    readonly property int hauteurLigne: 42
-    // Saisie 64 + onglets 31 ; liste (8 au-dessus, 11 dessous, 2 entre les lignes) ; pied 41
-    readonly property int hauteurVoulue: 95 + (zoneReponse.visible ? zoneReponse.height + 10 : 0)
-                                         + (resultats.length > 0 ? 8 + resultats.length * (hauteurLigne + 2) - 2 + 11 : 0) + pied.height
+    property bool atlas: false
+    readonly property int hauteurLigne: atlas ? 29 : 42
+    readonly property int marge: atlas ? 10 : 18
+    readonly property int espaceResultats: atlas ? 4 : 8
+    readonly property int espaceReponse: atlas ? 6 : 10
+    readonly property int hauteurVoulue: barre.height + onglets.height + (zoneReponse.visible ? zoneReponse.height + espaceReponse : 0)
+                                         + (resultats.length > 0 ? espaceResultats + resultats.length * hauteurLigne
+                                           + (resultats.length - 1) * liste.spacing + (atlas ? 5 : 11) : 0) + pied.height
+    readonly property string invite: !atlas ? "" : PetalePanneaux.retro || PetalePanneaux.pluieVerte ? ">"
+        : PetalePanneaux.themePapier || PetalePanneaux.matrice ? "/" : ""
 
     // Les espaces (Fichiers seulement avec SPOTLIGHT_FICHIERS) ; espaceManuel : choisi au clavier ou à la souris,
     // espaceChoisi : lequel (retrouvé dès qu'un préfixe passager, « note » de « notebook », est dépassé)
@@ -1532,18 +1538,31 @@ Item {
         acceptedButtons: Qt.AllButtons
         onClicked: champ.forceActiveFocus()
     }
-    // Saisie : loupe, texte de 27 px, touche Échap (cliquable)
+    // Les modèles éditoriaux et les consoles de l'atlas ouvrent la saisie comme une ligne de texte.
     Item {
         id: barre
-        width: parent.width; height: 64
-        Ico { id: loupe; x: 20; anchors.verticalCenter: parent.verticalCenter; nom: "search"; taille: 20; color: Couleurs.texteSec }
+        width: parent.width; height: r.atlas ? 40 : 64
+        Item {
+            id: loupe
+            x: r.marge + 2; width: r.atlas ? 15 : 20; height: width
+            anchors.verticalCenter: parent.verticalCenter
+            Ico { anchors.centerIn: parent; visible: r.invite === ""; nom: "search"; taille: loupe.width
+                  color: r.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec }
+            Texte { anchors.centerIn: parent; visible: r.invite !== ""; text: r.invite
+                    color: r.atlas ? PetalePanneaux.accent : Couleurs.texteSec
+                    font.family: r.atlas ? PetalePanneaux.titre : Couleurs.police; font.pixelSize: 15 }
+        }
         TextInput {
             id: champ
             objectName: "nc-spotlight-champ"
-            anchors.left: loupe.right; anchors.leftMargin: 18; anchors.right: echapTouche.left; anchors.rightMargin: 12
+            anchors.left: loupe.right; anchors.leftMargin: r.atlas ? 5 : 18
+            anchors.right: echapTouche.left; anchors.rightMargin: r.atlas ? 8 : 12
             anchors.verticalCenter: parent.verticalCenter
-            color: Couleurs.texte; selectionColor: Couleurs.accent; selectedTextColor: Couleurs.surAccent
-            font.family: Couleurs.police; font.pixelSize: 27; font.weight: Font.Medium
+            color: r.atlas ? PetalePanneaux.encre : Couleurs.texte
+            selectionColor: r.atlas ? PetalePanneaux.rose : Couleurs.accent
+            selectedTextColor: r.atlas ? PetalePanneaux.encre : Couleurs.surAccent
+            font.family: r.atlas ? PetalePanneaux.titre : Couleurs.police
+            font.pixelSize: r.atlas ? 17 : 27; font.weight: Font.Medium
             clip: true
             cursorVisible: activeFocus
             Keys.onPressed: e => r.toucheDock(e)       // Alt + P : épingler au dock (ou retirer)
@@ -1561,16 +1580,23 @@ Item {
             Texte {
                 visible: champ.text === ""
                 anchors.verticalCenter: parent.verticalCenter
-                text: Reglages.t("Rechercher", "Search"); secondaire: true; font.pixelSize: 27
+                text: Reglages.t("Rechercher", "Search"); secondaire: true
+                color: r.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
+                font.family: champ.font.family; font.pixelSize: champ.font.pixelSize
             }
         }
         Rectangle {
             id: echapTouche
             objectName: "nc-lanceur-echap"
-            anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
-            width: 49; height: 21; radius: Couleurs.rayon(5, width, height)
-            color: Qt.alpha(Couleurs.voile, 0.06); border.width: 1; border.color: Qt.alpha(Couleurs.voile, 0.22)
-            Texte { anchors.centerIn: parent; text: Reglages.t("Échap", "Esc"); font.pixelSize: 11; secondaire: true }
+            anchors.right: parent.right; anchors.rightMargin: r.marge; anchors.verticalCenter: parent.verticalCenter
+            width: r.atlas ? 40 : 49; height: r.atlas ? 18 : 21
+            radius: r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 3) : Couleurs.rayon(5, width, height)
+            color: r.atlas ? "transparent" : Qt.alpha(Couleurs.voile, 0.06)
+            border.width: 1; border.color: r.atlas ? PetalePanneaux.filet : Qt.alpha(Couleurs.voile, 0.22)
+            Texte { anchors.centerIn: parent; text: Reglages.t("Échap", "Esc")
+                    font.pixelSize: r.atlas ? 10 : 11; secondaire: true
+                    font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
+                    color: r.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec }
             MouseArea { anchors.fill: parent; onClicked: r.echap() }
         }
     }
@@ -1579,6 +1605,8 @@ Item {
         objectName: "nc-lanceur-onglets"
         anchors.top: barre.bottom
         width: parent.width
+        atlas: r.atlas
+        marge: r.marge
         espace: r.espace
         espaces: r.espaces
         onChoisir: nom => { r.changerEspace(nom); champ.forceActiveFocus() }
@@ -1594,8 +1622,10 @@ Item {
         readonly property bool attend: !enDiag && r.reflechit && r.reponse === ""
         // Plan de rangement en zones (« me montrer le plan d'abord ») : une mini-carte de l'écran plutôt qu'une liste
         readonly property var zones: !enDiag && r.plan && r.plan.actions ? r.plan.actions.filter(a => a.outil === "fenetre_zone" && a.args) : []
-        anchors.top: onglets.bottom; anchors.topMargin: 10
-        x: 18; width: parent.width - 36; radius: Couleurs.rayon(16, width, height); color: Couleurs.gris2
+        anchors.top: onglets.bottom; anchors.topMargin: r.espaceReponse
+        x: r.marge; width: parent.width - 2 * x
+        radius: r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 6) : Couleurs.rayon(16, width, height)
+        color: r.atlas ? PetalePanneaux.rose : Couleurs.gris2
         height: Math.min(12 + enTete.height + (texteReponse.visible ? 6 + texteReponse.implicitHeight : 0)
                          + (miniCarte.visible ? 10 + miniCarte.height : 0) + 14, 420)
         clip: true
@@ -1611,9 +1641,13 @@ Item {
             Ico {
                 objectName: "nc-spotlight-bilan"
                 visible: zoneReponse.enDiag && !diag.iaEnCours
-                anchors.verticalCenter: parent.verticalCenter; nom: "monitor_heart"; taille: 16; color: Couleurs.accent
+                anchors.verticalCenter: parent.verticalCenter; nom: "monitor_heart"; taille: 16
+                color: r.atlas ? PetalePanneaux.accent : Couleurs.accent
             }
             Texte { anchors.verticalCenter: parent.verticalCenter; secondaire: true; font.pixelSize: 12
+                    width: r.atlas ? zoneReponse.width - 2 * enTete.x - 16 - enTete.spacing : implicitWidth
+                    font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
+                    color: r.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
                     text: r.reponseAide !== "" ? Reglages.t("Aide de la config · ", "Config help · ") + r.titreAide
                         : zoneReponse.enDiag ? (diag.iaEnCours ? (r.nomIA || Reglages.t("L'IA", "The AI")) + Reglages.t(" regarde le bilan…  ·  Échap l'arrête", " is reading the check…  ·  Esc stops it")
                                                 : diag.source === "ia" ? Reglages.t("Bilan · expliqué par ", "Check · explained by ") + diag.ia : Reglages.t("Bilan", "Check"))
@@ -1626,7 +1660,8 @@ Item {
             // Filtré quel que soit le format : text et textFormat sont deux liaisons, Qt peut lire l'un avec l'ancien état de l'autre
             text: AssistantEtat.sansReseau(r.reponseAide !== "" ? r.reponseAide : zoneReponse.enDiag ? diag.resume : AssistantEtat.formater(r.reponse))
             visible: !zoneReponse.attend || r.reponseAide !== ""
-            color: Couleurs.texte; font.family: Couleurs.police; font.pixelSize: 14; wrapMode: Text.Wrap
+            color: r.atlas ? PetalePanneaux.encre : Couleurs.texte
+            font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police; font.pixelSize: 14; wrapMode: Text.Wrap
             textFormat: r.reponseAide !== "" || zoneReponse.enDiag ? Text.PlainText : Text.MarkdownText
         }
         // Mini-carte : l'écran aux proportions 16:10, chaque zone en carte arrondie avec le nom de son appli
@@ -1636,7 +1671,8 @@ Item {
             visible: zoneReponse.zones.length > 0 && !zoneReponse.attend && r.reponseAide === ""
             anchors.top: texteReponse.bottom; anchors.topMargin: 10
             x: 14; width: Math.min(parent.width - 28, 300); height: Math.round(width * 10 / 16)
-            radius: Couleurs.rayon(12, width, height); color: Qt.alpha(Couleurs.fond, 0.6)
+            radius: r.atlas ? zoneReponse.radius : Couleurs.rayon(12, width, height)
+            color: r.atlas ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, 0.6)
             Repeater {
                 model: zoneReponse.zones
                 Rectangle {
@@ -1647,12 +1683,14 @@ Item {
                     y: miniCarte.height * Number(modelData.args.y) / 100 + e
                     width: Math.max(4, miniCarte.width * Number(modelData.args.largeur) / 100 - 2 * e)
                     height: Math.max(4, miniCarte.height * Number(modelData.args.hauteur) / 100 - 2 * e)
-                    radius: Math.min(9, Math.min(width, height) / 3)
-                    color: index % 2 ? Couleurs.carteSurvol : Couleurs.carte
-                    border.width: modelData.fait ? 1.5 : 0; border.color: Couleurs.accent
+                    radius: r.atlas ? zoneReponse.radius : Math.min(9, Math.min(width, height) / 3)
+                    color: r.atlas ? PetalePanneaux.rose : index % 2 ? Couleurs.carteSurvol : Couleurs.carte
+                    border.width: modelData.fait ? 1.5 : 0; border.color: r.atlas ? PetalePanneaux.accent : Couleurs.accent
                     Texte {
                         anchors.centerIn: parent; width: parent.width - 8; horizontalAlignment: Text.AlignHCenter
                         text: String(modelData.libelle || "").split(" :")[0]; font.pixelSize: 11; secondaire: true
+                        font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
+                        color: r.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
                     }
                 }
             }
@@ -1662,12 +1700,14 @@ Item {
     // Résultats : un seul espace à la fois
     Column {
         id: liste
-        anchors.top: zoneReponse.visible ? zoneReponse.bottom : onglets.bottom; anchors.topMargin: 8
-        x: 18; width: parent.width - 36; spacing: 2
+        anchors.top: zoneReponse.visible ? zoneReponse.bottom : onglets.bottom; anchors.topMargin: r.espaceResultats
+        x: r.marge; width: parent.width - 2 * x; spacing: r.atlas ? 1 : 2
         Repeater {
             model: r.resultats
             LanceurLigne {
                 width: liste.width; height: r.hauteurLigne
+                atlas: r.atlas
+                numerote: atlas && r.espace === "applis" && (PetalePanneaux.themePapier || PetalePanneaux.matrice)
                 choisi: index === r.sel
                 confirme: index === r.confirmer
                 onSurvol: p => r.survol(index, p)
@@ -1677,5 +1717,10 @@ Item {
             }
         }
     }
-    LanceurPied { id: pied; y: r.hauteurVoulue - height; width: parent.width; total: r.resultats.length }
+    LanceurPied {
+        id: pied
+        y: r.hauteurVoulue - height; width: parent.width; total: r.resultats.length
+        atlas: r.atlas
+        marge: r.marge
+    }
 }

@@ -53,9 +53,14 @@ toutes désactivées, elle se referme et reste en pilule ; le Spotlight reste di
 Les onglets défilent si nécessaire et suivent la page active. Les flèches et la molette changent de page ; les
 thèmes à navigation horizontale ajoutent un raccourci par points si plus de quatre pages sont disponibles.
 
+Les variantes par défaut ci-dessous reprennent les [atlas de la refonte](superpowers/maquettes/) : une ligne mate,
+à l’emplacement prévu par le thème, et un lanceur compact qui s’ouvre dans le même axe. Survoler cette ligne
+affiche la loupe et, en cours de lecture, la progression du morceau. Les autres variantes restent accessibles
+dans les Réglages ; le lanceur garde la composition du thème.
+
 ### Sakura
 
-Dans **Réglages → Île et alertes → Île → Variante Sakura**, choisissez **Pétale** (la capsule florale par défaut),
+Dans **Réglages → Île et alertes → Île → Variante Sakura**, choisissez **Pétale** (ligne rose pâle par défaut),
 **Ticket de thé** (papier découpé) ou **Deux bourgeons** (horloge fixe et carte satellite). Le choix s’applique
 immédiatement à Sakura et est conservé quand on passe à un autre thème. En ligne de commande, par exemple :
 `nc-settings set ILE_SAKURA_VARIANTE ticket`.
@@ -77,32 +82,32 @@ pas de la variante de l’île.
 
 ### Rose Aube
 
-Dans **Réglages → Île et alertes → Île → Variante Rose Aube**, choisissez **Arche d’aube** (soleil levant et
-silhouette incurvée, par défaut), **Carnet du matin** (tranche de papier terracotta et titres à gauche) ou
+Dans **Réglages → Île et alertes → Île → Variante Rose Aube**, choisissez **Arche d’aube** (ligne émaillée vert
+profond par défaut), **Carnet du matin** (tranche de papier terracotta et titres à gauche) ou
 **Médaillon d’aube** (heure et météo fixes, activité et carte séparées). Le choix est indépendant de Sakura et
 conservé lorsqu’on change de thème. Par exemple : `nc-settings set ILE_ROSE_AUBE_VARIANTE medaillon`.
 
 Les trois variantes gardent les mêmes commandes : heure, météo, piste en cours, notifications et bouclier quand un
 VPN est connecté. Une notification peut être lue sans être retirée, retirée seule ou effacée avec toute la liste.
-La molette sur la pilule repliée règle le volume. La jauge et les notifications pop-up utilisent le même ivoire,
-la même encre et les mêmes accents Rose Aube que le Centre de contrôle, ses tiroirs, VPN, Cloud, Santé Garmin
-et les Réglages. Ces panneaux ne changent ni de disposition ni de palette quand on choisit une autre variante.
+La molette sur la pilule repliée règle le volume. La jauge, les notifications pop-up, le Centre et ses tiroirs,
+VPN, Cloud, Santé Garmin et les Réglages reprennent le même vert émaillé. Ces panneaux ne changent ni de
+disposition ni de palette quand on choisit une autre variante.
 
 ### Rétro terminal
 
-Dans **Réglages → Île et alertes → Île → Variante Rétro terminal**, choisissez **Tube cathodique** (double
-cadre, par défaut), **Invite DOS** (angles droits et curseur carré) ou **Vu-mètre** (châssis à décrochements
+Dans **Réglages → Île et alertes → Île → Variante Rétro terminal**, choisissez **Tube cathodique** (ligne basse,
+par défaut), **Invite DOS** (angles droits et curseur carré) ou **Vu-mètre** (châssis à décrochements
 et niveaux ambre). Par exemple : `nc-settings set ILE_RETRO_VARIANTE vumetre`. Le choix est mémorisé
 indépendamment de Sakura et de Rose Aube.
 
 Chaque variante garde l’heure, la météo si activée, la piste en cours, les notifications et le bouclier si le VPN
 est connecté. La molette sur la pilule repliée règle le volume. La pastille de volume, les notifications pop-up,
-le Centre de contrôle et ses tiroirs, Cloud, VPN, Santé Garmin et les Réglages utilisent le même vert phosphore
-sur fond noir, avec l’ambre pour les niveaux ou les alertes. Les panneaux ne dépendent pas de la variante de l’île.
+le Centre de contrôle et ses tiroirs, Cloud, VPN, Santé Garmin et les Réglages utilisent l’encre ambre sur fond brun.
+Les panneaux ne dépendent pas de la variante de l’île.
 
 ### Pluie verte
 
-Dans **Réglages → Île et alertes → Île → Variante Pluie verte**, choisissez **Averse** (traits de pluie en bordure,
+Dans **Réglages → Île et alertes → Île → Variante Pluie verte**, choisissez **Averse** (ligne de texte vert encre,
 par défaut), **Journal défilant** (soulignement et horodatages alignés) ou **Colonnes** (heure et activité dans deux
 modules, carte distincte à l’ouverture). Le choix est mémorisé par thème : `nc-settings set ILE_PLUIE_VERTE_VARIANTE colonnes`.
 
@@ -125,7 +130,7 @@ partagent la même palette de papier brun, d’encre claire et d’accents cuivr
 
 ### Papier
 
-Dans **Réglages → Île et alertes → Île → Variante Papier**, choisissez **Feuillet plié** (coin rabattu, par défaut),
+Dans **Réglages → Île et alertes → Île → Variante Papier**, choisissez **Feuillet plié** (ligne crème sous la barre, par défaut),
 **Épreuve** (double filet et repères d’impression) ou **Fiche bibliothèque** (onglet latéral, notifications en fiches
 et commandes musicales à droite si la place le permet). Exemple : `nc-settings set ILE_PAPIER_VARIANTE fiche`.
 Ce choix est indépendant de **Pénombre de papier**.
@@ -136,7 +141,7 @@ volume partagent la palette crème, encre et rouge de correction, indépendammen
 
 ### Océan
 
-Dans **Réglages → Île et alertes → Île → Variante Océan**, choisissez **Marée** (capsule fluide à crête sarcelle, par
+Dans **Réglages → Île et alertes → Île → Variante Océan**, choisissez **Marée** (ligne de flottaison arrondie, par
 défaut), **Sonar** (cadran bathymétrique biseauté et repères d’instrument) ou **Archipel** (noyau horloge centré,
 îlot d’activité et carte séparée avec commandes musicales côte à côte quand la largeur le permet). Exemple :
 `nc-settings set ILE_OCEAN_VARIANTE archipel`. Le choix est indépendant des autres thèmes.
@@ -147,8 +152,8 @@ volume partagent la palette abysse bleu profond, écume et sarcelle, indépendam
 
 ### Matrice
 
-Dans **Réglages → Île et alertes → Île → Variante Matrice**, choisissez **Trame de points** (cadre chanfreiné à lisière
-de points, par défaut), **Console tty** (cadre droit à crochets d’angle) ou **Nœuds** (noyau horloge centré, îlot
+Dans **Réglages → Île et alertes → Île → Variante Matrice**, choisissez **Trame de points** (ligne noire et verte
+à gauche, par défaut), **Console tty** (cadre droit à crochets d’angle) ou **Nœuds** (noyau horloge centré, îlot
 d’activité et carte séparée avec commandes musicales côte à côte quand la largeur le permet). Exemple :
 `nc-settings set ILE_MATRICE_VARIANTE noeuds`. Le choix est indépendant des autres thèmes.
 
@@ -159,7 +164,7 @@ les pop-up et la jauge de volume à diodes partagent la palette noir-vert et pho
 
 ### Forêt
 
-Dans **Réglages → Île et alertes → Île → Variante Forêt**, choisissez **Canopée** (pilule à rameaux, par défaut),
+Dans **Réglages → Île et alertes → Île → Variante Forêt**, choisissez **Canopée** (ligne vert mousse, par défaut),
 **Sentier** (panneau à pointes et balises ocre) ou **Clairière** (médaillon solaire et commandes musicales côte à
 côte quand la largeur le permet). Exemple : `nc-settings set ILE_FORET_VARIANTE clairiere`.
 
@@ -169,8 +174,8 @@ les pop-up et la jauge de volume gardent la même palette mousse, crème et ocre
 
 ### Cyber jaune
 
-Dans **Réglages → Île et alertes → Île → Variante Cyber jaune**, choisissez **Signal** (horloge sur fond jaune, par
-défaut), **Balise** (cadre chanfreiné à bandes diagonales) ou **Circuit** (pistes imprimées et commandes musicales
+Dans **Réglages → Île et alertes → Île → Variante Cyber jaune**, choisissez **Signal** (ligne basse, détails
+jaunes, par défaut), **Balise** (cadre chanfreiné à bandes diagonales) ou **Circuit** (pistes imprimées et commandes musicales
 côte à côte quand la largeur le permet). Exemple : `nc-settings set ILE_CYBERJAUNE_VARIANTE circuit`.
 
 L’heure ouvre le Centre de contrôle et la molette règle le volume. La forme **Point** reste disponible.
@@ -179,13 +184,20 @@ palette noir et jaune signal dans les trois variantes.
 
 ### Neutre
 
-Dans **Réglages → Île et alertes → Île → Variante Neutre**, choisissez **Ligne** (pilule fine, par défaut),
+Dans **Réglages → Île et alertes → Île → Variante Neutre**, choisissez **Ligne** (ligne fine sur fond clair, par défaut),
 **Cartouche** (bandeau gris clair et liste aérée) ou **Galerie** (horloge séparée des raccourcis, vignette du morceau
 avec son artiste et lecteur dans une carte distincte). Exemple : `nc-settings set ILE_NEUTRE_VARIANTE galerie`.
 
 L’heure ouvre le Centre de contrôle et la molette règle le volume. La forme **Point** reste disponible.
 Le Centre, ses tiroirs, les Réglages, Cloud, VPN, Santé Garmin, les pop-up et la jauge de volume gardent les
 mêmes tons gris clair et ardoise, quelle que soit la variante.
+
+### Brut
+
+**Béton franc** (`atlas-nuit.webp`) : un bloc anthracite à gauche sous la barre, sans coins arrondis, une
+vignette jaune pâle et un lanceur compact dans le même axe. L’heure ouvre le Centre de contrôle, la molette
+règle le volume et la forme **Point** reste disponible. Le Centre, les Réglages, Cloud, VPN, Santé Garmin,
+les pop-up et la jauge de volume reprennent la palette.
 
 ### Autres pages
 

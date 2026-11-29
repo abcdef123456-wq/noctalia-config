@@ -287,10 +287,10 @@ class HorsEcran(unittest.TestCase):
         ''', etat=dict(DEMO, demo=False, connecte=True, maj=1761000000), avec_fenetre=True)
 
     def test_habillage_conserve_jauges_et_cartes_detaillees(self):
-        for theme, couleur in (("sakura", "#fff8f5"), ("retro", "#0a0f0a"), ("pluie-verte", "#04100d"),
-                              ("penombre", "#2a1917"), ("papier", "#f5efe0"), ("ocean", "#06192e"),
-                              ("matrice", "#050b07"), ("everforest", "#242f2a"), ("cyberjaune", "#15150e"),
-                              ("clair-neutre", "#fafbfc")):
+        for theme, couleur in (("sakura", "#f9e9e7"), ("retro", "#22160c"), ("pluie-verte", "#071911"),
+                              ("penombre", "#2a1917"), ("papier", "#fbf0db"), ("ocean", "#0e3143"),
+                              ("matrice", "#0e1c17"), ("everforest", "#1f352b"), ("cyberjaune", "#161616"),
+                              ("clair-neutre", "#eef0f2"), ("brutaliste", "#282922")):
             with self.subTest(theme=theme):
                 self.verifier_geometrie_tableau(theme, couleur)
 

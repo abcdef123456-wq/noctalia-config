@@ -64,7 +64,7 @@ SCENARIO = r'''
                 if (indice === 0) {
                     if (!verifier(bouton.actif && ile, "Feuillet n’est pas le choix par défaut")) return
                     const cadre = trouver(prefs.contentItem, "nc-reglages-tout").children[0]
-                    if (!verifier(Qt.colorEqual(cadre.color, "#f5efe0") && Qt.colorEqual(prefs.accentReglages, "#8b1a1a"),
+                    if (!verifier(Qt.colorEqual(cadre.color, "#fbf0db") && Qt.colorEqual(prefs.accentReglages, "#8b1a1a"),
                                   "le papier n’est pas appliqué aux réglages")) return
                 } else if (!cliquer(bouton)) return
                 etape = "repliee"
@@ -77,14 +77,14 @@ SCENARIO = r'''
                 Notifs.lus = ({})
                 Notifs.revenues = donnees.slice()
                 if (indice === 0) {
-                    if (!verifier(element("meteo")?.text === "14°" && !element("carte").visible, "météo ou état replié incorrect")) return
+                    if (!verifier(element("meteo")?.text === "14°" && !element("carte")?.visible, "météo ou état replié incorrect")) return
                     if (!cliquer(element("vpn")) || !verifier(vpnDemande && !fen.ouverte, "le VPN n’ouvre pas son panneau")) return
                     Notifs.montrer(donnees[0]); etape = "pop-up"
                 } else etape = "ouvrir-notifs"
                 break
             case "pop-up":
                 if (!element("banniere-feuillet")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#f5efe0"), "pop-up sans fond Papier opaque")) return
+                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#fbf0db"), "pop-up sans fond Papier opaque")) return
                 Notifs.banniere = null
                 Etat.pret = true
                 etape = "molette"
@@ -97,7 +97,7 @@ SCENARIO = r'''
                 break
             case "volume":
                 if (!element("volume")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#f5efe0"), "jauge sans fond Papier opaque")) return
+                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#fbf0db"), "jauge sans fond Papier opaque")) return
                 Etat.activiteType = ""
                 etape = "ouvrir-notifs"
                 break

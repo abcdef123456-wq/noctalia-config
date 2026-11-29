@@ -10,7 +10,7 @@ Item {
     objectName: "nc-ile-banniere"
     readonly property bool petale: PetalePanneaux.actif
     readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre || PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.foret || PetalePanneaux.neutre ? PetalePanneaux.corps : Couleurs.police
-    readonly property bool actionSurvol: PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice || PetalePanneaux.foret || PetalePanneaux.cyberJaune || PetalePanneaux.neutre
+    readonly property bool actionSurvol: PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice || PetalePanneaux.foret || PetalePanneaux.cyberJaune || PetalePanneaux.neutre || PetalePanneaux.brut
     // La dernière notification reste dessinée pendant que la bannière se referme
     property var vue: null
     readonly property var notif: Notifs.banniere
@@ -18,11 +18,12 @@ Item {
     Component.onCompleted: vue = notif                  // chargée à la demande : la notification est déjà là
 
     Rectangle {
-        objectName: PetalePanneaux.neutre ? "nc-neutre-banniere-trait" : ""
+        objectName: PetalePanneaux.brut ? "nc-brut-banniere-trait" : PetalePanneaux.neutre ? "nc-neutre-banniere-trait" : ""
         anchors.top: parent.top; anchors.topMargin: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
         visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean && !PetalePanneaux.matrice && !PetalePanneaux.foret && !PetalePanneaux.cyberJaune
-        height: PetalePanneaux.angulaire || PetalePanneaux.neutre ? 1 : 2; radius: Math.floor(height / 2)
+        height: PetalePanneaux.brut ? 3 : PetalePanneaux.angulaire || PetalePanneaux.neutre ? 1 : 2
+        radius: PetalePanneaux.brut ? 0 : Math.floor(height / 2)
         color: PetalePanneaux.neutre ? PetalePanneaux.filet : PetalePanneaux.terracotta
     }
 

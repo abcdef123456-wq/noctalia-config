@@ -242,7 +242,8 @@ ShellRoot {
         ["matrice", "matrice", "ILE_MATRICE_VARIANTE", ["trame", "console", "noeuds"]],
         ["everforest", "foret", "ILE_FORET_VARIANTE", ["canopee", "sentier", "clairiere"]],
         ["cyberjaune", "cyberjaune", "ILE_CYBERJAUNE_VARIANTE", ["signal", "balise", "circuit"]],
-        ["clair-neutre", "neutre", "ILE_NEUTRE_VARIANTE", ["ligne", "cartouche", "galerie"]]
+        ["clair-neutre", "neutre", "ILE_NEUTRE_VARIANTE", ["ligne", "cartouche", "galerie"]],
+        ["brutaliste", "brut", "", ["bloc"]]
     ]
     Ile { id: ile; modelData: ({ name: "ECRAN-2", width: 800, height: 680 })
         visible: true; implicitWidth: 800; implicitHeight: 680 }
@@ -272,9 +273,29 @@ ShellRoot {
                                  actions: [], synthetique: true }]
             for (const [style, nom, cle, variantes] of test.themes) {
                 for (const variante of variantes) {
-                    Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: style, [cle]: variante })
+                    const choix = cle ? { [cle]: variante } : {}
+                    Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: style }, choix)
                     souris.wait(40)
                     const prefixe = "nc-" + nom + "-"
+                    if (variante === variantes[0] && style !== "penombre") {
+                        const pilule = Etat.pilules["ECRAN-2"]
+                        const bas = ["retro", "ocean", "cyberjaune"].includes(style)
+                        const x = pilule.xEcran + pilule.width / 2
+                        const y = pilule.yEcran + (bas ? pilule.height : 0)
+                        verifier(pilule.height <= 30 && (bas ? y > 650 : y < 60),
+                                 style + " : la ligne ne suit pas le bord de l’atlas")
+                        souris.mouseMove(pilule, pilule.width / 2, pilule.height / 2)
+                        souris.wait(180)
+                        verifier(!ile.ouverte && !ile.recherche, style + " : le survol ouvre une fenêtre")
+                        cliquer("nc-ile-loupe")
+                        souris.wait(60)
+                        verifier(ile.recherche, style + " : la loupe n’ouvre pas le lanceur")
+                        verifier(Math.abs(x - (pilule.xEcran + pilule.width / 2)) <= 1
+                                 && Math.abs(y - (pilule.yEcran + (bas ? pilule.height : 0))) <= 1,
+                                 style + " : le lanceur ne part pas du bord et de l’axe de l’île")
+                        Etat.fermer()
+                        souris.wait(40)
+                    }
                     cliquer(prefixe + "heure")
                     verifier(Etat.controleEcran === "ECRAN-2" && Etat.controleSection === "accueil" && !ile.ouverte,
                              style + "/" + variante + " : le Centre séparé ne s’ouvre pas sur le bon écran")
@@ -293,7 +314,7 @@ ShellRoot {
             faux_commandes={"nc-ile-memo": "#!/bin/sh\nexit 0\n"})
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
-        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice", "everforest", "cyberjaune", "clair-neutre"):
+        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice", "everforest", "cyberjaune", "clair-neutre", "brutaliste"):
             with self.subTest(theme=theme):
                 self.verifier_palette_panneaux(theme)
 
@@ -310,6 +331,7 @@ ShellRoot {
             "everforest": ("ILE_FORET_VARIANTE", "canopee", "clairiere"),
             "cyberjaune": ("ILE_CYBERJAUNE_VARIANTE", "signal", "circuit"),
             "clair-neutre": ("ILE_NEUTRE_VARIANTE", "ligne", "galerie"),
+            "brutaliste": ("", "", ""),
         }[theme]
         self.lancer_qml('''import QtQuick
 import Quickshell
@@ -318,10 +340,10 @@ ShellRoot {
     readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
     readonly property bool penombre: theme === "penombre"
-    readonly property string papier: theme === "clair-neutre" ? "#fafbfc" : theme === "cyberjaune" ? "#15150e" : theme === "everforest" ? "#242f2a" : theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
-        : penombre ? "#2a1917" : theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property string filet: theme === "clair-neutre" ? "#c7ced4" : theme === "cyberjaune" ? "#71612b" : theme === "everforest" ? "#506750" : theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
-        : penombre ? "#755046" : theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
+    readonly property string papier: theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#eef0f2" : theme === "cyberjaune" ? "#161616" : theme === "everforest" ? "#1f352b" : theme === "matrice" ? "#0e1c17" : theme === "ocean" ? "#0e3143" : theme === "papier" ? "#fbf0db"
+        : penombre ? "#2a1917" : theme === "pluie-verte" ? "#071911" : retro ? "#22160c" : roseAube ? "#23322a" : "#f9e9e7"
+    readonly property string filet: theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#bec9ce" : theme === "cyberjaune" ? "#6e7042" : theme === "everforest" ? "#516e60" : theme === "matrice" ? "#3e6650" : theme === "ocean" ? "#466778" : theme === "papier" ? "#c9bfa5"
+        : penombre ? "#755046" : theme === "pluie-verte" ? "#315641" : retro ? "#785b3e" : roseAube ? "#607867" : "#c8aeb1"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {
         if (item.objectName === nom) return item
@@ -374,7 +396,8 @@ ShellRoot {
                          "le centre ne reprend pas le papier et le filet de " + theme)
                 if (penombre) verifier(fond.color.a === 1 && fond.radius > 2, "papier opaque aux coins doux")
                 geometrie = Qt.rect(carte.x, carte.y, carte.width, carte.height)
-                Reglages.valeurs = { STYLE: theme, "@cle@": "@suivante@", EFFETS: "aucun" }
+                Reglages.valeurs = Object.assign({ STYLE: theme, EFFETS: "aucun" },
+                    "@cle@" ? { "@cle@": "@suivante@" } : {})
                 Etat.ouvrirControle("TEST", "reseau")
                 etape++
             } else if (etape === 1) {
@@ -417,7 +440,7 @@ ShellRoot {
     Timer { interval: 3000; running: true; onTriggered: Qt.exit(3) }
 }
 '''.replace("@theme@", theme).replace("@cle@", cle).replace("@suivante@", suivante),
-            reglages=f"STYLE={theme}\n{cle}={initiale}\nEFFETS=aucun\n",
+            reglages=f"STYLE={theme}\nEFFETS=aucun\n" + (f"{cle}={initiale}\n" if cle else ""),
             palette={"fond": "#2a1a22", "texte": "#f7dfe8", "texteSec": "#af9aa3"},
             faux_commandes={"nc-ile-etat": r"""#!/bin/sh
 case "$1" in

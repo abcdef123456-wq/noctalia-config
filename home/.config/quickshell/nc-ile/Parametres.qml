@@ -36,7 +36,8 @@ FloatingWindow {
         : PetalePanneaux.pluieVerte ? "ILE_PLUIE_VERTE_VARIANTE" : PetalePanneaux.penombre ? "ILE_PENOMBRE_VARIANTE"
         : PetalePanneaux.themePapier ? "ILE_PAPIER_VARIANTE" : PetalePanneaux.ocean ? "ILE_OCEAN_VARIANTE"
         : PetalePanneaux.matrice ? "ILE_MATRICE_VARIANTE" : PetalePanneaux.foret ? "ILE_FORET_VARIANTE"
-        : PetalePanneaux.cyberJaune ? "ILE_CYBERJAUNE_VARIANTE" : PetalePanneaux.neutre ? "ILE_NEUTRE_VARIANTE" : ""
+        : PetalePanneaux.cyberJaune ? "ILE_CYBERJAUNE_VARIANTE" : PetalePanneaux.neutre ? "ILE_NEUTRE_VARIANTE"
+        : ""
 
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     property var catalogueBrut: []

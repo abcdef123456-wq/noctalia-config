@@ -49,7 +49,7 @@ SCENARIO = r'''
                 break
             case 1:
                 if (!element("banniere-branche")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#242f2a"), "pop-up sans fond mousse")) return
+                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#1f352b"), "pop-up sans fond mousse")) return
                 Notifs.banniere = null
                 Etat.pret = true
                 etape++
@@ -62,7 +62,7 @@ SCENARIO = r'''
                 break
             case 3:
                 if (!element("volume")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#242f2a"), "jauge sans fond mousse")) return
+                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#1f352b"), "jauge sans fond mousse")) return
                 Etat.activiteType = ""
                 etape++
                 break
