@@ -10,6 +10,7 @@
   },
   "reglages": {
     "ILE_STYLE": "terminal",
+    "ILE_FORME": "pilule",
     "ILE_CONTOUR": "discret",
     "ILE_CONTOUR_EPAISSEUR": "1",
     "ILE_CONTOUR_FERMEE": "non",

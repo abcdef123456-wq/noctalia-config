@@ -9,7 +9,8 @@ Item {
     id: b
     objectName: "nc-ile-banniere"
     readonly property bool petale: PetalePanneaux.actif
-    readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre || PetalePanneaux.themePapier || PetalePanneaux.ocean ? PetalePanneaux.corps : Couleurs.police
+    readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre || PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.foret ? PetalePanneaux.corps : Couleurs.police
+    readonly property bool actionSurvol: PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice || PetalePanneaux.foret
     // La dernière notification reste dessinée pendant que la bannière se referme
     property var vue: null
     readonly property var notif: Notifs.banniere
@@ -19,7 +20,7 @@ Item {
     Rectangle {
         anchors.top: parent.top; anchors.topMargin: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
-        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean && !PetalePanneaux.matrice
+        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean && !PetalePanneaux.matrice && !PetalePanneaux.foret
         height: PetalePanneaux.angulaire ? 1 : 2; radius: PetalePanneaux.angulaire ? 0 : 1
         color: PetalePanneaux.terracotta
     }
@@ -108,6 +109,20 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left; anchors.leftMargin: 6
                 width: 2; height: 16; color: PetalePanneaux.accent
+            }
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: PetalePanneaux.foret
+        sourceComponent: Shape {
+            objectName: "nc-foret-banniere-branche"
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: PetalePanneaux.accent; strokeWidth: 1
+                capStyle: ShapePath.RoundCap
+                PathSvg { path: "M15,8 Q44,4 70,8 M25,6 l5,-3 M34,5.5 l6,-2 M48,5.5 l5,-2 M55,6 l5,2" }
             }
         }
     }
@@ -205,17 +220,17 @@ Item {
                     width: lb.implicitWidth + 24; height: 28
                     radius: PetalePanneaux.angulaire ? 2 : b.petale ? 14 : Couleurs.rayon(14, width, height)
                     color: PetalePanneaux.themePapier ? (zb.pressed ? PetalePanneaux.boisRose : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
-                         : (PetalePanneaux.ocean || PetalePanneaux.matrice) ? (zb.pressed ? PetalePanneaux.accent : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                         : b.actionSurvol ? (zb.pressed ? PetalePanneaux.accent : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                          : b.petale ? (zb.pressed ? PetalePanneaux.filet : PetalePanneaux.rose)
                          : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
                     Texte {
                         id: lb; anchors.centerIn: parent; text: parent.modelData.text; font.pixelSize: 13; font.weight: Font.DemiBold
                         font.family: b.policeCorps
-                        color: (PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice) && zb.pressed ? PetalePanneaux.papier
+                        color: b.actionSurvol && zb.pressed ? PetalePanneaux.papier
                               : PetalePanneaux.penombre && zb.pressed ? PetalePanneaux.encre
                               : b.petale ? PetalePanneaux.accent : Couleurs.texte
                     }
-                    HoverHandler { id: survolAction; enabled: PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice }
+                    HoverHandler { id: survolAction; enabled: b.actionSurvol }
                     MouseArea { id: zb; anchors.fill: parent; onClicked: Notifs.agir(b.vue, parent.modelData) }
                 }
             }

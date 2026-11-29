@@ -51,6 +51,8 @@ class ReglageSakura(unittest.TestCase):
                  [["maree", "Marée"], ["sonar", "Sonar"], ["archipel", "Archipel"]]),
                 ("matrice", "ILE_MATRICE_VARIANTE",
                  [["trame", "Trame de points"], ["console", "Console tty"], ["noeuds", "Nœuds"]]),
+                ("everforest", "ILE_FORET_VARIANTE",
+                 [["canopee", "Canopée"], ["sentier", "Sentier"], ["clairiere", "Clairière"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"

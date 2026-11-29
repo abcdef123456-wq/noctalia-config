@@ -28,7 +28,12 @@ PanelWindow {
     readonly property bool themePapier: PetalePanneaux.themePapier
     readonly property bool ocean: PetalePanneaux.ocean
     readonly property bool matrice: PetalePanneaux.matrice
+    readonly property bool foret: PetalePanneaux.foret
     readonly property string variante: {
+        if (foret) {
+            const choix = Reglages.val("ILE_FORET_VARIANTE", "canopee")
+            return choix === "sentier" || choix === "clairiere" ? choix : "canopee"
+        }
         if (matrice) {
             const choix = Reglages.val("ILE_MATRICE_VARIANTE", "trame")
             return choix === "console" || choix === "noeuds" ? choix : "trame"
@@ -64,7 +69,7 @@ PanelWindow {
     // Ne pas recréer la capsule lorsqu'on ouvre ou replie sa carte.
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
         ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique"
-            || (!penombre && !themePapier && !ocean && !matrice && Etat.vueActive === "essentiel"))
+            || (!penombre && !themePapier && !ocean && !matrice && !foret && Etat.vueActive === "essentiel"))
         : !banniere && !enCarte && Couleurs.forme !== "point" && (compact.mode === "repos" || compact.mode === "musique"))
     readonly property bool capsuleOuverte: ouverte && capsuleActive
     function basculerContexte(nom) {
@@ -77,10 +82,10 @@ PanelWindow {
     readonly property int ligne: Reglages.val("ILE_BANDE", "non") === "oui" ? 30 : (parseInt(Reglages.val("ILE_LIGNE", "30")) || 30)
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumeThematique
     readonly property bool surfaceThematique: volumeThematique || (PetalePanneaux.actif && banniere)
-    readonly property int hauteurPilule: (themePapier || ocean) && capsuleActive ? (capsule.item?.hauteurRepos ?? 34)
+    readonly property int hauteurPilule: (themePapier || ocean || foret) && capsuleActive ? (capsule.item?.hauteurRepos ?? 34)
         : capsuleActive || volumeThematique ? 30 : ligne
     readonly property real largeurRepos: capsule.item?.largeurRepos
-        ?? ((PetalePanneaux.angulaire || themePapier || ocean) && volumeThematique ? Math.min(compact.largeur, modelData.width) : compact.largeur)
+        ?? ((PetalePanneaux.angulaire || themePapier || ocean || foret) && volumeThematique ? Math.min(compact.largeur, modelData.width) : compact.largeur)
 
     // Encombrement de la pilule fermée, indépendant des animations et des bulles qui apparaissent à côté.
     readonly property rect obstaclePanneauxRepos: {
@@ -475,7 +480,7 @@ PanelWindow {
                 && (fen.ouverte || retour.running || (height >= 22 && height <= 40)))
             : (pageIdentite || (!fen.grandeVoulue && !pointFerme && width >= 100 && height >= 24 && height <= 36)))
         readonly property real cibleLargeur: fen.ouverte ? fen.taille.width
-            : fen.enCarte ? 460 : fen.banniere ? ((PetalePanneaux.angulaire || fen.themePapier || fen.ocean) ? Math.min(440, fen.modelData.width) : 440) : pointFerme ? 10
+            : fen.enCarte ? 460 : fen.banniere ? ((PetalePanneaux.angulaire || fen.themePapier || fen.ocean || fen.foret) ? Math.min(440, fen.modelData.width) : 440) : pointFerme ? 10
             : fen.largeurRepos + (fen.survolee ? survolIle.largeurEnPlus : 0)
         readonly property real cibleHauteur: fen.ouverte ? fen.taille.height
             : fen.confirmGpu ? fen.hauteurGpu : fen.confirmNoeud ? fen.hauteurNoeud
@@ -600,7 +605,8 @@ PanelWindow {
             anchors.fill: parent
             active: fen.capsuleActive
             enabled: !fen.pilCachee
-            sourceComponent: fen.matrice ? capsuleMatrice : fen.ocean ? capsuleOcean : fen.themePapier ? capsulePapier : fen.penombre ? capsulePenombre : fen.pluieVerte ? capsulePluieVerte
+            sourceComponent: fen.foret ? capsuleForet : fen.matrice ? capsuleMatrice : fen.ocean ? capsuleOcean
+                : fen.themePapier ? capsulePapier : fen.penombre ? capsulePenombre : fen.pluieVerte ? capsulePluieVerte
                 : fen.retro ? capsuleRetro : fen.roseAube ? capsuleRoseAube : capsuleSakura
         }
         Connections {
@@ -668,6 +674,14 @@ PanelWindow {
         Component {
             id: capsuleMatrice
             IleMatrice {
+                variante: fen.variante
+                page: fen.capsuleOuverte ? Etat.vueActive : ""
+                largeurMax: Math.max(1, Math.min(800, fen.modelData.width))
+            }
+        }
+        Component {
+            id: capsuleForet
+            IleForet {
                 variante: fen.variante
                 page: fen.capsuleOuverte ? Etat.vueActive : ""
                 largeurMax: Math.max(1, Math.min(800, fen.modelData.width))

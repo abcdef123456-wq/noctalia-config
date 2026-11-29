@@ -157,6 +157,16 @@ Au repos, la pilule affiche l’heure, la météo si elle est activée et le mor
 disponible pour n’afficher qu’un repère vert de 10 px. Le Centre, ses tiroirs, Cloud, VPN, Santé Garmin, les Réglages,
 les pop-up et la jauge de volume à diodes partagent la palette noir-vert et phosphore, quelle que soit la variante d’île.
 
+### Forêt
+
+Dans **Réglages → Île et alertes → Île → Variante Forêt**, choisissez **Canopée** (pilule à rameaux, par défaut),
+**Sentier** (panneau à pointes et balises ocre) ou **Clairière** (médaillon solaire et commandes musicales côte à
+côte quand la largeur le permet). Exemple : `nc-settings set ILE_FORET_VARIANTE clairiere`.
+
+L’heure ouvre le Centre de contrôle, la molette règle le volume et les boutons ouvrent la carte ou le panneau
+correspondant. La forme **Point** reste disponible. Le Centre, ses tiroirs, les Réglages, Cloud, VPN, Santé Garmin,
+les pop-up et la jauge de volume gardent la même palette mousse, crème et ocre dans les trois variantes.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont
