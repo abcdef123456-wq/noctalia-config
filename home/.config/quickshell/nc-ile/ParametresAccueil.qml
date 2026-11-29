@@ -63,7 +63,7 @@ Flickable {
     }
 
     component ActionAccueil: AbstractButton {
-        id: action
+        id: boutonAccueil
         property string icone: ""
         property bool principale: false
         hoverEnabled: true
@@ -72,16 +72,16 @@ Flickable {
         implicitWidth: indicateur.implicitWidth + 24
         implicitHeight: 34
         Accessible.name: text
-        onActiveFocusChanged: if (activeFocus) page.suivre(action)
+        onActiveFocusChanged: if (activeFocus) page.suivre(boutonAccueil)
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
         background: Rectangle {
             radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
-            color: PetalePanneaux.actif ? (action.principale ? PetalePanneaux.accent : action.hovered ? PetalePanneaux.rose : page.surfaceAccueil)
-                : action.principale ? Couleurs.surfaceActive : (action.hovered ? Couleurs.carteSurvol : Couleurs.surfaceDouce)
-            border.width: action.activeFocus ? 2 : page.epaisseurFilet
-            border.color: PetalePanneaux.actif ? (action.activeFocus ? PetalePanneaux.encre : page.filetAccueil)
-                : action.activeFocus ? Couleurs.texte : (action.principale ? Couleurs.accentBord : Couleurs.bordureSubtile)
+            color: PetalePanneaux.actif ? (boutonAccueil.principale ? PetalePanneaux.accent : boutonAccueil.hovered ? PetalePanneaux.rose : page.surfaceAccueil)
+                : boutonAccueil.principale ? Couleurs.surfaceActive : (boutonAccueil.hovered ? Couleurs.carteSurvol : Couleurs.surfaceDouce)
+            border.width: boutonAccueil.activeFocus ? 2 : page.epaisseurFilet
+            border.color: PetalePanneaux.actif ? (boutonAccueil.activeFocus ? PetalePanneaux.encre : page.filetAccueil)
+                : boutonAccueil.activeFocus ? Couleurs.texte : (boutonAccueil.principale ? Couleurs.accentBord : Couleurs.bordureSubtile)
         }
         contentItem: Item {
             Row {
@@ -89,15 +89,15 @@ Flickable {
                 anchors.centerIn: parent; spacing: 6
                 Ico {
                     anchors.verticalCenter: parent.verticalCenter
-                    nom: action.icone; taille: 15
+                    nom: boutonAccueil.icone; taille: 15
                     color: label.color
                 }
                 TexteAccueil {
                     id: label
                     anchors.verticalCenter: parent.verticalCenter
-                    text: action.text; font.pixelSize: 12; font.weight: Font.DemiBold
-                    color: PetalePanneaux.actif ? (action.principale ? PetalePanneaux.papier : PetalePanneaux.encre)
-                        : action.principale ? Couleurs.texteSurSurfaceActive : Couleurs.texte
+                    text: boutonAccueil.text; font.pixelSize: 12; font.weight: Font.DemiBold
+                    color: PetalePanneaux.actif ? (boutonAccueil.principale ? PetalePanneaux.papier : PetalePanneaux.encre)
+                        : boutonAccueil.principale ? Couleurs.texteSurSurfaceActive : Couleurs.texte
                 }
             }
         }

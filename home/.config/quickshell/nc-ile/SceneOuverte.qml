@@ -191,6 +191,7 @@ Item {
                     }
                     Text {
                         id: label; anchors.verticalCenter: parent.verticalCenter; visible: touche.width >= 94
+                        textFormat: Text.PlainText
                         text: touche.text; font.family: feuille.planche.font; font.pixelSize: 12; color: symbole.color
                     }
                 }
