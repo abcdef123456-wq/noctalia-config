@@ -39,9 +39,12 @@ Rectangle {
     readonly property color encreRail: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
     readonly property color secondaireRail: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
     readonly property color filetRail: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.separateur
-    readonly property color selectionRail: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
-    readonly property color libelleActif: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive
-    readonly property real rayonRail: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+    readonly property color selectionRail: PetalePanneaux.brut ? PetalePanneaux.accent
+        : PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
+    readonly property color libelleActif: PetalePanneaux.brut ? PetalePanneaux.papier
+        : PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive
+    readonly property real rayonRail: PetalePanneaux.brut ? 0
+        : PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
     readonly property string policeRail: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
 
     component TexteRail: Texte {

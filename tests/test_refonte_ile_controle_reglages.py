@@ -195,7 +195,7 @@ ShellRoot {
         ["brutaliste", "brut", "", ["bloc"]]
     ]
     Ile { id: ile; modelData: ({ name: "ECRAN-2", width: 800, height: 680 })
-        visible: true; implicitWidth: 800; implicitHeight: 680 }
+        reserveHauteBrut: 46; visible: true; implicitWidth: 800; implicitHeight: 680 }
     TestCase { id: souris; when: false }
     function trouver(item, nom) {
         if (item.objectName === nom && item.visible) return item
@@ -223,17 +223,16 @@ ShellRoot {
             for (const [style, nom, cle, variantes] of test.themes) {
                 for (const variante of variantes) {
                     const choix = cle ? { [cle]: variante } : {}
-                    if (style === "brutaliste") Object.assign(choix, { ILE_Y: "3", ILE_LIGNE: "40" })
                     Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: style }, choix)
                     souris.wait(40)
                     verifier(ile.variante === variante, style + " : variante " + variante + " non appliquée")
                     const prefixe = "nc-" + nom + "-"
                     if (style === "brutaliste") {
                         const pilule = Etat.pilules["ECRAN-2"]
-                        const x = pilule.xEcran + pilule.width / 2
+                        const x = pilule.xEcran
                         const y = pilule.yEcran
-                        verifier(Math.abs(x - 400) <= 1 && Math.abs(y + pilule.height / 2 - 23) <= 1,
-                                 "Brut : la ligne n’est pas centrée dans la barre")
+                        verifier(x === 16 && y > ile.reserveHauteBrut && x + pilule.width < 400,
+                                 "Brut : la ligne n’est pas alignée à gauche sous la barre")
                         souris.mouseMove(pilule, pilule.width / 2, pilule.height / 2)
                         souris.wait(180)
                         verifier(!ile.ouverte && !ile.recherche, "Brut : le survol ouvre une fenêtre")
@@ -244,9 +243,8 @@ ShellRoot {
                         for (const espace of ["applis", "fichiers", "actions"])
                             verifier(trouver(ile.contentItem, "nc-lanceur-onglet-" + espace),
                                      "Brut : espace de recherche absent : " + espace)
-                        verifier(Math.abs(x - (pilule.xEcran + pilule.width / 2)) <= 1
-                                 && Math.abs(y - pilule.yEcran) <= 1,
-                                 "Brut : le lanceur ne reste pas ancré à la ligne")
+                        verifier(x === pilule.xEcran && y === pilule.yEcran && pilule.width > 220,
+                                 "Brut : le lanceur ne se déploie pas à droite de la ligne")
                         Etat.fermer()
                         souris.wait(40)
                     }
@@ -262,6 +260,9 @@ ShellRoot {
                     verifier(notif && notif.width > 0 && notif.height > 0 && notif.text === "Réunion",
                              style + "/" + variante + " : contenu visible absent de la carte compacte")
                     if (style === "brutaliste") {
+                        const pilule = Etat.pilules["ECRAN-2"]
+                        verifier(pilule.xEcran === 16 && pilule.yEcran > ile.reserveHauteBrut,
+                                 "Brut : la carte des notifications a perdu son alignement")
                         cliquer(prefixe + "notif-retirer-agenda")
                         souris.wait(40)
                         verifier(Notifs.revenues.length === 0 && trouver(ile.contentItem, prefixe + "notifs-vide"),
@@ -359,6 +360,8 @@ ShellRoot {
                 verifier(fond.color.toString() === papier && fond.border.color.toString() === filet,
                          "le centre ne reprend pas le papier et le filet de " + theme)
                 if (penombre) verifier(fond.color.a === 1 && fond.radius > 2, "papier opaque aux coins doux")
+                if (theme === "brutaliste") verifier(fond.color.a === 1 && fond.radius === 0 && fond.border.width === 1,
+                                                     "Brut : cadre plein et carré avec un seul filet")
                 geometrie = Qt.rect(carte.x, carte.y, carte.width, carte.height)
                 Reglages.valeurs = Object.assign({ STYLE: theme, EFFETS: "aucun" },
                     "@cle@" ? { "@cle@": "@suivante@" } : {})

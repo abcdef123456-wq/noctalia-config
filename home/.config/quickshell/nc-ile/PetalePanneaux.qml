@@ -17,6 +17,7 @@ Singleton {
     readonly property bool angulaire: retro || pluieVerte || matrice || cyberJaune || brut
     readonly property bool paletteEtendue: roseAube || angulaire || penombre || themePapier || ocean || foret || neutre
     readonly property bool actif: paletteEtendue || Couleurs.themeActif === "sakura"
+    readonly property color fondLanceurBrut: "#252621"
     readonly property color papier: brut ? "#282922" : neutre ? "#fafbfc" : cyberJaune ? "#15150e" : foret ? "#242f2a" : matrice ? "#050b07" : ocean ? "#06192e" : themePapier ? "#F5EFE0" : penombre ? "#2a1917" : pluieVerte ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
     readonly property color rose: brut ? "#45462f" : neutre ? "#e4e9ed" : cyberJaune ? "#353018" : foret ? "#394b3a" : matrice ? "#162d1e" : ocean ? "#153a5e" : themePapier ? "#DDD2B5" : penombre ? "#4a2d28" : pluieVerte ? "#15372d" : retro ? "#192f20" : roseAube ? "#f6ece8" : "#fde4ec"
     readonly property color fondDoux: brut ? "#333427" : neutre ? "#f0f2f4" : cyberJaune ? "#252315" : foret ? "#2e3d33" : matrice ? "#0c1911" : ocean ? "#0c2844" : themePapier ? "#E9E1CC" : penombre ? "#37211e" : pluieVerte ? "#0a1c17" : retro ? "#112016" : roseAube ? "#f2e9e1" : "#fcf0f2"

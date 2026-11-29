@@ -20,9 +20,19 @@ CapsuleIle {
     Rectangle {
         id: entete
         width: parent.width; height: 30
-        color: PetalePanneaux.rose
+        color: PetalePanneaux.fondDoux
+        border.width: 1
+        border.color: PetalePanneaux.filet
+        Rectangle {
+            id: repere
+            x: ile.marge
+            anchors.verticalCenter: parent.verticalCenter
+            width: 8; height: 8
+            color: ile.accent
+        }
         Texte {
-            anchors.left: parent.left; anchors.leftMargin: ile.marge
+            anchors.left: repere.right; anchors.leftMargin: 8
+            anchors.right: replier.left; anchors.rightMargin: 4
             anchors.verticalCenter: parent.verticalCenter
             text: ile.page === "musique" ? Reglages.t("Musique", "Music") : "Notifications"
             font.family: PetalePanneaux.corps

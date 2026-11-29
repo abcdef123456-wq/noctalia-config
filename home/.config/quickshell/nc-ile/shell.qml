@@ -58,6 +58,7 @@ ShellRoot {
         model: Quickshell.screens
         Ile {
             id: ile
+            reserveHauteBrut: placeBrut ? racine.reservesPourEcran(modelData).haut : 0
             readonly property bool panneauxRendus: panneaux.pret
             Panneaux {
                 id: panneaux

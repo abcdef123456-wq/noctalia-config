@@ -215,9 +215,11 @@ PanelWindow {
             id: fond
             objectName: "nc-controle-fond"
             anchors.fill: parent
-            radius: PetalePanneaux.angulaire ? 2 : fen.petale ? Math.min(24, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonPanneau, width, height)
+            radius: PetalePanneaux.brut ? 0 : PetalePanneaux.angulaire ? 2
+                : fen.petale ? Math.min(24, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonPanneau, width, height)
             color: fen.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
-            border.width: PetalePanneaux.penombre ? 1 : (fen.estBrut || fen.estEditorial || !Couleurs.aContour) ? Couleurs.epaisseurBordureCarte : 1
+            border.width: PetalePanneaux.brut || PetalePanneaux.penombre ? 1
+                : (fen.estBrut || fen.estEditorial || !Couleurs.aContour) ? Couleurs.epaisseurBordureCarte : 1
             border.color: !PetalePanneaux.angulaire && fen.estBrut ? Couleurs.accent : fen.filet
             clip: true
 
@@ -300,14 +302,15 @@ PanelWindow {
                         Texte {
                             width: parent.width
                             text: fen.surAccueil
-                                  ? (fen.estBrut && !PetalePanneaux.pluieVerte
+                                  ? (fen.estBrut && !PetalePanneaux.brut && !PetalePanneaux.pluieVerte
                                         ? (Couleurs.styleTerminal ? "> CTRL // " : "CTRL // ") + Couleurs.nomThemeAffiche.toUpperCase()
                                         : Reglages.t("Centre de contrôle", "Control Center"))
                                   : (fen.estBrut ? fen.titreSection(fen.section).toUpperCase() : fen.titreSection(fen.section))
                             font.family: fen.petale ? PetalePanneaux.titre : Couleurs.police
-                            font.pixelSize: fen.petale ? (PetalePanneaux.pluieVerte && fen.surAccueil ? 18 : 23) : (fen.estBrut ? 11 : 15)
+                            font.pixelSize: fen.petale ? (PetalePanneaux.brut ? 20
+                                : PetalePanneaux.pluieVerte && fen.surAccueil ? 18 : 23) : (fen.estBrut ? 11 : 15)
                             font.weight: fen.petale ? Font.Medium : Font.Bold
-                            font.letterSpacing: fen.estBrut ? 1.0 : -0.2
+                            font.letterSpacing: fen.estBrut && !PetalePanneaux.brut ? 1.0 : -0.2
                             color: PetalePanneaux.angulaire ? PetalePanneaux.accent
                                  : Couleurs.styleTerminal && !PetalePanneaux.penombre ? Couleurs.accent : fen.texte
                         }

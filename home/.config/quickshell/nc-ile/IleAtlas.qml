@@ -5,10 +5,6 @@ CapsuleIle {
     id: ile
     required property string prefixe
     required property int hauteurRepos
-    required property real rayon
-    required property bool encadree
-    required property bool invite
-    required property bool enBas
     readonly property bool musique: Etat.aMusique && Etat.vues.includes("musique")
     readonly property bool notification: Notifs.liste.length > 0 && !Partage.silence && Etat.vues.includes("notifications")
     readonly property bool cloud: CloudEtat.actif && CloudEtat.associe
@@ -36,23 +32,21 @@ CapsuleIle {
         padding: 0
         background: Rectangle {
             color: bouton.contientPointeur ? PetalePanneaux.rose : "transparent"
-            radius: ile.rayon
         }
         contentItem: Ico { nom: bouton.glyphe; taille: 15; color: bouton.encre }
     }
 
     Row {
         id: ligne
-        y: ile.enBas ? parent.height - height : 0
-        anchors.horizontalCenter: parent.horizontalCenter
+        x: ile.marge - implicitWidth * (1 - scale) / 2
         height: ile.hauteurRepos
         spacing: 3
         scale: Math.min(1, Math.max(0, ile.largeurRepos - 2 * ile.marge) / Math.max(1, implicitWidth))
-        Libelle {
+        Rectangle {
             anchors.verticalCenter: parent.verticalCenter
-            visible: ile.invite && ile.musique
-            text: Reglages.t("lecture /", "playing /")
-            secondaire: true
+            visible: !ile.musique
+            width: vignette.width; height: width
+            color: ile.accent
         }
         ControleAction {
             id: morceau
@@ -65,7 +59,6 @@ CapsuleIle {
             Accessible.description: Etat.titre
             onClicked: ile.basculerPage("musique")
             background: Rectangle {
-                radius: ile.rayon
                 color: morceau.contientPointeur ? PetalePanneaux.rose : "transparent"
             }
             contentItem: Row {
@@ -74,7 +67,6 @@ CapsuleIle {
                     id: vignette
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(18, ile.hauteurRepos - 8); height: width
-                    radius: ile.rayon <= 2 ? 1 : 3
                     color: ile.accent
                     ClippingRectangle {
                         anchors.fill: parent; radius: vignette.radius
@@ -117,8 +109,7 @@ CapsuleIle {
             Accessible.description: Etat.heure
             onClicked: ile.activerHorloge()
             background: Rectangle {
-                radius: ile.rayon
-                color: horloge.contientPointeur || (ile.musique && ile.encadree) ? PetalePanneaux.fondDoux : "transparent"
+                color: horloge.contientPointeur ? PetalePanneaux.fondDoux : "transparent"
             }
             contentItem: Item {
                 Row {

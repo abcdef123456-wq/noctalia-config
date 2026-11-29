@@ -188,10 +188,12 @@ mêmes tons gris clair et ardoise, quelle que soit la variante.
 
 ### Brut
 
-**Béton franc** : un bloc anthracite sans coins arrondis, centré dans la barre du haut, avec une vignette jaune pâle.
-Le lanceur s’ouvre sur le même axe, avec les espaces **Applis**, **Fichiers** (si activé) et **Actions**.
+**Béton franc** : un bloc anthracite à angles droits, aligné à gauche sous la barre, avec une vignette jaune pâle.
+Les cartes **Notifications** et **Musique** gardent cet alignement. Le lanceur se déploie vers la droite sans rebond,
+avec une sélection jaune et les espaces **Applis**, **Fichiers** (si activé) et **Actions**.
 L’heure ouvre le Centre de contrôle, la molette règle le volume et la forme **Point** reste disponible.
-Le Centre, les Réglages, Cloud, VPN, Santé Garmin, les pop-up et la jauge de volume reprennent la palette.
+Le Centre et ses tiroirs, les Réglages, Cloud, VPN, Santé Garmin, les pop-up et la jauge de volume reprennent
+la palette anthracite, olive et jaune pâle. Le Centre et les Réglages gardent leurs propres fenêtres.
 
 ### Autres pages
 
