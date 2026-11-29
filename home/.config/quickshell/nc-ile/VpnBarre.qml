@@ -54,7 +54,7 @@ Item {
         objectName: "nc-vpn-importer"
         visible: VpnEtat.disponible
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-        width: importLibelle.implicitWidth + 44; height: 32; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+        width: importLibelle.implicitWidth + 44; height: 32; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
         color: PetalePanneaux.actif ? (zoneImport.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
              : zoneImport.containsMouse ? Qt.alpha(Couleurs.accent, 0.25) : Qt.alpha(Couleurs.carte, 0.6)
         border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.1)

@@ -18,7 +18,7 @@ Rectangle {
     readonly property bool ipLigne: Reglages.val("VPN_IP_PUBLIQUE", "non") === "oui" && !VpnEtat.masque
     readonly property string indispo: Reglages.t("indisponible", "unavailable")
 
-    radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(22, width, height)
+    radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(22, width, height)
     height: contenu.implicitHeight + 36
     color: PetalePanneaux.actif ? (monte ? PetalePanneaux.sauge : PetalePanneaux.fondDoux)
          : Qt.alpha(Qt.tint(Couleurs.fond, Qt.alpha(Couleurs.texte, 0.08)), 0.85)
@@ -84,7 +84,7 @@ Rectangle {
                 Rectangle {
                     objectName: "nc-vpn-point"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 12; height: 12; radius: PetalePanneaux.retro ? 2 : 6
+                    width: 12; height: 12; radius: PetalePanneaux.angulaire ? 2 : 6
                     color: PetalePanneaux.actif ? (c.monte ? PetalePanneaux.vert : PetalePanneaux.secondaire)
                          : c.monte ? Couleurs.vert : Couleurs.gris4
                 }
@@ -98,7 +98,7 @@ Rectangle {
                 objectName: "nc-vpn-tout"
                 visible: c.monte
                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                width: libelleTout.implicitWidth + 36; height: 38; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(19, width, height)
+                width: libelleTout.implicitWidth + 36; height: 38; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(19, width, height)
                 color: PetalePanneaux.actif ? (zoneTout.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                      : zoneTout.containsMouse ? Qt.alpha(Couleurs.rouge, 0.34) : Qt.alpha(Couleurs.rouge, 0.18)
                 border.width: 1

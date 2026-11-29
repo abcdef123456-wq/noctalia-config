@@ -15,7 +15,7 @@ Rectangle {
 
     width: etiquette.implicitWidth + (petit ? 20 : 28)
     height: petit ? 30 : 34
-    radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? (petit ? 8 : 10) : Couleurs.rayon(petit ? 10 : 12, width, height)
+    radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? (petit ? 8 : 10) : Couleurs.rayon(petit ? 10 : 12, width, height)
     color: danger
         ? (zp.containsMouse ? Qt.lighter(dangerFond, 1.08) : dangerFond)
         : PetalePanneaux.actif

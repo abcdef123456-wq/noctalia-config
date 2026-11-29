@@ -187,7 +187,7 @@ PanelWindow {
 
         // Ombre portée douce derrière la carte (sauf Brutaliste/Terminal qui jouent sur la bordure nette)
         Rectangle {
-            visible: !PetalePanneaux.retro && !fen.estBrut
+            visible: !PetalePanneaux.angulaire && !fen.estBrut
             anchors.fill: fond
             anchors.margins: fen.petale ? 0 : -3
             transform: Translate { y: fen.petale ? 4 : 0 }
@@ -215,10 +215,10 @@ PanelWindow {
             id: fond
             objectName: "nc-controle-fond"
             anchors.fill: parent
-            radius: PetalePanneaux.retro ? 2 : fen.petale ? Math.min(24, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonPanneau, width, height)
+            radius: PetalePanneaux.angulaire ? 2 : fen.petale ? Math.min(24, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonPanneau, width, height)
             color: fen.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
             border.width: (fen.estBrut || fen.estEditorial || !Couleurs.aContour) ? Couleurs.epaisseurBordureCarte : 1
-            border.color: !PetalePanneaux.retro && fen.estBrut ? Couleurs.accent : fen.filet
+            border.color: !PetalePanneaux.angulaire && fen.estBrut ? Couleurs.accent : fen.filet
             clip: true
 
             // Finition supérieure par archétype (reflet verre Apple/Noctalia, ligne néon, sceau éditorial)
@@ -239,7 +239,7 @@ PanelWindow {
                     required property int index
                     readonly property bool droite: index % 2 === 1
                     readonly property bool bas: index >= 2
-                    readonly property color repere: PetalePanneaux.retro ? PetalePanneaux.vert : Couleurs.accent
+                    readonly property color repere: PetalePanneaux.pluieVerte ? PetalePanneaux.sarcelle : PetalePanneaux.retro ? PetalePanneaux.vert : Couleurs.accent
                     x: droite ? parent.width - 14 : 4
                     y: bas ? parent.height - 14 : 4
                     width: 10; height: 10
@@ -267,7 +267,7 @@ PanelWindow {
                     Rectangle {
                         visible: fen.petale && fen.surAccueil
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 38; height: 38; radius: PetalePanneaux.retro ? 2 : 13; color: PetalePanneaux.rose
+                        width: 38; height: 38; radius: PetalePanneaux.angulaire ? 2 : 13; color: PetalePanneaux.rose
                         Ico { anchors.centerIn: parent; nom: "tune"; taille: 19; color: PetalePanneaux.accent }
                     }
 
@@ -277,7 +277,7 @@ PanelWindow {
                         visible: !fen.surAccueil
                         anchors.verticalCenter: parent.verticalCenter
                         width: fen.petale ? 38 : 28; height: width
-                        radius: PetalePanneaux.retro ? 2 : fen.petale ? 13 : Couleurs.rayon(fen.estBrut ? 2 : 14, width, height)
+                        radius: PetalePanneaux.angulaire ? 2 : fen.petale ? 13 : Couleurs.rayon(fen.estBrut ? 2 : 14, width, height)
                         color: fen.petale ? (zRet.contientPointeur ? fen.doux : fen.actif)
                                           : (zRet.contientPointeur ? fen.actif : fen.doux)
                         border.width: !fen.petale && (fen.estBrut || fen.estEditorial) ? 1 : 0
@@ -300,14 +300,15 @@ PanelWindow {
                         Texte {
                             width: parent.width
                             text: fen.surAccueil
-                                  ? (fen.estBrut ? (Couleurs.styleTerminal ? "> CTRL // " + Couleurs.nomThemeAffiche.toUpperCase() : "CTRL // " + Couleurs.nomThemeAffiche.toUpperCase())
-                                                 : Reglages.t("Centre de contrôle", "Control Center"))
+                                  ? (fen.estBrut && !PetalePanneaux.pluieVerte
+                                        ? (Couleurs.styleTerminal ? "> CTRL // " : "CTRL // ") + Couleurs.nomThemeAffiche.toUpperCase()
+                                        : Reglages.t("Centre de contrôle", "Control Center"))
                                   : (fen.estBrut ? fen.titreSection(fen.section).toUpperCase() : fen.titreSection(fen.section))
                             font.family: fen.petale ? PetalePanneaux.titre : Couleurs.police
-                            font.pixelSize: fen.petale ? 23 : (fen.estBrut ? 11 : 15)
+                            font.pixelSize: fen.petale ? (PetalePanneaux.pluieVerte && fen.surAccueil ? 18 : 23) : (fen.estBrut ? 11 : 15)
                             font.weight: fen.petale ? Font.Medium : Font.Bold
                             font.letterSpacing: fen.estBrut ? 1.0 : -0.2
-                            color: PetalePanneaux.retro ? PetalePanneaux.accent : Couleurs.styleTerminal ? Couleurs.accent : fen.texte
+                            color: PetalePanneaux.angulaire ? PetalePanneaux.accent : Couleurs.styleTerminal ? Couleurs.accent : fen.texte
                         }
                         Texte {
                             width: parent.width
@@ -333,7 +334,7 @@ PanelWindow {
                     Rectangle {
                         objectName: "nc-controle-themes"
                         width: 30; height: 30
-                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
+                        radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
                         color: zTh.contientPointeur ? fen.actif : fen.doux
                         border.width: (fen.estBrut || fen.estEditorial) ? 1 : 0
                         border.color: fen.filet
@@ -348,7 +349,7 @@ PanelWindow {
                     Rectangle {
                         visible: fen.section === "reseau"
                         width: 30; height: 30
-                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
+                        radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
                         color: zRes.contientPointeur ? fen.actif : fen.doux
                         border.width: 1; border.color: fen.filet
                         Ico { anchors.centerIn: parent; nom: "settings"; taille: 16; color: zRes.contientPointeur ? (fen.petale ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive) : fen.secondaire }
@@ -380,7 +381,7 @@ PanelWindow {
                     Rectangle {
                         objectName: "nc-controle-session"
                         width: 30; height: 30
-                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
+                        radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
                         color: zPow.contientPointeur ? (fen.petale ? fen.actif : Qt.alpha(Couleurs.rouge, 0.22)) : fen.doux
                         border.width: (fen.estBrut || fen.estEditorial) ? 1 : 0
                         border.color: zPow.contientPointeur ? (fen.petale ? PetalePanneaux.danger : Couleurs.rouge) : fen.filet
@@ -397,7 +398,7 @@ PanelWindow {
 
                     Rectangle {
                         visible: fen.petale
-                        width: 30; height: 30; radius: PetalePanneaux.retro ? 2 : 15
+                        width: 30; height: 30; radius: PetalePanneaux.angulaire ? 2 : 15
                         color: zFerme.contientPointeur ? fen.actif : fen.doux
                         border.width: 1; border.color: fen.filet
                         Ico { anchors.centerIn: parent; nom: "close"; taille: 16; color: fen.secondaire }
@@ -517,7 +518,7 @@ PanelWindow {
                             signal clic()
                             readonly property bool plein: actif && fen.estBrut
                             height: 52
-                            radius: PetalePanneaux.retro ? 2 : fen.petale ? 13 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                            radius: PetalePanneaux.angulaire ? 2 : fen.petale ? 13 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
                             color: fen.petale ? (actif || zPr.contientPointeur ? fen.actif : fen.doux)
                                  : plein ? couleur
                                  : (actif ? Qt.alpha(couleur, Couleurs.sombre ? 0.20 : 0.14)
@@ -530,7 +531,7 @@ PanelWindow {
                                 Ico {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     nom: pr.icone; taille: 17; plein: pr.actif
-                                    color: fen.petale ? (pr.actif ? (PetalePanneaux.retro ? pr.couleur : PetalePanneaux.accent) : fen.secondaire)
+                                    color: fen.petale ? (pr.actif ? (PetalePanneaux.angulaire ? pr.couleur : PetalePanneaux.accent) : fen.secondaire)
                                                      : (pr.plein ? Couleurs.surAccent : (pr.actif ? pr.couleur : Couleurs.texteSec))
                                 }
                                 Texte {
@@ -552,21 +553,21 @@ PanelWindow {
                             objectName: "nc-controle-tuile-nuit"
                             width: parent.largeurPil
                             icone: "wb_twilight"; libelle: Reglages.t("Nuit", "Night")
-                            actif: Etat.nuit; couleur: PetalePanneaux.retro ? PetalePanneaux.ambre : Couleurs.orange
+                            actif: Etat.nuit; couleur: PetalePanneaux.angulaire ? PetalePanneaux.ambre : Couleurs.orange
                             onClic: { Etat.nuit = !Etat.nuit; Etat.faire(["noctalia", "msg", "nightlight-force-toggle"]) }
                         }
                         PiluleRapide {
                             objectName: "nc-controle-tuile-cafe"
                             width: parent.largeurPil
                             icone: Etat.cafe ? "coffee" : "coffee_maker"; libelle: Reglages.t("Caféine", "Awake")
-                            actif: Etat.cafe; couleur: PetalePanneaux.retro ? PetalePanneaux.ambre : Couleurs.orange
+                            actif: Etat.cafe; couleur: PetalePanneaux.angulaire ? PetalePanneaux.ambre : Couleurs.orange
                             onClic: Etat.basculerCafe()
                         }
                         PiluleRapide {
                             objectName: "nc-controle-tuile-jeu"
                             width: parent.largeurPil
                             icone: "sports_esports"; libelle: Reglages.t("Jeu", "Game")
-                            actif: Etat.jeu; couleur: PetalePanneaux.retro ? PetalePanneaux.accent : Couleurs.rose
+                            actif: Etat.jeu; couleur: PetalePanneaux.angulaire ? PetalePanneaux.accent : Couleurs.rose
                             onClic: Etat.faire(["hyprctl", "eval", "nc.mode_jeu()"])
                         }
                         PiluleRapide {
@@ -575,7 +576,7 @@ PanelWindow {
                             icone: fen.cloudDispo ? (CloudEtat.envoie ? "cloud_upload" : "cloud") : (Reglages.iaCoupee ? "search" : "auto_awesome")
                             libelle: fen.cloudDispo ? "Cloud" : (Reglages.iaCoupee ? Reglages.t("Recherche", "Search") : Reglages.t("IA", "AI"))
                             actif: fen.cloudDispo && CloudEtat.envoie
-                            couleur: PetalePanneaux.retro ? PetalePanneaux.accent : Couleurs.accent
+                            couleur: PetalePanneaux.angulaire ? PetalePanneaux.accent : Couleurs.accent
                             onClic: {
                                 if (fen.cloudDispo) { fen.fermer(); CloudEtat.ouvrirPanneau() }
                                 else {
@@ -591,7 +592,7 @@ PanelWindow {
                     Rectangle {
                         visible: Etat.aMusique
                         width: parent.width; height: 64
-                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                        radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
                         color: fen.petale ? fen.doux : (fen.estEditorial ? "transparent" : Couleurs.surfaceDouce)
                         border.width: 1; border.color: fen.estNeon ? Couleurs.accentBord : fen.filet
 
@@ -599,7 +600,7 @@ PanelWindow {
                             id: pochetteCtrl
                             x: 10; anchors.verticalCenter: parent.verticalCenter
                             width: 44; height: 44
-                            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                            radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                             color: fen.petale ? fen.actif : Couleurs.gris2
                             Image {
                                 anchors.fill: parent
@@ -641,7 +642,7 @@ PanelWindow {
                             anchors.right: parent.right; anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter; spacing: 2
                             Rectangle {
-                                width: 26; height: 26; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                                width: 26; height: 26; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                                 color: zMp.contientPointeur ? (fen.petale ? fen.actif : Couleurs.accentDoux) : "transparent"
                                 Ico { anchors.centerIn: parent; nom: "skip_previous"; taille: 16; color: fen.secondaire }
                                 ControleAction {
@@ -652,7 +653,7 @@ PanelWindow {
                                 }
                             }
                             Rectangle {
-                                width: 30; height: 30; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
+                                width: 30; height: 30; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
                                 color: fen.petale ? PetalePanneaux.accent : Couleurs.accent
                                 Ico { anchors.centerIn: parent; nom: Etat.joue ? "pause" : "play_arrow"; taille: 17; color: fen.petale ? PetalePanneaux.papier : Couleurs.surAccent }
                                 ControleAction {
@@ -662,7 +663,7 @@ PanelWindow {
                                 }
                             }
                             Rectangle {
-                                width: 26; height: 26; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                                width: 26; height: 26; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                                 color: zMn.contientPointeur ? (fen.petale ? fen.actif : Couleurs.accentDoux) : "transparent"
                                 Ico { anchors.centerIn: parent; nom: "skip_next"; taille: 16; color: fen.secondaire }
                                 ControleAction {
@@ -679,7 +680,7 @@ PanelWindow {
                     Rectangle {
                         width: parent.width
                         height: colGliss.implicitHeight + 18
-                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                        radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
                         color: fen.petale ? fen.doux : (fen.estEditorial ? "transparent" : Couleurs.surfaceDouce)
                         border.width: 1; border.color: fen.filet
 
@@ -724,7 +725,7 @@ PanelWindow {
                     Rectangle {
                         visible: !Etat.profilsAbsents
                         width: parent.width; height: 38
-                        radius: PetalePanneaux.retro ? 2 : fen.petale ? 12 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                        radius: PetalePanneaux.angulaire ? 2 : fen.petale ? 12 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
                         color: fen.petale ? fen.doux : (fen.estEditorial ? "transparent" : Couleurs.surfaceDouce)
                         border.width: 1; border.color: fen.filet
 
@@ -744,7 +745,7 @@ PanelWindow {
                                     readonly property bool sel: Etat.profil === modelData.p
                                     width: (parent.width - (parent.choixProfils.length - 1) * 3) / parent.choixProfils.length
                                     height: parent.height
-                                    radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                                    radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                                     color: fen.petale ? (sel || zPrf.contientPointeur ? fen.actif : "transparent")
                                                      : (sel ? Couleurs.surfaceActive : (zPrf.contientPointeur ? Couleurs.carteSurvol : "transparent"))
                                     border.width: sel && (PetalePanneaux.paletteEtendue || fen.estNeon || fen.estEditorial) ? 1 : 0
@@ -787,7 +788,7 @@ PanelWindow {
                                 required property var modelData
                                 objectName: "nc-controle-outil-" + modelData.id
                                 width: rowO.implicitWidth + 16; height: 28
-                                radius: PetalePanneaux.retro ? 2 : fen.petale ? 10 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                                radius: PetalePanneaux.angulaire ? 2 : fen.petale ? 10 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                                 color: fen.petale ? (zO.contientPointeur ? fen.actif : fen.doux)
                                                  : (zO.contientPointeur ? Couleurs.accentDoux : (fen.estEditorial ? "transparent" : Couleurs.surfaceDouce))
                                 border.width: 1; border.color: zO.contientPointeur && !fen.petale ? Couleurs.accentBord : fen.filet

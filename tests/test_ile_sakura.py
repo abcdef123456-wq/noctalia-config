@@ -35,41 +35,35 @@ class ReglageSakura(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
                 return r.stdout
 
+            variantes = (
+                ("sakura", CLE, [["petale", "Pétale"], ["ticket", "Ticket de thé"], ["bourgeons", "Deux bourgeons"]]),
+                ("rose-aube", "ILE_ROSE_AUBE_VARIANTE",
+                 [["arche", "Arche d’aube"], ["carnet", "Carnet du matin"], ["medaillon", "Médaillon d’aube"]]),
+                ("retro", "ILE_RETRO_VARIANTE",
+                 [["tube", "Tube cathodique"], ["dos", "Invite DOS"], ["vumetre", "Vu-mètre"]]),
+                ("pluie-verte", "ILE_PLUIE_VERTE_VARIANTE",
+                 [["averse", "Averse"], ["journal", "Journal défilant"], ["colonnes", "Colonnes"]]),
+            )
+            cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"
-            style.write_text("STYLE=sakura\n")
-            self.assertIn(CLE, cli("liste"))
-            self.assertEqual(cli("get", CLE).strip(), "petale")
-            cli("set", CLE, "bourgeons")
-            rose = "ILE_ROSE_AUBE_VARIANTE"
-            self.assertNotIn(rose, cli("liste"))
-            style.write_text("STYLE=rose-aube\n")
-            catalogue = cli("liste")
-            self.assertNotIn(CLE, catalogue)
-            choix = next(r for r in json.loads(cli("catalogue")) if r["cle"] == rose)["choix"]
-            self.assertEqual(choix, [["arche", "Arche d’aube"], ["carnet", "Carnet du matin"],
-                                     ["medaillon", "Médaillon d’aube"]])
-            self.assertEqual(cli("get", rose).strip(), "arche")
-            cli("set", rose, "medaillon")
-            retro = "ILE_RETRO_VARIANTE"
-            self.assertNotIn(retro, cli("liste"))
-            style.write_text("STYLE=retro\n")
-            catalogue = json.loads(cli("catalogue"))
-            self.assertFalse({CLE, rose} & {r["cle"] for r in catalogue})
-            choix = next(r for r in catalogue if r["cle"] == retro)["choix"]
-            self.assertEqual(choix, [["tube", "Tube cathodique"], ["dos", "Invite DOS"], ["vumetre", "Vu-mètre"]])
-            self.assertEqual(cli("get", retro).strip(), "tube")
-            cli("set", retro, "vumetre")
+            for theme, cle, choix in variantes:
+                with self.subTest(theme=theme):
+                    style.write_text(f"STYLE={theme}\n")
+                    catalogue = {r["cle"]: r for r in json.loads(cli("catalogue"))}
+                    self.assertEqual(cles & catalogue.keys(), {cle})
+                    self.assertEqual(catalogue[cle]["choix"], choix)
+                    self.assertEqual(cli("get", cle).strip(), choix[0][0])
+                    cli("set", cle, choix[-1][0])
+
             style.write_text("STYLE=dracula\n")
-            self.assertNotIn(CLE, cli("liste"))
-            self.assertNotIn(rose, cli("liste"))
-            self.assertNotIn(retro, cli("liste"))
-            style.write_text("STYLE=sakura\n")
-            self.assertIn("Deux bourgeons", cli("liste"))
-            self.assertEqual(cli("get", CLE).strip(), "bourgeons")
-            style.write_text("STYLE=rose-aube\n")
-            self.assertEqual(cli("get", rose).strip(), "medaillon")
-            style.write_text("STYLE=retro\n")
-            self.assertEqual(cli("get", retro).strip(), "vumetre")
+            liste = cli("liste")
+            for cle in cles:
+                self.assertNotIn(cle, liste)
+            for theme, cle, choix in variantes:
+                with self.subTest(theme=theme, persistance=True):
+                    style.write_text(f"STYLE={theme}\n")
+                    self.assertIn(choix[-1][1], cli("liste"))
+                    self.assertEqual(cli("get", cle).strip(), choix[-1][0])
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")

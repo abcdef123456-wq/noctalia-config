@@ -127,7 +127,7 @@ Column {
                 readonly property var j: f.jauge
                 width: rangee.largeurCase
                 height: width < 94 ? 104 : 136
-                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(20, width, height)
+                radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(20, width, height)
                 color: ta.petale ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.carte, 0.85)
                 border.width: 1; border.color: ta.petale ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.09)
 

@@ -10,14 +10,14 @@ Column {
             id: l
             required property var modelData
             required property int index
-            width: t.width; height: 40; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(20, width, height)
+            width: t.width; height: 40; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(20, width, height)
             color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.carte, 0.6)
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 14; spacing: 10
                 Rectangle {
                     objectName: "nc-garmin-coche-" + l.modelData.id
-                    width: 22; height: 22; radius: PetalePanneaux.retro ? 2 : 11
+                    width: 22; height: 22; radius: PetalePanneaux.angulaire ? 2 : 11
                     color: !l.modelData.actif ? "transparent" : PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent
                     border.width: 1.5
                     border.color: PetalePanneaux.actif ? (l.modelData.actif ? PetalePanneaux.accent : PetalePanneaux.filet)
@@ -42,7 +42,7 @@ Column {
                     model: [{ s: "↑", a: "monter" }, { s: "↓", a: "descendre" }]
                     delegate: Rectangle {
                         required property var modelData
-                        width: 28; height: 28; radius: PetalePanneaux.retro ? 2 : 14
+                        width: 28; height: 28; radius: PetalePanneaux.angulaire ? 2 : 14
                         color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.carteSurvol
                         Texte {
                             anchors.centerIn: parent; text: parent.modelData.s

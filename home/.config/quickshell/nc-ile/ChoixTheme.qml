@@ -135,10 +135,10 @@ FloatingWindow {
                 Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
                 Rectangle {
-                    anchors.fill: parent; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(16, width, height)
+                    anchors.fill: parent; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(16, width, height)
                     color: PetalePanneaux.paletteEtendue ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.carte, 0.9)
                     border.width: c.d === 0 ? 2 : 1
-                    border.color: c.d === 0 ? (PetalePanneaux.retro ? PetalePanneaux.accent : c.primaire) : PetalePanneaux.paletteEtendue ? PetalePanneaux.filet : Couleurs.gris3
+                    border.color: c.d === 0 ? (PetalePanneaux.angulaire ? PetalePanneaux.accent : c.primaire) : PetalePanneaux.paletteEtendue ? PetalePanneaux.filet : Couleurs.gris3
                 }
                 // Le mini bureau
                 Rectangle {

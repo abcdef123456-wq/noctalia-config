@@ -212,7 +212,7 @@ Item {
         id: jauge
         readonly property bool vol: c.mode === "volume"
         readonly property real valeur: vol ? (Etat.muet ? 0 : Etat.volume) : Etat.luminosite
-        readonly property bool retro: c.volumeThematique && PetalePanneaux.retro
+        readonly property bool segmentsActifs: c.volumeThematique && PetalePanneaux.angulaire
         montre: c.mode === "volume" || c.mode === "luminosite"
         Ico {
             anchors.verticalCenter: parent.verticalCenter
@@ -220,33 +220,34 @@ Item {
             taille: 18
             color: c.volumeThematique ? PetalePanneaux.accent : jauge.vol && Etat.muet ? Couleurs.texteSec : Couleurs.texte
             Rectangle {
-                anchors.centerIn: parent; width: 24; height: 24; radius: jauge.retro ? 2 : 12; z: -1
+                anchors.centerIn: parent; width: 24; height: 24; radius: jauge.segmentsActifs ? 2 : 12; z: -1
                 visible: c.volumeThematique; color: PetalePanneaux.rose
             }
         }
         Row {
             id: segments
-            objectName: "nc-retro-volume"
-            visible: jauge.retro
+            objectName: PetalePanneaux.pluieVerte ? "nc-pluie-verte-volume" : "nc-retro-volume"
+            visible: jauge.segmentsActifs
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             readonly property int nombre: 12
             Repeater {
-                model: jauge.retro ? segments.nombre : 0
+                model: jauge.segmentsActifs ? segments.nombre : 0
                 Rectangle {
                     required property int index
-                    width: 9; height: 7
+                    anchors.bottom: parent.bottom
+                    width: 9; height: PetalePanneaux.pluieVerte ? 4 + Math.floor(index / 2) : 7
                     color: PetalePanneaux.filet
                     Rectangle {
                         width: parent.width * Math.max(0, Math.min(1, jauge.valeur * segments.nombre - parent.index))
                         height: parent.height
-                        color: parent.index >= 10 ? PetalePanneaux.ambre : PetalePanneaux.accent
+                        color: PetalePanneaux.retro && parent.index >= 10 ? PetalePanneaux.ambre : PetalePanneaux.accent
                     }
                 }
             }
         }
         Rectangle {
-            visible: !jauge.retro
+            visible: !jauge.segmentsActifs
             width: 130; height: 6; radius: c.volumeThematique ? 3 : Couleurs.rayon(3, width, height)
             color: c.volumeThematique ? PetalePanneaux.rose : Couleurs.gris3
             anchors.verticalCenter: parent.verticalCenter
@@ -260,7 +261,7 @@ Item {
         Texte {
             anchors.verticalCenter: parent.verticalCenter; text: Math.round(jauge.valeur * 100) + Reglages.t(" %", "%")
             font.weight: Font.DemiBold; width: 42; horizontalAlignment: Text.AlignRight
-            font.family: jauge.retro ? PetalePanneaux.corps : Couleurs.police
+            font.family: jauge.segmentsActifs ? PetalePanneaux.corps : Couleurs.police
             color: c.volumeThematique ? PetalePanneaux.encre : Couleurs.texte
         }
     }

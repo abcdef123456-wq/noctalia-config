@@ -147,7 +147,7 @@ Item {
         default property alias contenu: colBloc.data
         width: parent.width
         height: colBloc.implicitHeight + 24
-        radius: PetalePanneaux.retro ? 2 : PetalePanneaux.roseAube ? Math.min(14, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+        radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.roseAube ? Math.min(14, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonBloc, width, height)
         color: vue.petale ? PetalePanneaux.fondDoux : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce)
         border.width: 1; border.color: vue.filet
         Column { id: colBloc; x: 12; y: 12; width: parent.width - 24; spacing: 8 }
@@ -192,7 +192,7 @@ Item {
         Valeur { libelle: jauge.libelle; valeur: jauge.valeur; teinte: jauge.teinte }
         Rectangle {
             width: parent.width; height: vue.estBrut ? 6 : 8
-            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 1 : 4, width, height)
+            radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(vue.estBrut ? 1 : 4, width, height)
             color: PetalePanneaux.paletteEtendue ? PetalePanneaux.filet
                  : vue.petale ? PetalePanneaux.rose : Qt.alpha(Couleurs.voile, 0.10)
             Rectangle {
@@ -210,7 +210,7 @@ Item {
         Accessible.name: nomAccessible
         width: parent.width; height: 32
         background: Rectangle {
-            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+            radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
             color: bouton.choisi || bouton.contientPointeur
                 ? (vue.petale ? PetalePanneaux.rose : Couleurs.accentDoux) : "transparent"
             border.width: 1

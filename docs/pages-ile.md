@@ -95,6 +95,17 @@ est connecté. La molette sur la pilule repliée règle le volume. La pastille d
 le Centre de contrôle et ses tiroirs, Cloud, VPN, Santé Garmin et les Réglages utilisent le même vert phosphore
 sur fond noir, avec l’ambre pour les niveaux ou les alertes. Les panneaux ne dépendent pas de la variante de l’île.
 
+### Pluie verte
+
+Dans **Réglages → Île et alertes → Île → Variante Pluie verte**, choisissez **Averse** (traits de pluie en bordure,
+par défaut), **Journal défilant** (soulignement et horodatages alignés) ou **Colonnes** (heure et activité dans deux
+modules, carte distincte à l’ouverture). Le choix est mémorisé par thème : `nc-settings set ILE_PLUIE_VERTE_VARIANTE colonnes`.
+
+L’île garde l’heure, la météo si activée, la piste en cours, les notifications et le bouclier si le VPN est connecté.
+La molette règle le volume sur l’île repliée. Sa jauge, les notifications pop-up, le Centre et ses tiroirs, Cloud,
+VPN, Santé Garmin et les Réglages partagent un fond vert encre opaque et des accents menthe. La variante ne change
+pas l’habillage de ces panneaux ; Santé Garmin garde ses jauges et ses cartes détaillées.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

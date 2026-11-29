@@ -21,7 +21,7 @@ CloudCarte {
             height: Math.max(42, libellesEtat.implicitHeight)
             Rectangle {
                 id: voyant
-                width: 10; height: 10; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(5, width, height); anchors.verticalCenter: parent.verticalCenter
+                width: 10; height: 10; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(5, width, height); anchors.verticalCenter: parent.verticalCenter
                 color: PetalePanneaux.actif ? (connexion.enLigne ? PetalePanneaux.vert : !CloudEtat.actif ? PetalePanneaux.secondaireConnexion : PetalePanneaux.ambre) : connexion.enLigne ? Couleurs.vert : (!CloudEtat.actif ? Couleurs.texteSec : Couleurs.orange)
             }
             Column {
@@ -93,14 +93,14 @@ CloudCarte {
     }
     Rectangle {
         visible: connexion.pret
-        width: parent.width; height: 6; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(3, width, height); color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.gris2
+        width: parent.width; height: 6; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(3, width, height); color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.gris2
         Rectangle {
-            width: parent.width * connexion.part; height: parent.height; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(3, width, height)
+            width: parent.width * connexion.part; height: parent.height; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(3, width, height)
             color: PetalePanneaux.actif ? (connexion.part > 0.9 ? PetalePanneaux.ambre : PetalePanneaux.accent) : connexion.part > 0.9 ? Couleurs.orange : Couleurs.accent
         }
         Rectangle {
             x: parent.width * connexion.part; width: parent.width * connexion.partReservee
-            height: parent.height; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(3, width, height); color: PetalePanneaux.actif ? PetalePanneaux.boisRose : Qt.alpha(Couleurs.accent, 0.5)
+            height: parent.height; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(3, width, height); color: PetalePanneaux.actif ? PetalePanneaux.boisRose : Qt.alpha(Couleurs.accent, 0.5)
         }
     }
     Flow {

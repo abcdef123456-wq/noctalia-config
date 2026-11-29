@@ -76,7 +76,7 @@ Flickable {
         Keys.onReturnPressed: clicked()
         Keys.onEnterPressed: clicked()
         background: Rectangle {
-            radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+            radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
             color: PetalePanneaux.actif ? (action.principale ? PetalePanneaux.accent : action.hovered ? PetalePanneaux.rose : page.surfaceAccueil)
                 : action.principale ? Couleurs.surfaceActive : (action.hovered ? Couleurs.carteSurvol : Couleurs.surfaceDouce)
             border.width: action.activeFocus ? 2 : page.epaisseurFilet
@@ -114,7 +114,7 @@ Flickable {
             visible: !page.domaine
             width: parent.width
             height: apercu.implicitHeight + 36
-            radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 15 : Couleurs.rayonPanneau
+            radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 15 : Couleurs.rayonPanneau
             color: page.surfaceAccueil
             border.width: page.epaisseurFilet; border.color: page.filetAccueil
             clip: true
@@ -274,7 +274,7 @@ Flickable {
                     }
 
                     background: Rectangle {
-                        radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 12 : Couleurs.rayonBloc
+                        radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 12 : Couleurs.rayonBloc
                         color: carte.hovered || carte.activeFocus
                             ? (PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.carteSurvol) : page.surfaceAccueil
                         border.width: carte.activeFocus ? 2 : page.epaisseurFilet
@@ -284,7 +284,7 @@ Flickable {
                         Rectangle {
                             id: iconeCarte
                             x: 14; y: 15; width: 36; height: 36
-                            radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+                            radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
                             color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
                             border.width: page.epaisseurFilet
                             border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.accentBord

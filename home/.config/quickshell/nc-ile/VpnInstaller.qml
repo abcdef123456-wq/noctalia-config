@@ -30,7 +30,7 @@ Column {
     Rectangle {
         objectName: "nc-vpn-installer-bouton"
         visible: i.auto
-        width: libelleInstaller.implicitWidth + 32; height: 32; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+        width: libelleInstaller.implicitWidth + 32; height: 32; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
         color: PetalePanneaux.actif ? (zoneInstaller.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
              : zoneInstaller.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
         border.width: PetalePanneaux.actif ? 1 : 0
@@ -48,7 +48,7 @@ Column {
     Rectangle {
         objectName: "nc-vpn-installer-voir"
         visible: i.guide
-        width: libelleVoir.implicitWidth + 32; height: 32; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+        width: libelleVoir.implicitWidth + 32; height: 32; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
         color: PetalePanneaux.actif ? (i.etapesVisibles || zoneVoir.containsMouse ? PetalePanneaux.rose : PetalePanneaux.papier)
              : zoneVoir.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
         border.width: PetalePanneaux.actif ? 1 : 0
@@ -74,7 +74,7 @@ Column {
     Rectangle {
         objectName: "nc-vpn-installer-page"
         visible: i.guide && i.etapesVisibles
-        width: libellePage.implicitWidth + 32; height: 32; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+        width: libellePage.implicitWidth + 32; height: 32; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
         color: PetalePanneaux.actif ? (zonePage.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
              : zonePage.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
         border.width: PetalePanneaux.actif ? 1 : 0

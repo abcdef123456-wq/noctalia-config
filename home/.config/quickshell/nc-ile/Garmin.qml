@@ -107,7 +107,7 @@ FloatingWindow {
                                     visible: GarminEtat.demo && GarminEtat.actif
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: demo.implicitWidth + 14; height: 20
-                                    radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(10, width, height)
+                                    radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(10, width, height)
                                     color: PetalePanneaux.actif ? PetalePanneaux.rose : Qt.alpha(Couleurs.orange, 0.22)
                                     border.width: 1
                                     border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.orange, 0.5)

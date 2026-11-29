@@ -115,7 +115,7 @@ FloatingWindow {
             Rectangle {
                 visible: vpn.ksDetail && VpnEtat.disponible && !VpnEtat.masque
                 width: parent.width; height: protections.height + 28
-                radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(18, width, height)
+                radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(18, width, height)
                 color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.carte, 0.5)
                 border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.08)
                 VpnProtections {

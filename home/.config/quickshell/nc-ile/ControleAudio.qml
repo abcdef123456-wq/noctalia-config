@@ -71,10 +71,10 @@ Item {
         required property var modelData
         property bool entree: false
         readonly property bool actif: modelData === (entree ? vue.micro : Pipewire.defaultAudioSink)
-        readonly property bool plein: actif && !PetalePanneaux.retro && vue.estBrut
+        readonly property bool plein: actif && !PetalePanneaux.angulaire && vue.estBrut
         readonly property string libelle: vue.nomAppareil(modelData, entree) + (entree ? "" : vue.batSortie(modelData))
         width: col.width; height: 42
-        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+        radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
         color: vue.petale ? (actif || choisir.contientPointeur ? PetalePanneaux.rose : vue.carte)
              : actif ? (vue.estBrut ? Couleurs.accent : Couleurs.accentDoux)
              : (choisir.contientPointeur ? Couleurs.carteSurvol : vue.carte)
@@ -124,7 +124,7 @@ Item {
             // ── Volume principal ──
             Rectangle {
                 width: parent.width; height: 54
-                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
                 color: vue.carte
                 border.width: 1; border.color: vue.filet
 
@@ -166,7 +166,7 @@ Item {
                 readonly property bool lie: !!(vue.micro && vue.micro.audio)
                 readonly property bool coupe: lie ? vue.micro.audio.muted : true
                 width: parent.width; height: 84
-                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
                 color: vue.carte
                 border.width: 1; border.color: vue.filet
 
@@ -192,7 +192,7 @@ Item {
                             id: basculeMicro
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                             width: 36; height: 20
-                            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 10, width, height)
+                            radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 10, width, height)
                             color: carteMicro.coupe ? (vue.petale ? PetalePanneaux.rose : Couleurs.gris3) : vue.accent
                             border.width: vue.petale && carteMicro.coupe ? 1 : 0
                             border.color: vue.secondaire
@@ -200,7 +200,7 @@ Item {
                                 x: carteMicro.coupe ? 2 : parent.width - width - 2
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 16; height: 16
-                                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 1 : 8, width, height)
+                                radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(vue.estBrut ? 1 : 8, width, height)
                                 color: carteMicro.coupe ? (vue.petale ? vue.secondaire : Couleurs.texte)
                                                         : (vue.petale ? PetalePanneaux.papier : Couleurs.surAccent)
                             }
@@ -240,7 +240,7 @@ Item {
                     id: apCard
                     required property var modelData
                     width: col.width; height: 58
-                    radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                    radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                     color: vue.carte
                     border.width: 1; border.color: vue.filet
 

@@ -18,19 +18,32 @@ Item {
         anchors.top: parent.top; anchors.topMargin: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
         visible: PetalePanneaux.paletteEtendue
-        height: PetalePanneaux.retro ? 1 : 2; radius: PetalePanneaux.retro ? 0 : 1
+        height: PetalePanneaux.angulaire ? 1 : 2; radius: PetalePanneaux.angulaire ? 0 : 1
         color: PetalePanneaux.terracotta
+    }
+
+    Row {
+        anchors.top: parent.top; anchors.topMargin: 2
+        anchors.right: parent.right; anchors.rightMargin: 24
+        spacing: 3
+        Repeater {
+            model: PetalePanneaux.pluieVerte ? [3, 6, 4, 2] : []
+            Rectangle {
+                required property int modelData
+                width: 1; height: modelData; color: PetalePanneaux.sarcelle
+            }
+        }
     }
 
     Rectangle {
         id: image
         anchors.left: parent.left; anchors.leftMargin: 16; anchors.verticalCenter: parent.verticalCenter
-        width: 42; height: 42; radius: PetalePanneaux.retro ? 2 : b.petale ? 12 : Couleurs.rayon(11, width, height)
+        width: 42; height: 42; radius: PetalePanneaux.angulaire ? 2 : b.petale ? 12 : Couleurs.rayon(11, width, height)
         color: b.petale ? PetalePanneaux.rose : img.status === Image.Ready ? "transparent" : Couleurs.gris2
         ClippingRectangle {
             anchors.fill: parent
             anchors.margins: b.petale ? 6 : 0
-            radius: PetalePanneaux.retro ? 0 : b.petale ? 6 : image.radius
+            radius: PetalePanneaux.angulaire ? 0 : b.petale ? 6 : image.radius
             color: "transparent"
             Image {
                 id: img
@@ -56,7 +69,7 @@ Item {
             width: parent.width; height: 16
             Texte {
                 text: b.vue ? Notifs.nomAppli(b.vue) : ""; font.pixelSize: 12; width: parent.width - 90
-                font.family: PetalePanneaux.retro ? PetalePanneaux.corps : Couleurs.police
+                font.family: PetalePanneaux.angulaire ? PetalePanneaux.corps : Couleurs.police
                 color: b.petale ? PetalePanneaux.accent : Couleurs.texteSec
             }
             Texte {
@@ -64,7 +77,7 @@ Item {
                 text: b.vue ? Notifs.quand(b.vue, Etat.minute.getTime()) : ""
                 color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteSec
                 font.pixelSize: 12
-                font.family: PetalePanneaux.retro ? PetalePanneaux.corps : Couleurs.police
+                font.family: PetalePanneaux.angulaire ? PetalePanneaux.corps : Couleurs.police
             }
         }
         Texte {
@@ -79,7 +92,7 @@ Item {
             textFormat: Text.PlainText
             visible: text !== ""
             font.pixelSize: 13; color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteDoux
-            font.family: PetalePanneaux.retro ? PetalePanneaux.corps : Couleurs.police
+            font.family: PetalePanneaux.angulaire ? PetalePanneaux.corps : Couleurs.police
             wrapMode: Text.Wrap; maximumLineCount: 2
         }
         // Boutons d'action (Supprimer, Ouvrir le dossier…)
@@ -91,12 +104,12 @@ Item {
                 Rectangle {
                     required property var modelData
                     width: lb.implicitWidth + 24; height: 28
-                    radius: PetalePanneaux.retro ? 2 : b.petale ? 14 : Couleurs.rayon(14, width, height)
+                    radius: PetalePanneaux.angulaire ? 2 : b.petale ? 14 : Couleurs.rayon(14, width, height)
                     color: b.petale ? (zb.pressed ? PetalePanneaux.filet : PetalePanneaux.rose)
                                     : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
                     Texte {
                         id: lb; anchors.centerIn: parent; text: parent.modelData.text; font.pixelSize: 13; font.weight: Font.DemiBold
-                        font.family: PetalePanneaux.retro ? PetalePanneaux.corps : Couleurs.police
+                        font.family: PetalePanneaux.angulaire ? PetalePanneaux.corps : Couleurs.police
                         color: b.petale ? PetalePanneaux.accent : Couleurs.texte
                     }
                     MouseArea { id: zb; anchors.fill: parent; onClicked: Notifs.agir(b.vue, parent.modelData) }

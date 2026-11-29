@@ -10,7 +10,7 @@ Rectangle {
     property real taille: 30
     property bool petale: false
     signal ouvert()
-    width: taille; height: taille; radius: PetalePanneaux.retro ? Math.min(2, taille / 2) : taille / 2
+    width: taille; height: taille; radius: PetalePanneaux.angulaire ? Math.min(2, taille / 2) : taille / 2
     color: petale ? (zone.containsMouse || activeFocus ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                   : (zone.containsMouse ? Qt.alpha(Couleurs.accent, 0.25) : Qt.alpha(Couleurs.carte, 0.6))
     border.width: 1

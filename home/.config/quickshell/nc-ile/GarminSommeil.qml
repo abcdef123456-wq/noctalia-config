@@ -26,7 +26,7 @@ Column {
                 required property int index
                 objectName: "nc-garmin-sommeil-" + index
                 visible: modelData > 0
-                height: barre.height; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(6, width, height)
+                height: barre.height; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(6, width, height)
                 width: modelData > 0 ? (barre.width - barre.spacing * (so.segments - 1)) * modelData / so.total : 0
                 color: so.couleurs[index]
             }
@@ -46,7 +46,7 @@ Column {
                                                  : Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m"
                 spacing: 6
                 Rectangle {
-                    width: 10; height: 10; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(5, width, height)
+                    width: 10; height: 10; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(5, width, height)
                     anchors.verticalCenter: parent.verticalCenter; color: so.couleurs[index]
                 }
                 Texte {

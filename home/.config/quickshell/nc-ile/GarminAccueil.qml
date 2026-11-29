@@ -3,7 +3,7 @@ import QtQuick
 
 Rectangle {
     id: a
-    radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(22, width, height)
+    radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(22, width, height)
     color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.carte, 0.7)
     border.width: PetalePanneaux.actif ? 1 : 0
     border.color: PetalePanneaux.actif ? PetalePanneaux.filet : "transparent"
@@ -37,7 +37,7 @@ Rectangle {
                     required property var modelData
                     visible: modelData.v
                     objectName: "nc-garmin-bouton-" + modelData.n
-                    height: 34; width: etiq.implicitWidth + 28; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(17, width, height)
+                    height: 34; width: etiq.implicitWidth + 28; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(17, width, height)
                     color: PetalePanneaux.actif ? (modelData.n === "demo" ? PetalePanneaux.rose : PetalePanneaux.accent)
                          : modelData.n === "demo" ? Couleurs.carteSurvol : Couleurs.accent
                     Texte {

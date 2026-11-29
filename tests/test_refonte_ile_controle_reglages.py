@@ -226,7 +226,7 @@ ShellRoot {
         self.assertIn("VUES_DEFAUT:essentiel,notifications", out)
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
-        for theme in ("sakura", "rose-aube", "retro"):
+        for theme in ("sakura", "rose-aube", "retro", "pluie-verte"):
             with self.subTest(theme=theme):
                 self.verifier_palette_panneaux(theme)
 
@@ -235,6 +235,7 @@ ShellRoot {
             "sakura": ("ILE_SAKURA_VARIANTE", "petale", "bourgeons"),
             "rose-aube": ("ILE_ROSE_AUBE_VARIANTE", "carnet", "medaillon"),
             "retro": ("ILE_RETRO_VARIANTE", "dos", "vumetre"),
+            "pluie-verte": ("ILE_PLUIE_VERTE_VARIANTE", "averse", "colonnes"),
         }[theme]
         self.lancer_qml('''import QtQuick
 import Quickshell
@@ -242,8 +243,8 @@ ShellRoot {
     readonly property string theme: "@theme@"
     readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
-    readonly property string papier: retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property string filet: retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
+    readonly property string papier: theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
+    readonly property string filet: theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {
         if (item.objectName === nom) return item

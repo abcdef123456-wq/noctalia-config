@@ -11,13 +11,20 @@ Item {
     required property string page
     property bool roseAube: false
     property bool terminalRetro: false
+    property bool pluieVerte: false
 
-    readonly property bool paletteEtendue: roseAube || terminalRetro
+    readonly property bool paletteEtendue: roseAube || terminalRetro || pluieVerte
     readonly property bool tube: terminalRetro && variante === "tube"
     readonly property bool dos: terminalRetro && variante === "dos"
     readonly property bool vumetre: terminalRetro && variante === "vumetre"
+    readonly property bool averse: pluieVerte && variante === "averse"
+    readonly property bool journal: pluieVerte && variante === "journal"
+    readonly property bool colonnes: pluieVerte && variante === "colonnes"
+    readonly property bool ligneCarree: dos || journal
+    readonly property bool barreSegmentee: tube || vumetre || averse
 
-    readonly property string prefixe: terminalRetro ? "nc-retro-" : roseAube ? "nc-rose-aube-" : "nc-sakura-"
+    readonly property string prefixe: pluieVerte ? "nc-pluie-verte-"
+        : terminalRetro ? "nc-retro-" : roseAube ? "nc-rose-aube-" : "nc-sakura-"
     objectName: prefixe + "contenu"
     implicitHeight: corps.item?.implicitHeight ?? 0
 
@@ -49,7 +56,8 @@ Item {
         property string repli: ""
         property int resolution: 64
         color: racine.rose
-        radius: Math.min(racine.terminalRetro ? (racine.tube ? 5 : 2) : 10, width / 3)
+        radius: Math.min(racine.pluieVerte ? (racine.colonnes ? 4 : 2)
+            : racine.terminalRetro ? (racine.tube ? 5 : 2) : 10, width / 3)
         Accessible.ignored: true
         ClippingRectangle {
             anchors.fill: parent; radius: vignette.radius; color: "transparent"
@@ -101,13 +109,13 @@ Item {
             ListView {
                 id: liste
                 objectName: racine.prefixe + "notifs-liste"
-                readonly property int hauteurLigne: racine.terminalRetro ? 36 : 44
+                readonly property int hauteurLigne: racine.terminalRetro || racine.pluieVerte ? 36 : 44
                 readonly property bool aDesNotifications: count > 0 && !Partage.silence
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.min(count, 2) * hauteurLigne + (count > 1 ? spacing : 0)
                 visible: aDesNotifications
                 model: Partage.silence ? null : Notifs.liste
-                spacing: racine.ticket || racine.dos || (racine.roseAube && racine.variante === "medaillon") ? 0 : 4
+                spacing: racine.ticket || racine.ligneCarree || racine.averse || (racine.roseAube && racine.variante === "medaillon") ? 0 : 4
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 activeFocusOnTab: true
@@ -131,7 +139,11 @@ Item {
                     required property int index
                     readonly property bool nonLue: !Notifs.lus[modelData.id]
                     readonly property string appli: Notifs.nomAppli(modelData)
-                    readonly property string quand: Notifs.quand(modelData, Etat.minute.getTime())
+                    readonly property string quand: {
+                        if (!racine.journal) return Notifs.quand(modelData, Etat.minute.getTime())
+                        const instant = Notifs.heures[modelData.id]
+                        return instant ? Qt.formatTime(new Date(instant), "hh:mm") : ""
+                    }
                     readonly property string text: modelData.summary || appli
                     readonly property string message: racine.paletteEtendue ? (modelData.body || "").replace(/<[^>]*>/g, "") : ""
                     readonly property bool surlignee: ouvrir.contientPointeur || retirer.contientPointeur
@@ -141,17 +153,19 @@ Item {
                     height: liste.hauteurLigne
                     Rectangle {
                         anchors.fill: parent
-                        radius: racine.terminalRetro ? (racine.tube ? 5 : 0)
+                        radius: racine.pluieVerte ? (racine.colonnes ? 4 : 0)
+                            : racine.terminalRetro ? (racine.tube ? 5 : 0)
                             : racine.ticket || (racine.roseAube && racine.variante === "medaillon") ? 0 : 10
-                        color: carte.surlignee ? racine.rose : racine.terminalRetro
-                            ? (racine.vumetre || (racine.tube && carte.nonLue) ? racine.rosePale : "transparent")
+                        color: carte.surlignee ? racine.rose : racine.pluieVerte ? (racine.colonnes ? racine.rosePale : "transparent")
+                            : racine.terminalRetro ? (racine.vumetre || (racine.tube && carte.nonLue) ? racine.rosePale : "transparent")
                             : racine.roseAube
                               ? (carte.nonLue && racine.variante !== "medaillon" ? racine.rosePale : "transparent")
                               : racine.ticket ? "transparent" : racine.rosePale
                         Rectangle {
                             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                             height: 1; color: PetalePanneaux.filet
-                            visible: (racine.dos || (racine.roseAube && racine.variante === "medaillon")) && carte.index < liste.count - 1
+                            visible: (racine.ligneCarree || racine.averse || (racine.roseAube && racine.variante === "medaillon"))
+                                && carte.index < liste.count - 1
                         }
                         Shape {
                             anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
@@ -173,14 +187,14 @@ Item {
                         anchors.fill: parent
                         spacing: 6
                         Rectangle {
-                            visible: racine.roseAube || racine.tube || racine.dos
+                            visible: racine.roseAube || racine.tube || racine.ligneCarree || racine.averse
                             Layout.leftMargin: 7
                             Layout.preferredWidth: 4; Layout.preferredHeight: 4
-                            radius: racine.dos ? 0 : width / 2
+                            radius: racine.ligneCarree ? 0 : width / 2
                             color: carte.nonLue ? racine.accent : "transparent"
                         }
                         Vignette {
-                            visible: !racine.paletteEtendue || racine.vumetre
+                            visible: !racine.paletteEtendue || racine.vumetre || racine.colonnes
                             Layout.leftMargin: 6
                             Layout.preferredWidth: Math.min(30, carte.width * .25)
                             Layout.preferredHeight: Layout.preferredWidth
@@ -196,7 +210,7 @@ Item {
                                 Layout.minimumWidth: 0
                                 text: racine.paletteEtendue && carte.appli !== "" && carte.text !== carte.appli
                                     ? carte.text + " · " + carte.appli : carte.text
-                                maximumLineCount: racine.terminalRetro ? 1 : 2147483647
+                                maximumLineCount: racine.terminalRetro || racine.pluieVerte ? 1 : 2147483647
                                 font.pixelSize: 13
                                 font.weight: carte.nonLue ? Font.DemiBold : Font.Normal
                             }
@@ -206,18 +220,22 @@ Item {
                                 text: racine.paletteEtendue ? carte.message
                                     : carte.quand ? carte.quand + " · " + carte.appli : carte.appli
                                 visible: !racine.paletteEtendue || text !== ""
-                                maximumLineCount: racine.terminalRetro ? 1 : 2147483647
+                                maximumLineCount: racine.terminalRetro || racine.pluieVerte ? 1 : 2147483647
                                 font.pixelSize: 10
                                 color: racine.encreDouce
                             }
                         }
                         Rectangle {
-                            visible: racine.vumetre && carte.nonLue
+                            visible: racine.colonnes || (racine.vumetre && carte.nonLue)
                             Layout.preferredWidth: 4; Layout.preferredHeight: 4
-                            color: racine.accent
+                            color: carte.nonLue ? racine.accent : "transparent"
                         }
                         Libelle {
-                            visible: racine.paletteEtendue && carte.quand !== "" && carte.width >= 140
+                            objectName: racine.pluieVerte ? racine.prefixe + "notif-heure-" + carte.modelData.id : ""
+                            visible: racine.paletteEtendue && (racine.journal || carte.quand !== "") && carte.width >= 140
+                            Layout.preferredWidth: racine.journal ? 36 : implicitWidth
+                            horizontalAlignment: racine.journal ? Text.AlignRight : Text.AlignLeft
+                            font.features: racine.journal ? ({ "tnum": 1 }) : ({})
                             text: carte.quand; font.pixelSize: 10; color: racine.encreDouce
                         }
                         Rectangle {
@@ -238,7 +256,7 @@ Item {
                             onClicked: if (!Partage.silence) Notifs.fermer(carte.modelData)
                             background: Rectangle {
                                 anchors.centerIn: parent
-                                width: 26; height: 26; radius: racine.terminalRetro && !racine.tube ? 2 : 13
+                                width: 26; height: 26; radius: racine.pluieVerte || (racine.terminalRetro && !racine.tube) ? 2 : 13
                                 color: retirer.contientPointeur ? racine.rose : "transparent"
                             }
                             contentItem: Ico { nom: "close"; taille: 16; color: racine.accent }
@@ -288,15 +306,20 @@ Item {
                 ActionReception {
                     objectName: racine.prefixe + "notifs-tout-lire"
                     Layout.minimumWidth: racine.paletteEtendue ? 0 : implicitWidth
-                    enabled: Notifs.nonLues > 0
-                    text: Reglages.t("Marquer comme lues", "Mark as read")
+                    Layout.fillWidth: racine.pluieVerte
+                    alignement: racine.pluieVerte ? Text.AlignLeft : Text.AlignHCenter
+                    text: racine.pluieVerte && racine.width < 260 ? Reglages.t("Tout lire", "Read all")
+                        : Reglages.t("Marquer comme lues", "Mark as read")
                     onClicked: if (!Partage.silence) Notifs.toutLire()
                 }
-                Item { visible: racine.paletteEtendue; Layout.fillWidth: true }
+                Item { visible: racine.paletteEtendue && !racine.pluieVerte; Layout.fillWidth: true }
                 ActionReception {
                     objectName: racine.prefixe + "notifs-tout-effacer"
                     Layout.minimumWidth: racine.paletteEtendue ? 0 : implicitWidth
-                    text: Reglages.t("Tout effacer", "Clear all")
+                    Layout.fillWidth: racine.pluieVerte
+                    alignement: racine.pluieVerte ? Text.AlignRight : Text.AlignHCenter
+                    text: racine.pluieVerte && racine.width < 160 ? Reglages.t("Effacer", "Clear")
+                        : Reglages.t("Tout effacer", "Clear all")
                     onClicked: if (!Partage.silence) Notifs.toutEffacer()
                 }
             }
@@ -305,6 +328,7 @@ Item {
 
     component ActionReception: ControleAction {
         id: action
+        property int alignement: Text.AlignHCenter
         implicitWidth: contentItem.implicitWidth + 12
         implicitHeight: 27
         padding: 0
@@ -312,14 +336,14 @@ Item {
         Accessible.name: text
         background: Rectangle {
             color: action.contientPointeur ? racine.rose : "transparent"
-            radius: racine.terminalRetro && !racine.tube ? 2 : height / 2
+            radius: racine.pluieVerte || (racine.terminalRetro && !racine.tube) ? 2 : height / 2
         }
         contentItem: Libelle {
             text: action.text
             color: racine.accent
             font.pixelSize: 11
             font.weight: Font.DemiBold
-            horizontalAlignment: Text.AlignHCenter
+            horizontalAlignment: action.alignement
         }
     }
 
@@ -328,8 +352,8 @@ Item {
         GridLayout {
             id: lecteurIle
             readonly property var lecteur: Etat.lecteur
-            readonly property bool coteACote: width >= 220 && (racine.terminalRetro ? racine.dos
-                : racine.roseAube ? racine.variante === "medaillon" : !racine.petale)
+            readonly property bool coteACote: width >= 220 && (racine.pluieVerte ? racine.journal
+                : racine.terminalRetro ? racine.dos : racine.roseAube ? racine.variante === "medaillon" : !racine.petale)
             readonly property bool positionConnue: !!lecteur && lecteur.positionSupported
             readonly property real duree: lecteur && lecteur.lengthSupported ? Math.max(0, lecteur.length) : 0
             readonly property real position: positionConnue ? borner(lecteur.position) : 0
@@ -347,7 +371,8 @@ Item {
             Vignette {
                 objectName: racine.prefixe + "musique-pochette"
                 Layout.row: 0; Layout.column: 0
-                Layout.preferredWidth: Math.min(racine.terminalRetro ? (racine.dos ? 40 : 44)
+                Layout.preferredWidth: Math.min(racine.pluieVerte ? (racine.journal ? 42 : 48)
+                    : racine.terminalRetro ? (racine.dos ? 40 : 44)
                     : racine.roseAube ? (racine.variante === "medaillon" ? 42 : 48)
                     : racine.petale ? 54 : 42, racine.width * .28)
                 Layout.preferredHeight: Layout.preferredWidth
@@ -413,8 +438,9 @@ Item {
                         id: segments
                         objectName: racine.prefixe + "musique-segments"
                         anchors.fill: parent
-                        visible: racine.tube || racine.vumetre
-                        readonly property int compte: Math.max(1, Math.min(racine.tube ? 23 : 14, Math.floor(width / (racine.tube ? 10 : 14))))
+                        visible: racine.barreSegmentee
+                        readonly property int compte: Math.max(1, Math.min(racine.averse ? 24 : racine.tube ? 23 : 14,
+                            Math.floor(width / (racine.vumetre ? 14 : 10))))
                         readonly property real pas: width / compte
                         readonly property color allume: racine.vumetre ? PetalePanneaux.terracotta : racine.accent
                         Repeater {
@@ -443,18 +469,18 @@ Item {
                     }
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: !racine.tube && !racine.vumetre
+                        visible: !racine.barreSegmentee
                         width: parent.width; height: racine.paletteEtendue ? 3 : 4
-                        radius: racine.dos ? 0 : height / 2
+                        radius: racine.ligneCarree ? 0 : height / 2
                         color: racine.paletteEtendue ? PetalePanneaux.filet : Qt.alpha(racine.accent, .22)
-                        Rectangle { width: parent.width * progression.fraction; height: parent.height; radius: racine.dos ? 0 : 2; color: racine.accent }
+                        Rectangle { width: parent.width * progression.fraction; height: parent.height; radius: racine.ligneCarree ? 0 : 2; color: racine.accent }
                     }
                     Rectangle {
-                        visible: !racine.tube && !racine.vumetre && progression.enabled
+                        visible: !racine.barreSegmentee && progression.enabled
                             && (geste.containsMouse || progression.activeFocus || geste.pressed
-                                || (racine.roseAube && racine.variante === "carnet"))
+                                || racine.colonnes || (racine.roseAube && racine.variante === "carnet"))
                         width: Math.min(racine.paletteEtendue ? 7 : 9, parent.width); height: width
-                        radius: racine.dos ? 0 : width / 2
+                        radius: racine.ligneCarree ? 0 : width / 2
                         x: Math.min(parent.width - width, Math.max(0, parent.width * progression.fraction - width / 2))
                         anchors.verticalCenter: parent.verticalCenter
                         color: racine.accent
@@ -528,7 +554,8 @@ Item {
                             : lecture ? (Etat.joue ? "Pause" : Reglages.t("Lecture", "Play")) : Reglages.t("Suivant", "Next")
                         Accessible.name: text
                         background: Rectangle {
-                            radius: racine.terminalRetro && !racine.tube ? (racine.dos ? 2 : 4) : height / 2
+                            radius: racine.pluieVerte ? (racine.colonnes || racine.averse ? 4 : 2)
+                                : racine.terminalRetro && !racine.tube ? (racine.dos ? 2 : 4) : height / 2
                             color: touche.lecture ? racine.accent : (touche.contientPointeur || racine.petale ? racine.rose : "transparent")
                         }
                         contentItem: Ico {

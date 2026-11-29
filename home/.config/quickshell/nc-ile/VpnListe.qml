@@ -88,7 +88,7 @@ Item {
         objectName: "nc-vpn-reessayer"
         visible: l.paysIndispo
         anchors.top: vide.bottom; anchors.topMargin: 8
-        width: libelleReessayer.implicitWidth + 32; height: 32; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+        width: libelleReessayer.implicitWidth + 32; height: 32; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
         color: PetalePanneaux.actif ? (zoneReessayer.containsMouse ? PetalePanneaux.fondDoux : PetalePanneaux.rose)
              : zoneReessayer.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
         border.width: PetalePanneaux.actif ? 1 : 0

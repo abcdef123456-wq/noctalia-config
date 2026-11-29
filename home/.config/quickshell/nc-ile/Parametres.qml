@@ -32,13 +32,15 @@ FloatingWindow {
     readonly property string aideVariante: Reglages.t("La variante ne change que l’île, pas les autres panneaux.",
                                                       "The variant changes only the island, not the other panels.")
     readonly property string cleVariante: Couleurs.themeActif === "sakura" ? "ILE_SAKURA_VARIANTE"
-        : PetalePanneaux.roseAube ? "ILE_ROSE_AUBE_VARIANTE" : PetalePanneaux.retro ? "ILE_RETRO_VARIANTE" : ""
+        : PetalePanneaux.roseAube ? "ILE_ROSE_AUBE_VARIANTE" : PetalePanneaux.retro ? "ILE_RETRO_VARIANTE"
+        : PetalePanneaux.pluieVerte ? "ILE_PLUIE_VERTE_VARIANTE" : ""
 
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     property var catalogueBrut: []
     // Garder les choix hors thème en mémoire pour que la bascule soit immédiate.
     readonly property var catalogue: catalogueBrut.filter(r => r.cle === cleVariante
-        || (r.cle !== "ILE_SAKURA_VARIANTE" && r.cle !== "ILE_ROSE_AUBE_VARIANTE" && r.cle !== "ILE_RETRO_VARIANTE"))
+        || (r.cle !== "ILE_SAKURA_VARIANTE" && r.cle !== "ILE_ROSE_AUBE_VARIANTE"
+            && r.cle !== "ILE_RETRO_VARIANTE" && r.cle !== "ILE_PLUIE_VERTE_VARIANTE"))
     // `section` est un identifiant stable de la fenêtre, jamais un libellé traduit.
     property string domaine: ""
     property string section: ""
@@ -578,7 +580,7 @@ FloatingWindow {
                 anchors.left: parent.left; anchors.leftMargin: 20; anchors.verticalCenter: parent.verticalCenter
                 spacing: 12
                 Rectangle {
-                    width: 40; height: 40; radius: PetalePanneaux.retro ? 2 : 12
+                    width: 40; height: 40; radius: PetalePanneaux.angulaire ? 2 : 12
                     anchors.verticalCenter: parent.verticalCenter
                     color: PetalePanneaux.rose
                     Ico { anchors.centerIn: parent; nom: "settings"; taille: 20; color: PetalePanneaux.accent }
@@ -656,7 +658,7 @@ FloatingWindow {
                 Keys.onReturnPressed: clicked()
                 Keys.onEnterPressed: clicked()
                 background: Rectangle {
-                    radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                    radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
                     color: lien.courant ? (PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive)
                         : (lien.hovered || lien.activeFocus ? fen.fondControle : "transparent")
                     border.width: lien.activeFocus ? 2 : (lien.courant ? fen.epaisseurFilet : 0)
@@ -935,7 +937,7 @@ FloatingWindow {
 
                     width: liste.width
                     height: Math.max(66, blocLigne.implicitHeight + (PetalePanneaux.actif ? 20 : 28))
-                    radius: PetalePanneaux.retro ? (surlignee ? 2 : 0) : PetalePanneaux.actif ? (surlignee ? 9 : 0) : Couleurs.rayonBloc
+                    radius: PetalePanneaux.angulaire ? (surlignee ? 2 : 0) : PetalePanneaux.actif ? (surlignee ? 9 : 0) : Couleurs.rayonBloc
                     color: PetalePanneaux.actif ? (surlignee || r.genre === "doc" ? PetalePanneaux.rose : "transparent")
                         : r.genre === "doc" ? Couleurs.accentDoux : surlignee ? Couleurs.carteSurvol : Couleurs.surfaceDouce
                     border.width: surlignee ? 2 : PetalePanneaux.actif ? 0 : fen.epaisseurFilet
@@ -986,7 +988,7 @@ FloatingWindow {
                                     Rectangle {
                                         visible: (fen.recherche.trim() !== "" || fen.filtreModifies) && ligne.r.sectionNom !== ""
                                         width: Math.min(sec.implicitWidth + 14, parent.width); height: 20
-                                        radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                        radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
                                         color: fen.fondControle
                                         border.width: fen.epaisseurFilet; border.color: fen.filetReglages
                                         TexteReglages {
@@ -998,7 +1000,7 @@ FloatingWindow {
                                     Rectangle {
                                         visible: ligne.r.modifie
                                         width: badgeMod.implicitWidth + 12; height: 19
-                                        radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                        radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
                                         color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
                                         TexteReglages {
                                             id: badgeMod; anchors.centerIn: parent
@@ -1067,7 +1069,7 @@ FloatingWindow {
                                     anchors.verticalCenter: parent.verticalCenter
                                     readonly property bool oui: ligne.r.valeur === "oui"
                                     width: 48; height: 26
-                                    radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayonBouton
+                                    radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayonBouton
                                     color: oui ? fen.accentReglages : PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.gris3
                                     border.width: oui ? 0 : 1; border.color: fen.filetReglages
                                     Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 130 } }
@@ -1075,7 +1077,7 @@ FloatingWindow {
                                         x: parent.oui ? parent.width - width - 3 : 3
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 20; height: 20
-                                        radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? width / 2 : Math.min(Couleurs.rayonBouton, width / 2)
+                                        radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? width / 2 : Math.min(Couleurs.rayonBouton, width / 2)
                                         color: PetalePanneaux.actif ? (parent.oui ? PetalePanneaux.papier : PetalePanneaux.secondaire)
                                             : parent.oui ? Couleurs.surAccent : Couleurs.texte
                                         Behavior on x { enabled: !Reglages.sobre; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
@@ -1091,7 +1093,7 @@ FloatingWindow {
                                     visible: (ligne.r.genre === "choix" || ligne.r.genre === "hz") && !ligne.choixEnDessous && !ligne.varianteTheme
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: segRow.implicitWidth + 6; height: 34
-                                    radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+                                    radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
                                     color: fen.fondControle
                                     border.width: fen.epaisseurFilet; border.color: fen.filetReglages
                                     Row {
@@ -1104,7 +1106,7 @@ FloatingWindow {
                                                 required property var modelData
                                                 readonly property bool estActif: ligne.r.valeur === modelData[0]
                                                 width: segTxt.implicitWidth + 18; height: 26
-                                                radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 7 : Couleurs.rayonBouton
+                                                radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 7 : Couleurs.rayonBouton
                                                 color: PetalePanneaux.actif ? (estActif ? PetalePanneaux.accent : zSeg.containsMouse ? PetalePanneaux.rose : "transparent")
                                                     : estActif ? Couleurs.surfaceActive : (zSeg.containsMouse ? Couleurs.gris3 : "transparent")
                                                 Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 110 } }
@@ -1130,7 +1132,7 @@ FloatingWindow {
                                     spacing: 8
 
                                     Rectangle {
-                                        width: 26; height: 26; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                        width: 26; height: 26; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
                                         anchors.verticalCenter: parent.verticalCenter
                                         color: PetalePanneaux.actif ? (zMoins.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                                             : zMoins.containsMouse ? Couleurs.gris3 : Couleurs.gris2
@@ -1143,18 +1145,18 @@ FloatingWindow {
                                         Rectangle {
                                             anchors.verticalCenter: parent.verticalCenter
                                             width: parent.width; height: 6
-                                            radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 3 : Couleurs.rayon(3, width, height)
+                                            radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 3 : Couleurs.rayon(3, width, height)
                                             color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.gris2
                                             Rectangle {
                                                 width: Math.max(height, parent.width * parent.parent.frac)
-                                                height: parent.height; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 3 : Couleurs.rayon(3, width, height)
+                                                height: parent.height; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 3 : Couleurs.rayon(3, width, height)
                                                 color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.jauge
                                             }
                                         }
                                         Rectangle {
                                             x: Math.max(0, Math.min(parent.width - width, parent.width * parent.frac - width / 2))
                                             anchors.verticalCenter: parent.verticalCenter
-                                            width: 14; height: 14; radius: PetalePanneaux.retro ? 2 : width / 2
+                                            width: 14; height: 14; radius: PetalePanneaux.angulaire ? 2 : width / 2
                                             color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texte
                                             border.width: 2; border.color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.accent
                                         }
@@ -1169,7 +1171,7 @@ FloatingWindow {
                                         }
                                     }
                                     Rectangle {
-                                        width: 26; height: 26; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                        width: 26; height: 26; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
                                         anchors.verticalCenter: parent.verticalCenter
                                         color: PetalePanneaux.actif ? (zPlus.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                                             : zPlus.containsMouse ? Couleurs.gris3 : Couleurs.gris2
@@ -1179,7 +1181,7 @@ FloatingWindow {
                                     Rectangle {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: Math.max(54, valEntier.implicitWidth + 16); height: 28
-                                        radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                        radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
                                         color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.gris2
                                         border.width: 1; border.color: fen.filetReglages
                                         TexteReglages {
@@ -1194,7 +1196,7 @@ FloatingWindow {
                                 Rectangle {
                                     visible: ligne.r.genre === "texte" || ligne.r.genre === "dossier"
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: 230; height: 34; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+                                    width: 230; height: 34; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
                                     color: fen.fondControle
                                     border.width: saisie.activeFocus ? 2 : fen.epaisseurFilet
                                     border.color: saisie.activeFocus ? fen.accentReglages : fen.filetReglages
@@ -1215,7 +1217,7 @@ FloatingWindow {
                                     visible: ligne.r.genre === "info"
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Math.min(340, infoTxt.implicitWidth + 22); height: 30
-                                    radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                    radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
                                     color: fen.fondControle; border.width: fen.epaisseurFilet; border.color: fen.filetReglages
                                     TexteReglages {
                                         id: infoTxt
@@ -1270,7 +1272,7 @@ FloatingWindow {
                                         Rectangle {
                                             required property string modelData
                                             width: kTxt.implicitWidth + 16; height: 28
-                                            radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
+                                            radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 8 : Couleurs.rayonBouton
                                             color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.gris2
                                             border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.gris4
                                             TexteReglages {
@@ -1315,7 +1317,7 @@ FloatingWindow {
                         Rectangle {
                             objectName: "nc-reglages-" + Couleurs.themeActif + "-variantes"
                             visible: ligne.varianteTheme
-                            width: parent.width; height: 42; radius: PetalePanneaux.retro ? 2 : 11
+                            width: parent.width; height: 42; radius: PetalePanneaux.angulaire ? 2 : 11
                             color: PetalePanneaux.fondDoux
                             border.width: 1; border.color: PetalePanneaux.filet
                             Row {
@@ -1414,7 +1416,7 @@ FloatingWindow {
         Popup {
             id: resultat
             property var courant: null
-            readonly property color teinte: courant && courant.echec ? (PetalePanneaux.retro ? PetalePanneaux.danger : Couleurs.rouge)
+            readonly property color teinte: courant && courant.echec ? fen.dangerReglages
                 : PetalePanneaux.actif ? PetalePanneaux.vert : Couleurs.vert
             parent: tout
             anchors.centerIn: tout
@@ -1436,7 +1438,7 @@ FloatingWindow {
             }
             Overlay.modal: Rectangle { color: PetalePanneaux.actif ? Qt.alpha(PetalePanneaux.encre, 0.34) : Qt.rgba(0, 0, 0, 0.58) }
             background: Rectangle {
-                radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 18 : Couleurs.rayonPanneau
+                radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 18 : Couleurs.rayonPanneau
                 color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.carte
                 border.width: fen.epaisseurFilet
                 border.color: resultat.courant && resultat.courant.echec ? fen.dangerReglages : fen.accentReglages
@@ -1484,7 +1486,7 @@ FloatingWindow {
                     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                     background: Rectangle {
                         color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.fond
-                        radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+                        radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
                     }
                     TextArea {
                         id: sortieResultat
@@ -1523,7 +1525,7 @@ FloatingWindow {
                 anchors.centerIn: parent
                 width: Math.min(520, parent.width - 80)
                 height: colCapture.implicitHeight + 52
-                radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 18 : Couleurs.rayonPanneau
+                radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 18 : Couleurs.rayonPanneau
                 color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.carte
                 border.width: fen.epaisseurFilet; border.color: fen.accentReglages
                 Column {
@@ -1531,7 +1533,7 @@ FloatingWindow {
                     anchors.centerIn: parent; width: parent.width - 48; spacing: 12
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: 52; height: 52; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 12 : Couleurs.rayonBloc
+                        width: 52; height: 52; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 12 : Couleurs.rayonBloc
                         color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
                         border.width: fen.epaisseurFilet
                         border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.accentBord

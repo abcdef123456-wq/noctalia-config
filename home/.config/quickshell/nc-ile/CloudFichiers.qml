@@ -47,7 +47,7 @@ CloudCarte {
     }
     Rectangle {
         width: parent.width; height: nav.implicitHeight + 8
-        color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.texte, 0.05); radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(12, width, height)
+        color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.texte, 0.05); radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(12, width, height)
         Flow {
             id: nav
             x: 4; y: 4; width: parent.width - 8; spacing: 6
@@ -89,7 +89,7 @@ CloudCarte {
         width: parent.width; spacing: 6
         Rectangle {
             width: Math.min(220, parent.width - 6); height: 30
-            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(15, width, height); color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.gris2
+            radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(15, width, height); color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.gris2
             border.width: 1; border.color: PetalePanneaux.actif ? (nomNouveau.activeFocus ? PetalePanneaux.accent : PetalePanneaux.filet) : nomNouveau.activeFocus ? Couleurs.accent : "transparent"
             TextInput {
                 id: nomNouveau
@@ -151,7 +151,7 @@ CloudCarte {
                     readonly property bool fichier: modelData.kind === "file"
                     readonly property bool choisie: CloudEtat.selection === modelData.id && !CloudEtat.deplacement
                     objectName: "nc-cloud-entree-" + modelData.id
-                    width: parent.width; height: 48; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(12, width, height)
+                    width: parent.width; height: 48; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(12, width, height)
                     color: PetalePanneaux.actif ? (choisie || activeFocus || cibleLigne.containsDrag ? PetalePanneaux.rose
                                                   : zoneLigne.containsMouse ? PetalePanneaux.papier : "transparent")
                            : choisie || activeFocus ? Qt.alpha(Couleurs.accent, 0.18)
@@ -205,7 +205,7 @@ CloudCarte {
                     }
                     Rectangle {
                         x: 6; anchors.verticalCenter: parent.verticalCenter
-                        width: 34; height: 34; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(10, width, height)
+                        width: 34; height: 34; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(10, width, height)
                         color: PetalePanneaux.actif ? (ligne.fichier ? PetalePanneaux.papier : PetalePanneaux.rose) : Qt.alpha(ligne.fichier ? Couleurs.texte : Couleurs.accent, 0.08)
                         Ico { anchors.centerIn: parent; taille: 20
                               nom: ligne.fichier ? "description" : "folder"; color: PetalePanneaux.actif ? (ligne.fichier ? PetalePanneaux.secondaire : PetalePanneaux.accent) : ligne.fichier ? Couleurs.texteSec : Couleurs.accent }

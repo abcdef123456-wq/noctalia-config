@@ -168,14 +168,14 @@ Item {
         readonly property bool estActif: modelData.connecte
         width: parent ? parent.width : 300
         height: 44
-        radius: PetalePanneaux.retro ? (estActif ? 2 : 0) : vue.petale && !estActif ? 0 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+        radius: PetalePanneaux.angulaire ? (estActif ? 2 : 0) : vue.petale && !estActif ? 0 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
         color: vue.petale ? (estActif || zr.contientPointeur ? PetalePanneaux.fondDoux : "transparent")
                : (estActif ? (vue.estBrut ? Couleurs.accent : Couleurs.accentDoux)
                : (zr.contientPointeur ? Couleurs.carteSurvol : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce)))
         border.width: vue.petale ? (estActif ? 1 : 0) : ((vue.estBrut || vue.estEditorial || estActif) ? 1 : 0)
         border.color: estActif && !vue.petale ? Couleurs.accent : vue.filet
 
-        readonly property bool plein: estActif && !PetalePanneaux.retro && vue.estBrut
+        readonly property bool plein: estActif && !PetalePanneaux.angulaire && vue.estBrut
         readonly property bool enCours: !!modelData.objet && (vue.cibleConnexion === modelData.objet || modelData.objet.stateChanging)
 
         Rectangle {
@@ -225,7 +225,7 @@ Item {
             Rectangle {
                 visible: row.estActif
                 width: 24; height: 24
-                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 12, width, height)
+                radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 12, width, height)
                 color: zDisc.contientPointeur ? Qt.alpha(vue.erreur, 0.22) : "transparent"
                 Ico {
                     anchors.centerIn: parent
@@ -243,7 +243,7 @@ Item {
             Rectangle {
                 visible: row.modelData.connu && !!row.modelData.objet && !vue.masque
                 width: 24; height: 24
-                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                 color: oublier.contientPointeur ? Qt.alpha(vue.erreur, 0.18) : "transparent"
                 Ico {
                     anchors.centerIn: parent; nom: "delete"; taille: 14
@@ -281,7 +281,7 @@ Item {
             Rectangle {
                 objectName: "nc-controle-reseau-radio"
                 width: parent.width; height: vue.petale ? 58 : 50
-                radius: PetalePanneaux.retro ? 2 : vue.petale ? Math.min(15, width / 2) : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                radius: PetalePanneaux.angulaire ? 2 : vue.petale ? Math.min(15, width / 2) : Couleurs.rayon(Couleurs.rayonBloc, width, height)
                 color: vue.petale ? (vue.wifiAllume || vue.filaire ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                                   : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce)
                 border.width: 1; border.color: vue.filet
@@ -290,7 +290,7 @@ Item {
                     x: 12; width: radioActions.x - x - 8; anchors.verticalCenter: parent.verticalCenter; spacing: 10
                     Rectangle {
                         width: 30; height: 30
-                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 15, width, height)
+                        radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 15, width, height)
                         color: vue.wifiAllume || (vue.petale && vue.filaire) ? vue.accent : (vue.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.voile, 0.08))
                         Ico {
                             anchors.centerIn: parent; nom: vue.filaire ? "lan" : (vue.wifiAllume ? "wifi" : "wifi_off"); taille: 16
@@ -327,7 +327,7 @@ Item {
                     Rectangle {
                         visible: vue.wifiAllume
                         width: 28; height: 28
-                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 14, width, height)
+                        radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 14, width, height)
                         color: zScan.contientPointeur ? (vue.petale ? PetalePanneaux.papier : Couleurs.accentDoux) : "transparent"
                         Ico { anchors.centerIn: parent; nom: "refresh"; taille: 16; color: vue.petale || vue.scanEnCours ? vue.accent : vue.secondaire }
                         ControleAction {
@@ -341,7 +341,7 @@ Item {
                     // Interrupteur Wi-Fi
                     Rectangle {
                         width: 40; height: 22
-                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 11, width, height)
+                        radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 11, width, height)
                         color: vue.wifiAllume ? vue.accent : (vue.petale ? PetalePanneaux.papier : Couleurs.gris3)
                         border.width: vue.petale && !vue.wifiAllume ? 1 : 0
                         border.color: vue.secondaire
@@ -350,7 +350,7 @@ Item {
                             x: vue.wifiAllume ? parent.width - width - 3 : 3
                             anchors.verticalCenter: parent.verticalCenter
                             width: 16; height: 16
-                            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 1 : 8, width, height)
+                            radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(vue.estBrut ? 1 : 8, width, height)
                             color: vue.petale ? (vue.wifiAllume ? PetalePanneaux.papier : vue.secondaire)
                                               : (vue.wifiAllume ? Couleurs.surAccent : Couleurs.texte)
                             Behavior on x { enabled: !Reglages.sobre; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -370,7 +370,7 @@ Item {
             // ── Bannière VPN rapide ──
             Rectangle {
                 width: parent.width; height: 40
-                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                 color: vue.petale ? (VpnEtat.actif || zVpn.contientPointeur ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                                   : (VpnEtat.actif ? Qt.alpha(Couleurs.vert, 0.14) : (zVpn.contientPointeur ? Couleurs.carteSurvol : Couleurs.surfaceDouce))
                 border.width: 1; border.color: VpnEtat.actif && !vue.petale ? Qt.alpha(Couleurs.vert, 0.45) : vue.filet
@@ -405,7 +405,7 @@ Item {
             Rectangle {
                 visible: !!vue.cibleMdp
                 width: parent.width; height: 74
-                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
                 color: vue.petale ? PetalePanneaux.fondDoux : Couleurs.accentDoux
                 border.width: 1; border.color: vue.accent
 
@@ -433,7 +433,7 @@ Item {
                         width: parent.width; spacing: 6
                         Rectangle {
                             width: parent.width - 74; height: 30
-                            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                            radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                             color: vue.petale ? PetalePanneaux.papier : Couleurs.fond
                             border.width: 1; border.color: vue.petale ? (champMdp.activeFocus ? vue.accent : vue.secondaire) : Couleurs.accentBord
                             TextInput {
@@ -457,7 +457,7 @@ Item {
                         }
                         Rectangle {
                             width: 68; height: 30
-                            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                            radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                             color: vue.accent
                             Texte {
                                 anchors.centerIn: parent; text: Reglages.t("Joindre", "Join")
@@ -510,7 +510,7 @@ Item {
             // ── Lien paramètres réseau avancés ──
             Rectangle {
                 width: parent.width; height: 34
-                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                 color: zAv.contientPointeur ? (vue.petale ? PetalePanneaux.rose : Couleurs.accentDoux) : "transparent"
                 Texte {
                     anchors.verticalCenter: parent.verticalCenter

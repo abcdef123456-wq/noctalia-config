@@ -263,6 +263,7 @@ class HorsEcran(unittest.TestCase):
         for theme, couleurs in (
             ("sakura", ("#fff8f5", "#fcf0f2", "#fde4ec", "#973749")),
             ("retro", ("#0a0f0a", "#112016", "#192f20", "#ff9090")),
+            ("pluie-verte", ("#04100d", "#0a1c17", "#15372d", "#ffa7a5")),
         ):
             with self.subTest(theme=theme):
                 self.verifier_panneau_contraste(theme, couleurs)

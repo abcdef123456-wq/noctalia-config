@@ -31,7 +31,7 @@ Column {
         }
     }
     Rectangle {
-        width: parent.width; height: 38; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(19, width, height)
+        width: parent.width; height: 38; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(19, width, height)
         color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.carte, 0.6)
         border.width: 1
         border.color: PetalePanneaux.actif ? (champ.activeFocus ? PetalePanneaux.accent : PetalePanneaux.filet)
