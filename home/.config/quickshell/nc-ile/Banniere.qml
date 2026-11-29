@@ -9,7 +9,7 @@ Item {
     id: b
     objectName: "nc-ile-banniere"
     readonly property bool petale: PetalePanneaux.actif
-    readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre || PetalePanneaux.themePapier ? PetalePanneaux.corps : Couleurs.police
+    readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre || PetalePanneaux.themePapier || PetalePanneaux.ocean ? PetalePanneaux.corps : Couleurs.police
     // La dernière notification reste dessinée pendant que la bannière se referme
     property var vue: null
     readonly property var notif: Notifs.banniere
@@ -19,7 +19,7 @@ Item {
     Rectangle {
         anchors.top: parent.top; anchors.topMargin: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
-        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier
+        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean
         height: PetalePanneaux.angulaire ? 1 : 2; radius: PetalePanneaux.angulaire ? 0 : 1
         color: PetalePanneaux.terracotta
     }
@@ -52,6 +52,37 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left; anchors.leftMargin: 7
                 width: 2; height: 14; color: PetalePanneaux.accent
+            }
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: PetalePanneaux.ocean
+        sourceComponent: Item {
+            objectName: "nc-ocean-banniere-maree"
+            Shape {
+                anchors.top: parent.top; anchors.topMargin: 2
+                anchors.left: parent.left; anchors.leftMargin: 22
+                anchors.right: parent.right; anchors.rightMargin: 22
+                height: 6
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: "transparent"
+                    strokeColor: PetalePanneaux.sarcelle; strokeWidth: 1.5
+                    capStyle: ShapePath.RoundCap
+                    PathSvg {
+                        path: {
+                            const w = Math.max(40, parent.width)
+                            return `M0,3 Q${w*.14},0 ${w*.28},3 T${w*.56},3 T${w},3`
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left; anchors.leftMargin: 7
+                width: 2; height: 22; radius: 1
+                color: PetalePanneaux.sarcelle
             }
         }
     }
@@ -149,16 +180,17 @@ Item {
                     width: lb.implicitWidth + 24; height: 28
                     radius: PetalePanneaux.angulaire ? 2 : b.petale ? 14 : Couleurs.rayon(14, width, height)
                     color: PetalePanneaux.themePapier ? (zb.pressed ? PetalePanneaux.boisRose : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                         : PetalePanneaux.ocean ? (zb.pressed ? PetalePanneaux.accent : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                          : b.petale ? (zb.pressed ? PetalePanneaux.filet : PetalePanneaux.rose)
                          : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
                     Texte {
                         id: lb; anchors.centerIn: parent; text: parent.modelData.text; font.pixelSize: 13; font.weight: Font.DemiBold
                         font.family: b.policeCorps
-                        color: PetalePanneaux.themePapier && zb.pressed ? PetalePanneaux.papier
+                        color: (PetalePanneaux.themePapier || PetalePanneaux.ocean) && zb.pressed ? PetalePanneaux.papier
                               : PetalePanneaux.penombre && zb.pressed ? PetalePanneaux.encre
                               : b.petale ? PetalePanneaux.accent : Couleurs.texte
                     }
-                    HoverHandler { id: survolAction; enabled: PetalePanneaux.themePapier }
+                    HoverHandler { id: survolAction; enabled: PetalePanneaux.themePapier || PetalePanneaux.ocean }
                     MouseArea { id: zb; anchors.fill: parent; onClicked: Notifs.agir(b.vue, parent.modelData) }
                 }
             }

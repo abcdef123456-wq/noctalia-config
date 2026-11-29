@@ -47,6 +47,8 @@ class ReglageSakura(unittest.TestCase):
                  [["grue", "Grue de veille"], ["pli", "Papier plié"], ["sceau", "Sceau de cire"]]),
                 ("papier", "ILE_PAPIER_VARIANTE",
                  [["feuillet", "Feuillet plié"], ["epreuve", "Épreuve"], ["fiche", "Fiche bibliothèque"]]),
+                ("ocean", "ILE_OCEAN_VARIANTE",
+                 [["maree", "Marée"], ["sonar", "Sonar"], ["archipel", "Archipel"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"

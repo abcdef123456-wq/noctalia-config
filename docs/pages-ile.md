@@ -134,6 +134,17 @@ L’heure ouvre le Centre de contrôle ; les boutons d’activité ouvrent la ca
 La molette règle le volume. Le Centre, ses tiroirs, Cloud, VPN, Santé Garmin, les Réglages, les pop-up et la jauge de
 volume partagent la palette crème, encre et rouge de correction, indépendamment de la variante d’île.
 
+### Océan
+
+Dans **Réglages → Île et alertes → Île → Variante Océan**, choisissez **Marée** (capsule fluide à crête sarcelle, par
+défaut), **Sonar** (cadran bathymétrique biseauté et repères d’instrument) ou **Archipel** (noyau horloge centré,
+îlot d’activité et carte séparée avec commandes musicales côte à côte quand la largeur le permet). Exemple :
+`nc-settings set ILE_OCEAN_VARIANTE archipel`. Le choix est indépendant des autres thèmes.
+
+L’heure ouvre le Centre de contrôle ; les boutons d’activité ouvrent la carte correspondante ou le panneau VPN.
+La molette règle le volume. Le Centre, ses tiroirs, Cloud, VPN, Santé Garmin, les Réglages, les pop-up et la jauge de
+volume partagent la palette abysse bleu profond, écume et sarcelle, indépendamment de la variante d’île.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

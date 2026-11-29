@@ -536,6 +536,10 @@ REGLAGES = [
       L("Choisir l’allure de l’île pour le thème Papier.", "Choose the island’s appearance for the Paper theme."),
       [("feuillet", L("Feuillet plié", "Folded sheet")), ("epreuve", L("Épreuve", "Proof sheet")),
        ("fiche", L("Fiche bibliothèque", "Library card"))]),
+    R("ILE_OCEAN_VARIANTE", "Île", L("Variante Océan", "Ocean variant"), "choix", "maree",
+      L("Choisir l’allure de l’île pour le thème Océan.", "Choose the island’s appearance for the Ocean theme."),
+      [("maree", L("Marée", "Tide")), ("sonar", L("Sonar", "Sonar")),
+       ("archipel", L("Archipel", "Archipelago"))]),
     R("ILE_CONTOUR", "Île", L("Contour quand elle est ouverte", "Outline when open"), "choix", "degrade",
       L("La teinte de l'accent, adoucie et légèrement nuancée : sobre même sur un fond d'écran très coloré.",
         "The accent tint, softened and slightly shaded: subtle even on a very colorful wallpaper."),
@@ -2025,6 +2029,7 @@ MATERIEL = {
     "ILE_PLUIE_VERTE_VARIANTE": "ile",
     "ILE_PENOMBRE_VARIANTE": "ile",
     "ILE_PAPIER_VARIANTE": "ile",
+    "ILE_OCEAN_VARIANTE": "ile",
     # Réglages que seule l'île Quickshell lit (le plugin Noctalia nc/ile n'en lit aucun) : cachés sans elle
     **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
@@ -3045,7 +3050,8 @@ def reglages_visibles(vals, tous_themes=False):
     theme = style_vals().get("STYLE", vals.get("STYLE", PAR_CLE["STYLE"].defaut))
     variantes = {"ILE_SAKURA_VARIANTE": "sakura", "ILE_ROSE_AUBE_VARIANTE": "rose-aube",
                  "ILE_RETRO_VARIANTE": "retro", "ILE_PLUIE_VERTE_VARIANTE": "pluie-verte",
-                 "ILE_PENOMBRE_VARIANTE": "penombre", "ILE_PAPIER_VARIANTE": "papier"}
+                 "ILE_PENOMBRE_VARIANTE": "penombre", "ILE_PAPIER_VARIANTE": "papier",
+                 "ILE_OCEAN_VARIANTE": "ocean"}
     return [r for r in VISIBLES if r.cle not in variantes or variantes[r.cle] == theme]
 
 
