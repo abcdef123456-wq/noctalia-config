@@ -214,12 +214,13 @@ Item {
         readonly property real valeur: vol ? (Etat.muet ? 0 : Etat.volume) : Etat.luminosite
         readonly property bool segmentsActifs: c.volumeThematique && PetalePanneaux.angulaire
         readonly property bool cire: c.volumeThematique && PetalePanneaux.penombre
+        readonly property bool editorial: c.volumeThematique && PetalePanneaux.themePapier
         montre: c.mode === "volume" || c.mode === "luminosite"
         Ico {
             anchors.verticalCenter: parent.verticalCenter
             nom: jauge.vol ? (Etat.muet ? "volume_off" : (Etat.volume < 0.34 ? "volume_mute" : (Etat.volume < 0.67 ? "volume_down" : "volume_up"))) : "light_mode"
             taille: 18
-            color: jauge.cire && Etat.muet ? PetalePanneaux.secondaire
+            color: (jauge.cire || jauge.editorial) && Etat.muet ? PetalePanneaux.secondaire
                    : c.volumeThematique ? PetalePanneaux.accent : jauge.vol && Etat.muet ? Couleurs.texteSec : Couleurs.texte
             Rectangle {
                 anchors.centerIn: parent; width: 24; height: 24; radius: jauge.segmentsActifs ? 2 : 12; z: -1
@@ -249,15 +250,22 @@ Item {
             }
         }
         Rectangle {
-            objectName: jauge.cire ? "nc-penombre-volume" : ""
+            objectName: jauge.editorial ? "nc-papier-volume" : jauge.cire ? "nc-penombre-volume" : ""
             visible: !jauge.segmentsActifs
-            width: 130; height: 6; radius: c.volumeThematique ? 3 : Couleurs.rayon(3, width, height)
-            color: jauge.cire ? PetalePanneaux.filet : c.volumeThematique ? PetalePanneaux.rose : Couleurs.gris3
+            width: 130; height: jauge.editorial ? 2 : 6
+            radius: jauge.editorial ? 0 : c.volumeThematique ? 3 : Couleurs.rayon(3, width, height)
+            color: jauge.cire || jauge.editorial ? PetalePanneaux.filet : c.volumeThematique ? PetalePanneaux.rose : Couleurs.gris3
             anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: jauge.editorial ? -2 : 0
+            Rectangle {
+                visible: jauge.editorial
+                anchors.top: parent.bottom; anchors.topMargin: 3
+                width: parent.width; height: 1; color: PetalePanneaux.boisRose
+            }
             Rectangle {
                 id: niveau
                 width: parent.width * Math.max(0, Math.min(1, jauge.valeur)); height: parent.height
-                radius: c.volumeThematique ? Math.min(3, width / 2) : Couleurs.rayon(3, width, height)
+                radius: jauge.editorial ? 0 : c.volumeThematique ? Math.min(3, width / 2) : Couleurs.rayon(3, width, height)
                 color: c.volumeThematique ? PetalePanneaux.accent : Couleurs.jauge
                 Behavior on width { SpringAnimation { spring: 5; damping: 0.5 } }
             }
@@ -273,7 +281,7 @@ Item {
         Texte {
             anchors.verticalCenter: parent.verticalCenter; text: Math.round(jauge.valeur * 100) + Reglages.t(" %", "%")
             font.weight: Font.DemiBold; width: 42; horizontalAlignment: Text.AlignRight
-            font.family: jauge.segmentsActifs || jauge.cire ? PetalePanneaux.corps : Couleurs.police
+            font.family: jauge.editorial ? PetalePanneaux.titre : jauge.segmentsActifs || jauge.cire ? PetalePanneaux.corps : Couleurs.police
             color: c.volumeThematique ? PetalePanneaux.encre : Couleurs.texte
         }
     }

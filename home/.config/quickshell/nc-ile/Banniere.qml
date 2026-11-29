@@ -2,13 +2,14 @@
 // Icône ou image de l'appli, nom de l'appli et « maintenant », titre, deux lignes de texte.
 // Clic : action de l'appli (ouvrir le message…) ; clic droit : fermer ; souris dessus : la bannière reste.
 import QtQuick
+import QtQuick.Shapes
 import Quickshell.Widgets
 
 Item {
     id: b
     objectName: "nc-ile-banniere"
     readonly property bool petale: PetalePanneaux.actif
-    readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre ? PetalePanneaux.corps : Couleurs.police
+    readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre || PetalePanneaux.themePapier ? PetalePanneaux.corps : Couleurs.police
     // La dernière notification reste dessinée pendant que la bannière se referme
     property var vue: null
     readonly property var notif: Notifs.banniere
@@ -18,9 +19,41 @@ Item {
     Rectangle {
         anchors.top: parent.top; anchors.topMargin: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
-        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre
+        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier
         height: PetalePanneaux.angulaire ? 1 : 2; radius: PetalePanneaux.angulaire ? 0 : 1
         color: PetalePanneaux.terracotta
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: PetalePanneaux.themePapier
+        sourceComponent: Item {
+            objectName: "nc-papier-banniere-feuillet"
+            Shape {
+                anchors.top: parent.top; anchors.topMargin: 7
+                anchors.right: parent.right; anchors.rightMargin: 13
+                width: 12; height: 12
+                ShapePath {
+                    fillColor: PetalePanneaux.fondDoux
+                    strokeColor: PetalePanneaux.filet; strokeWidth: 1
+                    startX: 0.5; startY: 0.5
+                    PathLine { x: 11.5; y: 11.5 }
+                    PathLine { x: 0.5; y: 11.5 }
+                    PathLine { x: 0.5; y: 0.5 }
+                }
+            }
+            Rectangle {
+                anchors.top: parent.top; anchors.topMargin: 8
+                anchors.left: parent.left; anchors.leftMargin: 24
+                anchors.right: parent.right; anchors.rightMargin: 25
+                height: 1; color: PetalePanneaux.filet
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left; anchors.leftMargin: 7
+                width: 2; height: 14; color: PetalePanneaux.accent
+            }
+        }
     }
 
     Row {
@@ -115,14 +148,17 @@ Item {
                     required property var modelData
                     width: lb.implicitWidth + 24; height: 28
                     radius: PetalePanneaux.angulaire ? 2 : b.petale ? 14 : Couleurs.rayon(14, width, height)
-                    color: b.petale ? (zb.pressed ? PetalePanneaux.filet : PetalePanneaux.rose)
-                                    : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
+                    color: PetalePanneaux.themePapier ? (zb.pressed ? PetalePanneaux.boisRose : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                         : b.petale ? (zb.pressed ? PetalePanneaux.filet : PetalePanneaux.rose)
+                         : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
                     Texte {
                         id: lb; anchors.centerIn: parent; text: parent.modelData.text; font.pixelSize: 13; font.weight: Font.DemiBold
                         font.family: b.policeCorps
-                        color: PetalePanneaux.penombre && zb.pressed ? PetalePanneaux.encre
+                        color: PetalePanneaux.themePapier && zb.pressed ? PetalePanneaux.papier
+                              : PetalePanneaux.penombre && zb.pressed ? PetalePanneaux.encre
                               : b.petale ? PetalePanneaux.accent : Couleurs.texte
                     }
+                    HoverHandler { id: survolAction; enabled: PetalePanneaux.themePapier }
                     MouseArea { id: zb; anchors.fill: parent; onClicked: Notifs.agir(b.vue, parent.modelData) }
                 }
             }

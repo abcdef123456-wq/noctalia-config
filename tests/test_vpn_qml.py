@@ -516,7 +516,7 @@ class HorsEcran(unittest.TestCase):
         ''', etats={0: etat})
 
     def test_panneau_opaque_et_contraste_des_etats(self):
-        for theme in ("sakura", "retro", "pluie-verte", "penombre"):
+        for theme in ("sakura", "retro", "pluie-verte", "penombre", "papier"):
             with self.subTest(theme=theme):
                 self.verifier_panneau_contraste(theme)
 

@@ -45,6 +45,8 @@ class ReglageSakura(unittest.TestCase):
                  [["averse", "Averse"], ["journal", "Journal défilant"], ["colonnes", "Colonnes"]]),
                 ("penombre", "ILE_PENOMBRE_VARIANTE",
                  [["grue", "Grue de veille"], ["pli", "Papier plié"], ["sceau", "Sceau de cire"]]),
+                ("papier", "ILE_PAPIER_VARIANTE",
+                 [["feuillet", "Feuillet plié"], ["epreuve", "Épreuve"], ["fiche", "Fiche bibliothèque"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"
@@ -57,7 +59,7 @@ class ReglageSakura(unittest.TestCase):
                     self.assertEqual(cli("get", cle).strip(), choix[0][0])
                     cli("set", cle, choix[-1][0])
 
-            for theme in ("dracula", "papier"):
+            for theme in ("dracula", "noctalia"):
                 with self.subTest(theme=theme):
                     style.write_text(f"STYLE={theme}\n")
                     catalogue = {r["cle"] for r in json.loads(cli("catalogue"))}

@@ -10,7 +10,7 @@ from tests import _ile_hors_ecran as H
 from tests.test_refonte_ile_controle_reglages import ECHECS_QML
 
 
-def lancer(root, scenario):
+def lancer(root, scenario, *, theme="penombre"):
     outil = runpy.run_path(str(H.REPO / "outils/rendu-ile.py"))
     reglages = root / "reglages.conf"
     reglages.write_text("ILE_ANIM=vif\nILE_RESUME_REVEIL=non\nILE_METEO=oui\n")
@@ -24,14 +24,14 @@ def lancer(root, scenario):
         "property real volume: 0.65; property bool muted: false } }",
     ))
     config = root / "home/.config"
-    (config / "nc/style.conf").write_text("STYLE=penombre\n")
+    (config / "nc/style.conf").write_text(f"STYLE={theme}\n")
     (config / "quickshell").mkdir()
     (config / "quickshell/nc-ile").symlink_to(qml)
     vpn = root / "home/.local/bin/nc-vpn"
     vpn.unlink()
     vpn.write_text("#!/bin/sh\n[ \"$1\" != indicateur ] || echo '{\"disponible\":true,\"actif\":true,\"fournisseur\":\"Tunnel\"}'\n")
     vpn.chmod(0o755)
-    fichier = qml / "essai_penombre.qml"
+    fichier = qml / "essai_capsule.qml"
     fichier.write_text(H.ENTETE + "import QtTest\nShellRoot {" + H.OUTILS + scenario, encoding="utf-8")
     env = outil["environnement"](root, root / "unused.png")
     env["XDG_CONFIG_HOME"] = str(config)
@@ -198,7 +198,8 @@ SCENARIO = r'''
                 else { Reglages.style = { STYLE: "papier" }; etape = "papier" }
                 break
             case "papier":
-                if (!verifier(!ile && !PetalePanneaux.actif, "Papier ordinaire a hérité de Pénombre")) return
+                if (!verifier(!ile && !PetalePanneaux.penombre && PetalePanneaux.themePapier,
+                    "Papier et Pénombre doivent rester distincts")) return
                 Reglages.style = { STYLE: "penombre" }
                 etape = "restauree"
                 break

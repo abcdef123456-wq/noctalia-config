@@ -236,7 +236,8 @@ ShellRoot {
         ["rose-aube", "rose-aube", "ILE_ROSE_AUBE_VARIANTE", ["arche", "carnet", "medaillon"]],
         ["retro", "retro", "ILE_RETRO_VARIANTE", ["tube", "dos", "vumetre"]],
         ["pluie-verte", "pluie-verte", "ILE_PLUIE_VERTE_VARIANTE", ["averse", "journal", "colonnes"]],
-        ["penombre", "penombre", "ILE_PENOMBRE_VARIANTE", ["grue", "pli", "sceau"]]
+        ["penombre", "penombre", "ILE_PENOMBRE_VARIANTE", ["grue", "pli", "sceau"]],
+        ["papier", "papier", "ILE_PAPIER_VARIANTE", ["feuillet", "epreuve", "fiche"]]
     ]
     Ile { id: ile; modelData: ({ name: "ECRAN-2", width: 800, height: 680 })
         visible: true; implicitWidth: 800; implicitHeight: 680 }
@@ -287,7 +288,7 @@ ShellRoot {
             faux_commandes={"nc-ile-memo": "#!/bin/sh\nexit 0\n"})
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
-        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre"):
+        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier"):
             with self.subTest(theme=theme):
                 self.verifier_palette_panneaux(theme)
 
@@ -298,6 +299,7 @@ ShellRoot {
             "retro": ("ILE_RETRO_VARIANTE", "dos", "vumetre"),
             "pluie-verte": ("ILE_PLUIE_VERTE_VARIANTE", "averse", "colonnes"),
             "penombre": ("ILE_PENOMBRE_VARIANTE", "grue", "sceau"),
+            "papier": ("ILE_PAPIER_VARIANTE", "feuillet", "fiche"),
         }[theme]
         self.lancer_qml('''import QtQuick
 import Quickshell
@@ -306,8 +308,10 @@ ShellRoot {
     readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
     readonly property bool penombre: theme === "penombre"
-    readonly property string papier: penombre ? "#2a1917" : theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property string filet: penombre ? "#755046" : theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
+    readonly property string papier: theme === "papier" ? "#f5efe0"
+        : penombre ? "#2a1917" : theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
+    readonly property string filet: theme === "papier" ? "#c9bfa5"
+        : penombre ? "#755046" : theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {
         if (item.objectName === nom) return item

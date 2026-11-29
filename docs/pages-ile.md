@@ -123,6 +123,17 @@ connecté. La molette règle le volume ; les notifications et le lecteur s’ouv
 Le Centre de contrôle, ses tiroirs, Cloud, VPN, Santé Garmin, les Réglages, les pop-up et la jauge de volume
 partagent la même palette de papier brun, d’encre claire et d’accents cuivre, quelle que soit la variante.
 
+### Papier
+
+Dans **Réglages → Île et alertes → Île → Variante Papier**, choisissez **Feuillet plié** (coin rabattu, par défaut),
+**Épreuve** (double filet et repères d’impression) ou **Fiche bibliothèque** (onglet latéral, notifications en fiches
+et commandes musicales à droite si la place le permet). Exemple : `nc-settings set ILE_PAPIER_VARIANTE fiche`.
+Ce choix est indépendant de **Pénombre de papier**.
+
+L’heure ouvre le Centre de contrôle ; les boutons d’activité ouvrent la carte correspondante ou le panneau VPN.
+La molette règle le volume. Le Centre, ses tiroirs, Cloud, VPN, Santé Garmin, les Réglages, les pop-up et la jauge de
+volume partagent la palette crème, encre et rouge de correction, indépendamment de la variante d’île.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont
