@@ -230,22 +230,25 @@ Item {
         }
         Row {
             id: segments
-            objectName: PetalePanneaux.pluieVerte ? "nc-pluie-verte-volume" : "nc-retro-volume"
+            objectName: PetalePanneaux.matrice ? "nc-matrice-volume" : PetalePanneaux.pluieVerte ? "nc-pluie-verte-volume" : "nc-retro-volume"
             visible: jauge.segmentsActifs
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
+            spacing: PetalePanneaux.matrice ? 3 : 2
             readonly property int nombre: 12
             Repeater {
                 model: jauge.segmentsActifs ? segments.nombre : 0
                 Rectangle {
                     required property int index
                     anchors.bottom: parent.bottom
-                    width: 9; height: PetalePanneaux.pluieVerte ? 4 + Math.floor(index / 2) : 7
+                    width: PetalePanneaux.matrice ? 7 : 9; height: PetalePanneaux.pluieVerte ? 4 + Math.floor(index / 2) : 7
+                    radius: PetalePanneaux.matrice ? 3.5 : 0
                     color: PetalePanneaux.filet
                     Rectangle {
                         width: parent.width * Math.max(0, Math.min(1, jauge.valeur * segments.nombre - parent.index))
                         height: parent.height
-                        color: PetalePanneaux.retro && parent.index >= 10 ? PetalePanneaux.ambre : PetalePanneaux.accent
+                        radius: parent.radius
+                        color: PetalePanneaux.matrice && parent.index >= 10 ? PetalePanneaux.danger
+                             : PetalePanneaux.retro && parent.index >= 10 ? PetalePanneaux.ambre : PetalePanneaux.accent
                     }
                 }
             }

@@ -49,6 +49,8 @@ class ReglageSakura(unittest.TestCase):
                  [["feuillet", "Feuillet plié"], ["epreuve", "Épreuve"], ["fiche", "Fiche bibliothèque"]]),
                 ("ocean", "ILE_OCEAN_VARIANTE",
                  [["maree", "Marée"], ["sonar", "Sonar"], ["archipel", "Archipel"]]),
+                ("matrice", "ILE_MATRICE_VARIANTE",
+                 [["trame", "Trame de points"], ["console", "Console tty"], ["noeuds", "Nœuds"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"

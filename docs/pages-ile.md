@@ -145,6 +145,18 @@ L’heure ouvre le Centre de contrôle ; les boutons d’activité ouvrent la ca
 La molette règle le volume. Le Centre, ses tiroirs, Cloud, VPN, Santé Garmin, les Réglages, les pop-up et la jauge de
 volume partagent la palette abysse bleu profond, écume et sarcelle, indépendamment de la variante d’île.
 
+### Matrice
+
+Dans **Réglages → Île et alertes → Île → Variante Matrice**, choisissez **Trame de points** (cadre chanfreiné à lisière
+de points, par défaut), **Console tty** (cadre droit à crochets d’angle) ou **Nœuds** (noyau horloge centré, îlot
+d’activité et carte séparée avec commandes musicales côte à côte quand la largeur le permet). Exemple :
+`nc-settings set ILE_MATRICE_VARIANTE noeuds`. Le choix est indépendant des autres thèmes.
+
+L’heure ouvre le Centre de contrôle ; les boutons d’activité ouvrent la carte correspondante ou le panneau VPN.
+Au repos, la pilule affiche l’heure, la météo si elle est activée et le morceau en cours. La forme **Point** reste
+disponible pour n’afficher qu’un repère vert de 10 px. Le Centre, ses tiroirs, Cloud, VPN, Santé Garmin, les Réglages,
+les pop-up et la jauge de volume à diodes partagent la palette noir-vert et phosphore, quelle que soit la variante d’île.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

@@ -19,7 +19,7 @@ Item {
     Rectangle {
         anchors.top: parent.top; anchors.topMargin: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
-        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean
+        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean && !PetalePanneaux.matrice
         height: PetalePanneaux.angulaire ? 1 : 2; radius: PetalePanneaux.angulaire ? 0 : 1
         color: PetalePanneaux.terracotta
     }
@@ -83,6 +83,31 @@ Item {
                 anchors.left: parent.left; anchors.leftMargin: 7
                 width: 2; height: 22; radius: 1
                 color: PetalePanneaux.sarcelle
+            }
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: PetalePanneaux.matrice
+        sourceComponent: Item {
+            objectName: "nc-matrice-banniere-trame"
+            Row {
+                anchors.top: parent.top; anchors.topMargin: 3
+                anchors.right: parent.right; anchors.rightMargin: 14
+                spacing: 4
+                Repeater {
+                    model: 6
+                    Rectangle {
+                        required property int index
+                        width: 3; height: 3; radius: 1.5
+                        color: index === 0 ? PetalePanneaux.danger : index % 2 === 1 ? PetalePanneaux.accent : PetalePanneaux.filet
+                    }
+                }
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left; anchors.leftMargin: 6
+                width: 2; height: 16; color: PetalePanneaux.accent
             }
         }
     }
@@ -180,17 +205,17 @@ Item {
                     width: lb.implicitWidth + 24; height: 28
                     radius: PetalePanneaux.angulaire ? 2 : b.petale ? 14 : Couleurs.rayon(14, width, height)
                     color: PetalePanneaux.themePapier ? (zb.pressed ? PetalePanneaux.boisRose : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
-                         : PetalePanneaux.ocean ? (zb.pressed ? PetalePanneaux.accent : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                         : (PetalePanneaux.ocean || PetalePanneaux.matrice) ? (zb.pressed ? PetalePanneaux.accent : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                          : b.petale ? (zb.pressed ? PetalePanneaux.filet : PetalePanneaux.rose)
                          : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
                     Texte {
                         id: lb; anchors.centerIn: parent; text: parent.modelData.text; font.pixelSize: 13; font.weight: Font.DemiBold
                         font.family: b.policeCorps
-                        color: (PetalePanneaux.themePapier || PetalePanneaux.ocean) && zb.pressed ? PetalePanneaux.papier
+                        color: (PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice) && zb.pressed ? PetalePanneaux.papier
                               : PetalePanneaux.penombre && zb.pressed ? PetalePanneaux.encre
                               : b.petale ? PetalePanneaux.accent : Couleurs.texte
                     }
-                    HoverHandler { id: survolAction; enabled: PetalePanneaux.themePapier || PetalePanneaux.ocean }
+                    HoverHandler { id: survolAction; enabled: PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice }
                     MouseArea { id: zb; anchors.fill: parent; onClicked: Notifs.agir(b.vue, parent.modelData) }
                 }
             }

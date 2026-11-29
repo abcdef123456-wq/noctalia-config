@@ -27,7 +27,12 @@ PanelWindow {
     readonly property bool penombre: PetalePanneaux.penombre
     readonly property bool themePapier: PetalePanneaux.themePapier
     readonly property bool ocean: PetalePanneaux.ocean
+    readonly property bool matrice: PetalePanneaux.matrice
     readonly property string variante: {
+        if (matrice) {
+            const choix = Reglages.val("ILE_MATRICE_VARIANTE", "trame")
+            return choix === "console" || choix === "noeuds" ? choix : "trame"
+        }
         if (ocean) {
             const choix = Reglages.val("ILE_OCEAN_VARIANTE", "maree")
             return choix === "sonar" || choix === "archipel" ? choix : "maree"
@@ -55,11 +60,11 @@ PanelWindow {
         const choix = Reglages.val("ILE_SAKURA_VARIANTE", "petale")
         return choix === "ticket" || choix === "bourgeons" ? choix : "petale"
     }
-    readonly property bool ilotsSepares: variante === "bourgeons" || variante === "medaillon" || variante === "colonnes" || variante === "sceau" || variante === "archipel"
+    readonly property bool ilotsSepares: variante === "bourgeons" || variante === "medaillon" || variante === "colonnes" || variante === "sceau" || variante === "archipel" || variante === "noeuds"
     // Ne pas recréer la capsule lorsqu'on ouvre ou replie sa carte.
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
         ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique"
-            || (!penombre && !themePapier && !ocean && Etat.vueActive === "essentiel"))
+            || (!penombre && !themePapier && !ocean && !matrice && Etat.vueActive === "essentiel"))
         : !banniere && !enCarte && Couleurs.forme !== "point" && (compact.mode === "repos" || compact.mode === "musique"))
     readonly property bool capsuleOuverte: ouverte && capsuleActive
     function basculerContexte(nom) {
@@ -595,7 +600,7 @@ PanelWindow {
             anchors.fill: parent
             active: fen.capsuleActive
             enabled: !fen.pilCachee
-            sourceComponent: fen.ocean ? capsuleOcean : fen.themePapier ? capsulePapier : fen.penombre ? capsulePenombre : fen.pluieVerte ? capsulePluieVerte
+            sourceComponent: fen.matrice ? capsuleMatrice : fen.ocean ? capsuleOcean : fen.themePapier ? capsulePapier : fen.penombre ? capsulePenombre : fen.pluieVerte ? capsulePluieVerte
                 : fen.retro ? capsuleRetro : fen.roseAube ? capsuleRoseAube : capsuleSakura
         }
         Connections {
@@ -655,6 +660,14 @@ PanelWindow {
         Component {
             id: capsuleOcean
             IleOcean {
+                variante: fen.variante
+                page: fen.capsuleOuverte ? Etat.vueActive : ""
+                largeurMax: Math.max(1, Math.min(800, fen.modelData.width))
+            }
+        }
+        Component {
+            id: capsuleMatrice
+            IleMatrice {
                 variante: fen.variante
                 page: fen.capsuleOuverte ? Etat.vueActive : ""
                 largeurMax: Math.max(1, Math.min(800, fen.modelData.width))

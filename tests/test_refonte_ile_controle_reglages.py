@@ -55,7 +55,7 @@ class IntegrationSource(unittest.TestCase):
 
     def test_themes_architecturaux_ont_leur_forme(self):
         attendus = {"apple": "encoche", "brutaliste": "rectangle", "cyberjaune": "rectangle",
-                    "gruvbox": "rectangle", "matrice": "point", "retro": "cadre",
+                    "gruvbox": "rectangle", "matrice": "pilule", "retro": "cadre",
                     "pluie-verte": "cadre", "papier": "cadre"}
         for nom, forme in attendus.items():
             d = json.loads((THEMES / f"{nom}.json").read_text(encoding="utf-8"))
@@ -238,7 +238,8 @@ ShellRoot {
         ["pluie-verte", "pluie-verte", "ILE_PLUIE_VERTE_VARIANTE", ["averse", "journal", "colonnes"]],
         ["penombre", "penombre", "ILE_PENOMBRE_VARIANTE", ["grue", "pli", "sceau"]],
         ["papier", "papier", "ILE_PAPIER_VARIANTE", ["feuillet", "epreuve", "fiche"]],
-        ["ocean", "ocean", "ILE_OCEAN_VARIANTE", ["maree", "sonar", "archipel"]]
+        ["ocean", "ocean", "ILE_OCEAN_VARIANTE", ["maree", "sonar", "archipel"]],
+        ["matrice", "matrice", "ILE_MATRICE_VARIANTE", ["trame", "console", "noeuds"]]
     ]
     Ile { id: ile; modelData: ({ name: "ECRAN-2", width: 800, height: 680 })
         visible: true; implicitWidth: 800; implicitHeight: 680 }
@@ -289,7 +290,7 @@ ShellRoot {
             faux_commandes={"nc-ile-memo": "#!/bin/sh\nexit 0\n"})
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
-        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean"):
+        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice"):
             with self.subTest(theme=theme):
                 self.verifier_palette_panneaux(theme)
 
@@ -302,6 +303,7 @@ ShellRoot {
             "penombre": ("ILE_PENOMBRE_VARIANTE", "grue", "sceau"),
             "papier": ("ILE_PAPIER_VARIANTE", "feuillet", "fiche"),
             "ocean": ("ILE_OCEAN_VARIANTE", "maree", "archipel"),
+            "matrice": ("ILE_MATRICE_VARIANTE", "trame", "noeuds"),
         }[theme]
         self.lancer_qml('''import QtQuick
 import Quickshell
@@ -310,9 +312,9 @@ ShellRoot {
     readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
     readonly property bool penombre: theme === "penombre"
-    readonly property string papier: theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
+    readonly property string papier: theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
         : penombre ? "#2a1917" : theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property string filet: theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
+    readonly property string filet: theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
         : penombre ? "#755046" : theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {
