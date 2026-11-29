@@ -10,12 +10,12 @@ Rectangle {
     property bool clavier: false
     property bool danger: false
     property bool segment: false
-    readonly property color dangerFond: PetalePanneaux.roseAube ? PetalePanneaux.danger : Couleurs.rouge
+    readonly property color dangerFond: PetalePanneaux.paletteEtendue ? PetalePanneaux.danger : Couleurs.rouge
     signal clic()
 
     width: etiquette.implicitWidth + (petit ? 20 : 28)
     height: petit ? 30 : 34
-    radius: PetalePanneaux.actif ? (petit ? 8 : 10) : Couleurs.rayon(petit ? 10 : 12, width, height)
+    radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? (petit ? 8 : 10) : Couleurs.rayon(petit ? 10 : 12, width, height)
     color: danger
         ? (zp.containsMouse ? Qt.lighter(dangerFond, 1.08) : dangerFond)
         : PetalePanneaux.actif
@@ -35,7 +35,7 @@ Rectangle {
         font.capitalization: !PetalePanneaux.actif && Couleurs.majuscules ? Font.AllUppercase : Font.MixedCase
         font.pixelSize: bouton.petit ? 12 : 13
         font.weight: (bouton.actif || bouton.danger || bouton.clavier) ? Font.DemiBold : Font.Medium
-        color: bouton.danger && PetalePanneaux.roseAube ? PetalePanneaux.papier
+        color: bouton.danger && PetalePanneaux.paletteEtendue ? PetalePanneaux.papier
             : PetalePanneaux.actif && !bouton.danger
             ? (bouton.actif || bouton.clavier ? PetalePanneaux.papier : PetalePanneaux.encre)
             : (bouton.danger || bouton.actif || bouton.clavier) ? Couleurs.surAccent : Couleurs.texte

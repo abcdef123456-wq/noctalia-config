@@ -78,7 +78,7 @@ CloudCarte {
     }
     Rectangle {
         visible: selection.renommage
-        width: Math.min(parent.width, 320); height: 30; radius: Couleurs.rayon(15, width, height); color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.gris2
+        width: Math.min(parent.width, 320); height: 30; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(15, width, height); color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.gris2
         border.width: 1; border.color: PetalePanneaux.actif ? (nouveauNom.activeFocus ? PetalePanneaux.accent : PetalePanneaux.filet) : Couleurs.accent
         TextInput {
             id: nouveauNom

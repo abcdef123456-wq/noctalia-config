@@ -515,7 +515,12 @@ class HorsEcran(unittest.TestCase):
             } }
         ''', etats={0: etat})
 
-    def test_sakura_panneau_papier_et_contraste_des_etats(self):
+    def test_panneau_opaque_et_contraste_des_etats(self):
+        for theme in ("sakura", "retro"):
+            with self.subTest(theme=theme):
+                self.verifier_panneau_contraste(theme)
+
+    def verifier_panneau_contraste(self, theme):
         etat = etat_deux_tunnels()
         etat["fournisseurs"] = [
             dict(id="nord", nom="NordVPN", etat="absent", message="", pays_actif="", connecte=False, peut_login=False,
@@ -549,11 +554,11 @@ class HorsEcran(unittest.TestCase):
                 var fond = element("fond"), champ = element("recherche"), carte = element("carte")
                 if (etape <= 6) lireSur(element("contenu"), fond.color)
                 if (etape === 1) {
-                    verifier(Qt.colorEqual(fond.color, PetalePanneaux.papier), "fond ivoire opaque")
+                    verifier(Qt.colorEqual(fond.color, PetalePanneaux.papier), "fond opaque du thème")
                     verifier(element("titre").font.family === PetalePanneaux.titre && element("pied").font.family === PetalePanneaux.corps,
-                             "typographie Pétale")
+                             "typographie du thème")
                     verifier(Qt.colorEqual(carte.color, PetalePanneaux.sauge) && element("rangee-actif") !== null,
-                             "connexions actives sur une surface sauge")
+                             "connexions actives sur une surface dédiée")
                     champ.forceActiveFocus()
                     verifier(Qt.colorEqual(champ.parent.border.color, PetalePanneaux.accent), "focus de recherche visible")
                     verifierContraste(champ.selectedTextColor, champ.selectionColor, "sélection dans la recherche")
@@ -582,12 +587,12 @@ class HorsEcran(unittest.TestCase):
                 } else {
                     verifier(Math.abs(fond.color.a - 0.92) < 0.01 && Math.abs(carte.color.a - 0.85) < 0.01
                              && Qt.colorEqual(element("titre").color, Couleurs.texte)
-                             && element("titre").font.family === Couleurs.police, "hors Sakura : verre et palette d'origine")
+                             && element("titre").font.family === Couleurs.police, "hors thème : verre et palette d'origine")
                     console.log("FINI"); Qt.exit(0); return
                 }
                 etape++; ticks = 0
             } }
-        ''', reglages={"STYLE": "sakura"}, etats={0: etat}, nmcli=NMCLI_MUET)
+        ''', reglages={"STYLE": theme}, etats={0: etat}, nmcli=NMCLI_MUET)
 
     def test_fournisseurs_pas_prets_cartes_d_etat_sans_faux_bouton(self):
         etat = dict(disponible=True, connexions=[], actives=[], mullvad=False)

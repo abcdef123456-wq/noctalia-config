@@ -50,14 +50,26 @@ class ReglageSakura(unittest.TestCase):
                                      ["medaillon", "Médaillon d’aube"]])
             self.assertEqual(cli("get", rose).strip(), "arche")
             cli("set", rose, "medaillon")
+            retro = "ILE_RETRO_VARIANTE"
+            self.assertNotIn(retro, cli("liste"))
+            style.write_text("STYLE=retro\n")
+            catalogue = json.loads(cli("catalogue"))
+            self.assertFalse({CLE, rose} & {r["cle"] for r in catalogue})
+            choix = next(r for r in catalogue if r["cle"] == retro)["choix"]
+            self.assertEqual(choix, [["tube", "Tube cathodique"], ["dos", "Invite DOS"], ["vumetre", "Vu-mètre"]])
+            self.assertEqual(cli("get", retro).strip(), "tube")
+            cli("set", retro, "vumetre")
             style.write_text("STYLE=dracula\n")
             self.assertNotIn(CLE, cli("liste"))
             self.assertNotIn(rose, cli("liste"))
+            self.assertNotIn(retro, cli("liste"))
             style.write_text("STYLE=sakura\n")
             self.assertIn("Deux bourgeons", cli("liste"))
             self.assertEqual(cli("get", CLE).strip(), "bourgeons")
             style.write_text("STYLE=rose-aube\n")
             self.assertEqual(cli("get", rose).strip(), "medaillon")
+            style.write_text("STYLE=retro\n")
+            self.assertEqual(cli("get", retro).strip(), "vumetre")
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")

@@ -12,7 +12,7 @@ Rectangle {
     property bool changer: false                  // « Changer » au lieu de « Connecter »
     property bool occupe: false
     signal clic()
-    height: 46; radius: PetalePanneaux.actif ? 12 : Couleurs.rayon(15, width, height)
+    height: 46; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 12 : Couleurs.rayon(15, width, height)
     color: PetalePanneaux.actif ? (actif ? PetalePanneaux.sauge : zone.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
          : zone.containsMouse && !actif ? Qt.alpha(Couleurs.accent, 0.16) : Qt.alpha(Couleurs.carte, actif ? 0.8 : 0.5)
     border.width: PetalePanneaux.actif || actif ? 1 : 0
@@ -23,7 +23,7 @@ Rectangle {
     Rectangle {
         id: point
         x: 16; anchors.verticalCenter: parent.verticalCenter
-        width: 9; height: 9; radius: Couleurs.rayon(5, width, height)
+        width: 9; height: 9; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(5, width, height)
         color: PetalePanneaux.actif ? (r.actif ? PetalePanneaux.vert : PetalePanneaux.secondaire)
              : r.actif ? Couleurs.vert : Qt.alpha(Couleurs.texteSec, 0.5)
     }
@@ -49,7 +49,7 @@ Rectangle {
             objectName: "nc-vpn-rangee-bouton"
             anchors.verticalCenter: parent.verticalCenter
             visible: !r.actif
-            width: libelle.implicitWidth + 28; height: 30; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
+            width: libelle.implicitWidth + 28; height: 30; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
             color: PetalePanneaux.actif ? (zone.containsMouse ? PetalePanneaux.fondDoux : PetalePanneaux.rose)
                  : zone.containsMouse ? Qt.alpha(Couleurs.accent, 0.35) : Qt.alpha(Couleurs.gris3, 0.7)
             border.width: PetalePanneaux.actif ? 1 : 0

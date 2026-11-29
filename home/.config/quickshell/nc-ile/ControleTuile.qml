@@ -22,7 +22,7 @@ Rectangle {
 
     implicitHeight: compact ? 48 : (petale ? 60 : 56)
     height: implicitHeight
-    radius: petale ? Math.min(16, width / 2) : Couleurs.rayon(estBrut ? 3 : (compact ? 14 : 16), width, height)
+    radius: PetalePanneaux.retro ? 2 : petale ? Math.min(16, width / 2) : Couleurs.rayon(estBrut ? 3 : (compact ? 14 : 16), width, height)
     color: {
         if (petale) return actif || zm.contientPointeur ? PetalePanneaux.rose : PetalePanneaux.fondDoux
         if (pleinActif) return zm.contientPointeur ? Qt.lighter(couleurActive, 1.08) : couleurActive
@@ -56,7 +56,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         width: tuile.compact ? 28 : 32
         height: width
-        radius: Couleurs.rayon(tuile.estBrut ? 2 : width / 2, width, height)
+        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(tuile.estBrut ? 2 : width / 2, width, height)
         color: tuile.petale ? (tuile.actif ? PetalePanneaux.accent : PetalePanneaux.papier)
                : (tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.18)
                : (tuile.actif ? tuile.couleurActive : (Couleurs.sombre ? Qt.alpha(Couleurs.voile, 0.08) : Qt.alpha(Couleurs.voile, 0.07))))
@@ -113,12 +113,12 @@ Rectangle {
             visible: !tuile.petale
             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
             width: 1; height: parent.height - 20
-            color: tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.25) : Couleurs.separateur
+            color: PetalePanneaux.retro ? PetalePanneaux.filet : tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.25) : Couleurs.separateur
         }
         Rectangle {
             anchors.centerIn: parent
             width: 22; height: 22
-            radius: Couleurs.rayon(tuile.estBrut ? 2 : 11, width, height)
+            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(tuile.estBrut ? 2 : 11, width, height)
             color: zd.contientPointeur
                    ? (tuile.petale ? PetalePanneaux.papier : (tuile.pleinActif ? Qt.alpha(Couleurs.surAccent, 0.22) : Qt.alpha(Couleurs.voile, 0.12)))
                    : "transparent"

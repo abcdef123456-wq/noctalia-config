@@ -9,7 +9,7 @@ Rectangle {
     property bool principal: false
     signal clic()
     implicitWidth: t.implicitWidth + (icone === "" ? 0 : 22) + 24
-    width: implicitWidth; height: 30; radius: Couleurs.rayon(15, width, height)
+    width: implicitWidth; height: 30; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(15, width, height)
     activeFocusOnTab: true
     opacity: enabled || PetalePanneaux.actif ? 1 : 0.45
     color: !PetalePanneaux.actif ? danger ? Couleurs.rouge : (principal ? Couleurs.accent : (zone.containsMouse || activeFocus ? Couleurs.carteSurvol : Couleurs.carte))

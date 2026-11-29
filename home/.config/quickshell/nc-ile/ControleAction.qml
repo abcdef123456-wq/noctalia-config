@@ -25,10 +25,10 @@ AbstractButton {
     Rectangle {
         anchors.fill: parent
         anchors.margins: 1
-        radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
+        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
         visible: action.visualFocus
         color: "transparent"
-        border.color: PetalePanneaux.roseAube ? PetalePanneaux.accent : Couleurs.accent
+        border.color: PetalePanneaux.paletteEtendue ? PetalePanneaux.accent : Couleurs.accent
         border.width: 2
     }
 }

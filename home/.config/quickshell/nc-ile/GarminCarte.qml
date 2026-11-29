@@ -16,7 +16,7 @@ Rectangle {
     property var phases: []
     property real objectif: -1                     // négatif : pas de barre de progression
 
-    radius: PetalePanneaux.actif ? 16 : Couleurs.rayon(22, width, height)
+    radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(22, width, height)
     color: !PetalePanneaux.actif ? Qt.alpha(Couleurs.carte, 0.85)
          : identifiant === "body_battery" ? PetalePanneaux.rose
          : identifiant === "pas" ? PetalePanneaux.sauge : PetalePanneaux.fondDoux
@@ -102,10 +102,10 @@ Rectangle {
             visible: c.objectif >= 0
             width: parent.width; height: 10
             color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.gris3
-            radius: Couleurs.rayon(5, width, height)
+            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(5, width, height)
             Rectangle {
                 width: Math.round(parent.width * Math.max(0, Math.min(1, c.objectif))); height: parent.height
-                color: c.couleur; radius: Couleurs.rayon(5, width, height)
+                color: c.couleur; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(5, width, height)
             }
         }
         Loader {

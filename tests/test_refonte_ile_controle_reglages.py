@@ -226,19 +226,24 @@ ShellRoot {
         self.assertIn("VUES_DEFAUT:essentiel,notifications", out)
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
-        for theme in ("sakura", "rose-aube"):
+        for theme in ("sakura", "rose-aube", "retro"):
             with self.subTest(theme=theme):
                 self.verifier_palette_panneaux(theme)
 
     def verifier_palette_panneaux(self, theme):
-        variante = "ILE_ROSE_AUBE_VARIANTE=carnet" if theme == "rose-aube" else "ILE_SAKURA_VARIANTE=petale"
+        cle, initiale, suivante = {
+            "sakura": ("ILE_SAKURA_VARIANTE", "petale", "bourgeons"),
+            "rose-aube": ("ILE_ROSE_AUBE_VARIANTE", "carnet", "medaillon"),
+            "retro": ("ILE_RETRO_VARIANTE", "dos", "vumetre"),
+        }[theme]
         self.lancer_qml('''import QtQuick
 import Quickshell
 ShellRoot {
     readonly property string theme: "@theme@"
+    readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
-    readonly property string papier: roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property string filet: roseAube ? "#dfdad9" : "#ebcad2"
+    readonly property string papier: retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
+    readonly property string filet: retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {
         if (item.objectName === nom) return item
@@ -255,10 +260,13 @@ ShellRoot {
         const lineaire = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
         return 0.2126 * lineaire(c.r) + 0.7152 * lineaire(c.g) + 0.0722 * lineaire(c.b)
     }
+    function contraste(a, b) {
+        const l1 = luminance(a), l2 = luminance(b)
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+    }
     function verifierStatut(texte, fond) {
         verifier(texte && texte.visible && texte.font.pixelSize >= 12, "statut absent ou trop petit")
-        const clair = luminance(fond.color), sombre = luminance(texte.color)
-        verifier(fond.color.a === 1 && (clair + 0.05) / (sombre + 0.05) >= 7, "contraste insuffisant : " + texte.text)
+        verifier(fond.color.a === 1 && contraste(fond.color, texte.color) >= 7, "contraste insuffisant : " + texte.text)
     }
     function verifierTextes(item, fond) {
         if (!item.visible || !item.enabled) return 0
@@ -267,8 +275,7 @@ ShellRoot {
         const sousFond = arrierePlan && arrierePlan.color && arrierePlan.color.a === 1 ? arrierePlan.color : surface
         let compte = 0
         if (item instanceof Text && item.text) {
-            const rapport = (luminance(sousFond) + 0.05) / (luminance(item.color) + 0.05)
-            verifier(rapport >= 4.5, "contraste insuffisant (" + ctrl.section + ") : " + item.text)
+            verifier(contraste(sousFond, item.color) >= 4.5, "contraste insuffisant (" + ctrl.section + ") : " + item.text)
             compte++
         }
         for (const enfant of item.children) compte += verifierTextes(enfant, sousFond)
@@ -288,8 +295,7 @@ ShellRoot {
                 verifier(fond.color.toString() === papier && fond.border.color.toString() === filet,
                          "le centre ne reprend pas le papier et le filet de " + theme)
                 geometrie = Qt.rect(carte.x, carte.y, carte.width, carte.height)
-                Reglages.valeurs = roseAube ? { STYLE: theme, ILE_ROSE_AUBE_VARIANTE: "medaillon", EFFETS: "aucun" }
-                    : { STYLE: theme, ILE_SAKURA_VARIANTE: "bourgeons", EFFETS: "aucun" }
+                Reglages.valeurs = { STYLE: theme, "@cle@": "@suivante@", EFFETS: "aucun" }
                 Etat.ouvrirControle("TEST", "reseau")
                 etape++
             } else if (etape === 1) {
@@ -331,7 +337,8 @@ ShellRoot {
     }
     Timer { interval: 3000; running: true; onTriggered: Qt.exit(3) }
 }
-'''.replace("@theme@", theme), reglages=f"STYLE={theme}\n{variante}\nEFFETS=aucun\n",
+'''.replace("@theme@", theme).replace("@cle@", cle).replace("@suivante@", suivante),
+            reglages=f"STYLE={theme}\n{cle}={initiale}\nEFFETS=aucun\n",
             palette={"fond": "#2a1a22", "texte": "#f7dfe8", "texteSec": "#af9aa3"},
             faux_commandes={"nc-ile-etat": r"""#!/bin/sh
 case "$1" in

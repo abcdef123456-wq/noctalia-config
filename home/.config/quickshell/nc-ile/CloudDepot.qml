@@ -22,7 +22,7 @@ CloudCarte {
     }
     Rectangle {
         width: parent.width; height: Math.max(148, inviteDepot.implicitHeight + 24)
-        radius: Couleurs.rayon(18, width, height)
+        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(18, width, height)
         color: PetalePanneaux.actif ? (zoneDepot.containsDrag ? PetalePanneaux.rose : PetalePanneaux.papier) : Qt.alpha(Couleurs.accent, zoneDepot.containsDrag ? 0.19 : 0.06)
         border.width: 1; border.color: PetalePanneaux.actif ? (zoneDepot.containsDrag ? PetalePanneaux.accent : PetalePanneaux.filet) : Qt.alpha(Couleurs.accent, zoneDepot.containsDrag ? 0.75 : 0.25)
         opacity: zoneDepot.enabled || PetalePanneaux.actif ? 1 : 0.55
@@ -70,7 +70,7 @@ CloudCarte {
     Rectangle {
         objectName: "nc-cloud-recus"
         visible: CloudEtat.recus.length > 0
-        width: parent.width; height: recus.implicitHeight + 20; radius: Couleurs.rayon(14, width, height)
+        width: parent.width; height: recus.implicitHeight + 20; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(14, width, height)
         color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.carte; border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.accent
         Column {
             id: recus
@@ -133,7 +133,7 @@ CloudCarte {
     Rectangle {
         objectName: "nc-cloud-note"
         visible: (CloudEtat.note !== "" || CloudEtat.noteRefus !== "" || CloudEtat.noteMessage !== "")
-        width: parent.width; height: colNote.implicitHeight + 20; radius: Couleurs.rayon(14, width, height)
+        width: parent.width; height: colNote.implicitHeight + 20; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(14, width, height)
         color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.carte; border.width: CloudEtat.note !== "" ? 1 : 0; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.accent
         Column {
             id: colNote

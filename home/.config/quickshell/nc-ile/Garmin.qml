@@ -107,7 +107,7 @@ FloatingWindow {
                                     visible: GarminEtat.demo && GarminEtat.actif
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: demo.implicitWidth + 14; height: 20
-                                    radius: Couleurs.rayon(10, width, height)
+                                    radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(10, width, height)
                                     color: PetalePanneaux.actif ? PetalePanneaux.rose : Qt.alpha(Couleurs.orange, 0.22)
                                     border.width: 1
                                     border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.orange, 0.5)
@@ -116,7 +116,7 @@ FloatingWindow {
                                         anchors.centerIn: parent
                                         text: Reglages.t("DÉMO", "DEMO")
                                         font.pixelSize: 10; font.weight: Font.Bold
-                                        color: PetalePanneaux.roseAube ? PetalePanneaux.ambre : (PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.orange)
+                                        color: PetalePanneaux.paletteEtendue ? PetalePanneaux.ambre : (PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.orange)
                                     }
                                 }
                             }
@@ -159,7 +159,7 @@ FloatingWindow {
                             objectName: "nc-garmin-reglages"
                             taille: 32
                             section: "Santé Garmin"
-                            petale: PetalePanneaux.roseAube
+                            petale: PetalePanneaux.paletteEtendue
                             activeFocusOnTab: PetalePanneaux.actif
                             Keys.onReturnPressed: ouvrir()
                             Keys.onSpacePressed: ouvrir()
@@ -187,7 +187,7 @@ FloatingWindow {
                     objectName: "nc-garmin-erreur"
                     visible: GarminEtat.erreur !== ""
                     width: parent.width; wrapMode: Text.Wrap
-                    color: PetalePanneaux.roseAube ? PetalePanneaux.danger : (PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.rouge)
+                    color: PetalePanneaux.paletteEtendue ? PetalePanneaux.danger : (PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.rouge)
                     font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                     text: GarminEtat.erreur
                 }

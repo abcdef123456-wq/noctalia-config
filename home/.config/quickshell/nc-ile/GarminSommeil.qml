@@ -7,7 +7,7 @@ Column {
     readonly property var durees: phases.map(v => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null)
     readonly property real total: durees.reduce((t, v) => t + (v || 0), 0)
     readonly property int segments: durees.filter(v => v > 0).length
-    readonly property var couleurs: PetalePanneaux.roseAube
+    readonly property var couleurs: PetalePanneaux.paletteEtendue
         ? [PetalePanneaux.encre, PetalePanneaux.sarcelle, PetalePanneaux.accent, PetalePanneaux.ambre]
         : PetalePanneaux.actif
         ? [PetalePanneaux.boisRose, Qt.tint(PetalePanneaux.boisRose, Qt.alpha(PetalePanneaux.papier, 0.4)), PetalePanneaux.accent, PetalePanneaux.vert]
@@ -26,7 +26,7 @@ Column {
                 required property int index
                 objectName: "nc-garmin-sommeil-" + index
                 visible: modelData > 0
-                height: barre.height; radius: Couleurs.rayon(6, width, height)
+                height: barre.height; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(6, width, height)
                 width: modelData > 0 ? (barre.width - barre.spacing * (so.segments - 1)) * modelData / so.total : 0
                 color: so.couleurs[index]
             }
@@ -46,7 +46,7 @@ Column {
                                                  : Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m"
                 spacing: 6
                 Rectangle {
-                    width: 10; height: 10; radius: Couleurs.rayon(5, width, height)
+                    width: 10; height: 10; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(5, width, height)
                     anchors.verticalCenter: parent.verticalCenter; color: so.couleurs[index]
                 }
                 Texte {

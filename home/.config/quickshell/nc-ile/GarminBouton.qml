@@ -10,7 +10,7 @@ Rectangle {
 
     implicitWidth: libelle.implicitWidth + 26
     implicitHeight: 32
-    radius: PetalePanneaux.actif ? 16 : Couleurs.rayon(16, width, height)
+    radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(16, width, height)
     color: PetalePanneaux.actif ? (choisi || zone.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
          : choisi ? Qt.alpha(Couleurs.accent, 0.28)
          : zone.containsMouse ? Qt.alpha(Couleurs.accent, 0.20) : Qt.alpha(Couleurs.carte, 0.65)

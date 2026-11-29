@@ -29,7 +29,7 @@ Item {
         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
         width: glissiere.compact ? 26 : 32
         height: width
-        radius: Couleurs.rayon(glissiere.estBrut ? 2 : width / 2, width, height)
+        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(glissiere.estBrut ? 2 : width / 2, width, height)
         color: glissiere.petale ? (zIco.contientPointeur ? PetalePanneaux.rose : "transparent")
              : (zIco.contientPointeur ? Couleurs.accentDoux
              : (glissiere.estEditorial ? "transparent" : Qt.alpha(Couleurs.voile, Couleurs.sombre ? 0.07 : 0.06)))
@@ -89,12 +89,12 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             height: glissiere.petale ? 6 : (glissiere.estEditorial ? 4 : (glissiere.estBrut ? 10 : (glissiere.compact ? 10 : 14)))
-            radius: Couleurs.rayon(glissiere.estBrut ? 2 : height / 2, width, height)
-            color: glissiere.petale ? (PetalePanneaux.roseAube ? PetalePanneaux.filet : PetalePanneaux.rose)
+            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(glissiere.estBrut ? 2 : height / 2, width, height)
+            color: glissiere.petale ? (PetalePanneaux.paletteEtendue ? PetalePanneaux.filet : PetalePanneaux.rose)
                                     : Qt.alpha(Couleurs.voile, Couleurs.sombre ? 0.11 : 0.10)
-            border.width: pisteZone.activeFocus ? 2 : (glissiere.estBrut || glissiere.petale && PetalePanneaux.roseAube ? 1 : 0)
+            border.width: pisteZone.activeFocus ? 2 : (glissiere.estBrut || glissiere.petale && PetalePanneaux.paletteEtendue ? 1 : 0)
             border.color: pisteZone.activeFocus ? (glissiere.petale ? PetalePanneaux.accent : Couleurs.accent)
-                         : glissiere.petale && PetalePanneaux.roseAube ? PetalePanneaux.secondaire : Couleurs.bordureSubtile
+                         : glissiere.petale && PetalePanneaux.paletteEtendue ? PetalePanneaux.secondaire : Couleurs.bordureSubtile
 
             Rectangle {
                 width: Math.max(glissiere.niveau > 0.01 ? height : 0, parent.width * glissiere.niveau)
@@ -116,7 +116,7 @@ Item {
                    ? (glissiere.estBrut ? 12 : 18)
                    : (glissiere.estEditorial ? 14 : (glissiere.estBrut ? 10 : 16)))
             height: glissiere.estBrut ? 16 : width
-            radius: Couleurs.rayon(glissiere.estBrut ? 2 : width / 2, width, height)
+            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(glissiere.estBrut ? 2 : width / 2, width, height)
             color: glissiere.petale ? (glissiere.muet ? PetalePanneaux.secondaire : PetalePanneaux.accent)
                                    : (Couleurs.sombre ? "#ffffff" : Couleurs.fond)
             border.width: glissiere.petale ? 1 : 2
@@ -162,7 +162,7 @@ Item {
         visible: glissiere.aDetails
         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
         width: 26; height: 26
-        radius: Couleurs.rayon(glissiere.estBrut ? 2 : 13, width, height)
+        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(glissiere.estBrut ? 2 : 13, width, height)
         color: zDet.contientPointeur ? (glissiere.petale ? PetalePanneaux.rose : Couleurs.accentDoux) : "transparent"
         Ico {
             anchors.centerIn: parent; nom: "chevron_right"; taille: 17

@@ -51,7 +51,7 @@ FloatingWindow {
             x: 22; y: 16; width: parent.width - 44; height: 42
             Rectangle {
                 id: iconeTitre
-                width: 42; height: 42; radius: Couleurs.rayon(14, width, height)
+                width: 42; height: 42; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(14, width, height)
                 color: PetalePanneaux.actif ? PetalePanneaux.rose : Qt.alpha(Couleurs.accent, 0.16)
                 Ico { anchors.centerIn: parent; nom: "cloud"; taille: 25; color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent }
             }
@@ -79,8 +79,8 @@ FloatingWindow {
             property var entree: null
             z: 10
             visible: Drag.active
-            width: Math.min(260, nomFantome.implicitWidth + 50); height: 34; radius: Couleurs.rayon(17, width, height)
-            color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.carteSurvol; border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent; opacity: 0.94
+            width: Math.min(260, nomFantome.implicitWidth + 50); height: 34; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(17, width, height)
+            color: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.carteSurvol; border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent; opacity: PetalePanneaux.retro ? 1 : 0.94
             Drag.keys: ["nc-cloud-entree"]
             Drag.hotSpot.x: 16; Drag.hotSpot.y: 17
             Ico { x: 12; anchors.verticalCenter: parent.verticalCenter; taille: 16
@@ -128,7 +128,7 @@ FloatingWindow {
                 Rectangle {
                     objectName: "nc-cloud-annulable"
                     visible: cloud.pret && CloudEtat.annulable !== null
-                    width: parent.width; height: 40; radius: Couleurs.rayon(14, width, height); color: PetalePanneaux.actif ? PetalePanneaux.sauge : Couleurs.carte
+                    width: parent.width; height: 40; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(14, width, height); color: PetalePanneaux.actif ? PetalePanneaux.sauge : Couleurs.carte
                     Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte; anchors.left: parent.left; anchors.leftMargin: 14; anchors.right: annulerSuppression.left; anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideMiddle
                             text: Reglages.t("Supprimé : ", "Deleted: ") + (CloudEtat.annulable ? CloudEtat.annulable.nom : "") }
@@ -184,7 +184,7 @@ FloatingWindow {
                             required property var modelData
                             required property int index
                             objectName: "nc-cloud-envoi-" + index
-                            width: parent.width; height: colEnvoi.implicitHeight + 16; radius: Couleurs.rayon(12, width, height); color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.carte
+                            width: parent.width; height: colEnvoi.implicitHeight + 16; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(12, width, height); color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.carte
                             readonly property real part: modelData.taille > 0 ? Math.min(1, modelData.envoye / modelData.taille) : 0
                             Column {
                                 id: colEnvoi
@@ -341,7 +341,7 @@ FloatingWindow {
                     Rectangle {
                         objectName: "nc-cloud-presse-confirmation"
                         visible: CloudEtat.presse !== null
-                        width: parent.width; radius: Couleurs.rayon(14, width, height); color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.carte
+                        width: parent.width; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(14, width, height); color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Couleurs.carte
                         height: presseColonne.implicitHeight + 20
                         Column {
                             id: presseColonne

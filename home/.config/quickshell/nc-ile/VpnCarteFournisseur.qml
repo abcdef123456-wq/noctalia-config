@@ -51,7 +51,7 @@ Rectangle {
         return Reglages.t("L'application " + modele.fournisseur + " n'est pas installée. Installe-la avec le gestionnaire de paquets de ta distribution, puis rouvre cette fenêtre.",
                           "The " + modele.fournisseur + " app is not installed. Install it with your distribution's package manager, then reopen this window.")
     }
-    height: contenu.implicitHeight + 36; radius: PetalePanneaux.actif ? 16 : Couleurs.rayon(18, width, height)
+    height: contenu.implicitHeight + 36; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(18, width, height)
     color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Qt.tint(Couleurs.fond, Qt.alpha(Couleurs.texte, 0.08)), 0.85)
     border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.09)
 
@@ -76,7 +76,7 @@ Rectangle {
             Rectangle {
                 objectName: "nc-vpn-fournisseur-login"
                 visible: k.modele.peutLogin === true && k.modele.etat === "sans_compte" && !k.modele.bientot && !k.modele.attente && !k.abonnement
-                width: libelleLogin.implicitWidth + 32; height: 32; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+                width: libelleLogin.implicitWidth + 32; height: 32; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
                 color: PetalePanneaux.actif ? (zoneLogin.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
                      : zoneLogin.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
                 border.width: PetalePanneaux.actif ? 1 : 0
@@ -103,7 +103,7 @@ Rectangle {
             Rectangle {
                 objectName: "nc-vpn-fournisseur-ouvrir"
                 visible: k.modele.peutLogin === true && k.modele.etat === "pilote_appli" && !k.modele.bientot && !k.modele.attente
-                width: libelleOuvrir.implicitWidth + 32; height: 32; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+                width: libelleOuvrir.implicitWidth + 32; height: 32; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
                 color: PetalePanneaux.actif ? (zoneOuvrir.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
                      : zoneOuvrir.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
                 border.width: PetalePanneaux.actif ? 1 : 0

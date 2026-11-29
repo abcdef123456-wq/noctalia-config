@@ -26,7 +26,7 @@ Column {
     Rectangle {
         objectName: "nc-vpn-ks-bascule"
         visible: !p.pasInstalle
-        width: parent.width; height: 34; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(17, width, height)
+        width: parent.width; height: 34; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(17, width, height)
         color: PetalePanneaux.actif ? (zoneKs.containsMouse || p.confirmation ? PetalePanneaux.rose : p.actif ? PetalePanneaux.sauge : PetalePanneaux.papier)
              : zoneKs.containsMouse ? Qt.alpha(p.actif ? Couleurs.rouge : Couleurs.accent, 0.3) : Qt.alpha(Couleurs.gris3, 0.55)
         border.width: PetalePanneaux.actif ? 1 : 0
@@ -69,7 +69,7 @@ Column {
     Rectangle {
         objectName: "nc-vpn-ks-installer"
         visible: p.pasInstalle
-        width: libelleInstaller.implicitWidth + 28; height: 30; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
+        width: libelleInstaller.implicitWidth + 28; height: 30; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
         opacity: VpnEtat.installationEnCours && !PetalePanneaux.actif ? 0.5 : 1
         color: PetalePanneaux.actif ? (zoneInstaller.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
              : zoneInstaller.containsMouse ? Qt.alpha(Couleurs.accent, 0.3) : Qt.alpha(Couleurs.gris3, 0.7)
@@ -107,7 +107,7 @@ Column {
             spacing: 8
             Rectangle {
                 objectName: "nc-vpn-ks-confirmer"
-                width: libelleOui.implicitWidth + 28; height: 30; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
+                width: libelleOui.implicitWidth + 28; height: 30; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
                 color: PetalePanneaux.actif ? (zoneOui.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
                      : zoneOui.containsMouse ? Qt.alpha(Couleurs.rouge, 0.35) : Qt.alpha(Couleurs.gris3, 0.7)
                 border.width: PetalePanneaux.actif ? 1 : 0
@@ -120,7 +120,7 @@ Column {
             }
             Rectangle {
                 objectName: "nc-vpn-ks-annuler"
-                width: libelleNon.implicitWidth + 28; height: 30; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
+                width: libelleNon.implicitWidth + 28; height: 30; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
                 color: PetalePanneaux.actif ? (zoneNon.containsMouse ? PetalePanneaux.rose : PetalePanneaux.papier)
                      : zoneNon.containsMouse ? Qt.alpha(Couleurs.accent, 0.25) : Qt.alpha(Couleurs.carte, 0.6)
                 border.width: PetalePanneaux.actif ? 1 : 0

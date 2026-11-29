@@ -41,7 +41,7 @@ Rectangle {
     readonly property color filetRail: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.separateur
     readonly property color selectionRail: PetalePanneaux.actif ? PetalePanneaux.rose : Couleurs.surfaceActive
     readonly property color libelleActif: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texteSurSurfaceActive
-    readonly property real rayonRail: PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
+    readonly property real rayonRail: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? 9 : Couleurs.rayonBouton
     readonly property string policeRail: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
 
     component TexteRail: Texte {
@@ -111,7 +111,7 @@ Rectangle {
         Rectangle {
             width: 34; height: 34
             anchors.verticalCenter: parent.verticalCenter
-            radius: Couleurs.rayonBouton
+            radius: PetalePanneaux.retro ? 2 : Couleurs.rayonBouton
             color: Couleurs.surfaceActive
             border.width: Couleurs.epaisseurBordureCarte; border.color: Couleurs.accentBord
             Ico { anchors.centerIn: parent; nom: "tune"; taille: 18; color: Couleurs.texteSurSurfaceActive }

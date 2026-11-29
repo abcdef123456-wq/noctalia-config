@@ -17,7 +17,7 @@ Item {
     readonly property color filet: petale ? PetalePanneaux.filet : Couleurs.bordureSubtile
     readonly property color radioActive: petale ? accent : Couleurs.bleu
     readonly property color surRadio: petale ? PetalePanneaux.papier : Couleurs.surCouleur
-    readonly property color erreur: PetalePanneaux.roseAube ? PetalePanneaux.danger : (petale ? accent : Couleurs.rouge)
+    readonly property color erreur: PetalePanneaux.paletteEtendue ? PetalePanneaux.danger : (petale ? accent : Couleurs.rouge)
     readonly property string police: petale ? PetalePanneaux.corps : Couleurs.police
     readonly property var s: Etat.sys || ({})
     readonly property bool btAllume: Etat.valeur("bluetooth", s.bluetooth) === "on"
@@ -188,7 +188,7 @@ Item {
 
     component TitreSection: Texte {
         width: parent ? parent.width : 300
-        font.family: PetalePanneaux.roseAube ? PetalePanneaux.titre : vue.police
+        font.family: PetalePanneaux.paletteEtendue ? PetalePanneaux.titre : vue.police
         font.pixelSize: vue.petale ? 12 : (vue.estBrut ? 9 : 11)
         font.weight: Font.Bold
         font.letterSpacing: vue.estBrut ? 1.0 : 0.4
@@ -202,12 +202,12 @@ Item {
         property bool estConnecte: false
         property bool estAssocie: false
         readonly property int bat: estConnecte ? vue.batterieBt(champs) : -1
-        readonly property bool plein: estConnecte && vue.estBrut
+        readonly property bool plein: estConnecte && !PetalePanneaux.retro && vue.estBrut
         readonly property bool enCours: vue.adresse === champs[0]
 
         width: parent ? parent.width : 300
         height: vue.petale ? 48 : 46
-        radius: vue.petale ? Math.min(12, width / 2) : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+        radius: PetalePanneaux.retro ? 2 : vue.petale ? Math.min(12, width / 2) : Couleurs.rayon(Couleurs.rayonBouton, width, height)
         color: vue.petale ? (estConnecte || zb.contientPointeur ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                : estConnecte ? (vue.estBrut ? Couleurs.accent : Couleurs.accentDoux)
                : (zb.contientPointeur ? Couleurs.carteSurvol : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce))
@@ -218,7 +218,7 @@ Item {
             id: pastille
             x: 10; anchors.verticalCenter: parent.verticalCenter
             width: 28; height: 28
-            radius: Couleurs.rayon(vue.estBrut ? 2 : 14, width, height)
+            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 14, width, height)
             color: vue.petale ? (row.estConnecte ? vue.accent : PetalePanneaux.papier)
                  : row.plein ? Qt.alpha(Couleurs.surAccent, 0.18)
                  : (row.estConnecte ? Couleurs.accent : Qt.alpha(Couleurs.voile, 0.08))
@@ -265,7 +265,7 @@ Item {
                 visible: row.bat > 0
                 anchors.verticalCenter: parent.verticalCenter
                 width: txtBat.implicitWidth + 10; height: 20
-                radius: Couleurs.rayon(vue.estBrut ? 2 : 10, width, height)
+                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 10, width, height)
                 color: vue.petale ? PetalePanneaux.papier : (row.bat <= 20 ? Qt.alpha(Couleurs.rouge, 0.18) : Qt.alpha(Couleurs.voile, 0.10))
                 Texte {
                     id: txtBat; anchors.centerIn: parent
@@ -285,7 +285,7 @@ Item {
                 visible: row.estAssocie && !vue.masque
                 anchors.verticalCenter: parent.verticalCenter
                 width: 24; height: 24
-                radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                 color: zbOublier.contientPointeur ? Qt.alpha(vue.erreur, 0.18) : "transparent"
                 Ico { anchors.centerIn: parent; nom: "delete"; taille: 14; color: row.plein ? Couleurs.surAccent : vue.secondaire }
                 ControleAction {
@@ -321,7 +321,7 @@ Item {
             Rectangle {
                 objectName: "nc-controle-bluetooth-radio"
                 width: parent.width; height: vue.petale ? 58 : 50
-                radius: vue.petale ? Math.min(15, width / 2) : Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                radius: PetalePanneaux.retro ? 2 : vue.petale ? Math.min(15, width / 2) : Couleurs.rayon(Couleurs.rayonBloc, width, height)
                 color: vue.petale ? (vue.btAllume ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                                   : (vue.estEditorial ? "transparent" : Couleurs.surfaceDouce)
                 border.width: 1; border.color: vue.filet
@@ -330,7 +330,7 @@ Item {
                     x: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 10
                     Rectangle {
                         width: 30; height: 30
-                        radius: Couleurs.rayon(vue.estBrut ? 2 : 15, width, height)
+                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 15, width, height)
                         color: vue.btAllume ? vue.radioActive : (vue.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.voile, 0.08))
                         Ico {
                             anchors.centerIn: parent; nom: vue.btAllume ? "bluetooth" : "bluetooth_disabled"; taille: 16
@@ -360,7 +360,7 @@ Item {
                     Rectangle {
                         visible: vue.btAllume
                         width: rowScan.implicitWidth + 16; height: 26
-                        radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                         color: vue.petale ? (vue.recherche || zScan.contientPointeur ? PetalePanneaux.papier : "transparent")
                                           : (vue.recherche ? Couleurs.accentDoux : (zScan.contientPointeur ? Couleurs.carteSurvol : "transparent"))
                         border.width: 1; border.color: vue.recherche ? vue.accent : vue.filet
@@ -385,7 +385,7 @@ Item {
 
                     Rectangle {
                         width: 40; height: 22
-                        radius: Couleurs.rayon(vue.estBrut ? 2 : 11, width, height)
+                        radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 2 : 11, width, height)
                         color: vue.btAllume ? vue.radioActive : (vue.petale ? PetalePanneaux.papier : Couleurs.gris3)
                         border.width: vue.petale && !vue.btAllume ? 1 : 0
                         border.color: vue.secondaire
@@ -394,7 +394,7 @@ Item {
                             x: vue.btAllume ? parent.width - width - 3 : 3
                             anchors.verticalCenter: parent.verticalCenter
                             width: 16; height: 16
-                            radius: Couleurs.rayon(vue.estBrut ? 1 : 8, width, height)
+                            radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(vue.estBrut ? 1 : 8, width, height)
                             color: vue.btAllume ? vue.surRadio : (vue.petale ? vue.secondaire : Couleurs.texte)
                             Behavior on x { enabled: !Reglages.sobre; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                         }
@@ -411,7 +411,7 @@ Item {
             Rectangle {
                 visible: (vue.operation === "agent" || vue.operation === "pair") && !vue.masque
                 width: parent.width; height: choix.implicitHeight + 20
-                radius: Couleurs.rayon(Couleurs.rayonBloc, width, height)
+                radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
                 color: vue.petale ? PetalePanneaux.fondDoux : Couleurs.accentDoux
                 border.width: 1; border.color: vue.accent
                 Column {
@@ -428,7 +428,7 @@ Item {
                     }
                     Rectangle {
                         visible: vue.invite === "pin" || vue.invite === "cle"
-                        width: parent.width; height: 30; radius: Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                        width: parent.width; height: 30; radius: PetalePanneaux.retro ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
                         color: vue.petale ? PetalePanneaux.papier : Couleurs.fond
                         border.width: 1; border.color: vue.petale && !champCode.activeFocus ? vue.secondaire : vue.accent
                         TextInput {
@@ -441,7 +441,7 @@ Item {
                             maximumLength: vue.invite === "cle" ? 6 : 16
                             color: vue.encre; font.family: vue.police
                             Binding {
-                                when: PetalePanneaux.roseAube
+                                when: PetalePanneaux.paletteEtendue
                                 champCode.selectionColor: vue.accent
                                 champCode.selectedTextColor: PetalePanneaux.papier
                             }

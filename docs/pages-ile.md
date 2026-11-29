@@ -83,6 +83,18 @@ La molette sur la pilule repliée règle le volume. La jauge et les notification
 la même encre et les mêmes accents Rose Aube que le Centre de contrôle, ses tiroirs, VPN, Cloud, Santé Garmin
 et les Réglages. Ces panneaux ne changent ni de disposition ni de palette quand on choisit une autre variante.
 
+### Rétro terminal
+
+Dans **Réglages → Île et alertes → Île → Variante Rétro terminal**, choisissez **Tube cathodique** (double
+cadre, par défaut), **Invite DOS** (angles droits et curseur carré) ou **Vu-mètre** (châssis à décrochements
+et niveaux ambre). Par exemple : `nc-settings set ILE_RETRO_VARIANTE vumetre`. Le choix est mémorisé
+indépendamment de Sakura et de Rose Aube.
+
+Chaque variante garde l’heure, la météo si activée, la piste en cours, les notifications et le bouclier si le VPN
+est connecté. La molette sur la pilule repliée règle le volume. La pastille de volume, les notifications pop-up,
+le Centre de contrôle et ses tiroirs, Cloud, VPN, Santé Garmin et les Réglages utilisent le même vert phosphore
+sur fond noir, avec l’ambre pour les niveaux ou les alertes. Les panneaux ne dépendent pas de la variante de l’île.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

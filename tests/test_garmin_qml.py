@@ -286,9 +286,14 @@ class HorsEcran(unittest.TestCase):
             } }
         ''', etat=dict(DEMO, demo=False, connecte=True, maj=1761000000), avec_fenetre=True)
 
-    def test_sakura_conserve_jauges_et_cartes_detaillees(self):
+    def test_habillage_conserve_jauges_et_cartes_detaillees(self):
+        for theme, couleur in (("sakura", "#fff8f5"), ("retro", "#0a0f0a")):
+            with self.subTest(theme=theme):
+                self.verifier_geometrie_tableau(theme, couleur)
+
+    def verifier_geometrie_tableau(self, theme, couleur):
         self.lancer('''
-            Component.onCompleted: Reglages.valeurs = { STYLE: "sakura" }
+            Component.onCompleted: Reglages.valeurs = { STYLE: "@theme@" }
             Garmin { id: fen; visible: true; width: 620; height: 600 }
             function position(item, parent) { return item.mapToItem(parent, 0, 0) }
             function chercher(nom) { return trouver(fen.contentItem, "nc-garmin-" + nom) }
@@ -296,8 +301,8 @@ class HorsEcran(unittest.TestCase):
                 const tableau = chercher("tableau")
                 if (!GarminEtat.lu || !tableau.visible) return
                 const fond = chercher("fond")
-                verifier(fond.color.toString() === "#fff8f5" && fond.radius === 0 && fond.border.width === 0,
-                         "le fond Sakura ne doit pas ajouter un second arrondi au contour du compositeur")
+                verifier(fond.color.toString() === "@couleur@" && fond.radius === 0 && fond.border.width === 0,
+                         "le fond ne doit pas ajouter un second arrondi au contour du compositeur")
                 const actualiser = chercher("actualiser")
                 verifier(actualiser.visible && actualiser.parent === chercher("perso").parent,
                          "l’actualisation reste dans l’en-tête")
@@ -314,7 +319,8 @@ class HorsEcran(unittest.TestCase):
                 verifier(!tableau.visible && !bb.visible && !nuit.visible, "les mesures disparaissent pendant un partage")
                 console.log("FINI"); Qt.exit(0)
             } }
-        ''', etat=dict(DEMO, widgets_actifs=["body_battery", "sommeil", "pas"],
+        '''.replace("@theme@", theme).replace("@couleur@", couleur),
+            etat=dict(DEMO, widgets_actifs=["body_battery", "sommeil", "pas"],
                        metriques={**DEMO["metriques"], "sommeil_profond_s": 4600,
                                   "sommeil_leger_s": 16000, "sommeil_paradoxal_s": 6200, "sommeil_eveil_s": 800}),
             avec_fenetre=True)

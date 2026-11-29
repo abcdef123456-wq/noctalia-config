@@ -31,7 +31,7 @@ Item {
             objectName: "nc-vpn-un-indicateur"
             visible: !e.unSeul
             anchors.verticalCenter: parent.verticalCenter
-            width: libelleUn.implicitWidth + 32; height: 30; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
+            width: libelleUn.implicitWidth + 32; height: 30; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
             color: PetalePanneaux.actif ? (zoneUn.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                  : zoneUn.containsMouse ? Qt.alpha(Couleurs.accent, 0.25) : Qt.alpha(Couleurs.carte, 0.6)
             border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.1)
@@ -56,7 +56,7 @@ Item {
         Rectangle {
             objectName: "nc-vpn-fermer"
             anchors.verticalCenter: parent.verticalCenter
-            width: libelleFermer.implicitWidth + 32; height: 30; radius: PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
+            width: libelleFermer.implicitWidth + 32; height: 30; radius: PetalePanneaux.retro ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(15, width, height)
             color: PetalePanneaux.actif ? (zoneFermer.containsMouse ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                  : zoneFermer.containsMouse ? Qt.alpha(Couleurs.accent, 0.25) : Qt.alpha(Couleurs.carte, 0.6)
             border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.1)

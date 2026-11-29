@@ -22,7 +22,12 @@ PanelWindow {
     function ouvrirControle() { Etat.ouvrirControle(modelData.name, "accueil") }
 
     readonly property bool roseAube: PetalePanneaux.roseAube
+    readonly property bool retro: PetalePanneaux.retro
     readonly property string variante: {
+        if (retro) {
+            const choix = Reglages.val("ILE_RETRO_VARIANTE", "tube")
+            return choix === "dos" || choix === "vumetre" ? choix : "tube"
+        }
         if (roseAube) {
             const choix = Reglages.val("ILE_ROSE_AUBE_VARIANTE", "arche")
             return choix === "carnet" || choix === "medaillon" ? choix : "arche"
@@ -47,7 +52,8 @@ PanelWindow {
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumeThematique
     readonly property bool surfaceThematique: volumeThematique || (PetalePanneaux.actif && banniere)
     readonly property int hauteurPilule: capsuleActive || volumeThematique ? 30 : ligne
-    readonly property real largeurRepos: capsule.item?.largeurRepos ?? compact.largeur
+    readonly property real largeurRepos: capsule.item?.largeurRepos
+        ?? (retro && volumeThematique ? Math.min(compact.largeur, modelData.width) : compact.largeur)
 
     // Encombrement de la pilule fermée, indépendant des animations et des bulles qui apparaissent à côté.
     readonly property rect obstaclePanneauxRepos: {
@@ -388,9 +394,10 @@ PanelWindow {
 
     // L'encoche et les formes choisies à la main restent prioritaires dans les modes spéciaux ou personnalisés.
     Rectangle {
+        objectName: "nc-ile-fond-compact"
         anchors.fill: ile
         radius: ile.radius
-        color: ile.color
+        color: fen.retro && fen.surfaceThematique ? PetalePanneaux.papier : ile.color
         opacity: ile.opacity
         visible: !fen.capsuleActive && !ile.fondDessine && (fen.surfaceThematique || ile.pointFerme || Couleurs.forme !== "encoche")
         border.width: fen.surfaceThematique || Couleurs.forme === "cadre" ? 1 : 0
@@ -441,7 +448,7 @@ PanelWindow {
                 && (fen.ouverte || retour.running || (height >= 22 && height <= 40)))
             : (pageIdentite || (!fen.grandeVoulue && !pointFerme && width >= 100 && height >= 24 && height <= 36)))
         readonly property real cibleLargeur: fen.ouverte ? fen.taille.width
-            : fen.enCarte ? 460 : fen.banniere ? 440 : pointFerme ? 10
+            : fen.enCarte ? 460 : fen.banniere ? (fen.retro ? Math.min(440, fen.modelData.width) : 440) : pointFerme ? 10
             : fen.largeurRepos + (fen.survolee ? survolIle.largeurEnPlus : 0)
         readonly property real cibleHauteur: fen.ouverte ? fen.taille.height
             : fen.confirmGpu ? fen.hauteurGpu : fen.confirmNoeud ? fen.hauteurNoeud
@@ -460,7 +467,8 @@ PanelWindow {
             return retrait > Math.ceil(42 * (1 - Math.SQRT1_2)) ? retrait : 0
         }
         readonly property real rayonTheme: Couleurs.rayon(fen.ouverte ? (fen.recherche ? 28 : 42) : (fen.banniere || fen.enCarte ? 32 : (pointFerme ? 100 : fen.hauteurPilule / 2)), cibleLargeur, cibleHauteur)
-        property real radius: fen.surfaceThematique ? (fen.banniere ? 22 : fen.hauteurPilule / 2)
+        readonly property real radius: fen.retro && fen.surfaceThematique ? (fen.banniere ? 4 : 3) : rayonAnime
+        property real rayonAnime: fen.surfaceThematique ? (fen.banniere ? 22 : fen.hauteurPilule / 2)
             : fen.ouverte && !fen.recherche ? Math.min(rayonTheme, 16 / (1 - Math.SQRT1_2)) : rayonTheme
         property color color: fen.surfaceThematique ? PetalePanneaux.papier : (fen.ouverte ? scene.item?.papier?.paper : null)
             ?? (pointFerme ? Couleurs.accent : Couleurs.forme === "cadre"
@@ -521,7 +529,10 @@ PanelWindow {
         Behavior on hauteurCapsule { enabled: ile.animer && fen.capsuleActive; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
         Behavior on width { enabled: ile.animer && !fen.capsuleActive; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiL; epsilon: fen.mouv.epsilonPx } }
         Behavior on height { enabled: ile.animer && !fen.capsuleActive; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
-        Behavior on radius { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.duree; easing.type: fen.mouv.courbe } }
+        Behavior on rayonAnime {
+            enabled: ile.animer && !(fen.retro && fen.surfaceThematique)
+            NumberAnimation { duration: fen.mouv.duree; easing.type: fen.mouv.courbe }
+        }
         onWidthChanged: fen.revenue()
         onHeightChanged: fen.revenue()
         // Lanceur : son contenu apparaît avec la largeur de l'île (0 à 260 px, 1 à 400 px), et la pilule ne s'efface qu'à
@@ -561,7 +572,7 @@ PanelWindow {
             anchors.fill: parent
             active: fen.capsuleActive
             enabled: !fen.pilCachee
-            sourceComponent: fen.roseAube ? capsuleRoseAube : capsuleSakura
+            sourceComponent: fen.retro ? capsuleRetro : fen.roseAube ? capsuleRoseAube : capsuleSakura
         }
         Component {
             id: capsuleSakura
@@ -576,6 +587,16 @@ PanelWindow {
         Component {
             id: capsuleRoseAube
             IleRoseAube {
+                variante: fen.variante
+                page: fen.capsuleOuverte ? Etat.vueActive : ""
+                largeurMax: Math.max(1, Math.min(800, fen.modelData.width))
+                onBasculerPage: nom => fen.basculerContexte(nom)
+                onReplier: Etat.fermer()
+            }
+        }
+        Component {
+            id: capsuleRetro
+            IleRetro {
                 variante: fen.variante
                 page: fen.capsuleOuverte ? Etat.vueActive : ""
                 largeurMax: Math.max(1, Math.min(800, fen.modelData.width))
@@ -614,7 +635,10 @@ PanelWindow {
             sourceComponent: Banniere {
                 opacity: fen.banniere && ile.height > fen.hauteurBanniere * 0.7 ? 1 : 0
                 visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: fen.banniere ? 180 : 90; easing.type: Easing.OutCubic } }
+                Behavior on opacity {
+                    enabled: !fen.retro || ile.animer
+                    NumberAnimation { duration: fen.banniere ? 180 : 90; easing.type: Easing.OutCubic }
+                }
             }
         }
         Timer { id: garderBanniere; interval: 400 }

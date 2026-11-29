@@ -259,7 +259,15 @@ class HorsEcran(unittest.TestCase):
                             fen = c.createObject(racine) }
     '''
 
-    def test_sakura_papier_contraste_et_retour_au_theme(self):
+    def test_panneau_opaque_contraste_et_retour_au_theme(self):
+        for theme, couleurs in (
+            ("sakura", ("#fff8f5", "#fcf0f2", "#fde4ec", "#973749")),
+            ("retro", ("#0a0f0a", "#112016", "#192f20", "#ff9090")),
+        ):
+            with self.subTest(theme=theme):
+                self.verifier_panneau_contraste(theme, couleurs)
+
+    def verifier_panneau_contraste(self, theme, couleurs):
         self.lancer(self.OUVRIR + '''
             function luminance(c) {
                 function canal(x) { return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4) }
@@ -277,30 +285,31 @@ class HorsEcran(unittest.TestCase):
                 var titre = trouver(corps, "nc-cloud-titre")
                 var carte = trouver(corps, "nc-cloud-connexion")
                 if (etape === 1) {
-                    verifier(Qt.colorEqual(fond.color, "#fff8f5") && fond.color.a === 1, "papier opaque")
-                    verifier(titre.font.family === "Noto Serif" && lisible(titre.color, fond.color), "titre contrasté")
+                    const [papier, surface, selection, danger] = @couleurs@
+                    verifier(Qt.colorEqual(fond.color, papier) && fond.color.a === 1, "fond opaque")
+                    verifier(titre.font.family === PetalePanneaux.titre && lisible(titre.color, fond.color), "titre contrasté")
                     var statut = trouver(carte, "nc-cloud-connexion-statut")
-                    verifier(Qt.colorEqual(carte.color, "#fcf0f2") && lisible(statut.color, carte.color), "carte et état lisibles")
+                    verifier(Qt.colorEqual(carte.color, surface) && lisible(statut.color, carte.color), "carte et état lisibles")
                     trouver(corps, "nc-cloud-nouveau-fichier").clic()
                     var champ = trouver(corps, "nc-cloud-nom-dossier")
                     verifier(champ.visible && lisible(champ.color, champ.parent.color)
                              && lisible(champ.selectedTextColor, champ.selectionColor), "champ et sélection lisibles")
                     CloudEtat.choisir(CloudEtat.entrees[1])
                     var id = CloudEtat.entrees[1].id
-                    verifier(Qt.colorEqual(trouver(corps, "nc-cloud-entree-" + id).color, "#fde4ec"), "ligne sélectionnée")
+                    verifier(Qt.colorEqual(trouver(corps, "nc-cloud-entree-" + id).color, selection), "ligne sélectionnée")
                     trouver(corps, "nc-cloud-supprimer-" + id).clic()
                     var confirmer = trouver(corps, "nc-cloud-confirmer-" + id)
-                    verifier(confirmer.visible && Qt.colorEqual(confirmer.color, "#973749")
+                    verifier(confirmer.visible && Qt.colorEqual(confirmer.color, danger)
                              && lisible(confirmer.encre, confirmer.color), "confirmation destructive contrastée")
                     Reglages.valeurs = { CLOUD_JARVIS: "oui", STYLE: "noctalia" }
                     etape++; return
                 }
                 verifier(Qt.colorEqual(fond.color, Qt.alpha(Couleurs.fond, 0.62))
                          && Qt.colorEqual(titre.color, Couleurs.texte)
-                         && titre.font.family === Couleurs.police, "rendu initial hors Sakura")
+                         && titre.font.family === Couleurs.police, "rendu initial hors thème")
                 console.log("FINI"); Qt.exit(0)
             } }
-        ''', reglages={"CLOUD_JARVIS": "oui", "STYLE": "sakura"})
+        '''.replace("@couleurs@", json.dumps(couleurs)), reglages={"CLOUD_JARVIS": "oui", "STYLE": theme})
 
     def test_coupe_rien_ne_tourne(self):
         j = self.lancer(self.OUVRIR + '''
