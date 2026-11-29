@@ -10,7 +10,7 @@ Item {
     objectName: "nc-ile-banniere"
     readonly property bool petale: PetalePanneaux.actif
     readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre || PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.foret ? PetalePanneaux.corps : Couleurs.police
-    readonly property bool actionSurvol: PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice || PetalePanneaux.foret
+    readonly property bool actionSurvol: PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice || PetalePanneaux.foret || PetalePanneaux.cyberJaune
     // La dernière notification reste dessinée pendant que la bannière se referme
     property var vue: null
     readonly property var notif: Notifs.banniere
@@ -20,7 +20,7 @@ Item {
     Rectangle {
         anchors.top: parent.top; anchors.topMargin: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
-        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean && !PetalePanneaux.matrice && !PetalePanneaux.foret
+        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean && !PetalePanneaux.matrice && !PetalePanneaux.foret && !PetalePanneaux.cyberJaune
         height: PetalePanneaux.angulaire ? 1 : 2; radius: PetalePanneaux.angulaire ? 0 : 1
         color: PetalePanneaux.terracotta
     }
@@ -123,6 +123,18 @@ Item {
                 strokeColor: PetalePanneaux.accent; strokeWidth: 1
                 capStyle: ShapePath.RoundCap
                 PathSvg { path: "M15,8 Q44,4 70,8 M25,6 l5,-3 M34,5.5 l6,-2 M48,5.5 l5,-2 M55,6 l5,2" }
+            }
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        active: PetalePanneaux.cyberJaune
+        sourceComponent: Shape {
+            objectName: "nc-cyberjaune-banniere-trait"
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: PetalePanneaux.accent; strokeWidth: -1
+                PathSvg { path: "M14,4 H64 l-4,4 H10 Z M70,4 h7 l-4,4 h-7 Z M83,4 h7 l-4,4 h-7 Z" }
             }
         }
     }

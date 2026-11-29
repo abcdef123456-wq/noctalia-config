@@ -231,7 +231,7 @@ Item {
         }
         Row {
             id: segments
-            objectName: PetalePanneaux.matrice ? "nc-matrice-volume" : PetalePanneaux.pluieVerte ? "nc-pluie-verte-volume" : "nc-retro-volume"
+            objectName: PetalePanneaux.cyberJaune ? "nc-cyberjaune-volume" : PetalePanneaux.matrice ? "nc-matrice-volume" : PetalePanneaux.pluieVerte ? "nc-pluie-verte-volume" : "nc-retro-volume"
             visible: jauge.segmentsActifs
             anchors.verticalCenter: parent.verticalCenter
             spacing: PetalePanneaux.matrice ? 3 : 2
@@ -241,7 +241,8 @@ Item {
                 Rectangle {
                     required property int index
                     anchors.bottom: parent.bottom
-                    width: PetalePanneaux.matrice ? 7 : 9; height: PetalePanneaux.pluieVerte ? 4 + Math.floor(index / 2) : 7
+                    width: PetalePanneaux.matrice ? 7 : 9
+                    height: PetalePanneaux.pluieVerte ? 4 + Math.floor(index / 2) : PetalePanneaux.cyberJaune ? (index % 3 === 0 ? 11 : 7) : 7
                     radius: PetalePanneaux.matrice ? 3.5 : 0
                     color: PetalePanneaux.filet
                     Rectangle {
@@ -249,7 +250,7 @@ Item {
                         height: parent.height
                         radius: parent.radius
                         color: PetalePanneaux.matrice && parent.index >= 10 ? PetalePanneaux.danger
-                             : PetalePanneaux.retro && parent.index >= 10 ? PetalePanneaux.ambre : PetalePanneaux.accent
+                             : (PetalePanneaux.retro || PetalePanneaux.cyberJaune) && parent.index >= 10 ? PetalePanneaux.ambre : PetalePanneaux.accent
                     }
                 }
             }

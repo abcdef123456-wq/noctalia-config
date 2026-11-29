@@ -29,7 +29,12 @@ PanelWindow {
     readonly property bool ocean: PetalePanneaux.ocean
     readonly property bool matrice: PetalePanneaux.matrice
     readonly property bool foret: PetalePanneaux.foret
+    readonly property bool cyberJaune: PetalePanneaux.cyberJaune
     readonly property string variante: {
+        if (cyberJaune) {
+            const choix = Reglages.val("ILE_CYBERJAUNE_VARIANTE", "signal")
+            return choix === "balise" || choix === "circuit" ? choix : "signal"
+        }
         if (foret) {
             const choix = Reglages.val("ILE_FORET_VARIANTE", "canopee")
             return choix === "sentier" || choix === "clairiere" ? choix : "canopee"
@@ -69,7 +74,7 @@ PanelWindow {
     // Ne pas recréer la capsule lorsqu'on ouvre ou replie sa carte.
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
         ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique"
-            || (!penombre && !themePapier && !ocean && !matrice && !foret && Etat.vueActive === "essentiel"))
+            || (!penombre && !themePapier && !ocean && !matrice && !foret && !cyberJaune && Etat.vueActive === "essentiel"))
         : !banniere && !enCarte && Couleurs.forme !== "point" && (compact.mode === "repos" || compact.mode === "musique"))
     readonly property bool capsuleOuverte: ouverte && capsuleActive
     function basculerContexte(nom) {
@@ -82,7 +87,7 @@ PanelWindow {
     readonly property int ligne: Reglages.val("ILE_BANDE", "non") === "oui" ? 30 : (parseInt(Reglages.val("ILE_LIGNE", "30")) || 30)
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumeThematique
     readonly property bool surfaceThematique: volumeThematique || (PetalePanneaux.actif && banniere)
-    readonly property int hauteurPilule: (themePapier || ocean || foret) && capsuleActive ? (capsule.item?.hauteurRepos ?? 34)
+    readonly property int hauteurPilule: (themePapier || ocean || foret || cyberJaune) && capsuleActive ? (capsule.item?.hauteurRepos ?? 34)
         : capsuleActive || volumeThematique ? 30 : ligne
     readonly property real largeurRepos: capsule.item?.largeurRepos
         ?? ((PetalePanneaux.angulaire || themePapier || ocean || foret) && volumeThematique ? Math.min(compact.largeur, modelData.width) : compact.largeur)
@@ -605,7 +610,7 @@ PanelWindow {
             anchors.fill: parent
             active: fen.capsuleActive
             enabled: !fen.pilCachee
-            sourceComponent: fen.foret ? capsuleForet : fen.matrice ? capsuleMatrice : fen.ocean ? capsuleOcean
+            sourceComponent: fen.cyberJaune ? capsuleCyberJaune : fen.foret ? capsuleForet : fen.matrice ? capsuleMatrice : fen.ocean ? capsuleOcean
                 : fen.themePapier ? capsulePapier : fen.penombre ? capsulePenombre : fen.pluieVerte ? capsulePluieVerte
                 : fen.retro ? capsuleRetro : fen.roseAube ? capsuleRoseAube : capsuleSakura
         }
@@ -682,6 +687,14 @@ PanelWindow {
         Component {
             id: capsuleForet
             IleForet {
+                variante: fen.variante
+                page: fen.capsuleOuverte ? Etat.vueActive : ""
+                largeurMax: Math.max(1, Math.min(800, fen.modelData.width))
+            }
+        }
+        Component {
+            id: capsuleCyberJaune
+            IleCyberJaune {
                 variante: fen.variante
                 page: fen.capsuleOuverte ? Etat.vueActive : ""
                 largeurMax: Math.max(1, Math.min(800, fen.modelData.width))

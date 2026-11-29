@@ -167,6 +167,16 @@ L’heure ouvre le Centre de contrôle, la molette règle le volume et les bouto
 correspondant. La forme **Point** reste disponible. Le Centre, ses tiroirs, les Réglages, Cloud, VPN, Santé Garmin,
 les pop-up et la jauge de volume gardent la même palette mousse, crème et ocre dans les trois variantes.
 
+### Cyber jaune
+
+Dans **Réglages → Île et alertes → Île → Variante Cyber jaune**, choisissez **Signal** (horloge sur fond jaune, par
+défaut), **Balise** (cadre chanfreiné à bandes diagonales) ou **Circuit** (pistes imprimées et commandes musicales
+côte à côte quand la largeur le permet). Exemple : `nc-settings set ILE_CYBERJAUNE_VARIANTE circuit`.
+
+L’heure ouvre le Centre de contrôle et la molette règle le volume. La forme **Point** reste disponible.
+Le Centre, ses tiroirs, les Réglages, Cloud, VPN, Santé Garmin, les pop-up et la jauge de volume gardent la même
+palette noir et jaune signal dans les trois variantes.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont
