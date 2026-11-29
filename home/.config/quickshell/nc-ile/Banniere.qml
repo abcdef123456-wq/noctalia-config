@@ -9,8 +9,8 @@ Item {
     id: b
     objectName: "nc-ile-banniere"
     readonly property bool petale: PetalePanneaux.actif
-    readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre || PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.foret ? PetalePanneaux.corps : Couleurs.police
-    readonly property bool actionSurvol: PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice || PetalePanneaux.foret || PetalePanneaux.cyberJaune
+    readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre || PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.foret || PetalePanneaux.neutre ? PetalePanneaux.corps : Couleurs.police
+    readonly property bool actionSurvol: PetalePanneaux.themePapier || PetalePanneaux.ocean || PetalePanneaux.matrice || PetalePanneaux.foret || PetalePanneaux.cyberJaune || PetalePanneaux.neutre
     // La dernière notification reste dessinée pendant que la bannière se referme
     property var vue: null
     readonly property var notif: Notifs.banniere
@@ -18,11 +18,12 @@ Item {
     Component.onCompleted: vue = notif                  // chargée à la demande : la notification est déjà là
 
     Rectangle {
+        objectName: PetalePanneaux.neutre ? "nc-neutre-banniere-trait" : ""
         anchors.top: parent.top; anchors.topMargin: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
         visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean && !PetalePanneaux.matrice && !PetalePanneaux.foret && !PetalePanneaux.cyberJaune
-        height: PetalePanneaux.angulaire ? 1 : 2; radius: PetalePanneaux.angulaire ? 0 : 1
-        color: PetalePanneaux.terracotta
+        height: PetalePanneaux.angulaire || PetalePanneaux.neutre ? 1 : 2; radius: Math.floor(height / 2)
+        color: PetalePanneaux.neutre ? PetalePanneaux.filet : PetalePanneaux.terracotta
     }
 
     Loader {

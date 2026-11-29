@@ -55,6 +55,8 @@ class ReglageSakura(unittest.TestCase):
                  [["canopee", "Canopée"], ["sentier", "Sentier"], ["clairiere", "Clairière"]]),
                 ("cyberjaune", "ILE_CYBERJAUNE_VARIANTE",
                  [["signal", "Signal"], ["balise", "Balise"], ["circuit", "Circuit"]]),
+                ("clair-neutre", "ILE_NEUTRE_VARIANTE",
+                 [["ligne", "Ligne"], ["cartouche", "Cartouche"], ["galerie", "Galerie"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"

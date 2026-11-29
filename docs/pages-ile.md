@@ -177,6 +177,16 @@ L’heure ouvre le Centre de contrôle et la molette règle le volume. La forme 
 Le Centre, ses tiroirs, les Réglages, Cloud, VPN, Santé Garmin, les pop-up et la jauge de volume gardent la même
 palette noir et jaune signal dans les trois variantes.
 
+### Neutre
+
+Dans **Réglages → Île et alertes → Île → Variante Neutre**, choisissez **Ligne** (pilule fine, par défaut),
+**Cartouche** (bandeau gris clair et liste aérée) ou **Galerie** (horloge séparée des raccourcis, vignette du morceau
+avec son artiste et lecteur dans une carte distincte). Exemple : `nc-settings set ILE_NEUTRE_VARIANTE galerie`.
+
+L’heure ouvre le Centre de contrôle et la molette règle le volume. La forme **Point** reste disponible.
+Le Centre, ses tiroirs, les Réglages, Cloud, VPN, Santé Garmin, les pop-up et la jauge de volume gardent les
+mêmes tons gris clair et ardoise, quelle que soit la variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

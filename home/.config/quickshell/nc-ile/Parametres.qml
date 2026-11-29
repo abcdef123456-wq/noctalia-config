@@ -36,7 +36,7 @@ FloatingWindow {
         : PetalePanneaux.pluieVerte ? "ILE_PLUIE_VERTE_VARIANTE" : PetalePanneaux.penombre ? "ILE_PENOMBRE_VARIANTE"
         : PetalePanneaux.themePapier ? "ILE_PAPIER_VARIANTE" : PetalePanneaux.ocean ? "ILE_OCEAN_VARIANTE"
         : PetalePanneaux.matrice ? "ILE_MATRICE_VARIANTE" : PetalePanneaux.foret ? "ILE_FORET_VARIANTE"
-        : PetalePanneaux.cyberJaune ? "ILE_CYBERJAUNE_VARIANTE" : ""
+        : PetalePanneaux.cyberJaune ? "ILE_CYBERJAUNE_VARIANTE" : PetalePanneaux.neutre ? "ILE_NEUTRE_VARIANTE" : ""
 
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     property var catalogueBrut: []
@@ -45,7 +45,8 @@ FloatingWindow {
         || (r.cle !== "ILE_SAKURA_VARIANTE" && r.cle !== "ILE_ROSE_AUBE_VARIANTE"
             && r.cle !== "ILE_RETRO_VARIANTE" && r.cle !== "ILE_PLUIE_VERTE_VARIANTE"
             && r.cle !== "ILE_PENOMBRE_VARIANTE" && r.cle !== "ILE_PAPIER_VARIANTE" && r.cle !== "ILE_OCEAN_VARIANTE"
-            && r.cle !== "ILE_MATRICE_VARIANTE" && r.cle !== "ILE_FORET_VARIANTE" && r.cle !== "ILE_CYBERJAUNE_VARIANTE"))
+            && r.cle !== "ILE_MATRICE_VARIANTE" && r.cle !== "ILE_FORET_VARIANTE" && r.cle !== "ILE_CYBERJAUNE_VARIANTE"
+            && r.cle !== "ILE_NEUTRE_VARIANTE"))
     // `section` est un identifiant stable de la fenêtre, jamais un libellé traduit.
     property string domaine: ""
     property string section: ""

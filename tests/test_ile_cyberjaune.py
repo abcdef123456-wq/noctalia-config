@@ -1,4 +1,4 @@
-"""Cyber jaune : la jauge répond à la molette et Circuit s'adapte aux écrans étroits."""
+"""Molette et lecteur à commandes latérales sur écran étroit."""
 import shutil
 import tempfile
 import unittest
@@ -9,15 +9,21 @@ from tests.test_refonte_ile_controle_reglages import ECHECS_QML
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
-class CyberJauneHorsEcran(unittest.TestCase):
+class VolumeEtTransportHorsEcran(unittest.TestCase):
     def test_volume_et_transport_sur_ecran_etroit(self):
-        with tempfile.TemporaryDirectory(prefix="nc-cyberjaune-") as dossier:
-            resultat = lancer(Path(dossier), SCENARIO, theme="cyberjaune")
-            journal = resultat.stdout + resultat.stderr
-            self.assertEqual(resultat.returncode, 0, journal)
-            for erreur in (*ECHECS_QML, "Unable to assign", "Binding loop"):
-                self.assertNotIn(erreur, journal)
-            self.assertIn("CYBERJAUNE_OK", journal)
+        for theme, prefixe, cle, debut, fin, fond in (
+            ("cyberjaune", "cyberjaune", "ILE_CYBERJAUNE_VARIANTE", "signal", "circuit", "#15150e"),
+            ("clair-neutre", "neutre", "ILE_NEUTRE_VARIANTE", "ligne", "galerie", "#fafbfc"),
+        ):
+            with self.subTest(theme=theme), tempfile.TemporaryDirectory(prefix="nc-volume-") as dossier:
+                scenario = (SCENARIO.replace("@prefixe@", prefixe).replace("@cle@", cle)
+                            .replace("@debut@", debut).replace("@fin@", fin).replace("@fond@", fond))
+                resultat = lancer(Path(dossier), scenario, theme=theme)
+                journal = resultat.stdout + resultat.stderr
+                self.assertEqual(resultat.returncode, 0, journal)
+                for erreur in (*ECHECS_QML, "Unable to assign", "Binding loop"):
+                    self.assertNotIn(erreur, journal)
+                self.assertIn("VOLUME_TRANSPORT_OK", journal)
 
 
 SCENARIO = r'''
@@ -28,7 +34,7 @@ SCENARIO = r'''
         body: "Dans cinq minutes", actions: [], synthetique: true })
     Ile { id: fen; visible: true; modelData: ({ name: "CYBER", width: test.largeur, height: 680 }) }
     TestCase { id: souris; when: false }
-    function element(nom) { return trouver(fen.contentItem, "nc-cyberjaune-" + nom) }
+    function element(nom) { return trouver(fen.contentItem, "nc-@prefixe@-" + nom) }
     function stable(item) {
         return item && Math.abs(item.width - item.implicitWidth) < .5 && Math.abs(item.height - item.implicitHeight) < .5
     }
@@ -36,7 +42,7 @@ SCENARIO = r'''
     Timer {
         interval: 45; running: true; repeat: true
         onTriggered: {
-            const ile = element(etape < 4 ? "signal" : "circuit")
+            const ile = element(etape < 4 ? "@debut@" : "@fin@")
             const fond = trouver(fen.contentItem, "nc-ile-fond-compact")
             const lecture = element("transport-lecture"), pochette = element("musique-pochette")
             switch (etape) {
@@ -48,7 +54,7 @@ SCENARIO = r'''
                 break
             case 1:
                 if (!element("banniere-trait")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#15150e"), "pop-up sans fond Cyber jaune")) return
+                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "@fond@"), "pop-up sans fond du thème")) return
                 Notifs.banniere = null
                 Etat.pret = true
                 etape++
@@ -61,9 +67,9 @@ SCENARIO = r'''
                 break
             case 3:
                 if (!element("volume")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#15150e"), "jauge sans fond Cyber jaune")) return
+                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "@fond@"), "jauge sans fond du thème")) return
                 Etat.activiteType = ""
-                Reglages.valeurs = Object.assign({}, Reglages.valeurs, { ILE_CYBERJAUNE_VARIANTE: "circuit" })
+                Reglages.valeurs = Object.assign({}, Reglages.valeurs, { "@cle@": "@fin@" })
                 etape++
                 break
             case 4:
@@ -73,14 +79,14 @@ SCENARIO = r'''
                 break
             case 5:
                 if (!stable(ile) || !lecture?.enabled) return
-                if (!verifier(lecture.mapToItem(pochette, 0, 0).y < pochette.height, "transport Circuit non latéral")) return
+                if (!verifier(lecture.mapToItem(pochette, 0, 0).y < pochette.height, "transport non latéral")) return
                 test.largeur = 176
                 etape++
                 break
             case 6:
                 if (!stable(ile) || !lecture?.enabled) return
                 if (!verifier(ile.width <= test.largeur + .5 && lecture.mapToItem(pochette, 0, 0).y >= pochette.height,
-                              "transport Circuit mal placé sur petit écran")) return
+                              "transport mal placé sur petit écran")) return
                 cliquer(lecture)
                 if (!verifier(!Etat.joue, "impossible de mettre en pause sur petit écran")) return
                 cliquer(element("replier"))
@@ -90,8 +96,8 @@ SCENARIO = r'''
                 break
             case 7:
                 if (!Etat.pilules.CYBER?.pointFerme || Math.abs(fond.width - 10) >= .5) return
-                if (!verifier(!element("circuit"), "Circuit écrase la forme Point")) return
-                console.warn("CYBERJAUNE_OK")
+                if (!verifier(!element("@fin@"), "la variante écrase la forme Point")) return
+                console.warn("VOLUME_TRANSPORT_OK")
                 Qt.quit()
             }
         }
