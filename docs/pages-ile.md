@@ -194,10 +194,10 @@ mêmes tons gris clair et ardoise, quelle que soit la variante.
 
 ### Brut
 
-**Béton franc** (`atlas-nuit.webp`) : un bloc anthracite à gauche sous la barre, sans coins arrondis, une
-vignette jaune pâle et un lanceur compact dans le même axe. L’heure ouvre le Centre de contrôle, la molette
-règle le volume et la forme **Point** reste disponible. Le Centre, les Réglages, Cloud, VPN, Santé Garmin,
-les pop-up et la jauge de volume reprennent la palette.
+**Béton franc** (`atlas-nuit.webp`) : un bloc anthracite sans coins arrondis, centré dans la barre du haut,
+avec une vignette jaune pâle. Le lanceur s’ouvre sur le même axe. L’heure ouvre le Centre de contrôle,
+la molette règle le volume et la forme **Point** reste disponible.
+Le Centre, les Réglages, Cloud, VPN, Santé Garmin, les pop-up et la jauge de volume reprennent la palette.
 
 ### Autres pages
 

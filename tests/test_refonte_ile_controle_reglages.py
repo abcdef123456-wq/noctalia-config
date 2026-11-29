@@ -274,16 +274,20 @@ ShellRoot {
             for (const [style, nom, cle, variantes] of test.themes) {
                 for (const variante of variantes) {
                     const choix = cle ? { [cle]: variante } : {}
+                    if (style === "brutaliste") Object.assign(choix, { ILE_Y: "3", ILE_LIGNE: "40" })
                     Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: style }, choix)
                     souris.wait(40)
                     const prefixe = "nc-" + nom + "-"
                     if (variante === variantes[0] && style !== "penombre") {
                         const pilule = Etat.pilules["ECRAN-2"]
                         const bas = ["retro", "ocean", "cyberjaune"].includes(style)
+                        const brut = style === "brutaliste"
                         const x = pilule.xEcran + pilule.width / 2
                         const y = pilule.yEcran + (bas ? pilule.height : 0)
                         verifier(pilule.height <= 30 && (bas ? y > 650 : y < 60),
                                  style + " : la ligne ne suit pas le bord de l’atlas")
+                        if (brut) verifier(Math.abs(x - 400) <= 1 && Math.abs(y + pilule.height / 2 - 23) <= 1,
+                                           "Brut : la ligne n’est pas centrée dans la barre")
                         souris.mouseMove(pilule, pilule.width / 2, pilule.height / 2)
                         souris.wait(180)
                         verifier(!ile.ouverte && !ile.recherche, style + " : le survol ouvre une fenêtre")

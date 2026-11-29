@@ -44,7 +44,7 @@ PanelWindow {
         "everforest": ["foret", "canopee", .50, "haut", 9, 19, 354],
         "cyberjaune": ["cyberjaune", "signal", .76, "bas", 2, 6, 348],
         "clair-neutre": ["neutre", "ligne", .50, "haut", 3, 14, 384],
-        "brutaliste": ["brut", "bloc", .24, "sous-barre", 0, 1, 338]
+        "brutaliste": ["brut", "bloc", .50, "haut", 0, 1, 338]
     })[Couleurs.themeActif] ?? null
     readonly property bool atlasRepos: !!atlas && variante === atlas[1] && !ouverte
     readonly property bool ligneAtlas: atlasRepos && capsuleActive
@@ -63,8 +63,9 @@ PanelWindow {
         : (modelData.width - width) / 2
     readonly property real origineY: basAtlas ? Math.max(0, modelData.height - height) : 0
     readonly property int margeIle: Reglages.val("ILE_BANDE", "non") === "oui" ? 6
-        : placeAtlas && atlas[3] === "sous-barre" ? (brut ? 49 : 42)
+        : placeAtlas && atlas[3] === "sous-barre" ? 42
         : (Number.parseInt(Reglages.val("ILE_Y", "9")) || 9)
+          + (brut && placeAtlas ? Math.floor((ligne - hauteurAtlas) / 2) : 0)
     readonly property real yRepos: basAtlas ? modelData.height - margeIle - hauteurPilule
         : !atlasRepos && Couleurs.forme === "encoche" ? 0 : margeIle
     readonly property int rayonAtlas: atlas ? atlas[recherche ? 5 : 4] : 0
@@ -128,6 +129,7 @@ PanelWindow {
     // Hauteur de l'île fermée, sur une seule ligne : celle des pastilles de la barre du haut du thème (ILE_LIGNE, écrit
     // par nc-reglages) ; 30 sur la barre de base, dans la bande ILE_BANDE ou sans barre en haut
     readonly property int ligne: Reglages.val("ILE_BANDE", "non") === "oui" ? 30 : (parseInt(Reglages.val("ILE_LIGNE", "30")) || 30)
+    readonly property int hauteurAtlas: Math.min(ligne, brut ? 28 : 30)
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumeThematique
     readonly property bool surfaceThematique: volumeThematique || (PetalePanneaux.actif && banniere)
     readonly property int hauteurPilule: ligneAtlas ? (capsule.item?.hauteurRepos ?? ligne)
@@ -699,7 +701,7 @@ PanelWindow {
                 prefixe: "nc-" + (fen.atlas?.[0] ?? "") + "-"
                 variante: fen.variante
                 page: ""
-                hauteurRepos: Math.min(fen.ligne, fen.brut ? 28 : 30)
+                hauteurRepos: fen.hauteurAtlas
                 rayon: fen.atlas?.[4] ?? 0
                 enBas: fen.basAtlas && fen.transitionAtlas
                 encadree: fen.brut || fen.cyberJaune || fen.retro
