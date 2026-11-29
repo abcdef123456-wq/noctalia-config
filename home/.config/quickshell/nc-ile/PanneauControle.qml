@@ -30,7 +30,7 @@ PanelWindow {
     readonly property bool wifiActif: filaire ? s.filaire === "1" : Etat.valeur("wifi", s.wifi) === "on"
     readonly property bool btActif: Etat.valeur("bluetooth", s.bluetooth) === "on"
     readonly property bool cloudDispo: CloudEtat.actif && CloudEtat.associe
-    readonly property bool estBrut: Couleurs.styleBrut || Couleurs.styleTerminal
+    readonly property bool estBrut: !PetalePanneaux.penombre && (Couleurs.styleBrut || Couleurs.styleTerminal)
     readonly property bool estEditorial: Couleurs.styleEditorial
     readonly property bool estNeon: Couleurs.styleNeon
     readonly property bool estApple: Couleurs.styleApple
@@ -217,7 +217,7 @@ PanelWindow {
             anchors.fill: parent
             radius: PetalePanneaux.angulaire ? 2 : fen.petale ? Math.min(24, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonPanneau, width, height)
             color: fen.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
-            border.width: (fen.estBrut || fen.estEditorial || !Couleurs.aContour) ? Couleurs.epaisseurBordureCarte : 1
+            border.width: PetalePanneaux.penombre ? 1 : (fen.estBrut || fen.estEditorial || !Couleurs.aContour) ? Couleurs.epaisseurBordureCarte : 1
             border.color: !PetalePanneaux.angulaire && fen.estBrut ? Couleurs.accent : fen.filet
             clip: true
 
@@ -234,7 +234,7 @@ PanelWindow {
 
             // Repères d'angle CRT / Terminal
             Repeater {
-                model: Couleurs.styleTerminal ? 4 : 0
+                model: Couleurs.styleTerminal && !PetalePanneaux.penombre ? 4 : 0
                 Item {
                     required property int index
                     readonly property bool droite: index % 2 === 1
@@ -308,7 +308,8 @@ PanelWindow {
                             font.pixelSize: fen.petale ? (PetalePanneaux.pluieVerte && fen.surAccueil ? 18 : 23) : (fen.estBrut ? 11 : 15)
                             font.weight: fen.petale ? Font.Medium : Font.Bold
                             font.letterSpacing: fen.estBrut ? 1.0 : -0.2
-                            color: PetalePanneaux.angulaire ? PetalePanneaux.accent : Couleurs.styleTerminal ? Couleurs.accent : fen.texte
+                            color: PetalePanneaux.angulaire ? PetalePanneaux.accent
+                                 : Couleurs.styleTerminal && !PetalePanneaux.penombre ? Couleurs.accent : fen.texte
                         }
                         Texte {
                             width: parent.width

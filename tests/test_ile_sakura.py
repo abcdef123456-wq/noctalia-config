@@ -43,6 +43,8 @@ class ReglageSakura(unittest.TestCase):
                  [["tube", "Tube cathodique"], ["dos", "Invite DOS"], ["vumetre", "Vu-mètre"]]),
                 ("pluie-verte", "ILE_PLUIE_VERTE_VARIANTE",
                  [["averse", "Averse"], ["journal", "Journal défilant"], ["colonnes", "Colonnes"]]),
+                ("penombre", "ILE_PENOMBRE_VARIANTE",
+                 [["grue", "Grue de veille"], ["pli", "Papier plié"], ["sceau", "Sceau de cire"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"
@@ -55,10 +57,17 @@ class ReglageSakura(unittest.TestCase):
                     self.assertEqual(cli("get", cle).strip(), choix[0][0])
                     cli("set", cle, choix[-1][0])
 
-            style.write_text("STYLE=dracula\n")
-            liste = cli("liste")
-            for cle in cles:
-                self.assertNotIn(cle, liste)
+            for theme in ("dracula", "papier"):
+                with self.subTest(theme=theme):
+                    style.write_text(f"STYLE={theme}\n")
+                    catalogue = {r["cle"] for r in json.loads(cli("catalogue"))}
+                    self.assertFalse(cles & catalogue)
+                    liste = cli("liste")
+                    for cle in cles:
+                        self.assertNotIn(cle, liste)
+            # La fenêtre garde les réglages hors thème pour les bascules sans relecture.
+            catalogue = {r["cle"] for r in json.loads(cli("catalogue", "--fenetre"))}
+            self.assertTrue(cles <= catalogue)
             for theme, cle, choix in variantes:
                 with self.subTest(theme=theme, persistance=True):
                     style.write_text(f"STYLE={theme}\n")

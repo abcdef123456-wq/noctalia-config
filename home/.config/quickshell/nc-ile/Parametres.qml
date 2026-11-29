@@ -33,14 +33,15 @@ FloatingWindow {
                                                       "The variant changes only the island, not the other panels.")
     readonly property string cleVariante: Couleurs.themeActif === "sakura" ? "ILE_SAKURA_VARIANTE"
         : PetalePanneaux.roseAube ? "ILE_ROSE_AUBE_VARIANTE" : PetalePanneaux.retro ? "ILE_RETRO_VARIANTE"
-        : PetalePanneaux.pluieVerte ? "ILE_PLUIE_VERTE_VARIANTE" : ""
+        : PetalePanneaux.pluieVerte ? "ILE_PLUIE_VERTE_VARIANTE" : PetalePanneaux.penombre ? "ILE_PENOMBRE_VARIANTE" : ""
 
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     property var catalogueBrut: []
     // Garder les choix hors thème en mémoire pour que la bascule soit immédiate.
     readonly property var catalogue: catalogueBrut.filter(r => r.cle === cleVariante
         || (r.cle !== "ILE_SAKURA_VARIANTE" && r.cle !== "ILE_ROSE_AUBE_VARIANTE"
-            && r.cle !== "ILE_RETRO_VARIANTE" && r.cle !== "ILE_PLUIE_VERTE_VARIANTE"))
+            && r.cle !== "ILE_RETRO_VARIANTE" && r.cle !== "ILE_PLUIE_VERTE_VARIANTE"
+            && r.cle !== "ILE_PENOMBRE_VARIANTE"))
     // `section` est un identifiant stable de la fenêtre, jamais un libellé traduit.
     property string domaine: ""
     property string section: ""

@@ -1,14 +1,9 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-Item {
+CapsuleIle {
     id: pluie
     objectName: "nc-pluie-verte-" + variante
-    required property string variante
-    required property string page
-    required property int largeurMax
-    signal basculerPage(string nom)
-    signal replier()
 
     readonly property bool averse: variante === "averse"
     readonly property bool journal: variante === "journal"
@@ -176,10 +171,8 @@ Item {
             ControleAction {
                 height: parent.height
                 width: vpn.visible ? reperes.x + vpn.x * compact.echelle : parent.width
-                visible: pluie.page !== ""
-                text: Reglages.t("Replier l’île", "Collapse island")
-                Accessible.name: text
-                onClicked: pluie.replier()
+                text: pluie.libelleHorloge
+                onClicked: pluie.activerHorloge()
             }
         }
         Rectangle {

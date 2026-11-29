@@ -225,8 +225,69 @@ ShellRoot {
 ''')
         self.assertIn("VUES_DEFAUT:essentiel,notifications", out)
 
+    def test_horloge_ouvre_le_centre_sans_intercepter_les_notifications(self):
+        self.lancer_qml('''import QtQuick
+import QtTest
+import Quickshell
+ShellRoot {
+    id: test
+    readonly property var themes: [
+        ["sakura", "sakura", "ILE_SAKURA_VARIANTE", ["petale", "ticket", "bourgeons"]],
+        ["rose-aube", "rose-aube", "ILE_ROSE_AUBE_VARIANTE", ["arche", "carnet", "medaillon"]],
+        ["retro", "retro", "ILE_RETRO_VARIANTE", ["tube", "dos", "vumetre"]],
+        ["pluie-verte", "pluie-verte", "ILE_PLUIE_VERTE_VARIANTE", ["averse", "journal", "colonnes"]],
+        ["penombre", "penombre", "ILE_PENOMBRE_VARIANTE", ["grue", "pli", "sceau"]]
+    ]
+    Ile { id: ile; modelData: ({ name: "ECRAN-2", width: 800, height: 680 })
+        visible: true; implicitWidth: 800; implicitHeight: 680 }
+    TestCase { id: souris; when: false }
+    function trouver(item, nom) {
+        if (item.objectName === nom) return item
+        for (const enfant of item.children) {
+            const resultat = trouver(enfant, nom)
+            if (resultat) return resultat
+        }
+        return null
+    }
+    function verifier(ok, message) {
+        if (!ok) { console.error(message); Qt.exit(2); throw new Error(message) }
+    }
+    function cliquer(nom) {
+        const item = trouver(ile.contentItem, nom)
+        verifier(item?.visible && item.enabled, "commande inaccessible : " + nom)
+        souris.mouseClick(item, item.width / 2, item.height / 2)
+    }
+    Timer {
+        interval: 80; running: true; repeat: true
+        onTriggered: {
+            if (!Notifs.pret || Reglages.val("EFFETS", "") !== "aucun") return
+            stop()
+            Notifs.revenues = [{ id: "agenda", appName: "Agenda", summary: "Réunion", body: "",
+                                 actions: [], synthetique: true }]
+            for (const [style, nom, cle, variantes] of test.themes) {
+                for (const variante of variantes) {
+                    Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: style, [cle]: variante })
+                    souris.wait(40)
+                    const prefixe = "nc-" + nom + "-"
+                    cliquer(prefixe + "heure")
+                    verifier(Etat.controleEcran === "ECRAN-2" && Etat.controleSection === "accueil" && !ile.ouverte,
+                             style + "/" + variante + " : le Centre séparé ne s’ouvre pas sur le bon écran")
+                    Etat.fermerControle()
+                    cliquer(prefixe + "ouvrir-notifications")
+                    verifier(!Etat.controleOuvert && ile.ouverte && Etat.vueActive === "notifications",
+                             style + "/" + variante + " : le bouton des notifications n’ouvre plus sa carte")
+                    Etat.fermer()
+                }
+            }
+            Qt.exit(0)
+        }
+    }
+}
+''', reglages="EFFETS=aucun\nILE_RESUME_REVEIL=non\n",
+            faux_commandes={"nc-ile-memo": "#!/bin/sh\nexit 0\n"})
+
     def test_panneaux_petale_independants_de_la_variante_ile(self):
-        for theme in ("sakura", "rose-aube", "retro", "pluie-verte"):
+        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre"):
             with self.subTest(theme=theme):
                 self.verifier_palette_panneaux(theme)
 
@@ -236,6 +297,7 @@ ShellRoot {
             "rose-aube": ("ILE_ROSE_AUBE_VARIANTE", "carnet", "medaillon"),
             "retro": ("ILE_RETRO_VARIANTE", "dos", "vumetre"),
             "pluie-verte": ("ILE_PLUIE_VERTE_VARIANTE", "averse", "colonnes"),
+            "penombre": ("ILE_PENOMBRE_VARIANTE", "grue", "sceau"),
         }[theme]
         self.lancer_qml('''import QtQuick
 import Quickshell
@@ -243,8 +305,9 @@ ShellRoot {
     readonly property string theme: "@theme@"
     readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
-    readonly property string papier: theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property string filet: theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
+    readonly property bool penombre: theme === "penombre"
+    readonly property string papier: penombre ? "#2a1917" : theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
+    readonly property string filet: penombre ? "#755046" : theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {
         if (item.objectName === nom) return item
@@ -295,6 +358,7 @@ ShellRoot {
                 if (Couleurs.themeActif !== theme || Couleurs.fond.toString() !== "#2a1a22" || ctrl.entree !== 1) return
                 verifier(fond.color.toString() === papier && fond.border.color.toString() === filet,
                          "le centre ne reprend pas le papier et le filet de " + theme)
+                if (penombre) verifier(fond.color.a === 1 && fond.radius > 2, "papier opaque aux coins doux")
                 geometrie = Qt.rect(carte.x, carte.y, carte.width, carte.height)
                 Reglages.valeurs = { STYLE: theme, "@cle@": "@suivante@", EFFETS: "aucun" }
                 Etat.ouvrirControle("TEST", "reseau")
@@ -629,6 +693,21 @@ ShellRoot {
                 p.allerSection("Fenêtres")
                 if (p.filtreModifies || p.section !== "fenetres" || p.visibles.length !== 1) {
                     console.error("allerSection doit quitter le filtre modifiés"); Qt.exit(6)
+                }
+                Reglages.valeurs = { STYLE: "penombre", ILE_PENOMBRE_VARIANTE: "pli" }
+                r.etape++
+                return
+            }
+            if (r.etape === 3) {
+                const tout = trouver(p.contentItem, "nc-reglages-tout")
+                const fond = tout.children[0]
+                const titre = trouver(tout, "nc-reglages-titre-section")
+                if (!Qt.colorEqual(fond.color, "#2a1917") || fond.color.a !== 1
+                    || !Qt.colorEqual(fond.border.color, "#755046") || !Qt.colorEqual(p.fondControle, "#37211e")
+                    || !Qt.colorEqual(p.accentReglages, "#e1977e") || titre.font.family !== PetalePanneaux.titre) {
+                    console.error("les réglages ne reprennent pas le papier, les contrôles et les titres sépia")
+                    Qt.exit(7)
+                    return
                 }
                 console.warn("PARAMETRES_REFONTE_OK")
                 Qt.quit()

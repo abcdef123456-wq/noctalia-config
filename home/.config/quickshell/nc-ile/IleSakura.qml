@@ -2,14 +2,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 
-Item {
+CapsuleIle {
     id: sakura
     objectName: "nc-sakura"
-    required property string variante
-    required property string page
-    required property int largeurMax
-    signal basculerPage(string nom)
-    signal replier()
 
     readonly property bool separee: variante === "bourgeons"
     readonly property bool ticket: variante === "ticket"
@@ -151,9 +146,8 @@ Item {
         ControleAction {
             x: reperes.x; y: 0; height: bandeau.height
             width: bouclierVpn.visible ? bouclierVpn.x : reperes.width
-            visible: sakura.page !== ""
-            text: Reglages.t("Replier l’île", "Collapse island")
-            onClicked: sakura.replier()
+            text: sakura.libelleHorloge
+            onClicked: sakura.activerHorloge()
         }
         Row {
             id: contexte

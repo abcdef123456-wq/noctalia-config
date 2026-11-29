@@ -16,6 +16,8 @@ pour les activités intégrées et [Impasto](https://github.com/andreumassanet/i
   (musique, volume, luminosité, minuteur, appel, enregistrement vidéo, agents actifs).
   Sur la pilule générique, le survol peut agrandir la ligne pour montrer la loupe et la progression musicale.
   Il n’ouvre ni les pages ni le lanceur ; la loupe ouvre le lanceur au clic.
+  Sur les capsules thématiques, cliquer sur l’heure ouvre le **Centre de contrôle** sur le même écran.
+  Les boutons de notification, de musique et du VPN gardent leurs actions propres.
 - **Île ouverte** : par défaut **Essentiel**, **Notifications** et **Musique** (lorsqu’un lecteur est actif),
   plus un accès direct au **Centre de contrôle** et à la **Recherche**.
 
@@ -27,6 +29,9 @@ Seul un **bouton extérieur de la barre** fournit une ancre : sous la barre haut
 vers l’intérieur d’une barre latérale, sur le même écran. Si la place manque, la carte cherche un autre côté.
 Depuis la barre native Noctalia, l’ancre est le point du clic. Depuis l’île ou le raccourci, le centre s’ouvre à son
 emplacement normal. Dans le centre, les détails et le retour utilisent la même carte, sans la déplacer.
+Toute nouvelle capsule thématique hérite de `CapsuleIle` : associer la zone de l’horloge à `libelleHorloge`
+et `activerHorloge()`, sans recouvrir les boutons contextuels. `Ile.qml` ouvre le panneau dédié quand
+la capsule est repliée ; l’action de repli reste inchangée quand elle est déployée.
 Le **Mode jeu** s’active et se désactive avec le bouton **Jeu**, sans page dédiée dans l’île ou dans le Centre.
 
 Dans **Réglages**, une action qui retourne des informations ou qui échoue affiche son résultat dans une boîte de
@@ -105,6 +110,18 @@ L’île garde l’heure, la météo si activée, la piste en cours, les notific
 La molette règle le volume sur l’île repliée. Sa jauge, les notifications pop-up, le Centre et ses tiroirs, Cloud,
 VPN, Santé Garmin et les Réglages partagent un fond vert encre opaque et des accents menthe. La variante ne change
 pas l’habillage de ces panneaux ; Santé Garmin garde ses jauges et ses cartes détaillées.
+
+### Pénombre de papier
+
+Pour le thème personnel `penombre`, **Réglages → Île et alertes → Île → Variante Pénombre de papier** propose
+**Grue de veille** (origami et angles biseautés, par défaut), **Papier plié** (feuille à coin rabattu) et
+**Sceau de cire** (capsule centrée, carte séparée en dessous). Le choix est mémorisé sans affecter le thème
+**Papier** ni les autres thèmes : `nc-settings set ILE_PENOMBRE_VARIANTE sceau`.
+
+La capsule affiche l’heure, la météo si activée, la piste en cours, les notifications et le bouclier si le VPN est
+connecté. La molette règle le volume ; les notifications et le lecteur s’ouvrent directement depuis la capsule.
+Le Centre de contrôle, ses tiroirs, Cloud, VPN, Santé Garmin, les Réglages, les pop-up et la jauge de volume
+partagent la même palette de papier brun, d’encre claire et d’accents cuivre, quelle que soit la variante.
 
 ### Autres pages
 

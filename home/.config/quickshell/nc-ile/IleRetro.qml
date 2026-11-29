@@ -3,14 +3,9 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
 
-Item {
+CapsuleIle {
     id: retro
     objectName: "nc-retro-" + variante
-    required property string variante
-    required property string page
-    required property int largeurMax
-    signal basculerPage(string nom)
-    signal replier()
 
     readonly property bool tube: variante === "tube"
     readonly property bool dos: variante === "dos"
@@ -183,18 +178,16 @@ Item {
             }
         }
         ControleAction {
-            id: replierReperes
-            objectName: "nc-retro-replier-reperes"
+            id: horloge
             x: reperes.x; y: 0
             width: reperes.width - (retro.vpnConnecte ? retro.tailleBouton + retro.ecart : 0)
             height: parent.height
-            visible: retro.page !== ""
-            text: Reglages.t("Replier l’île", "Collapse island")
+            text: retro.libelleHorloge
             background: Rectangle {
                 radius: retro.tube ? 10 : 0
-                color: replierReperes.contientPointeur ? Qt.alpha(retro.accent, .1) : "transparent"
+                color: horloge.contientPointeur ? Qt.alpha(retro.accent, .1) : "transparent"
             }
-            onClicked: retro.replier()
+            onClicked: retro.activerHorloge()
         }
         Rectangle {
             x: reperes.x + reperes.width + retro.ecart

@@ -2,14 +2,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 
-Item {
+CapsuleIle {
     id: aube
     objectName: "nc-rose-aube"
-    required property string variante
-    required property string page
-    required property int largeurMax
-    signal basculerPage(string nom)
-    signal replier()
 
     readonly property bool arche: variante === "arche"
     readonly property bool medaillon: variante === "medaillon"
@@ -235,9 +230,9 @@ Item {
     }
     ControleAction {
         x: reperes.x; y: 0; width: reperes.width; height: aube.hauteurRepos
-        visible: aube.page !== "" && !aube.actionsDansEntete
-        text: Reglages.t("Replier l’île", "Collapse island")
-        onClicked: aube.replier()
+        visible: !aube.actionsDansEntete
+        text: aube.libelleHorloge
+        onClicked: aube.activerHorloge()
     }
     BoutonRose {
         objectName: "nc-rose-aube-vpn"

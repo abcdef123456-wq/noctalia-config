@@ -24,7 +24,12 @@ PanelWindow {
     readonly property bool roseAube: PetalePanneaux.roseAube
     readonly property bool retro: PetalePanneaux.retro
     readonly property bool pluieVerte: PetalePanneaux.pluieVerte
+    readonly property bool penombre: PetalePanneaux.penombre
     readonly property string variante: {
+        if (penombre) {
+            const choix = Reglages.val("ILE_PENOMBRE_VARIANTE", "grue")
+            return choix === "pli" || choix === "sceau" ? choix : "grue"
+        }
         if (pluieVerte) {
             const choix = Reglages.val("ILE_PLUIE_VERTE_VARIANTE", "averse")
             return choix === "journal" || choix === "colonnes" ? choix : "averse"
@@ -40,10 +45,11 @@ PanelWindow {
         const choix = Reglages.val("ILE_SAKURA_VARIANTE", "petale")
         return choix === "ticket" || choix === "bourgeons" ? choix : "petale"
     }
-    readonly property bool ilotsSepares: variante === "bourgeons" || variante === "medaillon" || variante === "colonnes"
+    readonly property bool ilotsSepares: variante === "bourgeons" || variante === "medaillon" || variante === "colonnes" || variante === "sceau"
     // Ne pas recréer la capsule lorsqu'on ouvre ou replie sa carte.
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
-        ? !Etat.recherche && ["essentiel", "notifications", "musique"].includes(Etat.vueActive)
+        ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique"
+            || (!penombre && Etat.vueActive === "essentiel"))
         : !banniere && !enCarte && Couleurs.forme !== "point" && (compact.mode === "repos" || compact.mode === "musique"))
     readonly property bool capsuleOuverte: ouverte && capsuleActive
     function basculerContexte(nom) {
@@ -577,7 +583,14 @@ PanelWindow {
             anchors.fill: parent
             active: fen.capsuleActive
             enabled: !fen.pilCachee
-            sourceComponent: fen.pluieVerte ? capsulePluieVerte : fen.retro ? capsuleRetro : fen.roseAube ? capsuleRoseAube : capsuleSakura
+            sourceComponent: fen.penombre ? capsulePenombre : fen.pluieVerte ? capsulePluieVerte
+                : fen.retro ? capsuleRetro : fen.roseAube ? capsuleRoseAube : capsuleSakura
+        }
+        Connections {
+            target: capsule.item
+            function onBasculerPage(nom) { fen.basculerContexte(nom) }
+            function onReplier() { Etat.fermer() }
+            function onOuvrirControle() { fen.ouvrirControle() }
         }
         Component {
             id: capsuleSakura
@@ -585,8 +598,6 @@ PanelWindow {
                 variante: fen.variante
                 page: fen.capsuleOuverte ? Etat.vueActive : ""
                 largeurMax: Math.max(1, Math.min(800, fen.modelData.width))
-                onBasculerPage: nom => fen.basculerContexte(nom)
-                onReplier: Etat.fermer()
             }
         }
         Component {
@@ -595,8 +606,6 @@ PanelWindow {
                 variante: fen.variante
                 page: fen.capsuleOuverte ? Etat.vueActive : ""
                 largeurMax: Math.max(1, Math.min(800, fen.modelData.width))
-                onBasculerPage: nom => fen.basculerContexte(nom)
-                onReplier: Etat.fermer()
             }
         }
         Component {
@@ -605,8 +614,6 @@ PanelWindow {
                 variante: fen.variante
                 page: fen.capsuleOuverte ? Etat.vueActive : ""
                 largeurMax: Math.max(1, Math.min(800, fen.modelData.width))
-                onBasculerPage: nom => fen.basculerContexte(nom)
-                onReplier: Etat.fermer()
             }
         }
         Component {
@@ -615,8 +622,14 @@ PanelWindow {
                 variante: fen.variante
                 page: fen.capsuleOuverte ? Etat.vueActive : ""
                 largeurMax: Math.max(1, Math.min(800, fen.modelData.width))
-                onBasculerPage: nom => fen.basculerContexte(nom)
-                onReplier: Etat.fermer()
+            }
+        }
+        Component {
+            id: capsulePenombre
+            IlePenombre {
+                variante: fen.variante
+                page: fen.capsuleOuverte ? Etat.vueActive : ""
+                largeurMax: Math.max(1, Math.min(800, fen.modelData.width))
             }
         }
 

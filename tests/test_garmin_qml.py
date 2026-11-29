@@ -287,7 +287,8 @@ class HorsEcran(unittest.TestCase):
         ''', etat=dict(DEMO, demo=False, connecte=True, maj=1761000000), avec_fenetre=True)
 
     def test_habillage_conserve_jauges_et_cartes_detaillees(self):
-        for theme, couleur in (("sakura", "#fff8f5"), ("retro", "#0a0f0a"), ("pluie-verte", "#04100d")):
+        for theme, couleur in (("sakura", "#fff8f5"), ("retro", "#0a0f0a"), ("pluie-verte", "#04100d"),
+                               ("penombre", "#2a1917")):
             with self.subTest(theme=theme):
                 self.verifier_geometrie_tableau(theme, couleur)
 
@@ -309,6 +310,10 @@ class HorsEcran(unittest.TestCase):
                 const jauges = chercher("jauges"), bb = chercher("jauge-bb"), sommeil = chercher("jauge-sommeil")
                 verifier(bb.visible && sommeil.visible && position(bb, jauges).x < position(sommeil, jauges).x,
                          "les jauges sont visibles côte à côte")
+                if (Couleurs.themeActif === "penombre")
+                    verifier(Qt.colorEqual(bb.parent.color, "#37211e") && bb.parent.color.a === 1
+                             && Qt.colorEqual(bb.couleur, "#e1977e") && !Qt.colorEqual(sommeil.couleur, bb.couleur),
+                             "jauges sépia, mesures distinguées par leur couleur")
                 const batterie = chercher("carte-body_battery"), nuit = chercher("carte-sommeil")
                 verifier(batterie.width === tableau.width && nuit.width === tableau.width
                          && position(jauges, tableau).y < position(batterie, tableau).y && batterie.y < nuit.y,

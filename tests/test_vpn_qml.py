@@ -516,7 +516,7 @@ class HorsEcran(unittest.TestCase):
         ''', etats={0: etat})
 
     def test_panneau_opaque_et_contraste_des_etats(self):
-        for theme in ("sakura", "retro", "pluie-verte"):
+        for theme in ("sakura", "retro", "pluie-verte", "penombre"):
             with self.subTest(theme=theme):
                 self.verifier_panneau_contraste(theme)
 
@@ -555,6 +555,9 @@ class HorsEcran(unittest.TestCase):
                 if (etape <= 6) lireSur(element("contenu"), fond.color)
                 if (etape === 1) {
                     verifier(Qt.colorEqual(fond.color, PetalePanneaux.papier), "fond opaque du thème")
+                    if (Couleurs.themeActif === "penombre")
+                        verifier(Qt.colorEqual(fond.color, "#2a1917") && Qt.colorEqual(carte.color, "#37211e")
+                                 && !PetalePanneaux.angulaire, "surfaces sépia, hors des thèmes angulaires")
                     verifier(element("titre").font.family === PetalePanneaux.titre && element("pied").font.family === PetalePanneaux.corps,
                              "typographie du thème")
                     verifier(Qt.colorEqual(carte.color, PetalePanneaux.sauge) && element("rangee-actif") !== null,

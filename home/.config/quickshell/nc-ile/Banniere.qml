@@ -8,6 +8,7 @@ Item {
     id: b
     objectName: "nc-ile-banniere"
     readonly property bool petale: PetalePanneaux.actif
+    readonly property string policeCorps: PetalePanneaux.angulaire || PetalePanneaux.penombre ? PetalePanneaux.corps : Couleurs.police
     // La dernière notification reste dessinée pendant que la bannière se referme
     property var vue: null
     readonly property var notif: Notifs.banniere
@@ -17,7 +18,7 @@ Item {
     Rectangle {
         anchors.top: parent.top; anchors.topMargin: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
-        visible: PetalePanneaux.paletteEtendue
+        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre
         height: PetalePanneaux.angulaire ? 1 : 2; radius: PetalePanneaux.angulaire ? 0 : 1
         color: PetalePanneaux.terracotta
     }
@@ -57,6 +58,15 @@ Item {
             anchors.centerIn: parent; nom: "notifications"; taille: 22; visible: img.status !== Image.Ready
             color: b.petale ? PetalePanneaux.accent : Couleurs.texte
         }
+        Rectangle {
+            objectName: "nc-penombre-banniere-bougie"
+            visible: PetalePanneaux.penombre
+            anchors.right: parent.right; anchors.bottom: parent.bottom
+            width: 16; height: 16; radius: 8
+            color: PetalePanneaux.papier
+            border.width: 1; border.color: PetalePanneaux.filet
+            Ico { anchors.centerIn: parent; nom: "local_fire_department"; taille: 11; color: PetalePanneaux.ambre }
+        }
     }
 
     Column {
@@ -69,7 +79,7 @@ Item {
             width: parent.width; height: 16
             Texte {
                 text: b.vue ? Notifs.nomAppli(b.vue) : ""; font.pixelSize: 12; width: parent.width - 90
-                font.family: PetalePanneaux.angulaire ? PetalePanneaux.corps : Couleurs.police
+                font.family: b.policeCorps
                 color: b.petale ? PetalePanneaux.accent : Couleurs.texteSec
             }
             Texte {
@@ -77,7 +87,7 @@ Item {
                 text: b.vue ? Notifs.quand(b.vue, Etat.minute.getTime()) : ""
                 color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteSec
                 font.pixelSize: 12
-                font.family: PetalePanneaux.angulaire ? PetalePanneaux.corps : Couleurs.police
+                font.family: b.policeCorps
             }
         }
         Texte {
@@ -92,7 +102,7 @@ Item {
             textFormat: Text.PlainText
             visible: text !== ""
             font.pixelSize: 13; color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteDoux
-            font.family: PetalePanneaux.angulaire ? PetalePanneaux.corps : Couleurs.police
+            font.family: b.policeCorps
             wrapMode: Text.Wrap; maximumLineCount: 2
         }
         // Boutons d'action (Supprimer, Ouvrir le dossier…)
@@ -109,8 +119,9 @@ Item {
                                     : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
                     Texte {
                         id: lb; anchors.centerIn: parent; text: parent.modelData.text; font.pixelSize: 13; font.weight: Font.DemiBold
-                        font.family: PetalePanneaux.angulaire ? PetalePanneaux.corps : Couleurs.police
-                        color: b.petale ? PetalePanneaux.accent : Couleurs.texte
+                        font.family: b.policeCorps
+                        color: PetalePanneaux.penombre && zb.pressed ? PetalePanneaux.encre
+                              : b.petale ? PetalePanneaux.accent : Couleurs.texte
                     }
                     MouseArea { id: zb; anchors.fill: parent; onClicked: Notifs.agir(b.vue, parent.modelData) }
                 }
