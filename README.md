@@ -226,8 +226,9 @@ chaque action attend ta confirmation. Dans un dépôt, `gcia` valide ce qui est 
 Casque Bluetooth (AirPods…) sans micro : `nc-micro-bluetooth` le passe en mode appel si besoin, réactive son micro
 (souvent resté coupé) et le choisit par défaut ; `nc-micro-bluetooth musique` remet le mode musique, sans micro.
 
-Pour l’île Quickshell, **nc-settings → Pages de l’île** permet d’activer ou désactiver chaque page.
-Les [réglages de pages](docs/pages-ile.md) prennent effet sans redémarrage.
+Sur l’île Quickshell, **Notifications** et **Musique** (quand un lecteur est actif) s’ouvrent en cartes compactes
+qui reprennent le style de la capsule. Ce sont les seules pages actives par défaut ; les autres restent accessibles
+via **nc-settings → Pages de l’île**. Les [réglages de pages](docs/pages-ile.md) prennent effet sans redémarrage.
 Sur l’île repliée, la molette verticale règle le volume de sortie par pas de 5 points, y compris avec Sakura.
 Sous Sakura, la bannière des notifications et la pastille de volume reprennent les couleurs de Pétale,
 quelle que soit la variante de l’île.
@@ -239,8 +240,8 @@ barre de l'écran actif. Un clic sur Wi-Fi, Bluetooth ou Son dans la barre ouvre
 
 **Super + Alt + ,** (`nc-reglages fenetre`) ouvre les réglages sur leur page d'accueil : choisir une
 catégorie, puis une page, ou rechercher un réglage dans toutes les catégories. Les actions qui produisent un résultat
-affichent son texte complet dans un dialogue. Les 23 thèmes de l’île Quickshell changent aussi sa composition ouverte :
-un vitrail chez Dracula, un magnétophone chez Gruvbox, un salon de thé chez Sakura. Les commandes de lecture et les filtres des notifications s’inscrivent directement dans chaque dessin.
+affichent son texte complet dans un dialogue. Les Réglages et le Centre de contrôle ont chacun leur fenêtre dédiée,
+distincte des cartes de l’île.
 
 L'île complète est dessinée par **Quickshell** par-dessus la barre de Noctalia (`~/.config/quickshell/nc-ile`,
 service `nc-ile`), avec les icônes Material Symbols Rounded. Quickshell vient du paquet sur Arch, du dépôt COPR sur

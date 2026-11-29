@@ -146,7 +146,7 @@ class Rendu(unittest.TestCase):
         d = self.t / "etats"
         d.mkdir()
         tailles = {"fermee": self.png["pilule"][:2]}
-        etats = ("musique", "survol", "volume", "essentiel", "lecteur", "page", "recherche")
+        etats = ("musique", "survol", "volume", "notifications", "lecteur", "page", "recherche")
 
         def capturer_etat(etat):
             dossier = d / etat
@@ -170,8 +170,8 @@ class Rendu(unittest.TestCase):
             self.assertGreater(tailles["survol"][1], hm)
             self.assertEqual(tailles["volume"][1], hm)
             self.assertGreater(tailles["lecteur"][1], hm)
-            self.assertGreater(tailles["essentiel"][1], tailles["survol"][1])
-            self.assertGreater(tailles["page"][1], tailles["essentiel"][1])
+            self.assertGreater(tailles["notifications"][1], tailles["survol"][1])
+            self.assertGreater(tailles["page"][1], tailles["notifications"][1])
             self.assertGreater(tailles["recherche"][1], tailles["fermee"][1])
 
 if __name__ == "__main__":

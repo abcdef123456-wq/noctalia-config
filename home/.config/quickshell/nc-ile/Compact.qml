@@ -19,25 +19,25 @@ Item {
                                    : (Agents.attendTerminal ? "claude"
                                    : (Etat.aMusique ? "musique" : (Agents.travaille ? "claude" : (Etat.minuteurFin > 0 ? "minuteur"
                                    : (Terminal.enCours ? "terminal" : "repos")))))
-    readonly property int margeDroite: horloge.plan.dessin === "obturateur" ? 10 : 0
-    readonly property real largeur: Math.max(110, actif.implicitWidth + 32 + margeDroite)
+    readonly property real largeur: Math.max(110, actif.implicitWidth + 32)
     implicitHeight: 30
-    readonly property bool volumeThematique: mode === "volume" && PetalePanneaux.actif && Couleurs.forme !== "point"
+    property bool terminalAtlas: false
+    readonly property bool volumePetale: mode === "volume" && PetalePanneaux.actif && Couleurs.forme !== "point"
     // Le point (x, y) de l'île tombe-t-il sur l'indicateur VPN de la pilule au repos ? (le clic ouvre alors le panneau VPN)
     function surVpn(x, y) {
-        if (!c.visible || !pastilleVpn.visible || mode !== "repos") return false
-        const p = c.parent.mapToItem(pastilleVpn, x, y)
+        if (!VpnEtat.indicateur || mode !== "repos") return false
+        var p = c.mapToItem(pastilleVpn, x, y)
         return p.x >= -4 && p.x <= pastilleVpn.width + 4 && p.y >= -6 && p.y <= pastilleVpn.height + 6
     }
     function surEnvoiTelechargement(x, y) {
-        if (!c.visible || !envoiTelechargement.visible || mode !== "telechargement-fini") return false
-        const p = c.parent.mapToItem(envoiTelechargement, x, y)
+        if (!envoiTelechargement.visible || mode !== "telechargement-fini") return false
+        var p = c.mapToItem(envoiTelechargement, x, y)
         return p.x >= -6 && p.x <= envoiTelechargement.width + 6 && p.y >= -8 && p.y <= envoiTelechargement.height + 8
     }
     // Sur l'indicateur Cloud JARVIS ? Le clic bascule le panneau ; le survol n'ouvre pas l'île.
     function surCloud(x, y) {
-        if (!c.visible || !pastilleCloud.visible || mode !== "repos") return false
-        const p = c.parent.mapToItem(pastilleCloud, x, y)
+        if (!pastilleCloud.visible || mode !== "repos") return false
+        var p = c.mapToItem(pastilleCloud, x, y)
         return p.x >= -4 && p.x <= pastilleCloud.width + 4 && p.y >= -6 && p.y <= pastilleCloud.height + 6
     }
     // Sur le bouton lecture / pause de la musique ? Le clic met en pause ou relance, sans ouvrir l'île (Ile.qml)
@@ -58,7 +58,6 @@ Item {
     component Fondu: Row {
         property bool montre: false
         anchors.centerIn: parent
-        anchors.horizontalCenterOffset: -c.margeDroite / 2
         spacing: 9
         opacity: montre ? 1 : 0
         visible: opacity > 0.01
@@ -88,53 +87,54 @@ Item {
         }
     }
 
-    // ── Repos : l'essentiel pur (heure, date optionnelle, météo brève, point notifs, icônes actives compactes) ──
+    // ── Repos : heure et date ──
     Fondu {
         id: repos
         montre: c.mode === "repos"
-        // Un tunnel VPN RÉELLEMENT monté (VpnEtat.qml, nc-vpn indicateur) : bouclier à cadenas discret ; clic ouvre le panneau VPN.
+        // Un tunnel VPN RÉELLEMENT monté (VpnEtat.qml, nc-vpn indicateur) : notre bouclier à cadenas (shield_lock, pas l'icône de tray d'un client) et « Fournisseur · 🇫🇷 FR » (+1 si plusieurs) ;
+        // pendant un partage d'écran : « VPN » seul. Un clic ouvre le panneau VPN complet.
         Row {
             id: pastilleVpn
             objectName: "nc-vpn-pill"
             anchors.verticalCenter: parent.verticalCenter; spacing: 4
             visible: VpnEtat.indicateur
-            Ico { objectName: "nc-vpn-pill-glyphe"; anchors.verticalCenter: parent.verticalCenter; nom: "shield_lock"; taille: 14; color: Couleurs.vert }
+            Ico { objectName: "nc-vpn-pill-glyphe"; anchors.verticalCenter: parent.verticalCenter; nom: "shield_lock"; taille: 15; color: Couleurs.vert }
             Texte { objectName: "nc-vpn-pill-texte"; anchors.verticalCenter: parent.verticalCenter; text: VpnEtat.libelle; secondaire: true
-                    font.pixelSize: 11; elide: Text.ElideRight; width: Math.min(implicitWidth, 96) }
+                    font.pixelSize: 12; elide: Text.ElideRight; width: Math.min(implicitWidth, 150) }
             Accessible.role: Accessible.StaticText; Accessible.name: VpnEtat.libelle
         }
-        // Cloud JARVIS (CLOUD_JARVIS=oui et ce PC associé) : petit nuage discret ; flèche en couleur d'accent pendant un envoi.
+        // Cloud JARVIS (CLOUD_JARVIS=oui et ce PC associé) : un petit nuage ; pendant un envoi, la flèche d'envoi en
+        // couleur d'accent, fixe (aucune animation sans fin dans la pilule : test_ile_cadence).
         Ico {
             id: pastilleCloud
             objectName: "nc-cloud-pill"
             anchors.verticalCenter: parent.verticalCenter
             visible: CloudEtat.actif && CloudEtat.associe
-            nom: CloudEtat.envoie ? "cloud_upload" : "cloud"; taille: 14
+            nom: CloudEtat.envoie ? "cloud_upload" : "cloud"; taille: 15
             color: CloudEtat.envoie ? Couleurs.accentClair : Couleurs.texteSec
             Accessible.role: Accessible.Button
             Accessible.name: CloudEtat.envoie ? Reglages.t("Cloud JARVIS : envoi en cours", "JARVIS Cloud: uploading") : "Cloud JARVIS"
         }
-        // Un mode Concentration actif (Modes.qml) : icône compacte
+        // Un mode Concentration actif (Modes.qml) : son icône et son nom court ; le nom est caché pendant un partage d'écran
         Row {
             objectName: "nc-mode-pill"
             anchors.verticalCenter: parent.verticalCenter; spacing: 4
             visible: Modes.pastille
-            Ico { anchors.verticalCenter: parent.verticalCenter; nom: Modes.actifIcone; taille: 14; color: Couleurs.accentClair }
+            Ico { anchors.verticalCenter: parent.verticalCenter; nom: Modes.actifIcone; taille: 15; color: Couleurs.accentClair }
             Texte { anchors.verticalCenter: parent.verticalCenter; visible: Modes.nomVisible !== ""; text: Modes.nomVisible; secondaire: true
-                    font.pixelSize: 11; width: Math.min(implicitWidth, 72) }
+                    font.pixelSize: 12; width: Math.min(implicitWidth, 90) }
             Accessible.role: Accessible.StaticText
             Accessible.name: Reglages.t("Mode Concentration actif", "Focus mode on")
         }
-        HorlogeIle {
-            id: horloge
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        // Météo brève (nc-reglages, ILE_METEO)
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.dateCourte; secondaire: true
+                visible: Reglages.val("ILE_DATE", "oui") !== "non" }       // nc-reglages
+        // Météo (nc-reglages, ILE_METEO)
         Row {
             anchors.verticalCenter: parent.verticalCenter; spacing: 3
             visible: Etat.meteoPilule
-            Ico { anchors.verticalCenter: parent.verticalCenter; nom: Etat.meteo.icone || "cloud"; taille: 14; color: Couleurs.texteSec }
-            Texte { anchors.verticalCenter: parent.verticalCenter; text: (Etat.meteo.temp !== undefined ? Etat.meteo.temp : "") + "°"; secondaire: true; font.features: ({ "tnum": 1 }) }
+            Ico { anchors.verticalCenter: parent.verticalCenter; nom: Etat.meteo.icone || "cloud"; taille: 15; color: Couleurs.texteSec }
+            Texte { anchors.verticalCenter: parent.verticalCenter; text: (Etat.meteo.temp !== undefined ? Etat.meteo.temp : "") + "°"; secondaire: true }
         }
         // Point discret de notifications non lues (l'essentiel sans bruit)
         Rectangle {
@@ -212,22 +212,22 @@ Item {
         id: jauge
         readonly property bool vol: c.mode === "volume"
         readonly property real valeur: vol ? (Etat.muet ? 0 : Etat.volume) : Etat.luminosite
-        readonly property bool segmentsActifs: c.volumeThematique && PetalePanneaux.angulaire
-        readonly property bool cire: c.volumeThematique && PetalePanneaux.penombre
-        readonly property bool editorial: c.volumeThematique && PetalePanneaux.themePapier
-        readonly property bool oceanique: c.volumeThematique && PetalePanneaux.ocean
-        readonly property bool sousBois: c.volumeThematique && PetalePanneaux.foret
-        readonly property bool neutre: c.volumeThematique && PetalePanneaux.neutre
+        readonly property bool segmentsActifs: c.volumePetale && PetalePanneaux.angulaire
+        readonly property bool cire: c.volumePetale && PetalePanneaux.penombre
+        readonly property bool editorial: c.volumePetale && PetalePanneaux.themePapier
+        readonly property bool oceanique: c.volumePetale && PetalePanneaux.ocean
+        readonly property bool sousBois: c.volumePetale && PetalePanneaux.foret
+        readonly property bool neutre: c.volumePetale && PetalePanneaux.neutre
         montre: c.mode === "volume" || c.mode === "luminosite"
         Ico {
             anchors.verticalCenter: parent.verticalCenter
             nom: jauge.vol ? (Etat.muet ? "volume_off" : (Etat.volume < 0.34 ? "volume_mute" : (Etat.volume < 0.67 ? "volume_down" : "volume_up"))) : "light_mode"
             taille: 18
             color: (jauge.cire || jauge.editorial || jauge.oceanique || jauge.sousBois) && Etat.muet ? PetalePanneaux.secondaire
-                   : c.volumeThematique ? PetalePanneaux.accent : jauge.vol && Etat.muet ? Couleurs.texteSec : Couleurs.texte
+                   : c.volumePetale ? PetalePanneaux.accent : jauge.vol && Etat.muet ? Couleurs.texteSec : Couleurs.texte
             Rectangle {
                 anchors.centerIn: parent; width: 24; height: 24; radius: jauge.segmentsActifs ? 2 : 12; z: -1
-                visible: c.volumeThematique; color: PetalePanneaux.rose
+                visible: c.volumePetale; color: PetalePanneaux.rose
             }
         }
         Row {
@@ -260,8 +260,8 @@ Item {
             objectName: jauge.neutre ? "nc-neutre-volume" : jauge.sousBois ? "nc-foret-volume" : jauge.oceanique ? "nc-ocean-volume" : jauge.editorial ? "nc-papier-volume" : jauge.cire ? "nc-penombre-volume" : ""
             visible: !jauge.segmentsActifs
             width: 130; height: jauge.editorial ? 2 : 6
-            radius: jauge.editorial ? 0 : c.volumeThematique ? 3 : Couleurs.rayon(3, width, height)
-            color: jauge.cire || jauge.editorial || jauge.oceanique || jauge.sousBois || jauge.neutre ? PetalePanneaux.filet : c.volumeThematique ? PetalePanneaux.rose : Couleurs.gris3
+            radius: jauge.editorial ? 0 : c.volumePetale ? 3 : Couleurs.rayon(3, width, height)
+            color: jauge.cire || jauge.editorial || jauge.oceanique || jauge.sousBois || jauge.neutre ? PetalePanneaux.filet : c.volumePetale ? PetalePanneaux.rose : Couleurs.gris3
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: jauge.editorial ? -2 : 0
             Rectangle {
@@ -272,8 +272,8 @@ Item {
             Rectangle {
                 id: niveau
                 width: parent.width * Math.max(0, Math.min(1, jauge.valeur)); height: parent.height
-                radius: jauge.editorial ? 0 : c.volumeThematique ? Math.min(3, width / 2) : Couleurs.rayon(3, width, height)
-                color: c.volumeThematique ? PetalePanneaux.accent : Couleurs.jauge
+                radius: jauge.editorial ? 0 : c.volumePetale ? Math.min(3, width / 2) : Couleurs.rayon(3, width, height)
+                color: c.volumePetale ? PetalePanneaux.accent : Couleurs.jauge
                 Behavior on width { SpringAnimation { spring: 5; damping: 0.5 } }
             }
             Rectangle {
@@ -298,7 +298,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter; text: Math.round(jauge.valeur * 100) + Reglages.t(" %", "%")
             font.weight: Font.DemiBold; width: 42; horizontalAlignment: Text.AlignRight
             font.family: jauge.editorial ? PetalePanneaux.titre : jauge.segmentsActifs || jauge.cire || jauge.oceanique || jauge.sousBois || jauge.neutre ? PetalePanneaux.corps : Couleurs.police
-            color: c.volumeThematique ? PetalePanneaux.encre : Couleurs.texte
+            color: c.volumePetale ? PetalePanneaux.encre : Couleurs.texte
         }
     }
 
@@ -567,10 +567,15 @@ Item {
         id: terminal
         objectName: "nc-terminal-pill"
         montre: c.mode === "terminal"
-        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold }
-        Ico { anchors.verticalCenter: parent.verticalCenter; nom: "terminal"; taille: 17; color: Couleurs.accentClair }
-        Texte { anchors.verticalCenter: parent.verticalCenter; text: Terminal.commandeAffichee; font.family: "monospace"; width: Math.min(implicitWidth, 170) }
-        Texte { anchors.verticalCenter: parent.verticalCenter; text: Terminal.dureeTexte; font.weight: Font.DemiBold; color: Couleurs.accentClair; font.features: { "tnum": 1 } }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold
+                color: c.terminalAtlas ? PetalePanneaux.encre : Couleurs.texte }
+        Ico { anchors.verticalCenter: parent.verticalCenter; nom: "terminal"; taille: c.terminalAtlas ? 15 : 17
+              color: c.terminalAtlas ? PetalePanneaux.accent : Couleurs.accentClair }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Terminal.commandeAffichee; font.family: "monospace"
+                color: c.terminalAtlas ? PetalePanneaux.encre : Couleurs.texte
+                width: Math.min(implicitWidth, 170) }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Terminal.dureeTexte; font.weight: Font.DemiBold
+                color: c.terminalAtlas ? PetalePanneaux.secondaire : Couleurs.accentClair; font.features: { "tnum": 1 } }
     }
     Fondu {
         id: terminalFini

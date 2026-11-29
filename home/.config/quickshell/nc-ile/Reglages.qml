@@ -24,7 +24,7 @@ Singleton {
     // l'île ne tourne tout seul, tout ce qu'on y lance reste disponible
     readonly property bool iaCoupee: val("IA_MODE", "auto") === "non"
     // Pages coupées par défaut dans l'île (déplacées vers le Centre de contrôle dédié ; même liste dans nc-reglages).
-    // Seul l'essentiel (essentiel, musique, notifications) reste sur l'île par défaut ; un « oui » dans reglages.conf les remet.
+    // Seules Notifications et Musique sont activées par défaut ; un « oui » dans reglages.conf réactive les autres.
     readonly property var pagesCoupees: ["centre", "son", "reseau", "bluetooth", "systeme", "charge", "sante",
                                          "calendrier", "meteo", "presse", "concentration",
                                          "assistant", "claude", "appel", "terminal", "fenetres", "minuteur"]

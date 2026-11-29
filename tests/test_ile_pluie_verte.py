@@ -118,7 +118,7 @@ SCENARIO = r'''
             }
             case "compacte": {
                 if (!stabilisee(ile)) return
-                if (!verifier(String(ile.papier) === "#071911" && element("meteo")?.text === "14°" && element("heure")?.visible,
+                if (!verifier(String(ile.papier) === "#04100d" && element("meteo")?.text === "14°" && element("heure")?.visible,
                               "la pilule a perdu sa palette, la météo ou l’heure")) return
                 if (variante === "colonnes") {
                     if (!colonnes(ile, false)) return

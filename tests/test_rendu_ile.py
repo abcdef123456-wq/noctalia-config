@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 DEPOT = Path(__file__).resolve().parents[1]
 OUTIL = DEPOT / "outils/rendu-ile.py"
-ETATS = ("fermee", "musique", "page", "recherche")
+ETATS = ("fermee", "musique", "notifications", "recherche")
 
 
 def lire_png(chemin):
@@ -218,10 +218,10 @@ class Rendu(unittest.TestCase):
             self.assertGreater(h, 0)
             self.assertFalse(est_unie(w, lignes), e + " : image unie")
 
-    def test_fermee_plus_petite_que_page(self):
+    def test_fermee_plus_petite_que_notifications(self):
         f = lire_png(self.dossier / "fermee.png")
-        p = lire_png(self.dossier / "page.png")
-        self.assertLess(f[0] * f[1], p[0] * p[1])
+        n = lire_png(self.dossier / "notifications.png")
+        self.assertLess(f[0] * f[1], n[0] * n[1])
 
     def test_echelle_2_double_la_taille(self):
         m = charger_outil()

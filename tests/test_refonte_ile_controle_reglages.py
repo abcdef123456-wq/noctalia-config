@@ -1,5 +1,5 @@
 """Tests dédiés à la refonte en trois volets :
-1. Île essentielle (EssentielIle, EnteteIle, Compact épuré) et adaptation visuelle aux thèmes (Couleurs.familleTheme).
+1. Cartes compactes de l’île et adaptation visuelle aux thèmes (Couleurs.familleTheme).
 2. Panneau Centre de contrôle dédié (PanneauControle, ControleTuile, ControleGlissiere, routage IPC & Hyprland).
 3. Refonte du panneau de réglages (Parametres deux volets, ParametresSidebar par catégories, filtre Modifiés)."""
 import json
@@ -174,58 +174,7 @@ ShellRoot {
 }
 ''', reglages="STYLE=noctalia\n", palette={"fond": "#101820", "sombre": True})
 
-    def test_ile_essentielle_par_defaut_et_navigation_entete(self):
-        out = self.lancer_qml('''import QtQuick
-import Quickshell
-ShellRoot {
-    id: r
-    property bool controleDemande: false
-    property bool rechercheDemandee: false
-    property bool themesDemandes: false
-    FloatingWindow {
-        visible: true; implicitWidth: 460; implicitHeight: 420
-        Column {
-            anchors.fill: parent; anchors.margins: 12; spacing: 8
-            EnteteIle {
-                id: entete
-                width: parent.width
-                pages: Etat.vues
-                active: Etat.vueActive
-                nonLues: 2
-                onChoisir: nom => Etat.aller(nom)
-                onOuvrirControle: r.controleDemande = true
-            }
-            SceneOuverte {
-                id: ess
-                width: parent.width; page: "essentiel"; rubrique: "Essentiel"
-                onOuvrirControle: r.controleDemande = true
-                onOuvrirRecherche: r.rechercheDemandee = true
-                onOuvrirThemes: r.themesDemandes = true
-            }
-        }
-    }
-    Timer {
-        interval: 350; running: true
-        onTriggered: {
-            var v = Etat.vues
-            if (v.indexOf("essentiel") < 0 || v.indexOf("notifications") < 0) { console.error("essentiel/notifs absents: " + v); Qt.exit(2) }
-            if (v.indexOf("centre") >= 0 || v.indexOf("son") >= 0 || v.indexOf("reseau") >= 0 || v.indexOf("systeme") >= 0) {
-                console.error("pages du centre de contrôle encore sur l'île par défaut: " + v); Qt.exit(3)
-            }
-            if (ess.height > ess.parent.height - entete.height) { console.error("les actions sont rognées"); Qt.exit(4) }
-            ess.ouvrirControle()
-            ess.ouvrirRecherche()
-            ess.ouvrirThemes()
-            if (!r.controleDemande || !r.rechercheDemandee || !r.themesDemandes) { console.error("signaux manquants"); Qt.exit(5) }
-            console.warn("VUES_DEFAUT:" + v.join(","))
-            Qt.quit()
-        }
-    }
-}
-''')
-        self.assertIn("VUES_DEFAUT:essentiel,notifications", out)
-
-    def test_horloge_ouvre_le_centre_sans_intercepter_les_notifications(self):
+    def test_cartes_notifications_compactes_et_horloge_vers_centre(self):
         self.lancer_qml('''import QtQuick
 import QtTest
 import Quickshell
@@ -249,7 +198,7 @@ ShellRoot {
         visible: true; implicitWidth: 800; implicitHeight: 680 }
     TestCase { id: souris; when: false }
     function trouver(item, nom) {
-        if (item.objectName === nom) return item
+        if (item.objectName === nom && item.visible) return item
         for (const enfant of item.children) {
             const resultat = trouver(enfant, nom)
             if (resultat) return resultat
@@ -277,26 +226,27 @@ ShellRoot {
                     if (style === "brutaliste") Object.assign(choix, { ILE_Y: "3", ILE_LIGNE: "40" })
                     Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: style }, choix)
                     souris.wait(40)
+                    verifier(ile.variante === variante, style + " : variante " + variante + " non appliquée")
                     const prefixe = "nc-" + nom + "-"
-                    if (variante === variantes[0] && style !== "penombre") {
+                    if (style === "brutaliste") {
                         const pilule = Etat.pilules["ECRAN-2"]
-                        const bas = ["retro", "ocean", "cyberjaune"].includes(style)
-                        const brut = style === "brutaliste"
                         const x = pilule.xEcran + pilule.width / 2
-                        const y = pilule.yEcran + (bas ? pilule.height : 0)
-                        verifier(pilule.height <= 30 && (bas ? y > 650 : y < 60),
-                                 style + " : la ligne ne suit pas le bord de l’atlas")
-                        if (brut) verifier(Math.abs(x - 400) <= 1 && Math.abs(y + pilule.height / 2 - 23) <= 1,
-                                           "Brut : la ligne n’est pas centrée dans la barre")
+                        const y = pilule.yEcran
+                        verifier(Math.abs(x - 400) <= 1 && Math.abs(y + pilule.height / 2 - 23) <= 1,
+                                 "Brut : la ligne n’est pas centrée dans la barre")
                         souris.mouseMove(pilule, pilule.width / 2, pilule.height / 2)
                         souris.wait(180)
-                        verifier(!ile.ouverte && !ile.recherche, style + " : le survol ouvre une fenêtre")
+                        verifier(!ile.ouverte && !ile.recherche, "Brut : le survol ouvre une fenêtre")
                         cliquer("nc-ile-loupe")
                         souris.wait(60)
-                        verifier(ile.recherche, style + " : la loupe n’ouvre pas le lanceur")
+                        verifier(ile.recherche && trouver(ile.contentItem, "nc-spotlight-champ"),
+                                 "Brut : la loupe n’ouvre pas le lanceur")
+                        for (const espace of ["applis", "fichiers", "actions"])
+                            verifier(trouver(ile.contentItem, "nc-lanceur-onglet-" + espace),
+                                     "Brut : espace de recherche absent : " + espace)
                         verifier(Math.abs(x - (pilule.xEcran + pilule.width / 2)) <= 1
-                                 && Math.abs(y - (pilule.yEcran + (bas ? pilule.height : 0))) <= 1,
-                                 style + " : le lanceur ne part pas du bord et de l’axe de l’île")
+                                 && Math.abs(y - pilule.yEcran) <= 1,
+                                 "Brut : le lanceur ne reste pas ancré à la ligne")
                         Etat.fermer()
                         souris.wait(40)
                     }
@@ -305,8 +255,18 @@ ShellRoot {
                              style + "/" + variante + " : le Centre séparé ne s’ouvre pas sur le bon écran")
                     Etat.fermerControle()
                     cliquer(prefixe + "ouvrir-notifications")
+                    souris.wait(40)
                     verifier(!Etat.controleOuvert && ile.ouverte && Etat.vueActive === "notifications",
                              style + "/" + variante + " : le bouton des notifications n’ouvre plus sa carte")
+                    const notif = trouver(ile.contentItem, prefixe + "notif-agenda")
+                    verifier(notif && notif.width > 0 && notif.height > 0 && notif.text === "Réunion",
+                             style + "/" + variante + " : contenu visible absent de la carte compacte")
+                    if (style === "brutaliste") {
+                        cliquer(prefixe + "notif-retirer-agenda")
+                        souris.wait(40)
+                        verifier(Notifs.revenues.length === 0 && trouver(ile.contentItem, prefixe + "notifs-vide"),
+                                 "Brut : le retrait ne vide pas la carte")
+                    }
                     Etat.fermer()
                 }
             }
@@ -314,7 +274,7 @@ ShellRoot {
         }
     }
 }
-''', reglages="EFFETS=aucun\nILE_RESUME_REVEIL=non\n",
+''', reglages="EFFETS=aucun\nILE_ANIM_ECRANS=ECRAN-2:aucun\nILE_RESUME_REVEIL=non\n",
             faux_commandes={"nc-ile-memo": "#!/bin/sh\nexit 0\n"})
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
@@ -344,10 +304,10 @@ ShellRoot {
     readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
     readonly property bool penombre: theme === "penombre"
-    readonly property string papier: theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#eef0f2" : theme === "cyberjaune" ? "#161616" : theme === "everforest" ? "#1f352b" : theme === "matrice" ? "#0e1c17" : theme === "ocean" ? "#0e3143" : theme === "papier" ? "#fbf0db"
-        : penombre ? "#2a1917" : theme === "pluie-verte" ? "#071911" : retro ? "#22160c" : roseAube ? "#23322a" : "#f9e9e7"
-    readonly property string filet: theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#bec9ce" : theme === "cyberjaune" ? "#6e7042" : theme === "everforest" ? "#516e60" : theme === "matrice" ? "#3e6650" : theme === "ocean" ? "#466778" : theme === "papier" ? "#c9bfa5"
-        : penombre ? "#755046" : theme === "pluie-verte" ? "#315641" : retro ? "#785b3e" : roseAube ? "#607867" : "#c8aeb1"
+    readonly property string papier: theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#fafbfc" : theme === "cyberjaune" ? "#15150e" : theme === "everforest" ? "#242f2a" : theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
+        : penombre ? "#2a1917" : theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
+    readonly property string filet: theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#c7ced4" : theme === "cyberjaune" ? "#71612b" : theme === "everforest" ? "#506750" : theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
+        : penombre ? "#755046" : theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {
         if (item.objectName === nom) return item

@@ -85,7 +85,7 @@ SCENARIO = r'''
                 }
             } else if (etape === 2) {
                 if (!fen.banniere || !trouver(fen.contentItem, "nc-ile-banniere")?.visible) return
-                if (!verifier(fond.visible && fond.color.toString() === "#22160c" && fond.radius <= 4,
+                if (!verifier(fond.visible && fond.color.toString() === "#0a0f0a" && fond.radius <= 4,
                               "bannière hors palette : " + fond.color + " · rayon " + fond.radius)) return
                 Notifs.banniere = null
                 Etat.pret = true
@@ -97,7 +97,7 @@ SCENARIO = r'''
                 etape = 20
             } else if (etape === 20) {
                 if (!element("volume")?.visible || fen.ilot.height !== 30) return
-                if (!verifier(fond.visible && fond.color.toString() === "#22160c" && fond.radius <= 4,
+                if (!verifier(fond.visible && fond.color.toString() === "#0a0f0a" && fond.radius <= 4,
                               "la pastille de volume n’utilise pas le cadre Rétro")) return
                 Etat.activiteType = ""
                 etape = 3

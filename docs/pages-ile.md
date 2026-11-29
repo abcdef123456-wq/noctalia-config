@@ -1,16 +1,8 @@
-# Île essentielle et Centre de contrôle
+# Cartes de l’île et Centre de contrôle
 
-L’île Quickshell se concentre sur **l’essentiel**. Les 23 thèmes fournis ont leur propre dessin, île fermée **et ouverte**.
-Changer de thème remplace la scène sans redémarrer. Chez Dracula, la même forme biseautée s’étire de la pastille
-au panneau, avec un filet violet-rose et des commandes natives ; l’éventuel contour fermé reste réglable.
-Chez Gruvbox, les commandes reprennent les touches d’un magnétophone.
-Les mêmes emplacements servent au **transport du lecteur** sur Musique et aux **filtres de la boîte** sur Notifications.
-Les autres pages conservent leurs outils sous une version courte de l’illustration.
-Le thème personnel **Pénombre de papier** bénéficie aussi d’une scène dédiée : une grue en origami sur papier brun.
-
-Les dessins sont originaux. Références : [lunanoir21](https://github.com/lunanoir21/quickshell-dynamic-island)
-pour l’idée d’un instrument qui change de fonction, [Alan-Betty](https://github.com/Alan-Betty/quickshell-DynamicIsland)
-pour les activités intégrées et [Impasto](https://github.com/andreumassanet/impasto) pour la continuité entre barre et pages.
+L’île Quickshell ouvre **Notifications** et **Musique** en cartes compactes qui reprennent le style
+de leur capsule. Les boutons de lecture et les commandes des notifications sont accessibles sans ouvrir
+le Centre de contrôle. Les autres pages de l’île, si elles sont activées, gardent leurs propres outils.
 
 - **Île fermée** : heure, date optionnelle, météo brève, notifications non lues et réactions en direct
   (musique, volume, luminosité, minuteur, appel, enregistrement vidéo, agents actifs).
@@ -18,8 +10,9 @@ pour les activités intégrées et [Impasto](https://github.com/andreumassanet/i
   Il n’ouvre ni les pages ni le lanceur ; la loupe ouvre le lanceur au clic.
   Sur les capsules thématiques, cliquer sur l’heure ouvre le **Centre de contrôle** sur le même écran.
   Les boutons de notification, de musique et du VPN gardent leurs actions propres.
-- **Île ouverte** : par défaut **Essentiel**, **Notifications** et **Musique** (lorsqu’un lecteur est actif),
-  plus un accès direct au **Centre de contrôle** et à la **Recherche**.
+- **Île ouverte** : seules **Notifications** et **Musique** (lorsqu’un lecteur est actif) sont activées par défaut.
+  En l’absence d’activité, l’ouverture ordinaire affiche **Notifications** si cette page est activée.
+  Le **Centre de contrôle** et la **Recherche** restent accessibles séparément.
 
 Tous les réglages rapides et panneaux détaillés (Wi-Fi/Ethernet, Bluetooth, VPN, Concentration, Lumière nocturne,
 Caféine, Mode jeu, Volume, Luminosité, Profils d’énergie, Système, Batterie, Santé, Météo, Agenda, Presse-papiers,
@@ -34,11 +27,12 @@ et `activerHorloge()`, sans recouvrir les boutons contextuels. `Ile.qml` ouvre l
 la capsule est repliée ; l’action de repli reste inchangée quand elle est déployée.
 Le **Mode jeu** s’active et se désactive avec le bouton **Jeu**, sans page dédiée dans l’île ou dans le Centre.
 
-Dans **Réglages**, une action qui retourne des informations ou qui échoue affiche son résultat dans une boîte de
-dialogue nommée, avec un texte sélectionnable. Une édition ordinaire continue d’afficher un statut discret.
+Les **Réglages** gardent leur propre fenêtre (`Super + Alt + ,`). Une action qui retourne des informations ou qui
+échoue affiche son résultat dans une boîte de dialogue nommée, avec un texte sélectionnable. Une édition ordinaire
+continue d’afficher un statut discret.
 
 Dans `nc-settings` (ou `nc-reglages`), **Pages de l’île** (île Quickshell seulement : le plugin Noctalia n'a pas ces
-pages) permet tout de même de réactiver ou masquer à la carte chacune des 19 pages sur l’île. Les choix sont conservés
+pages) permet d’activer ou masquer chaque page de l’île. Les choix sont conservés
 dans `~/.config/nc/reglages.conf` et relus sans redémarrage. Un « oui » déjà réglé est gardé. Exemple :
 
 ```sh
@@ -53,14 +47,14 @@ toutes désactivées, elle se referme et reste en pilule ; le Spotlight reste di
 Les onglets défilent si nécessaire et suivent la page active. Les flèches et la molette changent de page ; les
 thèmes à navigation horizontale ajoutent un raccourci par points si plus de quatre pages sont disponibles.
 
-Les variantes par défaut ci-dessous reprennent les [atlas de la refonte](superpowers/maquettes/) : une ligne mate,
-à l’emplacement prévu par le thème, et un lanceur compact qui s’ouvre dans le même axe. Survoler cette ligne
-affiche la loupe et, en cours de lecture, la progression du morceau. Les autres variantes restent accessibles
-dans les Réglages ; le lanceur garde la composition du thème.
+Les variantes se choisissent dans les Réglages. À l’ouverture, les cartes **Notifications** et **Musique**
+reprennent le dessin de la variante ; le lanceur garde la composition du thème.
+
+Pour vérifier les deux cartes sans les afficher sur le bureau : `outils/rendu-ile.py --sortie /tmp/ile-rendus notifications lecteur`.
 
 ### Sakura
 
-Dans **Réglages → Île et alertes → Île → Variante Sakura**, choisissez **Pétale** (ligne rose pâle par défaut),
+Dans **Réglages → Île et alertes → Île → Variante Sakura**, choisissez **Pétale** (par défaut),
 **Ticket de thé** (papier découpé) ou **Deux bourgeons** (horloge fixe et carte satellite). Le choix s’applique
 immédiatement à Sakura et est conservé quand on passe à un autre thème. En ligne de commande, par exemple :
 `nc-settings set ILE_SAKURA_VARIANTE ticket`.
@@ -82,33 +76,33 @@ pas de la variante de l’île.
 
 ### Rose Aube
 
-Dans **Réglages → Île et alertes → Île → Variante Rose Aube**, choisissez **Arche d’aube** (ligne émaillée vert
-profond par défaut), **Carnet du matin** (tranche de papier terracotta et titres à gauche) ou
+Dans **Réglages → Île et alertes → Île → Variante Rose Aube**, choisissez **Arche d’aube** (par défaut),
+**Carnet du matin** (tranche de papier terracotta et titres à gauche) ou
 **Médaillon d’aube** (heure et météo fixes, activité et carte séparées). Le choix est indépendant de Sakura et
 conservé lorsqu’on change de thème. Par exemple : `nc-settings set ILE_ROSE_AUBE_VARIANTE medaillon`.
 
 Les trois variantes gardent les mêmes commandes : heure, météo, piste en cours, notifications et bouclier quand un
 VPN est connecté. Une notification peut être lue sans être retirée, retirée seule ou effacée avec toute la liste.
 La molette sur la pilule repliée règle le volume. La jauge, les notifications pop-up, le Centre et ses tiroirs,
-VPN, Cloud, Santé Garmin et les Réglages reprennent le même vert émaillé. Ces panneaux ne changent ni de
-disposition ni de palette quand on choisit une autre variante.
+VPN, Cloud, Santé Garmin et les Réglages reprennent la palette de Rose Aube : fond crème, texte mauve et accents
+bois de rose. Ces panneaux ne changent ni de disposition ni de palette quand on choisit une autre variante.
 
 ### Rétro terminal
 
-Dans **Réglages → Île et alertes → Île → Variante Rétro terminal**, choisissez **Tube cathodique** (ligne basse,
-par défaut), **Invite DOS** (angles droits et curseur carré) ou **Vu-mètre** (châssis à décrochements
+Dans **Réglages → Île et alertes → Île → Variante Rétro terminal**, choisissez **Tube cathodique** (par défaut),
+**Invite DOS** (angles droits et curseur carré) ou **Vu-mètre** (châssis à décrochements
 et niveaux ambre). Par exemple : `nc-settings set ILE_RETRO_VARIANTE vumetre`. Le choix est mémorisé
 indépendamment de Sakura et de Rose Aube.
 
 Chaque variante garde l’heure, la météo si activée, la piste en cours, les notifications et le bouclier si le VPN
 est connecté. La molette sur la pilule repliée règle le volume. La pastille de volume, les notifications pop-up,
-le Centre de contrôle et ses tiroirs, Cloud, VPN, Santé Garmin et les Réglages utilisent l’encre ambre sur fond brun.
+le Centre de contrôle et ses tiroirs, Cloud, VPN, Santé Garmin et les Réglages utilisent du vert phosphore sur fond sombre.
 Les panneaux ne dépendent pas de la variante de l’île.
 
 ### Pluie verte
 
-Dans **Réglages → Île et alertes → Île → Variante Pluie verte**, choisissez **Averse** (ligne de texte vert encre,
-par défaut), **Journal défilant** (soulignement et horodatages alignés) ou **Colonnes** (heure et activité dans deux
+Dans **Réglages → Île et alertes → Île → Variante Pluie verte**, choisissez **Averse** (par défaut),
+**Journal défilant** (soulignement et horodatages alignés) ou **Colonnes** (heure et activité dans deux
 modules, carte distincte à l’ouverture). Le choix est mémorisé par thème : `nc-settings set ILE_PLUIE_VERTE_VARIANTE colonnes`.
 
 L’île garde l’heure, la météo si activée, la piste en cours, les notifications et le bouclier si le VPN est connecté.
@@ -130,7 +124,7 @@ partagent la même palette de papier brun, d’encre claire et d’accents cuivr
 
 ### Papier
 
-Dans **Réglages → Île et alertes → Île → Variante Papier**, choisissez **Feuillet plié** (ligne crème sous la barre, par défaut),
+Dans **Réglages → Île et alertes → Île → Variante Papier**, choisissez **Feuillet plié** (par défaut),
 **Épreuve** (double filet et repères d’impression) ou **Fiche bibliothèque** (onglet latéral, notifications en fiches
 et commandes musicales à droite si la place le permet). Exemple : `nc-settings set ILE_PAPIER_VARIANTE fiche`.
 Ce choix est indépendant de **Pénombre de papier**.
@@ -152,8 +146,8 @@ volume partagent la palette abysse bleu profond, écume et sarcelle, indépendam
 
 ### Matrice
 
-Dans **Réglages → Île et alertes → Île → Variante Matrice**, choisissez **Trame de points** (ligne noire et verte
-à gauche, par défaut), **Console tty** (cadre droit à crochets d’angle) ou **Nœuds** (noyau horloge centré, îlot
+Dans **Réglages → Île et alertes → Île → Variante Matrice**, choisissez **Trame de points** (par défaut),
+**Console tty** (cadre droit à crochets d’angle) ou **Nœuds** (noyau horloge centré, îlot
 d’activité et carte séparée avec commandes musicales côte à côte quand la largeur le permet). Exemple :
 `nc-settings set ILE_MATRICE_VARIANTE noeuds`. Le choix est indépendant des autres thèmes.
 
@@ -174,8 +168,8 @@ les pop-up et la jauge de volume gardent la même palette mousse, crème et ocre
 
 ### Cyber jaune
 
-Dans **Réglages → Île et alertes → Île → Variante Cyber jaune**, choisissez **Signal** (ligne basse, détails
-jaunes, par défaut), **Balise** (cadre chanfreiné à bandes diagonales) ou **Circuit** (pistes imprimées et commandes musicales
+Dans **Réglages → Île et alertes → Île → Variante Cyber jaune**, choisissez **Signal** (par défaut),
+**Balise** (cadre chanfreiné à bandes diagonales) ou **Circuit** (pistes imprimées et commandes musicales
 côte à côte quand la largeur le permet). Exemple : `nc-settings set ILE_CYBERJAUNE_VARIANTE circuit`.
 
 L’heure ouvre le Centre de contrôle et la molette règle le volume. La forme **Point** reste disponible.
@@ -184,7 +178,7 @@ palette noir et jaune signal dans les trois variantes.
 
 ### Neutre
 
-Dans **Réglages → Île et alertes → Île → Variante Neutre**, choisissez **Ligne** (ligne fine sur fond clair, par défaut),
+Dans **Réglages → Île et alertes → Île → Variante Neutre**, choisissez **Ligne** (par défaut),
 **Cartouche** (bandeau gris clair et liste aérée) ou **Galerie** (horloge séparée des raccourcis, vignette du morceau
 avec son artiste et lecteur dans une carte distincte). Exemple : `nc-settings set ILE_NEUTRE_VARIANTE galerie`.
 
@@ -194,9 +188,9 @@ mêmes tons gris clair et ardoise, quelle que soit la variante.
 
 ### Brut
 
-**Béton franc** (`atlas-nuit.webp`) : un bloc anthracite sans coins arrondis, centré dans la barre du haut,
-avec une vignette jaune pâle. Le lanceur s’ouvre sur le même axe. L’heure ouvre le Centre de contrôle,
-la molette règle le volume et la forme **Point** reste disponible.
+**Béton franc** : un bloc anthracite sans coins arrondis, centré dans la barre du haut, avec une vignette jaune pâle.
+Le lanceur s’ouvre sur le même axe, avec les espaces **Applis**, **Fichiers** (si activé) et **Actions**.
+L’heure ouvre le Centre de contrôle, la molette règle le volume et la forme **Point** reste disponible.
 Le Centre, les Réglages, Cloud, VPN, Santé Garmin, les pop-up et la jauge de volume reprennent la palette.
 
 ### Autres pages
@@ -225,7 +219,7 @@ privé écrit d’un bloc) et relus au démarrage de l’île.
 
 ## Notifications
 
-La page groupe les cartes par application (compteur, groupe repliable d’un clic sur son titre, la plus récente reste
+Dans la page complète, les cartes sont groupées par application (compteur, groupe repliable d’un clic sur son titre, la plus récente reste
 visible). Filtres **Toutes / Non lues / Urgentes** et recherche sur le titre, le texte et l’application (`/` ou
 Ctrl + F). Une notification est non lue (point bleu, titre en gras) jusqu’à ce qu’elle soit ouverte, répondue ou
 marquée lue (bouton sur la carte, ou « Tout lu »). Sur une carte, au survol : marquer lue, **reporter** (15 min, 1 h,

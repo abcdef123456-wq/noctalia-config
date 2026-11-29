@@ -4,7 +4,8 @@
   outils/rendu-ile.py --sortie DOSSIER [--reglages FICHIER.conf] [--palette palette-ile.json] ETAT...
 
 ETAT : fermee (pilule au repos), musique (lecteur factice dans la pilule), survol (pilule agrandie sans ouvrir de page),
-volume (affichage temporaire du volume), essentiel, lecteur (page Musique ouverte), page (Système), recherche (Spotlight),
+volume (affichage temporaire du volume), notifications (page Notifications ouverte), lecteur (page Musique ouverte),
+page (Système), recherche (Spotlight),
 themes (carrousel), epinglee (image épinglée), agent (pilule d'un agent factice). Un PNG par état : DOSSIER/ETAT.png.
 --polices : dossier de polices lu en plus, en lecture seule (défaut : $XDG_DATA_HOME/fonts ou ~/.local/share/fonts).
 --echelle N : 1 (défaut), 2 ou 3 ; l'image est N fois plus grande, dessinée à cette taille (pas agrandie après coup).
@@ -31,7 +32,7 @@ import json
 
 DEPOT = Path(__file__).resolve().parents[1]
 QML = DEPOT / "home/.config/quickshell/nc-ile"
-ETATS = ("fermee", "musique", "survol", "volume", "essentiel", "lecteur", "page", "recherche", "themes", "epinglee", "agent")
+ETATS = ("fermee", "musique", "survol", "volume", "notifications", "lecteur", "page", "recherche", "themes", "epinglee", "agent")
 MUSIQUE = {"musique", "survol", "volume", "lecteur"}    # états avec le faux lecteur
 ATTENTE = 3000                     # ms laissées aux ressorts (ouverture, fondus) avant la capture
 LIMITE = 40                        # s : au-delà, qs est arrêté
@@ -70,7 +71,7 @@ ACTIONS = {
     "musique": "",
     "survol": "vs.instances[0].survolTenu = true",
     "volume": 'Etat.pret = true; Etat.activite("volume", 60000)',
-    "essentiel": 'ouvrirPage(nom, "essentiel")',
+    "notifications": 'ouvrirPage(nom, "notifications")',
     "lecteur": 'ouvrirPage(nom, "musique")',
     "page": 'ouvrirPage(nom, "systeme")',
     "recherche": 'Etat.saisie = "fir"; Etat.chercher(nom)',

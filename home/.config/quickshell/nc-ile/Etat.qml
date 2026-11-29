@@ -127,13 +127,13 @@ Singleton {
     // Page Santé (Sante.qml) après Système, seulement si la machine a des capteurs (températures, ventilateurs : vu une
     // fois au démarrage par Chaleur.qml, nc-ile-etat capteurs) ; machine virtuelle ou tour sans capteur : pas de page
     property bool capteursSante: false
-    readonly property var vues: Reglages.filtrerPages(activites.concat(["essentiel", "notifications", "centre"],
+    readonly property var vues: Reglages.filtrerPages(activites.concat(["notifications", "centre"],
                                                  batteriePc && activites.indexOf("charge") < 0 ? ["charge"] : [],
                                                  ["assistant"], Modes.pagePossible ? ["concentration"] : [],
                                                  ["son", "reseau", "bluetooth", "systeme"], capteursSante ? ["sante"] : [], ["calendrier"],
                                                  (meteo.temp !== undefined || meteoErreur !== "") ? ["meteo"] : [], ["presse", "fenetres"],
                                                  minuteurFin > 0 ? [] : ["minuteur"]))
-    property string vueNom: "essentiel"
+    property string vueNom: "notifications"
     readonly property int vue: Math.max(0, vues.indexOf(vueNom))
     readonly property string vueActive: vues[vue] || ""
     onVuesChanged: {
@@ -182,10 +182,9 @@ Singleton {
         if (!vues.length) return
         recherche = false
         var disponibles = Reglages.filtrerPages(activites)
-        var cible = versCentre && vues.indexOf("centre") >= 0 ? "centre"
-                    : (disponibles.length > 0 && !versCentre ? disponibles[0]
-                    : (vues.indexOf("essentiel") >= 0 ? "essentiel" : vues[0]))
-        vueNom = cible
+        vueNom = versCentre && vues.includes("centre") ? "centre"
+            : !versCentre && disponibles.length ? disponibles[0]
+            : vues.includes("notifications") ? "notifications" : vues[0]
         ecranOuvert = ecran
         activiteType = ""
         lire()
@@ -265,7 +264,7 @@ Singleton {
     }
     function ajouterMinute() { if (minuteurFin > 0) { minuteurFin += 60000; minuteurDuree += 60000 } }
     function arreterMinuteur() {
-        minuteurFin = 0; if (vueNom === "minuteur") vueNom = vues.indexOf("essentiel") >= 0 ? "essentiel" : (vues[0] || "")
+        minuteurFin = 0; if (vueNom === "minuteur") vueNom = vues.includes("notifications") ? "notifications" : (vues[0] || "")
         if (pomodoro) { pomodoro = false; concentrationPomodoro(false) }
     }
     // Pomodoro : 25 min de travail (Ne pas déranger), 5 min de pause, 15 toutes les 4 séances ; enchaîne tout seul

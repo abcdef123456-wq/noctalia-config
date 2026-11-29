@@ -499,7 +499,7 @@ ShellRoot {
  if (etape === 0) { if (Agents.sessions.length === 2) etape++; return }
  if (etape === 1) {
   Reglages.valeurs = ({ ILE_PAGE_CLAUDE: "oui" }); Etat.basculer("TEST", true)
-  verifier(Etat.vueActive === "essentiel", "départ : " + Etat.vueActive)
+  verifier(Etat.vueActive === "notifications", "départ : " + Etat.vueActive)
   Agents.montrer("Q"); etape++; return
  }
  if (etape === 2) {

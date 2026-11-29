@@ -75,7 +75,7 @@ SCENARIO = r'''
                 etape++
             } else if (etape === 1) {
                 const banniere = trouver(fen.contentItem, "nc-ile-banniere")
-                if (!banniere?.visible || fen.ilot.color.toString() !== "#23322a") return
+                if (!banniere?.visible || fen.ilot.color.toString() !== "#fffaf3") return
                 Notifs.banniere = null
                 etape++
             } else if (etape === 2) {
@@ -84,7 +84,7 @@ SCENARIO = r'''
                 etape = 20
             } else if (etape === 20) {
                 if (fen.ilot.height !== 30) return
-                if (!verifier(fen.volumeThematique && fen.ilot.color.toString() === "#23322a"
+                if (!verifier(fen.volumeThematique && fen.ilot.color.toString() === "#fffaf3"
                               && fen.hauteurPilule === 30, "pastille de volume hors palette : "
                               + Etat.activiteType + " / " + fen.ilot.color + " / " + fen.hauteurPilule)) return
                 Etat.activiteType = ""

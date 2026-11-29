@@ -59,7 +59,6 @@ ShellRoot {
         Ile {
             id: ile
             readonly property bool panneauxRendus: panneaux.pret
-            onOuvrirThemes: { Hyprland.refreshMonitors(); racine.themesOuvert = true }
             Panneaux {
                 id: panneaux
                 ecran: ile.modelData
