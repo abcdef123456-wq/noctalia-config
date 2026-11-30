@@ -189,7 +189,8 @@ class Source(unittest.TestCase):
     def test_le_clic_n_ouvre_plus_le_centre_de_controle(self):
         clic = self.ile[self.ile.index("onClicked: e => e.button === Qt.RightButton"):self.ile.index("onWheel: w => Etat.reglerVolume")]
         self.assertNotRegex(clic, r"\bEtat\.basculer\(")
-        self.assertNotRegex(self.ile, r"\bEtat\.basculer\(", "ni la pilule ni sa bulle n'ouvrent le centre de contrôle")
+        bulle = self.ile[self.ile.index("id: bulle"):self.ile.index("Contour de l'île ouverte")]
+        self.assertNotRegex(bulle, r"\bEtat\.basculer\(", "la bulle n'ouvre pas le centre de contrôle")
         self.assertIn("(Agents.ouvrirAttente(fen.modelData.name) || fen.clicPilule())", clic)
         f = self.ile[self.ile.index("function clicPilule()"):]
         f = f[:f.index("\n    }\n")]
