@@ -8,8 +8,10 @@
 #include <optional>
 
 namespace NcGestes {
-    // Numéro de la goutte dans le shader (u_mode) : seul geste qui dessine hors du cadre de la fenêtre.
-    inline constexpr int GESTE_GOUTTE = 1;
+    // Numéro de la goutte dans le shader (u_mode) : seul geste qui dessine jusqu'à la pilule, loin du cadre de la fenêtre.
+    inline constexpr int GESTE_GOUTTE   = 1;
+    // Éventail : ses lames pivotent autour du milieu du bord bas et montent au-dessus du cadre.
+    inline constexpr int GESTE_EVENTAIL = 6;
 
     // Couleurs de l'île (Émail) : surface de la pilule puis accent, en RVB 0..1. Absentes : teinte par défaut du shader.
     using Couleurs = std::optional<std::array<float, 6>>;

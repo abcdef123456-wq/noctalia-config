@@ -9,6 +9,7 @@
 #include <hyprland/src/render/Renderer.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 using namespace NcGestes;
 
@@ -65,8 +66,16 @@ CBox CGestureTransformer::transformedExtents(const CBox& currentBox) const {
         return currentBox;
     // Gestes dans le cadre : un peu de marge pour les repères de coupe qui dépassent et les battants qui viennent vers
     // nous. Seule la goutte va jusqu'à la pilule.
-    if (m_mode != GESTE_GOUTTE)
-        return currentBox.copy().expand(std::max(currentBox.h * 0.05, 16.0));
+    if (m_mode != GESTE_GOUTTE) {
+        CBox b = currentBox.copy().expand(std::max(currentBox.h * 0.05, 16.0));
+        // Éventail : une lame extérieure, refermée au milieu, monte jusqu'à hypot(w/2, h) au-dessus du bord bas.
+        if (m_mode == GESTE_EVENTAIL) {
+            const double haut = std::max(0.0, std::hypot(currentBox.w * 0.5, currentBox.h) - currentBox.h);
+            b.y -= haut;
+            b.h += haut;
+        }
+        return b;
+    }
 
     // currentBox est local au moniteur au rendu et global pour le damage : on ramène l'ancre
     // dans le même repère en passant par la boîte complète globale de la fenêtre.

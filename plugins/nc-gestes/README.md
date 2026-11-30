@@ -33,7 +33,8 @@ fondu sur la vraie fenêtre, au pixel près.
 L'animation est seulement visuelle : la fenêtre est posée, focalisable et à sa géométrie finale dès l'ouverture.
 Le plugin s'appuie sur les « transformers » de fenêtre d'Hyprland (`Render::IWindowTransformer`), sans aucun
 crochet en mémoire. Seule la goutte dessine loin du cadre de la fenêtre (son col), grâce à `transformedExtents` ; les
-autres gestes ont une petite marge autour du cadre (repères de coupe, battants).
+autres gestes ont une petite marge autour du cadre (repères de coupe, battants), l'éventail aussi la hauteur que
+balaient ses lames au-dessus du cadre.
 
 ## Dans la session
 
