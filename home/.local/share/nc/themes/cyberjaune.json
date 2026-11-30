@@ -26,6 +26,7 @@
     "TERMINAL_CURSEUR": "block",
     "FENETRES_CARACTERE": "vif",
     "FENETRES_GESTE": "rail",
+    "BUREAUX_TRANSITION": "rail",
     "FENETRES_OMBRE_DECALAGE": "aucun",
     "FENETRES_DISPOSITION": "master",
     "FENETRES_COINS_FORME": "carres",

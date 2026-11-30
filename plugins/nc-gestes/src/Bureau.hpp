@@ -1,0 +1,27 @@
+#pragma once
+
+#include "GestureTransformer.hpp"
+
+#include <hyprland/src/desktop/DesktopTypes.hpp>
+#include <hyprland/src/event/EventBus.hpp>
+
+#include <chrono>
+
+namespace NcGestes {
+    // Transitions de bureau du plugin (u_mode de FRAG_BUREAU) : 1 page, 2 pluie, 3 paravent ; 0 : transition native.
+    //
+    // Au changement de bureau, l'ancien bureau est encore rendu une image (le nouveau caché) : un élément de la passe de
+    // rendu, juste après les fenêtres, en copie l'image (fond d'écran, calques du bas, fenêtres). Les images suivantes
+    // montrent le nouveau bureau en direct, et l'élément le recouvre de la transition entre les deux images. Les
+    // calques du haut (barre, île) restent au-dessus, en direct. Aucun crochet en mémoire.
+
+    // workspace.active : retient le bureau de chaque écran et lance la transition si mode > 0.
+    void   bureauChange(PHLWORKSPACE ws, int mode, std::chrono::milliseconds duree, const Couleurs& couleurs);
+    // render.stage : ajoute l'élément de la transition de l'écran rendu, après ses fenêtres.
+    void   bureauRendu(const Event::SRenderStageEvent& ev);
+    // tick : avance les transitions, rend les bureaux à Hyprland à la fin. true s'il en reste.
+    bool   bureauTick();
+    // Déchargement : termine tout tout de suite et libère les images (contexte EGL courant).
+    void   bureauArreterTout();
+    size_t bureauActifs();
+}

@@ -1,5 +1,7 @@
-// nc-gestes : gestes d'ouverture de fenêtres de noctalia-config (la goutte de Rose Aube et 13 autres gestes de thème).
+// nc-gestes : gestes d'ouverture de fenêtres de noctalia-config (la goutte de Rose Aube et 13 autres gestes de thème)
+// et transitions de bureau de thème (la page de Papier, la pluie de Matrice, le paravent de Sakura).
 
+#include "Bureau.hpp"
 #include "GestureTransformer.hpp"
 #include "Shaders.hpp"
 
@@ -13,6 +15,7 @@
 #include <hyprland/src/ipc/s1/S1.hpp>
 #include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
 #include <hyprland/src/output/Monitor.hpp>
+#include <hyprland/src/state/MonitorState.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/transformer/TransformerList.hpp>
@@ -47,9 +50,18 @@ namespace {
         return IT != std::end(GESTES) ? &*IT : nullptr;
     }
 
+    // Noms identiques aux valeurs de BUREAUX_TRANSITION (nc/apparence.lua), qui garde pour chacune un repli natif.
+    constexpr SGeste BUREAUX[] = {{"page", 1, 760}, {"pluie", 2, 560}, {"paravent", 3, 520}};
+
+    const SGeste* bureauNomme(std::string_view nom) {
+        const auto IT = std::ranges::find(BUREAUX, nom, &SGeste::nom);
+        return IT != std::end(BUREAUX) ? &*IT : nullptr;
+    }
+
     struct SConfig {
         bool        enabled = true;
         std::string mode    = "goutte"; // un nom de GESTES, ou « natif »
+        std::string bureau  = "natif";  // un nom de BUREAUX, ou « natif »
         float       speed   = 1.F;      // > 1 accélère
     };
 
@@ -99,8 +111,12 @@ namespace {
     }
 
     void onTick() {
-        if (g_animated.empty())
+        const bool BUREAUX_ACTIFS = bureauTick();
+        if (g_animated.empty()) {
+            if (BUREAUX_ACTIFS && Animation::mgr())
+                Animation::mgr()->requestTick();
             return;
+        }
 
         std::erase_if(g_animated, [](const PHLWINDOWREF& ref) {
             const auto W = ref.lock();
@@ -124,7 +140,16 @@ namespace {
             return !CONTINUE;
         });
 
-        if (!g_animated.empty() && Animation::mgr())
+        if ((!g_animated.empty() || BUREAUX_ACTIFS) && Animation::mgr())
+            Animation::mgr()->requestTick();
+    }
+
+    void onBureau(PHLWORKSPACE ws) {
+        const auto B     = bureauNomme(g_config.bureau);
+        const int  MODE  = B && g_config.enabled ? B->mode : 0;
+        const auto DUREE = std::chrono::milliseconds(B ? sc<int>(B->dureeMs / std::max(g_config.speed, 0.1F)) : 0);
+        bureauChange(ws, MODE, DUREE, g_couleurs);
+        if (MODE > 0 && Animation::mgr())
             Animation::mgr()->requestTick();
     }
 
@@ -184,9 +209,9 @@ namespace {
                                    (*g_couleurs)[5]);
 
         return std::format(
-            R"({{"version": "{}", "renderer": "{}", "shader": "{}", "enabled": {}, "mode": "{}", "speed": {}, "active": {}, "anchors": {{{}}}, "couleurs": {}}})",
-            HYPRLAND_API_VERSION, rendererGL() ? "gl" : "autre", gesteShaderFailed() ? "erreur" : "ok", g_config.enabled, g_config.mode, g_config.speed,
-            g_animated.size(), anchors, couleurs);
+            R"({{"version": "{}", "renderer": "{}", "shader": "{}", "shader_bureau": "{}", "enabled": {}, "mode": "{}", "bureau": "{}", "speed": {}, "active": {}, "bureaux_actifs": {}, "anchors": {{{}}}, "couleurs": {}}})",
+            HYPRLAND_API_VERSION, rendererGL() ? "gl" : "autre", gesteShaderFailed() ? "erreur" : "ok", bureauShaderFailed() ? "erreur" : "ok", g_config.enabled,
+            g_config.mode, g_config.bureau, g_config.speed, g_animated.size(), bureauActifs(), anchors, couleurs);
     }
 
     IPC::Socket1::SResponse onIpc(const IPC::Socket1::SRequest& req) {
@@ -219,9 +244,9 @@ namespace {
         }
 
         if (SUB == "set") {
-            // set enabled <0|1> | mode <geste|natif> | speed <0.1..10>, paires cumulables.
+            // set enabled <0|1> | mode <geste|natif> | bureau <transition|natif> | speed <0.1..10>, paires cumulables.
             if (args.size() < 4 || args.size() % 2 != 0)
-                return "nc-gestes : usage set enabled <0|1> | mode <geste|natif> | speed <nombre>";
+                return "nc-gestes : usage set enabled <0|1> | mode <geste|natif> | bureau <transition|natif> | speed <nombre>";
             SConfig next = g_config;
             for (size_t i = 2; i + 1 < args.size(); i += 2) {
                 const auto& KEY = args[i];
@@ -231,6 +256,8 @@ namespace {
                     next.enabled = VAL == "1";
                 else if (KEY == "mode" && (VAL == "natif" || gesteNomme(VAL)))
                     next.mode = VAL;
+                else if (KEY == "bureau" && (VAL == "natif" || bureauNomme(VAL)))
+                    next.bureau = VAL;
                 else if (KEY == "speed" && parseFloat(VAL, num) && num >= 0.1 && num <= 10.0)
                     next.speed = sc<float>(num);
                 else
@@ -262,9 +289,14 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
 
     g_listeners.emplace_back(Event::bus()->m_events.window.openLate.listen([](PHLWINDOW w) { onOpen(w); }));
     g_listeners.emplace_back(Event::bus()->m_events.tick.listen([] { onTick(); }));
+    g_listeners.emplace_back(Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE ws) { onBureau(ws); }));
+    g_listeners.emplace_back(Event::bus()->m_events.render.stage.listen([](const Event::SRenderStageEvent& ev) { bureauRendu(ev); }));
+    // Bureau actif de chaque écran au chargement : la première transition sait d'où elle part.
+    for (auto const& mon : State::monitorState()->monitors())
+        bureauChange(mon->m_activeWorkspace, 0, {}, g_couleurs);
     g_command = HyprlandAPI::registerHyprCtlCommand(handle, IPC::Socket1::SCommand{.name = "nc-gestes", .match = IPC::Socket1::COMMAND_MATCH_PREFIX, .handler = onIpc});
 
-    return {"nc-gestes", "Gestes d'ouverture de fenêtres de noctalia-config", "noctalia-config", "0.2"};
+    return {"nc-gestes", "Gestes d'ouverture de fenêtres et transitions de bureau de noctalia-config", "noctalia-config", "0.3"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
@@ -274,6 +306,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
     g_command.reset();
 
     detachAll();
+    bureauArreterTout();
 
     if (Render::GL::g_pHyprOpenGL) {
         Render::GL::g_pHyprOpenGL->makeEGLCurrent();
