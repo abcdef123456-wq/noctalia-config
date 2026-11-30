@@ -426,12 +426,6 @@ PanelWindow {
             enabled: fen.ouverteParSurvol
             onActiveChanged: if (active) { fen.ouverteParSurvol = false; attenteSurvol.stop() }
         }
-        Connections {
-            target: ile.Window.activeFocusItem ? ile.Window.activeFocusItem.Keys : null
-            function onPressed(event) {
-                if (fen.ouverteParSurvol) { fen.ouverteParSurvol = false; attenteSurvol.stop() }
-            }
-        }
         Behavior on color { enabled: !Notifs.enPause && fen.mouv.actif; ColorAnimation { duration: fen.mouv.duree } }
         clip: true
         FormeIle { visible: Couleurs.forme === "encoche"; anchors.fill: parent; rayon: ile.radius; couleur: Qt.alpha(Couleurs.fond, Couleurs.verre) }

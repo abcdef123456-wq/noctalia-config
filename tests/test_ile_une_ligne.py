@@ -122,6 +122,16 @@ class Source(unittest.TestCase):
         self.ile = (QML / "Ile.qml").read_text(encoding="utf-8")
         self.survol = (QML / "SurvolIle.qml").read_text(encoding="utf-8")
 
+    def test_le_survol_n_ouvre_que_sur_ouvrir(self):
+        bloc = self.ile[self.ile.index("HoverHandler {"):self.ile.index("Behavior on color")]
+        for appel in ("Etat.chercher", "Etat.aller"):
+            self.assertNotIn(appel, bloc)
+        # seule la valeur « ouvrir » ouvre l'île ; « oui » (défaut) ne fait que l'agrandir
+        self.assertIn('Reglages.val("ILE_SURVOL", "oui") === "ouvrir"', self.ile)
+        self.assertIn("} else if (fen.peutOuvrirAuSurvol) {\n                        Etat.basculer(", bloc)
+        # seul le clic sur la loupe ouvre la recherche, depuis l'île (même chemin que Super + R)
+        self.assertIn("(survolIle.surLoupe(e.x, e.y) ? Etat.chercher(fen.modelData.name)", self.ile)
+
     def test_surface_assez_haute_au_survol(self):
         # la progression dépasse la bande de 56 px : la surface grandit comme pour une bannière
         self.assertIn("readonly property bool grandeVoulue: ouverte || banniere || enCarte || hauteurSurvol > 0", self.ile)
