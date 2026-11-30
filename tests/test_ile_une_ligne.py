@@ -4,17 +4,14 @@ remplace un instant ce contenu puis le rend ; au survol, l'île grandit un peu (
 quand le curseur sort, sans ouvrir les pages ni la recherche avec le réglage par défaut « oui ».
 Les essais de comportement tournent hors écran dans une copie de l'île (outils/rendu-ile.py), jamais à l'écran."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
-from contextlib import contextmanager
 import importlib.util
 import json
 from pathlib import Path
 import re
 import shutil
 import subprocess
-import socket
 import tempfile
 import sys
-import threading
 import unittest
 
 DEPOT = Path(__file__).resolve().parents[1]
@@ -122,56 +119,9 @@ class UneLigne(unittest.TestCase):
         self.assertEqual(e["repos"]["h"], 30)
 
 
-@contextmanager
-def compositeur_factice(root):
-    """Socket2 réel de Quickshell, mais événements uniquement à la demande du pilote Qt."""
-    dossier = root / "run/hypr/faux_0_1"
-    dossier.mkdir(parents=True)
-    arret, connecte = threading.Event(), threading.Event()
-    with socket.socket(socket.AF_UNIX) as flux, socket.socket(socket.AF_UNIX) as requetes:
-        for s, nom in ((flux, ".socket2.sock"), (requetes, ".socket.sock")):
-            s.bind(str(dossier / nom))
-            s.listen()
-            s.settimeout(0.1)
-        clients = []
-
-        def servir_flux():
-            while not arret.is_set():
-                try:
-                    c, _ = flux.accept()
-                except socket.timeout:
-                    continue
-                clients.append(c)
-                connecte.set()
-                return
-
-        def servir_requetes():
-            while not arret.is_set():
-                try:
-                    c, _ = requetes.accept()
-                except socket.timeout:
-                    continue
-                with c:
-                    c.settimeout(2)
-                    c.recv(4096)
-                    c.sendall(b"[]")
-
-        fils = [threading.Thread(target=f, daemon=True) for f in (servir_flux, servir_requetes)]
-        for f in fils:
-            f.start()
-        try:
-            yield dossier
-        finally:
-            arret.set()
-            for f in fils:
-                f.join(timeout=3)
-            for c in clients:
-                c.close()
-
-
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
 class SurvolOuvrir(unittest.TestCase):
-    """Pointeur Qt et IPC pilotés ; grab factice et Hyprland isolé (sockets factices)."""
+    """Pointeur Qt et IPC pilotés ; grab factice (Hyprland absent du lanceur hors écran)."""
 
     def jouer(self, scenario, bloquer_page=False):
         m = charger_rendu()
@@ -253,12 +203,9 @@ os.execv(os.environ["NCR_QS"], [os.environ["NCR_QS"], "-p", os.environ["NCR_SHEL
             # Comme Fedora : console.log est coupé par défaut, l'option qs doit réactiver ce canal.
             journal_qt = root / "qtlogging.ini"
             journal_qt.write_text("[Rules]\n*.debug=false\n")
-            env.update(NCR_QS=_isolation.vrai("qs"), NCR_SHELL=str(shell), QT_LOGGING_CONF=str(journal_qt),
-                       HYPRLAND_INSTANCE_SIGNATURE="faux_0_1")
-            with compositeur_factice(root) as hypr:
-                env["NCR_SOCKET"] = str(hypr / ".socket.sock")
-                r = subprocess.run(["qs", "--no-color", "--log-rules", "qml.debug=true", "-p", str(shell)],
-                                   env=env, text=True, capture_output=True, timeout=25, stdin=subprocess.DEVNULL)
+            env.update(NCR_QS=_isolation.vrai("qs"), NCR_SHELL=str(shell), QT_LOGGING_CONF=str(journal_qt))
+            r = subprocess.run(["qs", "--no-color", "--log-rules", "qml.debug=true", "-p", str(shell)],
+                               env=env, text=True, capture_output=True, timeout=25, stdin=subprocess.DEVNULL)
             journal = r.stdout + r.stderr
             self.assertEqual(r.returncode, 0, journal)
             self.assertIn("SCENARIO termine", journal)
