@@ -525,8 +525,134 @@ void main() {
 }
 )GLSL";
 
-    std::optional<NcGestes::SGesteShader> g_geste;
-    bool                                  g_failed = false;
+    // Transitions de bureau : plein écran, sur deux images du moniteur de même taille et même orientation que le
+    // tampon de sortie (pixels physiques, origine en haut à gauche, y vers le bas). u_haut : la feuille qui s'en va
+    // (ou qui revient), u_bas : le bureau dessous. u_c : forme 0..1, déjà adoucie ; 0 = u_haut seul, 1 = u_bas seul.
+    const std::string FRAG_BUREAU = R"GLSL(#version 300 es
+precision highp float;
+
+uniform sampler2D u_haut;
+uniform sampler2D u_bas;
+uniform vec2  u_taille;   // taille du tampon, en pixels
+uniform float u_c;        // progression de la forme
+uniform float u_echelle;  // échelle du moniteur
+uniform float u_sens;     // paravent : -1 se replie à gauche, 1 à droite
+uniform int   u_mode;     // 1 page, 2 pluie, 3 paravent
+uniform vec3  u_papier;   // surface de l'île : le dos de la page
+uniform vec3  u_encre;    // accent de l'île : traîne de la pluie, charnières du paravent
+
+out vec4 fragColor;
+
+const float PI = 3.14159265;
+
+vec3 haut(vec2 p) { return texture(u_haut, p / u_taille).rgb; }
+vec3 bas(vec2 p)  { return texture(u_bas, p / u_taille).rgb; }
+
+float hash(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
+
+// 1 dans l'écran, 0 dehors, bord lissé sur un pixel : un point de la feuille qui existe vraiment
+float dedans(vec2 p) {
+    vec2 d = min(p, u_taille - p);
+    return clamp(min(d.x, d.y) + 0.5, 0.0, 1.0);
+}
+
+float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+// Page (papier) : le coin bas-droit se soulève, la feuille s'enroule sur un cylindre et passe à gauche en montrant son
+// dos (le papier de l'île, l'encre en transparence), avec son ombre sur le bureau dessous.
+vec3 page(vec2 p, float c) {
+    vec2  n = normalize(vec2(1.0, 0.28));      // du pli vers le coin soulevé
+    float r = 0.075 * u_taille.y;              // rayon de l'enroulement
+    float s = mix(dot(u_taille, n), -(PI * r + 8.0 * u_echelle), c);
+    float q = dot(p, n) - s;                   // distance au pli, côté coin positif
+
+    vec3 col = bas(p);
+    if (q > 0.0)
+        col *= 1.0 - 0.42 * exp(-q / (0.9 * r)) * (1.0 - smoothstep(0.9, 1.0, c));
+
+    // Dessous de la pile : la feuille à plat (q < 0) ou la face avant de l'enroulement
+    if (q <= 0.0) {
+        col = haut(p);
+    } else if (q < r) {
+        float th = asin(q / r);
+        vec2  o  = p + (r * th - q) * n;
+        float lu = 0.72 + 0.28 * cos(th) + 0.12 * pow(sin(th), 6.0);
+        col      = mix(col, haut(o) * lu, dedans(o));
+    }
+
+    // Dessus : le dos de la feuille, enroulé (0 < q < r) ou déjà retourné à plat (q < 0)
+    float u  = q < 0.0 ? PI * r - q : r * (PI - asin(clamp(q / r, 0.0, 1.0)));
+    vec2  o  = p + (u - q) * n;
+    float lu = q < 0.0 ? 0.9 + 0.1 * smoothstep(0.0, 2.5 * r, -q) : 0.8 - 0.18 * cos(u / r);
+    vec3  dos = mix(u_papier, haut(o), 0.12) * lu;
+    if (q < r)
+        col = mix(col, dos, dedans(o));
+    return col;
+}
+
+// Pluie (matrice) : l'ancien bureau tombe par colonnes décalées en virant à l'accent ; une traîne de l'accent, en
+// cellules qui scintillent, s'éteint derrière chaque colonne sur le nouveau bureau.
+vec3 pluie(vec2 p, float c) {
+    float cw    = max(floor(14.0 * u_echelle + 0.5), 2.0);
+    float k     = floor(p.x / cw);
+    float pc    = clamp((c - 0.45 * hash(k)) / 0.55, 0.0, 1.0);
+    float chute = pc * pc * u_taille.y * 1.15;
+
+    vec3  col   = bas(p);
+    float cell  = hash(k * 31.0 + floor(p.y / cw) + floor(c * 30.0));
+    float traine = p.y < chute ? exp(-(chute - p.y) / (110.0 * u_echelle)) * (1.0 - pc) * (0.55 + 0.45 * cell) : 0.0;
+    col = mix(col, u_encre, 0.6 * traine);
+
+    if (p.y >= chute) {
+        vec3 h = haut(vec2(p.x, p.y - chute));
+        col    = mix(h, u_encre * (0.35 + 1.3 * lum(h)), 0.55 * pc);
+        col    = mix(col, u_encre * 1.4, step(p.y, chute + 2.0 * u_echelle) * step(0.001, pc));   // tête de colonne
+    }
+    return col;
+}
+
+// Paravent (sakura) : l'ancien bureau se replie en accordéon de quatre panneaux contre un bord, en perspective,
+// charnières à l'accent, puis s'efface ; son ombre tombe sur le nouveau bureau.
+vec3 paravent(vec2 p, float c) {
+    float phi  = c * 1.5;
+    float w    = u_taille.x / 4.0;
+    float wp   = max(w * cos(phi), 1e-3);
+    float x    = u_sens < 0.0 ? p.x : u_taille.x - p.x;
+    float bord = 4.0 * wp;
+    float fin  = 1.0 - smoothstep(0.82, 1.0, c);
+
+    vec3 col = bas(p) * (1.0 - 0.35 * exp(-max(x - bord, 0.0) / (70.0 * u_echelle)) * fin * step(0.001, c));
+    if (x >= bord)
+        return col;
+
+    float i    = floor(x / wp);
+    float l    = (x - i * wp) / wp;
+    bool  pair = mod(i, 2.0) < 0.5;
+    float prof = (pair ? l : 1.0 - l) * sin(phi);             // le bord qui s'éloigne rapetisse
+    float k    = 1.0 - 0.12 * prof;
+    float y0   = (p.y - 0.5 * u_taille.y) / k + 0.5 * u_taille.y;
+    float x0   = (i + l) * w;
+    vec2  o    = vec2(u_sens < 0.0 ? x0 : u_taille.x - x0, y0);
+    float lu   = pair ? 1.0 - 0.38 * sin(phi) * l : 1.0 - 0.12 * sin(phi) * (1.0 - l);
+    vec3  h    = haut(o) * lu;
+    float charn = (1.0 - smoothstep(0.0, 1.5 * u_echelle, min(x - i * wp, (i + 1.0) * wp - x))) * step(0.5, i) * smoothstep(0.0, 0.2, c);
+    h          = mix(h, u_encre, 0.7 * charn);
+    float cov  = clamp(min(y0, u_taille.y - y0) * k + 0.5, 0.0, 1.0);
+    return mix(col, h, cov * fin);
+}
+
+void main() {
+    vec2  p = gl_FragCoord.xy;
+    float c = clamp(u_c, 0.0, 1.0);
+    vec3 col = u_mode == 1 ? page(p, c) : u_mode == 2 ? pluie(p, c) : paravent(p, c);
+    fragColor = vec4(col, 1.0);
+}
+)GLSL";
+
+    std::optional<NcGestes::SGesteShader>  g_geste;
+    bool                                   g_failed = false;
+    std::optional<NcGestes::SBureauShader> g_bureau;
+    bool                                   g_bureauFailed = false;
 }
 
 NcGestes::SGesteShader* NcGestes::gesteShader() {
@@ -566,7 +692,40 @@ bool NcGestes::gesteShaderFailed() {
     return g_failed;
 }
 
+NcGestes::SBureauShader* NcGestes::bureauShader() {
+    if (g_bureau)
+        return &*g_bureau;
+    if (g_bureauFailed)
+        return nullptr;
+
+    SBureauShader s;
+    s.shader = makeShared<CShader>();
+    if (!s.shader->createProgram(VERT, FRAG_BUREAU, true)) {
+        g_bureauFailed = true;
+        return nullptr;
+    }
+
+    const auto PROG = s.shader->program();
+    s.haut          = glGetUniformLocation(PROG, "u_haut");
+    s.bas           = glGetUniformLocation(PROG, "u_bas");
+    s.taille        = glGetUniformLocation(PROG, "u_taille");
+    s.c             = glGetUniformLocation(PROG, "u_c");
+    s.echelle       = glGetUniformLocation(PROG, "u_echelle");
+    s.sens          = glGetUniformLocation(PROG, "u_sens");
+    s.mode          = glGetUniformLocation(PROG, "u_mode");
+    s.papier        = glGetUniformLocation(PROG, "u_papier");
+    s.encre         = glGetUniformLocation(PROG, "u_encre");
+    g_bureau        = std::move(s);
+    return &*g_bureau;
+}
+
+bool NcGestes::bureauShaderFailed() {
+    return g_bureauFailed;
+}
+
 void NcGestes::destroyShaders() {
     g_geste.reset();
     g_failed = false;
+    g_bureau.reset();
+    g_bureauFailed = false;
 }

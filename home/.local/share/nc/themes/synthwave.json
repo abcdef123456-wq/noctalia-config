@@ -30,6 +30,7 @@
     "TERMINAL_CURSEUR": "block",
     "FENETRES_CARACTERE": "rebond",
     "FENETRES_GESTE": "fuite",
+    "BUREAUX_TRANSITION": "vitesse",
     "FENETRES_OMBRE_DECALAGE": "auto",
     "FENETRES_DISPOSITION": "master",
     "FENETRES_COINS_FORME": "rond",
