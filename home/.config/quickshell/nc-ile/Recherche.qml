@@ -93,7 +93,7 @@ Item {
     }
 
     // Question à une IA (« ? … ») : réponse, et la commande qu'elle propose
-    property var execs: ({})                 // programmes du PATH (saisie qui commence par une commande)
+    property var execs: Object.create(null)  // programmes du PATH (saisie qui commence par une commande) ; sans prototype : « constructor » n'en est pas un
     property string nomIA: ""
     // L'IA de « ! » et « @ » (usage texte de nc-ia : toujours sans outils, jamais JARVIS) : peut différer de celle de « ? »
     property string nomIATexte: ""
@@ -468,7 +468,7 @@ Item {
     Process {
         id: lireExecs
         command: ["sh", "-c", "IFS=:; for d in $HOME/.local/bin:$HOME/bin:$PATH; do ls -1 \"$d\" 2>/dev/null; done | sort -u"]
-        stdout: StdioCollector { onStreamFinished: { var e = {}; text.split("\n").forEach(x => { if (x) e[x] = true }); r.execs = e; r.chercher() } }
+        stdout: StdioCollector { onStreamFinished: { var e = Object.create(null); text.split("\n").forEach(x => { if (x) e[x] = true }); r.execs = e; r.chercher() } }
     }
     Process {
         id: lireIA
@@ -839,7 +839,16 @@ Item {
             }
         }
         // Une ancienne saisie calculée finit après la frappe : ne pas lui attribuer la nouvelle, puis la calculer.
-        onRunningChanged: if (!running && r.calculEnAttente && pour !== r.q) attente.restart()
+        // qalc absent, non exécutable ou sans sortie : plus rien n'arrivera pour cette saisie, l'attente est levée (après
+        // la lecture de la sortie, qui la lève elle-même quand elle existe)
+        onRunningChanged: if (!running && r.calculEnAttente) {
+            if (pour !== r.q) attente.restart()
+            else Qt.callLater(r.calculAbandonne)
+        }
+    }
+    // qalc fini ou jamais lancé sans réponse lue pour la saisie actuelle : le calcul n'est plus attendu
+    function calculAbandonne() {
+        if (!calculer.running && calculEnAttente && calculer.pour === q) { calculEnAttente = false; chercher() }
     }
     // Logiciels à installer : « + terme » cherche partout (dépôts, AUR, Flatpak) ; sans préfixe, les dépôts seulement
     function termePaquets() {
@@ -939,6 +948,8 @@ Item {
                 calculer.pour = q
                 calculer.command = ["qalc", "-t", date !== "" ? date : q.replace(/\s+en\s+/g, " to ")]      // pas d'option « mix » : inconnue de qalc 5.5 à 5.13
                 calculer.running = true
+                // qalc introuvable : le processus ne démarre pas, aucune réponse ne viendra
+                if (!calculer.running) Qt.callLater(r.calculAbandonne)
             }
         }
     }

@@ -195,7 +195,7 @@ class Source(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell absent")
 class EspacesHorsEcran(unittest.TestCase):
-    def jouer(self, shell, bloquer=(), fichiers=None):
+    def jouer(self, shell, bloquer=(), fichiers=None, remplacer=None):
         """Joue shell hors écran ; bloquer : faux scripts retenus au départ ; fichiers : {chemin sous HOME: texte}.
         Rend les appels de nc-apps et nc-logiciels."""
         with tempfile.TemporaryDirectory(prefix="ncl-") as d:
@@ -228,7 +228,7 @@ class EspacesHorsEcran(unittest.TestCase):
                        "nc-demander": '#!/bin/sh\ncase "$1" in --ia) printf \'%s\\n\' \'{"nom": "-", "agent": "claude", "coupee": true}\' ;; esac\n',
                        "nc-logiciels": FAUX_LOGICIELS, "nc-processus": "#!/bin/sh\nprintf '%s\\n' '{\"ss\": true, \"lignes\": []}'\n",
                        # une session qui répond aussi à « 7*8 » : les Actions ont deux lignes après la bascule du calcul
-                       "nc-session": FAUX_SESSION, "ls": FAUX_LISTE_PROGRAMMES}
+                       "nc-session": FAUX_SESSION, "ls": FAUX_LISTE_PROGRAMMES, **(remplacer or {})}
             for nom, code in scripts.items():
                 (b / nom).write_text(code)
                 (b / nom).chmod(0o755)
@@ -358,6 +358,27 @@ class EspacesHorsEcran(unittest.TestCase):
    verifier(spot.calcul === "" && spot.espace === "applis", "réponse vide : retour dans Applis")
    verifier(JSON.stringify(titres()) === '["9-5 Agenda"]', "appli exacte retrouvée : " + JSON.stringify(titres()))
    verifier(trouver(spot, "nc-lanceur-onglets").espace === "applis", "onglet Applis actif")
+   Qt.quit() }''')
+
+    def test_qalc_en_echec_ne_bloque_pas_actions(self):
+        # qalc est facultatif (install.sh) : sans réponse (absent, en échec), la saisie suivante ne reste pas dans Actions
+        self.scenario('''
+  if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
+   champ.text = "verrouiller"; etape++; return }
+  if (etape === 1) { if (!attendre(spot.espace === "actions", "repli sur Verrouiller")) return
+   champ.text = "9-5 Agenda"; etape++; return }
+  if (etape === 2) { if (!attendre(!spot.calculEnAttente, "qalc en échec : attente jamais levée")) return
+   verifier(spot.espace === "applis", "qalc en échec : retour dans Applis, pas Actions bloqué")
+   verifier(JSON.stringify(titres()) === '["9-5 Agenda"]', "appli retrouvée : " + JSON.stringify(titres()))
+   Qt.quit() }''', remplacer={"qalc": "#!/bin/sh\nexit 127\n"})
+
+    def test_nom_du_prototype_n_est_pas_un_programme(self):
+        # « constructor » n'est pas dans le PATH : ni repli sur Actions, ni ligne de commande
+        self.scenario('''
+  if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
+   champ.text = "constructor"; etape++; return }
+  if (etape === 1) { attente++; if (attente < 5) return
+   verifier(spot.espace === "applis" && spot.resultats.length === 0, "constructor : " + spot.espace + " " + JSON.stringify(titres()))
    Qt.quit() }''')
 
     def test_confirmation_apres_suppression_de_la_seule_session(self):
