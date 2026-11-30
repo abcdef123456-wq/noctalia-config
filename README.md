@@ -159,9 +159,10 @@ Horloges mondiales : le réglage `HORLOGES_VILLES` (8 villes au plus, sans rése
 
 **Super + R** ouvre le lanceur, qui sort de l'île. Il a trois espaces dont les résultats ne se mélangent jamais :
 **Applis** (applis et fenêtres ouvertes, l'espace de départ), **Fichiers** et **Actions** (tout le reste). `Tab` /
-`Maj + Tab`, un clic sur l'onglet, ou ← → dans un champ vide changent d'espace ; un préfixe ci-dessous, ou un calcul
-qui ne ressemble à aucune appli, passe tout seul dans Actions. Actions : `> commande`, **`? question`** (et toute
-question comme « comment changer le fond d'écran » : réponses instantanées de la config, sans IA — réglages, raccourcis,
+`Maj + Tab`, un clic sur l'onglet, ou ← → dans un champ vide changent d'espace. Un préfixe ci-dessous mène aux Actions.
+Sans choix manuel, si Applis ne trouve rien mais qu'une action correspond (calcul compris), le lanceur passe tout seul
+dans Actions ; dès qu'une appli correspond à nouveau, il revient dans Applis. Un espace choisi par Tab ou clic est conservé.
+Actions : `> commande`, **`? question`** (et toute question comme « comment changer le fond d'écran » : réponses instantanées de la config, sans IA — réglages, raccourcis,
 commandes, documentation, `nc-aide-config` ; Entrée sur un réglage ouvre la fenêtre des réglages dessus, l'IA reste
 proposée en dernier ; la recherche de la fenêtre des réglages comprend aussi ces questions), et
 **`+ nom` pour installer un logiciel** (dépôts de ta distribution, AUR avec paru ou yay, Flatpak ; `nc-logiciels`) :
