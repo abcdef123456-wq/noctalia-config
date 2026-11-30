@@ -211,11 +211,6 @@ PanelWindow {
         if (ouverte) prise.restart()
         else ouverteParSurvol = false
     }
-    Connections {
-        target: Etat
-        // Une page choisie explicitement (notamment par IPC) n'est plus une simple prévisualisation.
-        function onVueNomChanged() { if (fen.ouverteParSurvol) fen.ouverteParSurvol = false }
-    }
 
     // Taille de chaque page
     function adaptee(nom, mini) { return Qt.size(432, Math.max(mini, Math.min(580, (Etat.hauteurs[nom] || mini) + 32))) }
