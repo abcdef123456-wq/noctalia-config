@@ -10,20 +10,21 @@ Rectangle {
     property bool confirme: false
     property bool atlas: false
     property bool numerote: false
+    readonly property QtObject paletteAtlas: PetalePanneaux.paletteLanceur
     readonly property bool selectionJaune: atlas && choisi && !confirme && (PetalePanneaux.cyberJaune || PetalePanneaux.brut)
-    readonly property color encre: atlas ? (selectionJaune ? PetalePanneaux.papier : PetalePanneaux.encre) : Couleurs.texte
-    readonly property color secondaire: atlas ? (selectionJaune ? encre : PetalePanneaux.secondaire) : Couleurs.texteSec
-    readonly property color erreur: atlas ? PetalePanneaux.danger : Couleurs.rouge
+    readonly property color encre: atlas ? (selectionJaune ? paletteAtlas.papier : paletteAtlas.encre) : Couleurs.texte
+    readonly property color secondaire: atlas ? (selectionJaune ? encre : paletteAtlas.secondaire) : Couleurs.texteSec
+    readonly property color erreur: atlas ? paletteAtlas.danger : Couleurs.rouge
     readonly property string corps: atlas ? PetalePanneaux.corps : Couleurs.police
     readonly property bool supprimable: !!modelData.suppr
     signal survol(var point)              // position dans la fenêtre : la sélection ne suit que si la souris a bougé
     signal valider(bool nouveau)
     signal clicDroit()
     signal supprimer()
-    radius: atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier || PetalePanneaux.kanagawa ? 0 : 3) : Couleurs.rayon(8, width, height)
-    color: confirme ? Qt.tint(atlas ? PetalePanneaux.papier : Couleurs.fond, Qt.alpha(erreur, 0.14))
+    radius: atlas ? (PetalePanneaux.apple ? 7 : PetalePanneaux.angulaire || PetalePanneaux.themePapier || PetalePanneaux.kanagawa ? 0 : 3) : Couleurs.rayon(8, width, height)
+    color: confirme ? Qt.tint(atlas ? paletteAtlas.papier : Couleurs.fond, Qt.alpha(erreur, 0.14))
         : !choisi ? "transparent"
-        : selectionJaune ? PetalePanneaux.accent : atlas ? PetalePanneaux.rose : Couleurs.gris2
+        : selectionJaune ? paletteAtlas.accent : atlas ? paletteAtlas.rose : Couleurs.gris2
     border.width: !atlas && choisi && !confirme ? 1 : 0
     border.color: Qt.alpha(Couleurs.accent, 0.48)
     Rectangle {
@@ -103,11 +104,11 @@ Rectangle {
         Behavior on opacity { enabled: !Reglages.sobre; NumberAnimation { duration: 120 } }
         anchors.right: parent.right; anchors.rightMargin: ligne.atlas ? 8 : 12; anchors.verticalCenter: parent.verticalCenter
         width: ligne.atlas ? 18 : 22; height: width; radius: width / 2
-        color: ligne.atlas ? (zMoins.containsMouse ? PetalePanneaux.rose : PetalePanneaux.papier)
+        color: ligne.atlas ? (zMoins.containsMouse ? ligne.paletteAtlas.rose : ligne.paletteAtlas.papier)
                           : zMoins.containsMouse ? Couleurs.carteSurvol : Couleurs.carte
-        border.width: 1; border.color: ligne.atlas ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.28)
+        border.width: 1; border.color: ligne.atlas ? ligne.paletteAtlas.filet : Qt.alpha(Couleurs.texte, 0.28)
         Texte { anchors.centerIn: parent; text: "−"; font.pixelSize: ligne.atlas ? 14 : 16; font.weight: Font.Bold
-                color: zMoins.containsMouse ? ligne.erreur : ligne.atlas ? PetalePanneaux.encre : Couleurs.texte }
+                color: zMoins.containsMouse ? ligne.erreur : ligne.atlas ? ligne.paletteAtlas.encre : Couleurs.texte }
         MouseArea {
             id: zMoins
             anchors.fill: parent; anchors.margins: -4; hoverEnabled: true

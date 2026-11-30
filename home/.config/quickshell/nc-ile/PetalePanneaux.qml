@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 
 Singleton {
+    id: panneaux
     readonly property bool roseAube: Couleurs.themeActif === "rose-aube"
     readonly property bool retro: Couleurs.themeActif === "retro"
     readonly property bool pluieVerte: Couleurs.themeActif === "pluie-verte"
@@ -20,36 +21,52 @@ Singleton {
     readonly property bool catppuccin: Couleurs.themeActif === "catppuccin"
     readonly property bool nord: Couleurs.themeActif === "nord"
     readonly property bool oled: Couleurs.themeActif === "oled"
+    readonly property bool apple: Couleurs.themeActif === "apple"
     readonly property bool angulaire: retro || pluieVerte || matrice || cyberJaune || brut || gruvbox
-    readonly property bool paletteEtendue: roseAube || angulaire || penombre || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord || oled
+    readonly property bool paletteEtendue: roseAube || angulaire || penombre || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord || oled || apple
     readonly property bool actif: paletteEtendue || Couleurs.themeActif === "sakura"
     readonly property color fondLanceurBrut: "#252621"
     readonly property color fondAtelier: "#322a20"
     readonly property color fondCour: "#221c2c"
-    readonly property color papier: oled ? "#000000" : nord ? "#2e3440" : catppuccin ? "#1e1e2e" : dracula ? "#282a36" : gruvbox ? "#282828" : kanagawa ? "#162f32" : brut ? "#282922" : neutre ? "#fafbfc" : cyberJaune ? "#15150e" : foret ? "#242f2a" : matrice ? "#050b07" : ocean ? "#06192e" : themePapier ? "#F5EFE0" : penombre ? "#2a1917" : pluieVerte ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property color rose: oled ? "#262626" : nord ? "#434c5e" : catppuccin ? "#413858" : dracula ? "#4a3b61" : gruvbox ? "#504437" : kanagawa ? "#274447" : brut ? "#45462f" : neutre ? "#e4e9ed" : cyberJaune ? "#353018" : foret ? "#394b3a" : matrice ? "#162d1e" : ocean ? "#153a5e" : themePapier ? "#DDD2B5" : penombre ? "#4a2d28" : pluieVerte ? "#15372d" : retro ? "#192f20" : roseAube ? "#f6ece8" : "#fde4ec"
-    readonly property color fondDoux: oled ? "#101010" : nord ? "#3b4252" : catppuccin ? "#313244" : dracula ? "#44475a" : gruvbox ? "#3c3836" : kanagawa ? "#1d353b" : brut ? "#333427" : neutre ? "#f0f2f4" : cyberJaune ? "#252315" : foret ? "#2e3d33" : matrice ? "#0c1911" : ocean ? "#0c2844" : themePapier ? "#E9E1CC" : penombre ? "#37211e" : pluieVerte ? "#0a1c17" : retro ? "#112016" : roseAube ? "#f2e9e1" : "#fcf0f2"
-    readonly property color filet: oled ? "#424242" : nord ? "#505a70" : catppuccin ? "#4c4f69" : dracula ? "#5a5e77" : gruvbox ? "#57514e" : kanagawa ? "#6c8076" : brut ? "#88834e" : neutre ? "#c7ced4" : cyberJaune ? "#71612b" : foret ? "#506750" : matrice ? "#1e5c31" : ocean ? "#235784" : themePapier ? "#C9BFA5" : penombre ? "#755046" : pluieVerte ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
-    readonly property color encre: oled ? "#f4f4f4" : nord ? "#eceff4" : catppuccin ? "#cdd6f4" : dracula ? "#f8f8f2" : gruvbox ? "#fbf1c7" : kanagawa ? "#f1ebd3" : brut ? "#f2efd8" : neutre ? "#1c232a" : cyberJaune ? "#fff5ca" : foret ? "#ece6d1" : matrice ? "#d4ffdf" : ocean ? "#e2f1ff" : themePapier ? "#1C1A17" : penombre ? "#f3ddd0" : pluieVerte ? "#a8d8c0" : retro ? "#b8ffc8" : roseAube ? "#575279" : "#4a1f2c"
+    readonly property color bleuApple: "#0a84ff"
+    readonly property color indigoApple: "#5e5ce6"
+    // L'aluminium clair du lanceur contraste avec le verre graphite des autres panneaux.
+    readonly property QtObject paletteLanceur: apple ? lumiereApple : panneaux
+    QtObject {
+        id: lumiereApple
+        readonly property color papier: "#e4e9f4"
+        readonly property color rose: "#d0d9eb"
+        readonly property color filet: "#8e98ac"
+        readonly property color encre: "#192236"
+        readonly property color secondaire: "#485468"
+        readonly property color accent: "#245da5"
+        readonly property color danger: "#8c3341"
+    }
+    readonly property color papier: apple ? "#1c1c1e" : oled ? "#000000" : nord ? "#2e3440" : catppuccin ? "#1e1e2e" : dracula ? "#282a36" : gruvbox ? "#282828" : kanagawa ? "#162f32" : brut ? "#282922" : neutre ? "#fafbfc" : cyberJaune ? "#15150e" : foret ? "#242f2a" : matrice ? "#050b07" : ocean ? "#06192e" : themePapier ? "#F5EFE0" : penombre ? "#2a1917" : pluieVerte ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
+    readonly property color rose: apple ? "#222c3b" : oled ? "#262626" : nord ? "#434c5e" : catppuccin ? "#413858" : dracula ? "#4a3b61" : gruvbox ? "#504437" : kanagawa ? "#274447" : brut ? "#45462f" : neutre ? "#e4e9ed" : cyberJaune ? "#353018" : foret ? "#394b3a" : matrice ? "#162d1e" : ocean ? "#153a5e" : themePapier ? "#DDD2B5" : penombre ? "#4a2d28" : pluieVerte ? "#15372d" : retro ? "#192f20" : roseAube ? "#f6ece8" : "#fde4ec"
+    readonly property color fondDoux: apple ? "#2c2c2e" : oled ? "#101010" : nord ? "#3b4252" : catppuccin ? "#313244" : dracula ? "#44475a" : gruvbox ? "#3c3836" : kanagawa ? "#1d353b" : brut ? "#333427" : neutre ? "#f0f2f4" : cyberJaune ? "#252315" : foret ? "#2e3d33" : matrice ? "#0c1911" : ocean ? "#0c2844" : themePapier ? "#E9E1CC" : penombre ? "#37211e" : pluieVerte ? "#0a1c17" : retro ? "#112016" : roseAube ? "#f2e9e1" : "#fcf0f2"
+    readonly property color filet: apple ? "#48484a" : oled ? "#424242" : nord ? "#505a70" : catppuccin ? "#4c4f69" : dracula ? "#5a5e77" : gruvbox ? "#57514e" : kanagawa ? "#6c8076" : brut ? "#88834e" : neutre ? "#c7ced4" : cyberJaune ? "#71612b" : foret ? "#506750" : matrice ? "#1e5c31" : ocean ? "#235784" : themePapier ? "#C9BFA5" : penombre ? "#755046" : pluieVerte ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
+    readonly property color encre: apple ? "#f5f5f7" : oled ? "#f4f4f4" : nord ? "#eceff4" : catppuccin ? "#cdd6f4" : dracula ? "#f8f8f2" : gruvbox ? "#fbf1c7" : kanagawa ? "#f1ebd3" : brut ? "#f2efd8" : neutre ? "#1c232a" : cyberJaune ? "#fff5ca" : foret ? "#ece6d1" : matrice ? "#d4ffdf" : ocean ? "#e2f1ff" : themePapier ? "#1C1A17" : penombre ? "#f3ddd0" : pluieVerte ? "#a8d8c0" : retro ? "#b8ffc8" : roseAube ? "#575279" : "#4a1f2c"
     // Les couleurs secondaires des planches sombres sont éclaircies pour les petits libellés sur les cartes.
-    readonly property color secondaire: oled ? "#adadad" : nord ? "#d8dee9" : catppuccin ? "#a3b4eb" : dracula ? "#d6d8e0" : gruvbox ? "#ebdbb2" : kanagawa ? "#b9c8bc" : brut ? "#cfcbbb" : neutre ? "#505b65" : cyberJaune ? "#cec39a" : foret ? "#cbd2b8" : matrice ? "#86cd9a" : ocean ? "#95bfde" : themePapier ? "#5A5347" : penombre ? "#d3b0a0" : pluieVerte ? "#82bba6" : retro ? "#85b994" : roseAube ? "#6b6175" : "#74505a"
-    readonly property color secondaireConnexion: oled || nord || catppuccin || dracula || gruvbox ? encre : kanagawa ? "#d1dcd0" : brut ? "#e6e6e1" : neutre ? "#39434d" : cyberJaune ? "#e8dcae" : foret ? "#e6e9d2" : matrice ? "#a2deb3" : ocean ? "#b2d3ec" : themePapier ? "#393327" : penombre ? "#ebc8b6" : pluieVerte ? "#a1d3bb" : retro ? "#a0d7ae" : roseAube ? "#4b4358" : "#5c3645"
-    readonly property color accent: oled ? "#e2e2e2" : nord ? "#8fbcbb" : catppuccin ? "#cba6f7" : dracula ? "#bd93f9" : gruvbox ? "#b8bb26" : kanagawa ? "#d5ca9e" : brut ? "#d9cf72" : neutre ? "#334658" : cyberJaune ? "#fbe14b" : foret ? "#b6ca8b" : matrice ? "#2ee866" : ocean ? "#58bcff" : themePapier ? "#8B1A1A" : penombre ? "#e1977e" : pluieVerte ? "#5fd4a0" : retro ? "#33ff66" : roseAube ? "#8c5d67" : "#a32f57"
+    readonly property color secondaire: apple ? "#98989d" : oled ? "#adadad" : nord ? "#d8dee9" : catppuccin ? "#a3b4eb" : dracula ? "#d6d8e0" : gruvbox ? "#ebdbb2" : kanagawa ? "#b9c8bc" : brut ? "#cfcbbb" : neutre ? "#505b65" : cyberJaune ? "#cec39a" : foret ? "#cbd2b8" : matrice ? "#86cd9a" : ocean ? "#95bfde" : themePapier ? "#5A5347" : penombre ? "#d3b0a0" : pluieVerte ? "#82bba6" : retro ? "#85b994" : roseAube ? "#6b6175" : "#74505a"
+    readonly property color secondaireConnexion: apple || oled || nord || catppuccin || dracula || gruvbox ? encre : kanagawa ? "#d1dcd0" : brut ? "#e6e6e1" : neutre ? "#39434d" : cyberJaune ? "#e8dcae" : foret ? "#e6e9d2" : matrice ? "#a2deb3" : ocean ? "#b2d3ec" : themePapier ? "#393327" : penombre ? "#ebc8b6" : pluieVerte ? "#a1d3bb" : retro ? "#a0d7ae" : roseAube ? "#4b4358" : "#5c3645"
+    readonly property color accent: apple ? "#2d95fe" : oled ? "#e2e2e2" : nord ? "#8fbcbb" : catppuccin ? "#cba6f7" : dracula ? "#bd93f9" : gruvbox ? "#b8bb26" : kanagawa ? "#d5ca9e" : brut ? "#d9cf72" : neutre ? "#334658" : cyberJaune ? "#fbe14b" : foret ? "#b6ca8b" : matrice ? "#2ee866" : ocean ? "#58bcff" : themePapier ? "#8B1A1A" : penombre ? "#e1977e" : pluieVerte ? "#5fd4a0" : retro ? "#33ff66" : roseAube ? "#8c5d67" : "#a32f57"
     readonly property color accentTexte: nord ? "#a3cdcc" : dracula ? "#c9a7f8" : accent
-    readonly property color terracotta: oled ? accent : catppuccin ? ambre : dracula ? "#ff79c6" : gruvbox || foret || cyberJaune ? ambre : matrice || ocean || nord ? sarcelle : kanagawa || brut || neutre || themePapier || penombre ? accent : pluieVerte ? sarcelle : retro ? ambre : "#a1625f"
-    readonly property color sarcelle: oled ? "#a2a2a2" : nord ? "#88c0d0" : catppuccin ? "#94e2d5" : dracula ? "#91d4cf" : gruvbox ? "#8ec07c" : kanagawa ? "#99c5be" : brut ? "#91d9db" : neutre ? "#265554" : cyberJaune ? "#91decf" : foret ? "#9acdbb" : matrice ? "#59d999" : ocean ? "#48d1c4" : themePapier ? boisRose : penombre ? "#9ec7bc" : pluieVerte ? "#3a9d8a" : retro ? "#7bcab4" : "#56949f"
-    readonly property color boisRose: oled || nord ? sarcelle : catppuccin ? "#f5c2e7" : dracula ? "#ddb2d9" : gruvbox ? "#d8a657" : kanagawa ? "#b6c8cb" : brut ? "#dbd8cc" : neutre ? "#4d5269" : cyberJaune ? "#dcc58e" : foret ? "#deb7a5" : matrice ? "#8cd9a8" : ocean ? "#8cc8f2" : themePapier ? "#2B4A6F" : penombre ? "#d6afc6" : pluieVerte ? "#81c4b1" : retro ? "#82c6a7" : roseAube ? "#69577c" : "#744868"
-    readonly property color sauge: oled || nord || catppuccin ? fondDoux : dracula ? "#343745" : gruvbox ? "#383a2c" : kanagawa ? "#203b38" : brut ? "#303a34" : neutre ? "#e5eeea" : cyberJaune ? "#272d20" : foret ? "#334637" : matrice ? "#0f2418" : ocean ? "#0d2e45" : themePapier ? "#E1E5D4" : penombre ? fondDoux : pluieVerte ? "#0f2a22" : retro ? "#162a1e" : roseAube ? "#e5eeed" : "#e8efe7"
+    readonly property color terracotta: apple ? ambre : oled ? accent : catppuccin ? ambre : dracula ? "#ff79c6" : gruvbox || foret || cyberJaune ? ambre : matrice || ocean || nord ? sarcelle : kanagawa || brut || neutre || themePapier || penombre ? accent : pluieVerte ? sarcelle : retro ? ambre : "#a1625f"
+    readonly property color sarcelle: apple ? "#78cee7" : oled ? "#a2a2a2" : nord ? "#88c0d0" : catppuccin ? "#94e2d5" : dracula ? "#91d4cf" : gruvbox ? "#8ec07c" : kanagawa ? "#99c5be" : brut ? "#91d9db" : neutre ? "#265554" : cyberJaune ? "#91decf" : foret ? "#9acdbb" : matrice ? "#59d999" : ocean ? "#48d1c4" : themePapier ? boisRose : penombre ? "#9ec7bc" : pluieVerte ? "#3a9d8a" : retro ? "#7bcab4" : "#56949f"
+    readonly property color boisRose: apple ? "#bcbaff" : oled || nord ? sarcelle : catppuccin ? "#f5c2e7" : dracula ? "#ddb2d9" : gruvbox ? "#d8a657" : kanagawa ? "#b6c8cb" : brut ? "#dbd8cc" : neutre ? "#4d5269" : cyberJaune ? "#dcc58e" : foret ? "#deb7a5" : matrice ? "#8cd9a8" : ocean ? "#8cc8f2" : themePapier ? "#2B4A6F" : penombre ? "#d6afc6" : pluieVerte ? "#81c4b1" : retro ? "#82c6a7" : roseAube ? "#69577c" : "#744868"
+    readonly property color sauge: apple || oled || nord || catppuccin ? fondDoux : dracula ? "#343745" : gruvbox ? "#383a2c" : kanagawa ? "#203b38" : brut ? "#303a34" : neutre ? "#e5eeea" : cyberJaune ? "#272d20" : foret ? "#334637" : matrice ? "#0f2418" : ocean ? "#0d2e45" : themePapier ? "#E1E5D4" : penombre ? fondDoux : pluieVerte ? "#0f2a22" : retro ? "#162a1e" : roseAube ? "#e5eeed" : "#e8efe7"
     // La sarcelle de la planche convient aux graphismes, pas aux petits libellés.
-    readonly property color vert: oled ? accent : nord ? "#aac699" : catppuccin ? "#a6e3a1" : dracula ? "#abe4bd" : kanagawa ? "#aac9a5" : brut ? "#a8e5b4" : neutre ? "#2b533d" : cyberJaune ? sarcelle : foret ? accent : ocean ? "#6ee096" : themePapier ? "#38563B" : penombre ? "#bdd0a1" : angulaire ? accent : roseAube ? "#37646c" : "#4f6958"
-    readonly property color ambre: oled ? "#ccc" : nord ? "#ebcb8b" : catppuccin ? "#fab387" : dracula ? "#e9cb9b" : gruvbox ? "#fabd2f" : kanagawa ? "#e4bd87" : brut ? "#ffbd83" : neutre ? "#634716" : cyberJaune ? "#ffc16b" : foret ? "#e4c58b" : matrice ? "#e8c65e" : ocean ? "#f0cd67" : themePapier ? "#76501F" : penombre ? "#e9c28c" : pluieVerte ? "#e6bf83" : retro ? "#ffb000" : roseAube ? "#795226" : "#794c24"
-    readonly property color danger: oled ? encre : nord ? "#ebacb3" : catppuccin ? "#f38ba8" : dracula ? "#f2a7c5" : gruvbox ? "#fb9187" : kanagawa ? "#edaaa3" : brut ? "#ffa39a" : neutre ? "#802b36" : cyberJaune ? "#ff9d98" : foret ? "#eca6a1" : matrice ? "#ff8f8f" : ocean ? "#ff8585" : themePapier ? accent : penombre ? "#f3a5a8" : pluieVerte ? "#ffa7a5" : retro ? "#ff9090" : roseAube ? "#8b3d4e" : "#973749"
-    readonly property string titre: angulaire ? mono : ocean || neutre || catppuccin || nord || oled ? corps
+    readonly property color vert: apple ? "#7ada94" : oled ? accent : nord ? "#aac699" : catppuccin ? "#a6e3a1" : dracula ? "#abe4bd" : kanagawa ? "#aac9a5" : brut ? "#a8e5b4" : neutre ? "#2b533d" : cyberJaune ? sarcelle : foret ? accent : ocean ? "#6ee096" : themePapier ? "#38563B" : penombre ? "#bdd0a1" : angulaire ? accent : roseAube ? "#37646c" : "#4f6958"
+    readonly property color ambre: apple ? "#ffd480" : oled ? "#ccc" : nord ? "#ebcb8b" : catppuccin ? "#fab387" : dracula ? "#e9cb9b" : gruvbox ? "#fabd2f" : kanagawa ? "#e4bd87" : brut ? "#ffbd83" : neutre ? "#634716" : cyberJaune ? "#ffc16b" : foret ? "#e4c58b" : matrice ? "#e8c65e" : ocean ? "#f0cd67" : themePapier ? "#76501F" : penombre ? "#e9c28c" : pluieVerte ? "#e6bf83" : retro ? "#ffb000" : roseAube ? "#795226" : "#794c24"
+    readonly property color danger: apple ? "#ff9b9f" : oled ? encre : nord ? "#ebacb3" : catppuccin ? "#f38ba8" : dracula ? "#f2a7c5" : gruvbox ? "#fb9187" : kanagawa ? "#edaaa3" : brut ? "#ffa39a" : neutre ? "#802b36" : cyberJaune ? "#ff9d98" : foret ? "#eca6a1" : matrice ? "#ff8f8f" : ocean ? "#ff8585" : themePapier ? accent : penombre ? "#f3a5a8" : pluieVerte ? "#ffa7a5" : retro ? "#ff9090" : roseAube ? "#8b3d4e" : "#973749"
+    readonly property string titre: angulaire ? mono : ocean || neutre || catppuccin || nord || oled || apple ? corps
         : kanagawa && Qt.fontFamilies().includes("Noto Serif JP") ? "Noto Serif JP"
         : (roseAube || penombre || themePapier || foret || dracula) && Qt.fontFamilies().includes("Source Serif 4") ? "Source Serif 4" : "Noto Serif"
     readonly property real rayonChenal: 7
     readonly property string mono: Qt.fontFamilies().includes("JetBrains Mono") ? "JetBrains Mono" : "DejaVu Sans Mono"
     readonly property string corps: angulaire && !gruvbox ? mono
+        : apple ? Couleurs.police
         : catppuccin && Qt.fontFamilies().includes("Nunito") ? "Nunito"
         : (ocean || neutre || catppuccin || nord || oled) && Qt.fontFamilies().includes("Inter") ? "Inter" : "Noto Sans"
 }

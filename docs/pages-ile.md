@@ -263,6 +263,17 @@ Dans **Réglages → Île → Variante Noir pur**, choisissez :
 Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur **Relief nocturne** montre d’abord un filet,
 puis le contenu sans déplacement. Le Centre de contrôle, les Réglages et les autres panneaux gardent la palette noir pur, sans halo.
 
+### Apple
+
+Dans **Réglages → Île → Variante Apple**, choisissez :
+
+- **Verre continu** (par défaut) : une capsule graphite s’élargit sans rupture ; les actions s’éclairent en bleu.
+- **Encoche** : le bord supérieur reste droit. Dans Musique, les commandes se placent à côté du titre si la largeur le permet.
+- **Verre double** : deux capsules séparent l’heure des activités. Les cartes s’ouvrent en dessous sans déplacer l’heure.
+
+Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur **Aluminium et verre** est clair et grandit autour de son centre.
+Le Centre de contrôle, les Réglages et les autres panneaux restent en graphite et bleu, quelle que soit la variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

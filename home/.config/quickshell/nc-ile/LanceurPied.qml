@@ -6,11 +6,11 @@ Item {
     property int total: 0
     property bool atlas: false
     property int marge: 18
-    readonly property color encre: atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
+    readonly property color encre: atlas ? PetalePanneaux.paletteLanceur.secondaire : Couleurs.texteSec
     readonly property string corps: atlas ? PetalePanneaux.corps : Couleurs.police
     height: atlas ? 28 : 41
     Rectangle { x: p.marge; width: p.width - 2 * x; height: 1
-                color: p.atlas ? PetalePanneaux.filet : Qt.alpha(Couleurs.voile, 0.16) }
+                color: p.atlas ? PetalePanneaux.paletteLanceur.filet : Qt.alpha(Couleurs.voile, 0.16) }
     Row {
         x: p.marge + 2; y: p.atlas ? 7 : 13; spacing: 6
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "unfold_more"; taille: p.atlas ? 12 : 14; color: p.encre }

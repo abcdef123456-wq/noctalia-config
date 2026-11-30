@@ -309,7 +309,7 @@ ShellRoot {
             faux_commandes={"nc-ile-memo": "#!/bin/sh\nexit 0\n"})
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
-        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice", "everforest", "cyberjaune", "clair-neutre", "brutaliste", "kanagawa", "gruvbox", "dracula", "catppuccin", "nord", "oled"):
+        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice", "everforest", "cyberjaune", "clair-neutre", "brutaliste", "kanagawa", "gruvbox", "dracula", "catppuccin", "nord", "oled", "apple"):
             with self.subTest(theme=theme):
                 self.verifier_palette_panneaux(theme)
 
@@ -333,6 +333,7 @@ ShellRoot {
             "catppuccin": ("ILE_CATPPUCCIN_VARIANTE", "mousse", "confettis"),
             "nord": ("ILE_NORD_VARIANTE", "glacier", "banquise"),
             "oled": ("ILE_OLED_VARIANTE", "obturateur", "pixels-jumeaux"),
+            "apple": ("ILE_APPLE_VARIANTE", "verre-continu", "verre-double"),
         }[theme]
         self.lancer_qml('''import QtQuick
 import Quickshell
@@ -341,9 +342,9 @@ ShellRoot {
     readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
     readonly property bool penombre: theme === "penombre"
-    readonly property string papier: theme === "oled" ? "#000000" : theme === "nord" ? "#2e3440" : theme === "catppuccin" ? "#1e1e2e" : theme === "dracula" ? "#282a36" : theme === "gruvbox" ? "#282828" : theme === "kanagawa" ? "#162f32" : theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#fafbfc" : theme === "cyberjaune" ? "#15150e" : theme === "everforest" ? "#242f2a" : theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
+    readonly property string papier: theme === "apple" ? "#1c1c1e" : theme === "oled" ? "#000000" : theme === "nord" ? "#2e3440" : theme === "catppuccin" ? "#1e1e2e" : theme === "dracula" ? "#282a36" : theme === "gruvbox" ? "#282828" : theme === "kanagawa" ? "#162f32" : theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#fafbfc" : theme === "cyberjaune" ? "#15150e" : theme === "everforest" ? "#242f2a" : theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
         : penombre ? "#2a1917" : theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property string filet: theme === "oled" ? "#424242" : theme === "nord" ? "#505a70" : theme === "catppuccin" ? "#4c4f69" : theme === "dracula" ? "#5a5e77" : theme === "gruvbox" ? "#57514e" : theme === "kanagawa" ? "#6c8076" : theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#c7ced4" : theme === "cyberjaune" ? "#71612b" : theme === "everforest" ? "#506750" : theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
+    readonly property string filet: theme === "apple" ? "#48484a" : theme === "oled" ? "#424242" : theme === "nord" ? "#505a70" : theme === "catppuccin" ? "#4c4f69" : theme === "dracula" ? "#5a5e77" : theme === "gruvbox" ? "#57514e" : theme === "kanagawa" ? "#6c8076" : theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#c7ced4" : theme === "cyberjaune" ? "#71612b" : theme === "everforest" ? "#506750" : theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
         : penombre ? "#755046" : theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {

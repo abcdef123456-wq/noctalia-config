@@ -39,7 +39,8 @@ FloatingWindow {
         : PetalePanneaux.cyberJaune ? "ILE_CYBERJAUNE_VARIANTE" : PetalePanneaux.neutre ? "ILE_NEUTRE_VARIANTE"
         : PetalePanneaux.kanagawa ? "ILE_KANAGAWA_VARIANTE" : PetalePanneaux.gruvbox ? "ILE_GRUVBOX_VARIANTE"
         : PetalePanneaux.dracula ? "ILE_DRACULA_VARIANTE" : PetalePanneaux.catppuccin ? "ILE_CATPPUCCIN_VARIANTE"
-        : PetalePanneaux.nord ? "ILE_NORD_VARIANTE" : PetalePanneaux.oled ? "ILE_OLED_VARIANTE" : ""
+        : PetalePanneaux.nord ? "ILE_NORD_VARIANTE" : PetalePanneaux.oled ? "ILE_OLED_VARIANTE"
+        : PetalePanneaux.apple ? "ILE_APPLE_VARIANTE" : ""
 
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     property var catalogueBrut: []
@@ -50,7 +51,8 @@ FloatingWindow {
             && r.cle !== "ILE_PENOMBRE_VARIANTE" && r.cle !== "ILE_PAPIER_VARIANTE" && r.cle !== "ILE_OCEAN_VARIANTE"
             && r.cle !== "ILE_MATRICE_VARIANTE" && r.cle !== "ILE_FORET_VARIANTE" && r.cle !== "ILE_CYBERJAUNE_VARIANTE"
             && r.cle !== "ILE_NEUTRE_VARIANTE" && r.cle !== "ILE_KANAGAWA_VARIANTE" && r.cle !== "ILE_GRUVBOX_VARIANTE"
-            && r.cle !== "ILE_DRACULA_VARIANTE" && r.cle !== "ILE_CATPPUCCIN_VARIANTE" && r.cle !== "ILE_NORD_VARIANTE" && r.cle !== "ILE_OLED_VARIANTE"))
+            && r.cle !== "ILE_DRACULA_VARIANTE" && r.cle !== "ILE_CATPPUCCIN_VARIANTE" && r.cle !== "ILE_NORD_VARIANTE" && r.cle !== "ILE_OLED_VARIANTE"
+            && r.cle !== "ILE_APPLE_VARIANTE"))
     // `section` est un identifiant stable de la fenêtre, jamais un libellé traduit.
     property string domaine: ""
     property string section: ""
@@ -575,7 +577,7 @@ FloatingWindow {
         // Surface verre / thème (floutée par Hyprland quand FENETRES_FLOU=oui)
         Rectangle {
             anchors.fill: parent
-            radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : 0
+            radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : PetalePanneaux.apple ? 20 : 0
             color: PetalePanneaux.actif ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
             border.width: PetalePanneaux.actif ? 1 : 0
             border.color: PetalePanneaux.filet

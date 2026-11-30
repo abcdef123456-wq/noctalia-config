@@ -48,9 +48,11 @@ Item {
     readonly property bool atelier: atlas && PetalePanneaux.gruvbox
     readonly property bool cour: atlas && PetalePanneaux.dracula
     readonly property bool salon: atlas && PetalePanneaux.catppuccin
+    readonly property bool aluminium: atlas && PetalePanneaux.apple
+    readonly property QtObject paletteAtlas: PetalePanneaux.paletteLanceur
     property bool ongletsEnLigne: false
     readonly property int hauteurLigne: atlas ? 29 : 42
-    readonly property int marge: cour || salon ? Math.min(17, width / 10) : atlas ? 10 : 18
+    readonly property int marge: cour || salon || aluminium ? Math.min(17, width / 10) : atlas ? 10 : 18
     readonly property int espaceResultats: atlas ? 4 : 8
     readonly property int espaceReponse: atlas ? 6 : 10
     readonly property int hauteurVoulue: barre.height + (ongletsEnLigne ? 0 : onglets.height)
@@ -1545,6 +1547,18 @@ Item {
         color: PetalePanneaux.papier
         border.color: PetalePanneaux.filet
     }
+    Rectangle {
+        objectName: "nc-spotlight-aluminium"
+        visible: r.aluminium
+        anchors.fill: parent
+        radius: Math.min(17, width / 2, height / 2)
+        color: r.paletteAtlas.papier
+        border.color: r.paletteAtlas.filet
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#edf1fa" }
+            GradientStop { position: .45; color: r.paletteAtlas.papier }
+        }
+    }
     // Un clic sur une zone sans rien dedans (loupe, marges) garde le Spotlight ouvert et rend le focus au champ
     MouseArea {
         objectName: "nc-spotlight-fond"
@@ -1571,9 +1585,9 @@ Item {
             x: r.marge + 2; width: r.atlas ? 15 : 20; height: width
             anchors.verticalCenter: parent.verticalCenter
             Ico { anchors.centerIn: parent; visible: r.invite === ""; nom: "search"; taille: loupe.width
-                  color: r.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec }
+                  color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec }
             Texte { anchors.centerIn: parent; visible: r.invite !== ""; text: r.invite
-                    color: r.atlas ? PetalePanneaux.accent : Couleurs.texteSec
+                    color: r.atlas ? r.paletteAtlas.accent : Couleurs.texteSec
                     font.family: r.atlas ? PetalePanneaux.titre : Couleurs.police; font.pixelSize: 15 }
         }
         TextInput {
@@ -1583,9 +1597,9 @@ Item {
             anchors.right: r.ongletsEnLigne ? parent.right : echapTouche.left
             anchors.rightMargin: r.ongletsEnLigne ? onglets.width + r.marge : r.atlas ? 8 : 12
             anchors.verticalCenter: parent.verticalCenter
-            color: r.atlas ? PetalePanneaux.encre : Couleurs.texte
-            selectionColor: r.atlas ? PetalePanneaux.rose : Couleurs.accent
-            selectedTextColor: r.atlas ? PetalePanneaux.encre : Couleurs.surAccent
+            color: r.atlas ? r.paletteAtlas.encre : Couleurs.texte
+            selectionColor: r.atlas ? r.paletteAtlas.rose : Couleurs.accent
+            selectedTextColor: r.atlas ? r.paletteAtlas.encre : Couleurs.surAccent
             font.family: r.atlas ? PetalePanneaux.titre : Couleurs.police
             font.pixelSize: r.atlas ? 17 : 27; font.weight: Font.Medium
             clip: true
@@ -1606,7 +1620,7 @@ Item {
                 visible: champ.text === ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: Reglages.t("Rechercher", "Search"); secondaire: true
-                color: r.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
+                color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec
                 font.family: champ.font.family; font.pixelSize: champ.font.pixelSize
             }
         }
@@ -1616,13 +1630,13 @@ Item {
             visible: !r.ongletsEnLigne
             anchors.right: parent.right; anchors.rightMargin: r.marge; anchors.verticalCenter: parent.verticalCenter
             width: r.atlas ? 40 : 49; height: r.atlas ? 18 : 21
-            radius: r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 3) : Couleurs.rayon(5, width, height)
+            radius: r.aluminium ? 6 : r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 3) : Couleurs.rayon(5, width, height)
             color: r.atlas ? "transparent" : Qt.alpha(Couleurs.voile, 0.06)
-            border.width: 1; border.color: r.atlas ? PetalePanneaux.filet : Qt.alpha(Couleurs.voile, 0.22)
+            border.width: 1; border.color: r.atlas ? r.paletteAtlas.filet : Qt.alpha(Couleurs.voile, 0.22)
             Texte { anchors.centerIn: parent; text: Reglages.t("Échap", "Esc")
                     font.pixelSize: r.atlas ? 10 : 11; secondaire: true
                     font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
-                    color: r.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec }
+                    color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec }
             MouseArea { anchors.fill: parent; onClicked: r.echap() }
         }
     }
@@ -1643,7 +1657,7 @@ Item {
         visible: r.ongletsEnLigne
         anchors.bottom: onglets.bottom
         x: r.marge; width: Math.max(0, r.width - 2 * r.marge); height: 1
-        color: PetalePanneaux.filet; z: -1
+        color: r.paletteAtlas.filet; z: -1
     }
 
     // Réponse de l'IA (« ? … »), ou le résumé du bilan (« Que se passe-t-il ? » : celui de nc-diag, puis celui de l'IA)
@@ -1658,8 +1672,8 @@ Item {
         readonly property var zones: !enDiag && r.plan && r.plan.actions ? r.plan.actions.filter(a => a.outil === "fenetre_zone" && a.args) : []
         anchors.top: onglets.bottom; anchors.topMargin: r.espaceReponse
         x: r.marge; width: parent.width - 2 * x
-        radius: r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 6) : Couleurs.rayon(16, width, height)
-        color: r.atlas ? PetalePanneaux.rose : Couleurs.gris2
+        radius: r.aluminium ? 11 : r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 6) : Couleurs.rayon(16, width, height)
+        color: r.atlas ? r.paletteAtlas.rose : Couleurs.gris2
         height: Math.min(12 + enTete.height + (texteReponse.visible ? 6 + texteReponse.implicitHeight : 0)
                          + (miniCarte.visible ? 10 + miniCarte.height : 0) + 14, 420)
         clip: true
@@ -1676,12 +1690,12 @@ Item {
                 objectName: "nc-spotlight-bilan"
                 visible: zoneReponse.enDiag && !diag.iaEnCours
                 anchors.verticalCenter: parent.verticalCenter; nom: "monitor_heart"; taille: 16
-                color: r.atlas ? PetalePanneaux.accent : Couleurs.accent
+                color: r.atlas ? r.paletteAtlas.accent : Couleurs.accent
             }
             Texte { anchors.verticalCenter: parent.verticalCenter; secondaire: true; font.pixelSize: 12
                     width: r.atlas ? zoneReponse.width - 2 * enTete.x - 16 - enTete.spacing : implicitWidth
                     font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
-                    color: r.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
+                    color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec
                     text: r.reponseAide !== "" ? Reglages.t("Aide de la config · ", "Config help · ") + r.titreAide
                         : zoneReponse.enDiag ? (diag.iaEnCours ? (r.nomIA || Reglages.t("L'IA", "The AI")) + Reglages.t(" regarde le bilan…  ·  Échap l'arrête", " is reading the check…  ·  Esc stops it")
                                                 : diag.source === "ia" ? Reglages.t("Bilan · expliqué par ", "Check · explained by ") + diag.ia : Reglages.t("Bilan", "Check"))
@@ -1694,7 +1708,7 @@ Item {
             // Filtré quel que soit le format : text et textFormat sont deux liaisons, Qt peut lire l'un avec l'ancien état de l'autre
             text: AssistantEtat.sansReseau(r.reponseAide !== "" ? r.reponseAide : zoneReponse.enDiag ? diag.resume : AssistantEtat.formater(r.reponse))
             visible: !zoneReponse.attend || r.reponseAide !== ""
-            color: r.atlas ? PetalePanneaux.encre : Couleurs.texte
+            color: r.atlas ? r.paletteAtlas.encre : Couleurs.texte
             font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police; font.pixelSize: 14; wrapMode: Text.Wrap
             textFormat: r.reponseAide !== "" || zoneReponse.enDiag ? Text.PlainText : Text.MarkdownText
         }
@@ -1706,7 +1720,7 @@ Item {
             anchors.top: texteReponse.bottom; anchors.topMargin: 10
             x: 14; width: Math.min(parent.width - 28, 300); height: Math.round(width * 10 / 16)
             radius: r.atlas ? zoneReponse.radius : Couleurs.rayon(12, width, height)
-            color: r.atlas ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, 0.6)
+            color: r.atlas ? r.paletteAtlas.papier : Qt.alpha(Couleurs.fond, 0.6)
             Repeater {
                 model: zoneReponse.zones
                 Rectangle {
@@ -1718,13 +1732,13 @@ Item {
                     width: Math.max(4, miniCarte.width * Number(modelData.args.largeur) / 100 - 2 * e)
                     height: Math.max(4, miniCarte.height * Number(modelData.args.hauteur) / 100 - 2 * e)
                     radius: r.atlas ? zoneReponse.radius : Math.min(9, Math.min(width, height) / 3)
-                    color: r.atlas ? PetalePanneaux.rose : index % 2 ? Couleurs.carteSurvol : Couleurs.carte
-                    border.width: modelData.fait ? 1.5 : 0; border.color: r.atlas ? PetalePanneaux.accent : Couleurs.accent
+                    color: r.atlas ? r.paletteAtlas.rose : index % 2 ? Couleurs.carteSurvol : Couleurs.carte
+                    border.width: modelData.fait ? 1.5 : 0; border.color: r.atlas ? r.paletteAtlas.accent : Couleurs.accent
                     Texte {
                         anchors.centerIn: parent; width: parent.width - 8; horizontalAlignment: Text.AlignHCenter
                         text: String(modelData.libelle || "").split(" :")[0]; font.pixelSize: 11; secondaire: true
                         font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
-                        color: r.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
+                        color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec
                     }
                 }
             }

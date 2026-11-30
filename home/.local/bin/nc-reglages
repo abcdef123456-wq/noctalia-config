@@ -575,6 +575,10 @@ REGLAGES = [
       L("Choisir l’allure de l’île pour le thème Noir pur.", "Choose the island’s appearance for the Pure black theme."),
       [("obturateur", L("Obturateur", "Shutter")), ("noir-sur-noir", L("Noir sur noir", "Black on black")),
        ("pixels-jumeaux", L("Pixels jumeaux", "Twin pixels"))]),
+    R("ILE_APPLE_VARIANTE", "Île", L("Variante Apple", "Apple variant"), "choix", "verre-continu",
+      L("Choisir l’allure de l’île pour le thème Apple.", "Choose the island’s appearance for the Apple theme."),
+      [("verre-continu", L("Verre continu", "Continuous glass")), ("encoche", L("Encoche", "Notch")),
+       ("verre-double", L("Verre double", "Double glass"))]),
     R("ILE_CONTOUR", "Île", L("Contour quand elle est ouverte", "Outline when open"), "choix", "degrade",
       L("La teinte de l'accent, adoucie et légèrement nuancée : sobre même sur un fond d'écran très coloré.",
         "The accent tint, softened and slightly shaded: subtle even on a very colorful wallpaper."),
@@ -2075,6 +2079,7 @@ MATERIEL = {
     "ILE_CATPPUCCIN_VARIANTE": "ile",
     "ILE_NORD_VARIANTE": "ile",
     "ILE_OLED_VARIANTE": "ile",
+    "ILE_APPLE_VARIANTE": "ile",
     # Réglages que seule l'île Quickshell lit (le plugin Noctalia nc/ile n'en lit aucun) : cachés sans elle
     **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
@@ -3101,7 +3106,7 @@ def reglages_visibles(vals, tous_themes=False):
                  "ILE_NEUTRE_VARIANTE": "clair-neutre", "ILE_KANAGAWA_VARIANTE": "kanagawa",
                  "ILE_GRUVBOX_VARIANTE": "gruvbox", "ILE_DRACULA_VARIANTE": "dracula",
                  "ILE_CATPPUCCIN_VARIANTE": "catppuccin", "ILE_NORD_VARIANTE": "nord",
-                 "ILE_OLED_VARIANTE": "oled"}
+                 "ILE_OLED_VARIANTE": "oled", "ILE_APPLE_VARIANTE": "apple"}
     return [r for r in VISIBLES if r.cle not in variantes or variantes[r.cle] == theme]
 
 

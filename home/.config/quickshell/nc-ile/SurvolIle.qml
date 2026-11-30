@@ -36,15 +36,15 @@ Item {
         id: loupe
         objectName: "nc-ile-loupe"
         x: s.width - width - 12
-        width: PetalePanneaux.oled ? taille : implicitWidth
+        width: PetalePanneaux.oled || PetalePanneaux.apple ? taille : implicitWidth
         y: (s.enBas ? s.height - s.ligne : 0) + (s.ligne - height) / 2
         nom: "search"; taille: 17; color: s.atlas ? PetalePanneaux.secondaire : Couleurs.texteDoux
         Accessible.role: Accessible.Button
         Accessible.name: Reglages.t("Rechercher", "Search")
         Rectangle {
-            visible: PetalePanneaux.nord || PetalePanneaux.oled
+            visible: PetalePanneaux.nord || PetalePanneaux.oled || PetalePanneaux.apple
             anchors.centerIn: parent; width: 23; height: width
-            radius: 5; z: -1
+            radius: PetalePanneaux.apple ? width / 2 : 5; z: -1
             color: PetalePanneaux.papier; border.color: PetalePanneaux.filet
         }
         MouseArea {
@@ -63,9 +63,9 @@ Item {
         width: s.width - 28; height: 28
         readonly property real f: s.musique ? Math.max(0, Math.min(1, Etat.lecteur.position / Etat.lecteur.length)) : 0
         Rectangle {
-            visible: PetalePanneaux.nord || PetalePanneaux.oled
+            visible: PetalePanneaux.nord || PetalePanneaux.oled || PetalePanneaux.apple
             x: -6; y: -3; width: parent.width + 12; height: parent.height + 3
-            radius: 5; color: PetalePanneaux.papier; border.color: PetalePanneaux.filet
+            radius: PetalePanneaux.apple ? 12 : 5; color: PetalePanneaux.papier; border.color: PetalePanneaux.filet
         }
         Rectangle {
             id: rail
