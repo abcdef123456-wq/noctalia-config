@@ -177,11 +177,27 @@ DOUBLE_CLIC_BULLE = """
         console.log("ETAPE " + JSON.stringify({ nom: "second-clic-sur-fond", horsIle: local.x >= i.width }))
         clic()
         note("second-clic")
-        // clic extérieur après le délai de double-clic du système : celui-là ferme
-        Qt.createQmlObject('import QtQuick; Timer { interval: Qt.styleHints.mouseDoubleClickInterval + 100; running: true }', racine).triggered.connect(function() {
-            note("apres-double-clic")
+        // second clic plus lent (150 ms, encore dans le délai de double-clic), puis un clic ailleurs dans ce même délai :
+        // le premier reste sans effet, le second ferme
+        Qt.createQmlObject('import QtQuick; Timer { interval: 150; running: true }', racine).triggered.connect(function() {
+            clic()
+            note("second-clic-tardif")
             souris.mouseClick(f.cible, 5, 600, Qt.LeftButton, Qt.NoModifier, 0)
             note("clic-exterieur")
+        })
+    })
+"""
+# Lanceur ouvert au clavier (Super + R) : un clic ailleurs le ferme tout de suite, même dans le délai de double-clic
+SUPER_R_CLIC = """
+    var f = vs.instances[0]
+    var souris = Qt.createQmlObject('import QtTest; TestCase { name: "Souris"; when: false }', f.cible)
+    // comme l'état « recherche » d'outils/rendu-ile.py : nom est l'écran de rendu
+    Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
+        Etat.chercher(nom)
+        console.log("ETAPE " + JSON.stringify({ nom: "ouvert", ouverte: Etat.ecranOuvert, recherche: f.recherche }))
+        Qt.createQmlObject('import QtQuick; Timer { interval: 150; running: true }', racine).triggered.connect(function() {
+            souris.mouseClick(f.cible, 5, 600, Qt.LeftButton, Qt.NoModifier, 0)
+            console.log("ETAPE " + JSON.stringify({ nom: "clic-exterieur", ouverte: Etat.ecranOuvert, recherche: Etat.recherche }))
         })
     })
 """
@@ -237,10 +253,16 @@ class Clic(unittest.TestCase):
         self.assertEqual(e["bulle"], {"nom": "bulle", "visible": True, "musique": True, "minuteur": True, "page": False},
                          journal[-1500:])
         self.assertTrue(e["second-clic-sur-fond"]["horsIle"], "le second clic doit atteindre le fond pendant l'élargissement")
-        for nom in ("premier-clic", "second-clic", "apres-double-clic"):
+        for nom in ("premier-clic", "second-clic", "second-clic-tardif"):
             self.assertNotEqual(e[nom]["ouverte"], "", nom)
             self.assertTrue(e[nom]["recherche"], nom)
-        self.assertEqual(e["clic-exterieur"]["ouverte"], "")
+        self.assertEqual(e["clic-exterieur"]["ouverte"], "", "un clic ailleurs ferme, même dans le délai de double-clic")
+        self.assertFalse(e["clic-exterieur"]["recherche"])
+
+    def test_clic_ailleurs_apres_super_r_ferme_tout_de_suite(self):
+        e, journal = self.etapes("musique", SUPER_R_CLIC, 1800)
+        self.assertTrue(e["ouvert"]["ouverte"] and e["ouvert"]["recherche"], journal[-1500:])
+        self.assertEqual(e["clic-exterieur"]["ouverte"], "", journal[-1500:])
         self.assertFalse(e["clic-exterieur"]["recherche"])
 
 

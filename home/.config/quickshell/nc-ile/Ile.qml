@@ -209,8 +209,17 @@ PanelWindow {
         interval: 120
         onTriggered: prete = true
     }
-    property real ouverteA: 0      // heure d'ouverture : fondClic ignore le second clic d'un double-clic (plus bas)
-    onOuverteChanged: { prise.prete = false; if (ouverte) { ouverteA = Date.now(); prise.restart() } }
+    // Dernier appui gauche sur la pilule ou sa bulle (fenêtre, ms) : le second clic d'un double-clic, au même endroit,
+    // tombe sur fondClic pendant que le lanceur s'élargit ; lui seul n'y ferme rien (plus bas)
+    property real appuiT: 0
+    property point appuiP: Qt.point(-1e6, -1e6)
+    function noterAppui(item, e) { if (e.button === Qt.LeftButton) { appuiT = Date.now(); appuiP = item.mapToItem(null, e.x, e.y) } }
+    function secondClic(item, e) {
+        const p = item.mapToItem(null, e.x, e.y), d = Qt.styleHints.startDragDistance
+        return e.button === Qt.LeftButton && Date.now() - appuiT < Qt.styleHints.mouseDoubleClickInterval
+               && Math.abs(p.x - appuiP.x) <= d && Math.abs(p.y - appuiP.y) <= d
+    }
+    onOuverteChanged: { prise.prete = false; if (ouverte) prise.restart() }
 
     // Taille de chaque page
     function adaptee(nom, mini) { return Qt.size(432, Math.max(mini, Math.min(580, (Etat.hauteurs[nom] || mini) + 32))) }
@@ -261,9 +270,9 @@ PanelWindow {
             enabled: fen.recherche
             acceptedButtons: Qt.AllButtons
             // Fermée au relâchement : le clic entier reste ici. Fermée à l'appui, le relâchement tombait sur ce qu'il y a
-            // dessous (un bouton de la barre, une fenêtre…) et le déclenchait. Le second clic d'un double-clic (bulle,
-            // pilule) arrive pendant que le lanceur s'élargit encore : ignoré jusqu'au délai de double-clic du système
-            onReleased: if (prise.prete && Date.now() - fen.ouverteA >= Qt.styleHints.mouseDoubleClickInterval) Etat.fermer()
+            // dessous (un bouton de la barre, une fenêtre…) et le déclenchait. Seul le second clic d'un double-clic sur la
+            // pilule ou la bulle (même endroit, dans le délai du système) n'y ferme rien : le lanceur s'élargit encore
+            onReleased: e => { if (!fen.secondClic(this, e)) Etat.fermer() }
         }
     }
     Rectangle {
@@ -312,8 +321,9 @@ PanelWindow {
         Etincelle { anchors.centerIn: parent; taille: 15; tourne: bulle.montre && bulle.agent; visible: bulle.agent
                     agent: Agents.agent(Agents.principale) }
         // Sa page si elle est affichée, sinon le lanceur (comme un clic sur la pilule, fen.clicPilule). Coupée dès que la
-        // bulle part ; fondClic attend la prise du focus pour ne pas fermer le lanceur au second clic.
+        // bulle part ; son appui est noté pour que le second clic d'un double-clic ne ferme pas le lanceur (fondClic).
         MouseArea { anchors.fill: parent; enabled: bulle.montre
+                    onPressed: e => fen.noterAppui(this, e)
                     onClicked: Etat.ouvrirSur(fen.modelData.name, bulle.minuteur ? "minuteur" : (bulle.terminal ? "terminal" : "claude"))
                                || Etat.chercher(fen.modelData.name) }
     }
@@ -560,6 +570,7 @@ PanelWindow {
             anchors.fill: parent
             enabled: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onPressed: e => fen.noterAppui(this, e)
             onClicked: e => e.button === Qt.RightButton ? Etat.lecturePause()
                             // Loupe de l'île survolée : la recherche part de l'île, au même endroit que Super + R
                             : (survolIle.surLoupe(e.x, e.y) ? Etat.chercher(fen.modelData.name)
