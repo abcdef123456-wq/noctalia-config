@@ -561,11 +561,15 @@ REGLAGES = [
       [("texte", L("Couleur du texte", "Text color")), ("accent", L("Couleur d'accent", "Accent color"))]),
     R("ILE_HEURE", "Île", L("Format de l'heure", "Time format"), "choix", "24", "",
       [("24", L("24 h  (14:05)", "24-hour  (14:05)")), ("12", L("12 h  (2:05 PM)", "12-hour  (2:05 PM)"))]),
-    R("ILE_SURVOL", "Île", L("Agrandir au survol", "Grow on hover"), "ouinon", "oui",
-      L("Au survol, l'île s'agrandit un peu : la loupe de la recherche et, pendant une musique, la progression du morceau. "
-        "Elle se replie quand le curseur sort ; le survol seul n'ouvre rien.",
-        "On hover, the island grows a little: the search magnifier and, while music plays, the track progress. "
-        "It folds back when the pointer leaves; hovering alone never opens anything.")),
+    R("ILE_SURVOL", "Île", L("Action au survol", "Hover action"), "choix", "oui",
+      L("Non : rien au survol. Oui : l'île s'agrandit un peu (loupe, progression du morceau) et se replie quand le curseur "
+        "sort ; le survol seul n'ouvre rien. Ouvrir : l'île complète s'ouvre après un court survol et se replie 400 ms après "
+        "la sortie du curseur, sauf après un clic dedans ou l'ouverture de la recherche.",
+        "No: nothing on hover. Yes: the island grows a little (search magnifier, track progress) and folds back when the "
+        "pointer leaves; hovering alone never opens anything. Open: the full island opens after a short hover and folds "
+        "back 400 ms after the pointer leaves, unless you clicked in it or opened the search."),
+      [("non", L("Non", "No")), ("oui", L("Agrandir et montrer la loupe", "Grow and show magnifier")),
+       ("ouvrir", L("Ouvrir l'île complète", "Open the full island"))]),
     R("ILE_LANCEUR_FONDU", "Île", L("Le lanceur sort de la pilule", "Launcher grows out of the pill"), "ouinon", "non",
       L("Super + X (espace de code) : le panneau part exactement de la pilule de l'île, grandit avec un ressort, puis rétrécit vers elle "
         "à la fermeture ; la pilule se cache le temps de l'animation. Ouverture directe avec les animations réduites, pendant un "
