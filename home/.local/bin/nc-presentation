@@ -29,7 +29,8 @@ sauvegarder() {
 
 est_actif() {
   local cafe dnd phase
-  [ -e "$FICHIER" ] && read -r cafe dnd phase < "$FICHIER" && [ "$phase" = actif ]
+  # Sans phase : fichier écrit par une version d'avant (mise à jour pendant une présentation), mode actif
+  [ -e "$FICHIER" ] && read -r cafe dnd phase < "$FICHIER" && { [ "$phase" = actif ] || [ -z "$phase" ]; }
 }
 
 restauration_echouee() {
