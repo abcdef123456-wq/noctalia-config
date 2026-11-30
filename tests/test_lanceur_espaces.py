@@ -117,7 +117,15 @@ printf '%s\n' "$*" >> "$HOME/appels"
 case "$1" in
   list) while [ -e "$HOME/bloquer-list" ]; do sleep 0.05; done
         printf '%s\n' '[{"id": "firefox", "name": "Firefox", "generic": "Navigateur", "icon": "", "exe": "firefox"}, {"id": "o1", "name": "Outil7*8a", "generic": "", "icon": "", "exe": "o1"}, {"id": "o2", "name": "Outil7*8b", "generic": "", "icon": "", "exe": "o2"}, {"id": "agenda", "name": "9-5 Agenda", "generic": "", "icon": "", "exe": "agenda"}]' ;;
-  files) printf '%s\n' '[{"name": "firefox-notes.txt", "path": "/home/user/firefox-notes.txt", "dir": false, "parent": "~"}]' ;;
+  files) if [ "$2" = ancien ]; then
+           touch "$HOME/files-demarre"
+           while [ -e "$HOME/bloquer-files" ]; do sleep 0.05; done
+           printf '%s\n' '[{"name": "ancien-resultat.txt", "path": "/home/user/ancien-resultat.txt", "dir": false, "parent": "~"}]'
+         elif [ "$2" = nouveau ]; then
+           printf '%s\n' '[{"name": "nouveau-resultat.txt", "path": "/home/user/nouveau-resultat.txt", "dir": false, "parent": "~"}]'
+         else
+           printf '%s\n' '[{"name": "firefox-notes.txt", "path": "/home/user/firefox-notes.txt", "dir": false, "parent": "~"}]'
+         fi ;;
   *) printf '%s\n' '[]' ;;
 esac
 '''
@@ -151,6 +159,18 @@ ShellRoot {
  Process { id: commande }
  FloatingWindow { visible: true; implicitWidth: 438; implicitHeight: 600
   Recherche { id: spot; width: 438; height: 600; actif: ACTIF } }
+ FileView {
+  id: filesDemarres
+  path: Quickshell.env("HOME") + "/files-demarre"
+  printErrors: false
+  property bool lance: false
+  onLoaded: lance = true
+ }
+ Timer { id: delaiRecherche; interval: 350 }
+ Connections {
+  target: spot
+  function onResultatsChanged() { verifier(titres().indexOf("ancien-resultat.txt") < 0, "ancien résultat affiché") }
+ }
  Timer { interval: 100; running: true; repeat: true; onTriggered: {
   var champ = trouver(spot, "nc-spotlight-champ")
 SCENARIO
@@ -298,6 +318,27 @@ class EspacesHorsEcran(unittest.TestCase):
    etape++; return }
   if (etape === 9) { if (!attendre(spot.espace === "applis" && titres().indexOf("9-5 Agenda") >= 0, "9-5 après 2+2 : " + spot.espace + " " + JSON.stringify(titres()))) return
    Qt.quit() }''', bloquer=("list",))
+
+    def test_fichiers_relances_apres_une_saisie_changee(self):
+        # Le premier nc-apps files reste retenu jusqu'après le délai de la nouvelle saisie (120 ms dans Recherche.qml) :
+        # sans garde, son ancien résultat s'afficherait ; sans relance à sa fin, le nouveau n'arriverait jamais.
+        appels = self.scenario('''
+  if (etape === 0) { if (!attendre(spot.applisLues && champ.activeFocus, "Applis ou focus absents")) return
+   clavier.keyClick(Qt.Key_Tab); verifier(spot.espace === "fichiers", "Tab : Fichiers")
+   ecrire("ancien"); etape++; return }
+  if (etape === 1) { filesDemarres.reload()
+   if (!attendre(filesDemarres.lance, "premier nc-apps files non démarré : " + spot.q + " / " + spot.espace)) return
+   verifier(titres().indexOf("ancien-resultat.txt") < 0, "ancien résultat avant libération")
+   champ.selectAll(); ecrire("nouveau")
+   verifier(spot.q === "nouveau" && spot.espace === "fichiers", "nouvelle saisie : " + spot.q)
+   delaiRecherche.restart(); etape++; return }
+  if (etape === 2) { if (!attendre(!delaiRecherche.running, "délai de la nouvelle saisie non écoulé")) return
+   verifier(titres().indexOf("ancien-resultat.txt") < 0, "ancien résultat pendant le chevauchement")
+   liberer("files"); etape++; return }
+  if (etape === 3) { if (!attendre(titres().indexOf("nouveau-resultat.txt") >= 0, "nouveaux résultats sans autre frappe : " + JSON.stringify(titres()))) return
+   verifier(spot.resultats.every(x => (x.e || "actions") === "fichiers"), "résultats hors Fichiers")
+   Qt.quit() }''', bloquer=("files",))
+        self.assertEqual([a for a in appels if a.startswith("files ")], ["files ancien", "files nouveau"], appels)
 
     def test_ville_inconnue_reste_une_recherche(self):
         # « time machine » : ville inconnue, pas une demande d'heure ; Fichiers le cherche (revue PR 63, P2). « heure

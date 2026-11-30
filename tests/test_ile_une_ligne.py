@@ -117,6 +117,162 @@ class UneLigne(unittest.TestCase):
         self.assertEqual(e["repos"]["h"], 30)
 
 
+# Clic sur la pilule au repos (sans musique) : son contenu d'avant (l'heure), puis le lanceur, jamais une page
+CLIC_REPOS = """
+    var f = vs.instances[0], i = f.ilot, k = i.children, c = null
+    for (var n = 0; n < k.length; n++) if (k[n].largeur !== undefined && k[n].actif !== undefined) c = k[n]
+    var heure = c.actif.children.some(function(x) { return x.visible && x.text === Etat.heure })
+    f.clicPilule()
+    Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
+        console.log("ETAPE " + JSON.stringify({ nom: "clic-repos", mode: c.mode, heure: heure, ouverte: Etat.ecranOuvert,
+                                               recherche: Etat.recherche }))
+    })
+"""
+# Clic sur la ligne musique : la page Musique si elle est affichée, sinon (lecteur factice sans « raise ») le lanceur
+CLIC_MUSIQUE = """
+    var f = vs.instances[0]
+    f.clicPilule()
+    Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
+        console.log("ETAPE " + JSON.stringify({ nom: "clic-musique", ouverte: Etat.ecranOuvert, recherche: Etat.recherche, vue: Etat.vueActive }))
+    })
+"""
+
+# Appel déjà en cours : pendant les cinq secondes de « Micro coupé », le clic garde la même destination que l'appel.
+CLIC_APPEL_MUET = """
+    var f = vs.instances[0], i = f.ilot
+    var souris = Qt.createQmlObject('import QtTest; TestCase { name: "Souris"; when: false }', f.cible)
+    Appel.enCours = true
+    Etat.pret = true
+    Etat.activite("appel-muet", 5000)
+    Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
+        var c = i.children.find(x => x.largeur !== undefined && x.actif !== undefined)
+        var mode = c.mode
+        souris.mousePress(i, 24, f.ligne / 2, Qt.LeftButton, Qt.NoModifier, 0)
+        souris.mouseRelease(i, 24, f.ligne / 2, Qt.LeftButton, Qt.NoModifier, 0)
+        console.log("ETAPE " + JSON.stringify({ nom: "clic-appel-muet", mode: mode, ouverte: Etat.ecranOuvert,
+                                               recherche: Etat.recherche, vue: Etat.vueActive }))
+    })
+"""
+
+# Deux clics au même point de l'écran : le second tombe sur le fond, pas sur la bulle qui vient de partir.
+DOUBLE_CLIC_BULLE = """
+    var f = vs.instances[0], i = f.ilot
+    var souris = Qt.createQmlObject('import QtTest; TestCase { name: "Souris"; when: false }', f.cible)
+    Etat.lancerMinuteur(5)
+    Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
+        var b = f.cible.children.find(x => x.minuteur !== undefined && x.agent !== undefined)
+        var p = b.mapToItem(f.cible, b.width - 2, b.height / 2)
+        function clic() {
+            souris.mousePress(f.cible, p.x, p.y, Qt.LeftButton, Qt.NoModifier, 0)
+            souris.mouseRelease(f.cible, p.x, p.y, Qt.LeftButton, Qt.NoModifier, 0)
+        }
+        function note(nom) {
+            console.log("ETAPE " + JSON.stringify({ nom: nom, ouverte: Etat.ecranOuvert, recherche: Etat.recherche }))
+        }
+        console.log("ETAPE " + JSON.stringify({ nom: "bulle", visible: b.montre && b.visible, musique: Etat.aMusique,
+                                               minuteur: Etat.minuteurFin > 0, page: Etat.vues.indexOf("minuteur") >= 0 }))
+        clic()
+        note("premier-clic")
+        // repère de l'appui : par rapport au milieu de la surface (centrée sur l'écran), donc le même point de l'écran
+        // quand la surface s'élargit ; le rendu hors écran ne peut pas élargir la fenêtre, d'où cette vérification directe
+        console.log("ETAPE " + JSON.stringify({ nom: "repere", x: f.appuiP.x, attendu: p.x - f.width / 2, y: f.appuiP.y, attenduY: p.y }))
+        var local = i.mapFromItem(f.cible, p.x, p.y)
+        console.log("ETAPE " + JSON.stringify({ nom: "second-clic-sur-fond", horsIle: local.x >= i.width }))
+        clic()
+        note("second-clic")
+        // second clic plus lent (150 ms, encore dans le délai de double-clic), puis un clic ailleurs dans ce même délai :
+        // le premier reste sans effet, le second ferme
+        Qt.createQmlObject('import QtQuick; Timer { interval: 150; running: true }', racine).triggered.connect(function() {
+            clic()
+            note("second-clic-tardif")
+            souris.mouseClick(f.cible, 5, 600, Qt.LeftButton, Qt.NoModifier, 0)
+            note("clic-exterieur")
+        })
+    })
+"""
+# Lanceur ouvert au clavier (Super + R) : un clic ailleurs le ferme tout de suite, même dans le délai de double-clic
+SUPER_R_CLIC = """
+    var f = vs.instances[0]
+    var souris = Qt.createQmlObject('import QtTest; TestCase { name: "Souris"; when: false }', f.cible)
+    // comme l'état « recherche » d'outils/rendu-ile.py : nom est l'écran de rendu
+    Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
+        Etat.chercher(nom)
+        console.log("ETAPE " + JSON.stringify({ nom: "ouvert", ouverte: Etat.ecranOuvert, recherche: f.recherche }))
+        Qt.createQmlObject('import QtQuick; Timer { interval: 150; running: true }', racine).triggered.connect(function() {
+            souris.mouseClick(f.cible, 5, 600, Qt.LeftButton, Qt.NoModifier, 0)
+            console.log("ETAPE " + JSON.stringify({ nom: "clic-exterieur", ouverte: Etat.ecranOuvert, recherche: Etat.recherche }))
+        })
+    })
+"""
+
+
+@unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
+class Clic(unittest.TestCase):
+    """Théo, 26/11 : un clic sur l'île n'ouvre plus le centre de contrôle (il sera refait à part). Au repos : le lanceur ;
+    le contenu de la pilule ne change pas."""
+    def setUp(self):
+        self.t = Path(tempfile.mkdtemp(prefix="nct-repos-"))
+        self.addCleanup(shutil.rmtree, str(self.t), True)
+
+    def etapes(self, etat, pilote, attente, reglages=""):
+        m = charger_rendu()
+        m.ACTIONS[etat] = pilote
+        m.ATTENTE = attente
+        conf = self.t / "reglages.conf"
+        conf.write_text(reglages)
+        png, journal = m.rendre(etat, str(self.t), str(conf), None)
+        self.assertIsNotNone(png, journal[-1500:])
+        return {d["nom"]: d for d in (json.loads(x) for x in re.findall(r"ETAPE (\{.*?\})\n", journal))}, journal
+
+    def test_clic_au_repos_ouvre_le_lanceur(self):
+        e, journal = self.etapes("fermee", CLIC_REPOS, 1600)
+        c = e["clic-repos"]
+        self.assertEqual(c["mode"], "repos", journal[-1500:])
+        self.assertTrue(c["heure"], "l'heure reste dans la pilule au repos")
+        self.assertNotEqual(c["ouverte"], "")
+        self.assertTrue(c["recherche"], c)
+
+    def test_clic_musique_page_si_affichee_sinon_lanceur(self):
+        e, journal = self.etapes("musique", CLIC_MUSIQUE, 1600)
+        self.assertEqual(e["clic-musique"]["vue"], "musique", journal[-1500:])
+        self.assertFalse(e["clic-musique"]["recherche"])
+        self.assertNotEqual(e["clic-musique"]["ouverte"], "")
+        e, journal = self.etapes("musique", CLIC_MUSIQUE, 1600, "ILE_PAGE_MUSIQUE=non\n")
+        self.assertTrue(e["clic-musique"]["recherche"], journal[-1500:])
+
+    def test_clic_appel_muet_page_si_affichee_sinon_lanceur(self):
+        for page in ("oui", "non"):
+            with self.subTest(page_appel=page):
+                e, journal = self.etapes("fermee", CLIC_APPEL_MUET, 1800, f"ILE_PAGE_APPEL={page}\n")
+                c = e["clic-appel-muet"]
+                self.assertEqual(c["mode"], "appel-muet", journal[-1500:])
+                self.assertNotEqual(c["ouverte"], "")
+                self.assertEqual(c["recherche"], page == "non", c)
+                if page == "oui":
+                    self.assertEqual(c["vue"], "appel", c)
+
+    def test_double_clic_bulle_sans_page_minuteur_garde_le_lanceur(self):
+        e, journal = self.etapes("musique", DOUBLE_CLIC_BULLE, 1900, "ILE_PAGE_MINUTEUR=non\n")
+        self.assertEqual(e["bulle"], {"nom": "bulle", "visible": True, "musique": True, "minuteur": True, "page": False},
+                         journal[-1500:])
+        self.assertTrue(e["second-clic-sur-fond"]["horsIle"], "le second clic doit atteindre le fond pendant l'élargissement")
+        r = e["repere"]
+        # QTest envoie des positions entières : à un pixel près
+        self.assertAlmostEqual(r["x"], r["attendu"], delta=1, msg="appui noté par rapport au milieu de la surface")
+        self.assertAlmostEqual(r["y"], r["attenduY"], delta=1)
+        for nom in ("premier-clic", "second-clic", "second-clic-tardif"):
+            self.assertNotEqual(e[nom]["ouverte"], "", nom)
+            self.assertTrue(e[nom]["recherche"], nom)
+        self.assertEqual(e["clic-exterieur"]["ouverte"], "", "un clic ailleurs ferme, même dans le délai de double-clic")
+        self.assertFalse(e["clic-exterieur"]["recherche"])
+
+    def test_clic_ailleurs_apres_super_r_ferme_tout_de_suite(self):
+        e, journal = self.etapes("musique", SUPER_R_CLIC, 1800)
+        self.assertTrue(e["ouvert"]["ouverte"] and e["ouvert"]["recherche"], journal[-1500:])
+        self.assertEqual(e["clic-exterieur"]["ouverte"], "", journal[-1500:])
+        self.assertFalse(e["clic-exterieur"]["recherche"])
+
+
 class Source(unittest.TestCase):
     def setUp(self):
         self.ile = (QML / "Ile.qml").read_text(encoding="utf-8")
@@ -129,6 +285,21 @@ class Source(unittest.TestCase):
         self.assertNotIn("parSurvol", self.ile)
         # seul le clic sur la loupe ouvre la recherche, depuis l'île (même chemin que Super + R)
         self.assertIn("(survolIle.surLoupe(e.x, e.y) ? Etat.chercher(fen.modelData.name)", self.ile)
+
+    def test_le_clic_n_ouvre_plus_le_centre_de_controle(self):
+        clic = self.ile[self.ile.index("onClicked: e => e.button === Qt.RightButton"):self.ile.index("onWheel: w => Etat.reglerVolume")]
+        self.assertNotRegex(clic, r"\bEtat\.basculer\(")
+        bulle = self.ile[self.ile.index("id: bulle"):self.ile.index("Contour de l'île ouverte")]
+        self.assertNotRegex(bulle, r"\bEtat\.basculer\(", "la bulle n'ouvre pas le centre de contrôle")
+        self.assertIn("(Agents.ouvrirAttente(fen.modelData.name) || fen.clicPilule())", clic)
+        f = self.ile[self.ile.index("function clicPilule()"):]
+        f = f[:f.index("\n    }\n")]
+        self.assertNotIn("basculer", f)
+        self.assertIn("Etat.chercher(modelData.name)", f)
+        # Super + C et l'IPC « ouvrir » / « page » restent, en attendant le panneau de #60
+        shell = (QML / "shell.qml").read_text(encoding="utf-8")
+        self.assertIn("function basculer(): void { Etat.basculer(", shell)
+        self.assertIn("function page(nom: string): void {", shell)
 
     def test_surface_assez_haute_au_survol(self):
         # la progression dépasse la bande de 56 px : la surface grandit comme pour une bannière
