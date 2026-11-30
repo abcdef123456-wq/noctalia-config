@@ -64,8 +64,8 @@ Figma (île, survol, lanceur, atlas) : https://www.figma.com/design/pTRxbS5oOZsg
   `Super + C`, comme proposé le 24, ou autre chose ?
 - Ordre des lots. Proposition : île Émail + survol, puis lanceur, puis la goutte (plugin), puis les gestes des
   autres thèmes.
-- Plugin : les 14 gestes ont la même finition (2026-11-26). Restent le branchement (`install.sh`, réglage) et le
-  repli natif sur les distributions sans en-têtes Hyprland (Debian, Fedora, Nobara).
+- Plugin : les 14 gestes ont la même finition (2026-11-26). Branchement fait (#62 : `nc-plugin-sync`, `install.sh`,
+  réglage `FENETRES_GESTE`, ancre envoyée par `Ile.qml`) ; sans en-têtes Hyprland (Debian, Fedora, Nobara), gestes natifs.
 - Gestes natifs trop proches à l'œil (planche des natifs) : `fondu` et `apparition` (popin 100 % et 97 %, presque
   le même fondu), `debouche` et `rail` (même glissement depuis le bord le plus proche, seule la courbe change),
   `bloc` et `feuille` (même glissement depuis la gauche). Proposition : passer `feuille` (papier : une feuille
