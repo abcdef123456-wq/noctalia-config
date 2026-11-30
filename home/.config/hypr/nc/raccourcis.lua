@@ -193,23 +193,27 @@ touche(SUPER .. " + SHIFT + code:24", function()
     local stat = seule and w.pid and w.pid > 1 and io.open("/proc/" .. w.pid .. "/stat", "r")
     local debut
     if stat then
-        debut = stat:read("a"):match("^%d+ %(.+%) " .. string.rep("%S+ ", 19) .. "(%d+)")
+        -- procfs peut répondre ESRCH entre l'ouverture et la lecture (processus parti) : nil, et la fenêtre se ferme quand même
+        local texte = stat:read("a")
         stat:close()
+        debut = texte and texte:match("^%d+ %(.+%) " .. string.rep("%S+ ", 19) .. "(%d+)")
     end
     hl.dispatch(hl.dsp.window.close())
+    -- /proc/PID/stat lu en binaire : comm (tronqué à 15 octets) n'est pas forcément de l'UTF-8. Pas d'apostrophe dans
+    -- le code Python ci-dessous : il est passé entre apostrophes au shell
     if debut then
         hl.exec_cmd(string.format([[python3 -c '
 import os, signal, time
 try:
     fd = os.pidfd_open(%d)
-    with open("/proc/%d/stat") as f:
-        debut = f.read().rsplit(") ", 1)[1].split()[19]
-    if debut == "%s":
+    with open("/proc/%d/stat", "rb") as f:
+        debut = f.read().rsplit(b") ", 1)[1].split()[19]
+    if debut == b"%s":
         time.sleep(5)
         signal.pidfd_send_signal(fd, signal.SIGTERM)
         time.sleep(0.6)
         signal.pidfd_send_signal(fd, signal.SIGKILL)
-except (ProcessLookupError, FileNotFoundError):
+except OSError:
     pass
 ']], w.pid, w.pid, debut))
     end
