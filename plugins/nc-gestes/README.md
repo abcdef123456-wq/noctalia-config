@@ -58,8 +58,8 @@ Trois thèmes changent aussi de bureau à leur façon, dessinée par le plugin (
 Au changement de bureau (`workspace.active`), l'ancien bureau reste rendu une image, le nouveau caché ; un élément de
 la passe de rendu (`RENDER_POST_WINDOWS`, après les fenêtres, avant la barre et l'île) en copie l'image. Ensuite le
 nouveau bureau est rendu en direct et l'élément dessine la transition entre les deux images, plein écran. Sans image
-rendue en 250 ms, à la fin ou au déchargement, tout est rendu à Hyprland. Laissés à l'animation native : bureaux
-spéciaux, écrans tournés, bureau déplacé d'un écran à l'autre. Détails et risques :
+rendue en 250 ms, à la fin, à la mise en veille de l'écran ou au déchargement, tout est rendu à Hyprland. Laissés à
+l'animation native : bureaux spéciaux, écrans en veille ou tournés, bureau déplacé d'un écran à l'autre. Détails et risques :
 `docs/superpowers/specs/2026-11-30-transitions-bureau.md`.
 
 ## Dans la session

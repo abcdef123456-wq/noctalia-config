@@ -52,8 +52,8 @@ namespace {
     std::map<std::string, SBureauCourant> g_courant; // bureau actif de chaque écran, par nom d'écran
     std::vector<SP<STransition>>          g_transitions;
 
-    // Rend les bureaux à Hyprland. On ne touche à l'opacité que d'un bureau encore sur l'écran de la transition : un
-    // bureau parti sur un autre écran entre-temps y garde celle qu'Hyprland lui a donnée.
+    // Rend les bureaux à Hyprland. L'ancien bureau ne retrouve son opacité que s'il est encore sur l'écran de la
+    // transition : parti sur un autre écran entre-temps, il y garde celle qu'Hyprland lui a donnée.
     void basculer(STransition& t) {
         if (t.basculee)
             return;
@@ -64,8 +64,14 @@ namespace {
             if (MON && A->m_monitor == MON && !A->visible())
                 A->m_alpha->setValueAndWarp(0.F);
         }
-        if (const auto N = t.nouveau.lock(); N && MON && N->m_monitor == MON)
-            N->m_alpha->setValueAndWarp(1.F);
+        if (const auto N = t.nouveau.lock()) {
+            const auto ICI = N->m_monitor.lock();
+            // Permuté sur un autre écran avant la bascule (swapActiveWorkspaces ne relance pas son animation) : actif
+            // là-bas mais encore caché par le plugin. Une animation native qui a pris la main reste intacte.
+            const bool PERMUTE = ICI && ICI != MON && ICI->m_activeWorkspace == N && !N->m_alpha->isBeingAnimated() && N->m_alpha->goal() == 0.F;
+            if ((MON && ICI == MON) || PERMUTE)
+                N->m_alpha->setValueAndWarp(1.F);
+        }
     }
 
     void finir(STransition& t) {
@@ -79,12 +85,13 @@ namespace {
         t.vif.reset();
     }
 
-    // La transition tient-elle encore : écran allumé, nouveau bureau actif dessus, ancien bureau (s'il existe encore)
-    // resté sur cet écran ?
+    // La transition tient-elle encore : écran allumé et hors veille, nouveau bureau actif dessus, ancien bureau (s'il
+    // existe encore) resté sur cet écran ?
     bool valide(const STransition& t, const PHLMONITOR& mon) {
         const auto N = t.nouveau.lock();
         const auto A = t.ancien.lock();
-        return mon && mon->m_enabled && N && N->m_monitor == mon && mon->m_activeWorkspace == N && (!A || A->m_monitor == mon);
+        // setDPMS(false) ne touche que m_dpmsStatus, pas m_enabled
+        return mon && mon->m_enabled && mon->m_dpmsStatus && N && N->m_monitor == mon && mon->m_activeWorkspace == N && (!A || A->m_monitor == mon);
     }
 
     // Copie l'image en cours du tampon cible dans « dans » (créé ou recréé à la bonne taille).
@@ -97,13 +104,12 @@ namespace {
                 return false;
             }
         }
-        GLint src = 0, dst = 0;
+        // Liaisons par le cache d'Hyprland : le garde de dessiner() ne restaure que ce qu'il sait changé.
+        GLint src = 0;
         g_pHyprRenderer->bindFB(ctx, cible);
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &src);
-        g_pHyprRenderer->bindFB(ctx, dans);
-        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &dst);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, src);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dst);
+        g_pHyprRenderer->bindFB(ctx, dans); // GL_DRAW_FRAMEBUFFER
+        Render::GL::g_pHyprOpenGL->bindFramebuffer(GL_READ_FRAMEBUFFER, src);
         glBlitFramebuffer(0, 0, W, H, 0, 0, W, H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
         return true;
     }
@@ -234,9 +240,9 @@ void NcGestes::bureauChange(PHLWORKSPACE ws, int mode, std::chrono::milliseconds
     });
 
     const auto ANCIEN = AVANT.ws.lock();
-    // Écran qui n'avait pas encore de bureau, même bureau, écran tourné, ou fin d'un glissé à plusieurs doigts (le doigt a
-    // déjà amené le bureau) : transition native.
-    if (mode <= 0 || !CONNU || ANCIEN == ws || MON->m_activeWorkspace != ws || MON->m_transform != WL_OUTPUT_TRANSFORM_NORMAL ||
+    // Écran qui n'avait pas encore de bureau, même bureau, écran en veille ou tourné, ou fin d'un glissé à plusieurs
+    // doigts (le doigt a déjà amené le bureau) : transition native.
+    if (mode <= 0 || !CONNU || ANCIEN == ws || MON->m_activeWorkspace != ws || !MON->m_dpmsStatus || MON->m_transform != WL_OUTPUT_TRANSFORM_NORMAL ||
         (ANCIEN && ANCIEN->m_monitor != MON) || (g_pUnifiedWorkspaceSwipe && g_pUnifiedWorkspaceSwipe->isGestureInProgress()) || !g_pHyprRenderer ||
         g_pHyprRenderer->type() != Render::IHyprRenderer::RT_GL || !Render::GL::g_pHyprOpenGL)
         return;

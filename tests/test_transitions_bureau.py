@@ -13,6 +13,7 @@ from tests.test_geste_fenetres import SYNCHRO, commande_synchro
 
 REPO = Path(__file__).resolve().parents[1]
 THEMES = REPO / "home/.local/share/nc/themes"
+PLUGIN_BUREAU = REPO / "plugins/nc-gestes/src/Bureau.cpp"
 PLUGIN_MAIN = REPO / "plugins/nc-gestes/src/main.cpp"
 # Styles de bureau qu'Hyprland 0.57 comprend (WorkspaceAnimationController.cpp) : nom, côté facultatif, pourcentage
 STYLE_BUREAU = re.compile(r"^(slide|slidevert|fade|slidefade|slidefadevert)( (top|bottom|left|right))?( -?\d{1,3}%)?$")
@@ -62,6 +63,39 @@ class Choix(unittest.TestCase):
         self.assertIn('KEY == "bureau" && (VAL == "natif" || bureauNomme(VAL))', src)
         self.assertIn("m_events.workspace.active.listen", src)
         self.assertIn("m_events.render.stage.listen", src)
+
+
+def fonction(src, signature):
+    """Corps d'une fonction de Bureau.cpp, de sa signature à l'accolade fermante de même retrait."""
+    debut = src.index(signature)
+    retrait = src[src.rindex("\n", 0, debut) + 1:debut]
+    return src[debut:src.index("\n" + retrait + "}\n", debut)]
+
+
+class Plugin(unittest.TestCase):
+    """Revue de la PR 76 contre les sources d'Hyprland 0.57.2 ; rendu et repro vérifiés dans un Hyprland imbriqué."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = PLUGIN_BUREAU.read_text(encoding="utf-8")
+
+    def test_liaisons_gl_par_le_cache_d_hyprland(self):
+        # CFramebufferBindingGuard ne restaure que m_boundDrawFB / m_boundReadFB : aucune liaison GL directe
+        self.assertNotIn("glBindFramebuffer", self.src)
+        self.assertIn("bindFramebuffer(GL_READ_FRAMEBUFFER", fonction(self.src, "bool copier("))
+
+    def test_veille_dpms_comme_ecran_eteint(self):
+        # setDPMS(false) ne touche que m_dpmsStatus : vérifié à chaque tick et au lancement
+        self.assertIn("m_dpmsStatus", fonction(self.src, "bool valide("))
+        self.assertIn("m_dpmsStatus", fonction(self.src, "void NcGestes::bureauChange("))
+
+    def test_bureau_permute_retrouve_son_opacite(self):
+        # swapActiveWorkspaces ne relance pas l'animation : le nouveau bureau, actif sur l'autre écran, est rendu
+        # visible tant qu'aucune animation native n'a pris la main
+        corps = fonction(self.src, "void basculer(")
+        self.assertIn("m_activeWorkspace == N", corps)
+        self.assertIn("isBeingAnimated()", corps)
+        self.assertIn("goal() == 0.F", corps)
 
 
 @unittest.skipUnless(LUA, "lua absent")
