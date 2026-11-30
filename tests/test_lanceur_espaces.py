@@ -361,7 +361,8 @@ class EspacesHorsEcran(unittest.TestCase):
    Qt.quit() }''')
 
     def test_qalc_en_echec_ne_bloque_pas_actions(self):
-        # qalc est facultatif (install.sh) : sans réponse (absent, en échec), la saisie suivante ne reste pas dans Actions
+        # qalc est facultatif (install.sh) : s'il ne démarre pas (absent, interpréteur introuvable : FailedToStart, sans
+        # streamFinished), la saisie suivante ne reste pas dans Actions
         self.scenario('''
   if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
    champ.text = "verrouiller"; etape++; return }
@@ -370,7 +371,7 @@ class EspacesHorsEcran(unittest.TestCase):
   if (etape === 2) { if (!attendre(!spot.calculEnAttente, "qalc en échec : attente jamais levée")) return
    verifier(spot.espace === "applis", "qalc en échec : retour dans Applis, pas Actions bloqué")
    verifier(JSON.stringify(titres()) === '["9-5 Agenda"]', "appli retrouvée : " + JSON.stringify(titres()))
-   Qt.quit() }''', remplacer={"qalc": "#!/bin/sh\nexit 127\n"})
+   Qt.quit() }''', remplacer={"qalc": "#!/nc-introuvable/sh\n"})
 
     def test_nom_du_prototype_n_est_pas_un_programme(self):
         # « constructor » n'est pas dans le PATH : ni repli sur Actions, ni ligne de commande
