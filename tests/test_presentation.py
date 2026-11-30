@@ -1,5 +1,5 @@
-"""Mode Présentation : nc-presentation lit café et « ne pas déranger » par l'IPC de l'île, les met en route,
-puis les remet comme avant. Faux qs, faux notify-send, tout dans un dossier temporaire."""
+"""Mode Présentation : café confirmé par Noctalia, synchronisation de l'île et restauration réessayable.
+Faux qs, noctalia et notify-send ; aucune commande de la session réelle."""
 import itertools
 import os
 from pathlib import Path
@@ -11,20 +11,30 @@ import unittest
 RACINE = Path(__file__).resolve().parents[1]
 SCRIPT = RACINE / "home/.local/bin/nc-presentation"
 
-# faux qs : états dans $D/cafe et $D/dnd ; QS_MUET=1 : l'île ne répond pas
+# Faux qs : café optimiste comme l'île ; le résultat de Noctalia n'est pas transmis.
 FAUX_QS = '''#!/bin/sh
 echo "$*" >> "$D/journal"
 [ -n "$QS_MUET" ] && exit 1
-[ -f "$D/refus" ] && grep -qF "$(cat "$D/refus")" <<EOF && exit 1
+[ -f "$D/refus" ] && grep -qFf "$D/refus" <<EOF && exit 1
 $*
 EOF
 case "$*" in
   *cafeEtat*) cat "$D/cafe" ;;
   *concentrationEtat*) cat "$D/dnd" ;;
-  *"cafeRegler true"*) echo oui > "$D/cafe" ;;
-  *"cafeRegler false"*) echo non > "$D/cafe" ;;
+  *"cafeRegler true"*) echo oui > "$D/cafe"; noctalia msg caffeine-enable >/dev/null 2>&1 || : ;;
+  *"cafeRegler false"*) echo non > "$D/cafe"; noctalia msg caffeine-disable >/dev/null 2>&1 || : ;;
   *"concentrationRegler true"*) echo oui > "$D/dnd" ;;
   *"concentrationRegler false"*) echo non > "$D/dnd" ;;
+esac
+'''
+
+FAUX_NOCTALIA = '''#!/bin/sh
+echo "$*" >> "$D/journal-noctalia"
+[ -f "$D/refus-noctalia" ] && grep -qxF "$2" "$D/refus-noctalia" && exit 1
+case "$*" in
+  "msg caffeine-enable") echo oui > "$D/cafe-reel" ;;
+  "msg caffeine-disable") echo non > "$D/cafe-reel" ;;
+  *) exit 2 ;;
 esac
 '''
 
@@ -38,7 +48,8 @@ class Presentation(unittest.TestCase):
         (self.d / "bin").mkdir()
         (self.d / "home/.local/bin").mkdir(parents=True)
         (self.d / "run").mkdir()
-        for nom, corps in (("qs", FAUX_QS), ("notify-send", '#!/bin/sh\necho "$*" >> "$D/notifs"\n')):
+        for nom, corps in (("qs", FAUX_QS), ("noctalia", FAUX_NOCTALIA),
+                           ("notify-send", '#!/bin/sh\necho "$*" >> "$D/notifs"\n')):
             p = self.d / "bin" / nom
             p.write_text(corps)
             p.chmod(0o755)
@@ -46,10 +57,11 @@ class Presentation(unittest.TestCase):
 
     def etats(self, cafe, dnd):
         (self.d / "cafe").write_text(cafe + "\n")
+        (self.d / "cafe-reel").write_text(cafe + "\n")
         (self.d / "dnd").write_text(dnd + "\n")
 
     def lire(self):
-        return (self.d / "cafe").read_text().strip(), (self.d / "dnd").read_text().strip()
+        return (self.d / "cafe-reel").read_text().strip(), (self.d / "dnd").read_text().strip()
 
     def lance(self, *args, muet=False, sans_session=False):
         env = {"PATH": f"{self.d}/bin:/usr/bin:/bin", "HOME": str(self.d / "home"), "XDG_CONFIG_HOME": str(self.d / "cfg"),
@@ -121,7 +133,11 @@ class Presentation(unittest.TestCase):
     def test_notification_dite(self):
         self.etats("non", "non")
         self.lance("activer")
-        self.assertIn("activé", (self.d / "notifs").read_text())
+        self.lance("couper")
+        notifs = (self.d / "notifs").read_text()
+        self.assertIn("activé", notifs)
+        self.assertIn("Tout est comme avant", notifs)
+        self.assertNotIn("-u", notifs)
 
     def test_echecs_ipc_conservent_l_etat_necessaire(self):
         self.etats("non", "non")
@@ -142,11 +158,78 @@ class Presentation(unittest.TestCase):
         r = self.lance("couper")
         self.assertEqual(r.returncode, 1)
         self.assertTrue(self.fichier.exists())
+        self.assertEqual(self.lance("etat").stdout.strip(), "non")
         self.assertNotIn("Mode Présentation désactivé", (self.d / "notifs").read_text())
         refus.unlink()
         self.assertEqual(self.lance("couper").returncode, 0)
         self.assertEqual(self.lire(), ("non", "non"))
         self.assertFalse(self.fichier.exists())
+
+    def activation_et_retour_arriere_refuses(self):
+        self.etats("non", "non")
+        (self.d / "refus").write_text("concentrationRegler true\ncafeRegler false\n")
+        (self.d / "refus-noctalia").write_text("caffeine-disable\n")
+        self.assertEqual(self.lance("activer").returncode, 1)
+        self.assertEqual(self.lire(), ("oui", "non"))
+        self.assertTrue(self.fichier.exists())
+
+    def test_double_echec_ne_declare_pas_le_mode_actif(self):
+        self.activation_et_retour_arriere_refuses()
+        self.assertEqual(self.lance("etat").stdout.strip(), "non")
+
+    def test_nouvelle_activation_apres_double_echec_refait_ipc(self):
+        self.activation_et_retour_arriere_refuses()
+        (self.d / "refus").unlink()
+        (self.d / "refus-noctalia").unlink()
+        (self.d / "journal").write_text("")
+        self.assertEqual(self.lance("activer").returncode, 0)
+        self.assertIn("concentrationRegler true", (self.d / "journal").read_text())
+        self.assertEqual(self.lire(), ("oui", "oui"))
+        self.assertEqual(self.lance("etat").stdout.strip(), "oui")
+        self.assertEqual(self.lance("couper").returncode, 0)
+        self.assertEqual(self.lire(), ("non", "non"))
+        self.assertFalse(self.fichier.exists())
+
+    def test_noctalia_refuse_la_desactivation_malgre_ipc_reussi(self):
+        self.etats("non", "non")
+        self.assertEqual(self.lance("activer").returncode, 0)
+        (self.d / "notifs").write_text("")
+        refus = self.d / "refus-noctalia"
+        refus.write_text("caffeine-disable\n")
+        self.assertEqual(self.lance("couper").returncode, 1)
+        self.assertEqual(self.lire(), ("oui", "non"))
+        self.assertTrue(self.fichier.exists())
+        self.assertNotIn("Tout est comme avant", (self.d / "notifs").read_text())
+        refus.unlink()
+        self.assertEqual(self.lance("couper").returncode, 0)
+        self.assertEqual(self.lire(), ("non", "non"))
+        self.assertFalse(self.fichier.exists())
+
+    def test_noctalia_refuse_l_activation_malgre_ipc_reussi(self):
+        self.etats("non", "non")
+        (self.d / "refus-noctalia").write_text("caffeine-enable\n")
+        self.assertEqual(self.lance("activer").returncode, 1)
+        self.assertEqual(self.lire(), ("non", "non"))
+        self.assertFalse(self.fichier.exists())
+        self.assertNotIn("Mode Présentation activé", (self.d / "notifs").read_text())
+
+    def test_erreur_restauration_critique_si_concentration_reste_active(self):
+        self.etats("non", "non")
+        self.assertEqual(self.lance("activer").returncode, 0)
+        (self.d / "notifs").write_text("")
+        refus = self.d / "refus"
+        refus.write_text("concentrationRegler false\n")
+        self.assertEqual(self.lance("couper").returncode, 1)
+        self.assertEqual(self.lire(), ("non", "oui"))
+        self.assertIn("-u critical Restauration échouée", (self.d / "notifs").read_text())
+        refus.unlink()
+        self.assertEqual(self.lance("basculer").returncode, 0)
+        self.assertEqual(self.lire(), ("non", "non"))
+        self.assertFalse(self.fichier.exists())
+
+    def test_erreur_retour_arriere_critique(self):
+        self.activation_et_retour_arriere_refuses()
+        self.assertIn("-u critical Restauration échouée", (self.d / "notifs").read_text())
 
     def test_ipc_de_l_ile_a_les_fonctions(self):
         src = (RACINE / "home/.config/quickshell/nc-ile/shell.qml").read_text()

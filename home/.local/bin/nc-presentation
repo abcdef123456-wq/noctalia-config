@@ -15,24 +15,51 @@ FICHIER="$RUN/nc-presentation"
 dire() { notify-send -a "$(t "Mode Présentation" "Presentation Mode")" -i video-display "$@" 2>/dev/null || true; }
 ile() { timeout 2 qs -c nc-ile ipc call ile "$@" 2>/dev/null; }   # île absente ou muette : échec
 
+# L'IPC café est optimiste et lance Noctalia en détaché. Confirmer d'abord la commande réelle,
+# puis synchroniser l'île ; son éventuelle seconde commande est idempotente.
+cafe_regler() {
+  local commande=caffeine-disable
+  [ "$1" = true ] && commande=caffeine-enable
+  timeout 2 noctalia msg "$commande" >/dev/null 2>&1 && ile cafeRegler "$1" >/dev/null
+}
+
+sauvegarder() {
+  printf '%s %s %s\n' "$@" > "$FICHIER.$$" && mv -f "$FICHIER.$$" "$FICHIER" || { rm -f "$FICHIER.$$"; return 1; }
+}
+
+est_actif() {
+  local cafe dnd phase
+  [ -e "$FICHIER" ] && read -r cafe dnd phase < "$FICHIER" && [ "$phase" = actif ]
+}
+
+restauration_echouee() {
+  echo "$(t "Restauration du mode Présentation échouée." "Could not restore Presentation mode.")" >&2
+  dire -u critical "$(t "Restauration échouée" "Restoration failed")" "$(t "Réessaie de couper le mode Présentation." "Try turning off Presentation mode again.")"
+}
+
 activer() {
-  [ -e "$FICHIER" ] && return 0     # déjà actif : on ne touche pas à l'état d'avant
+  est_actif && return 0     # seule une activation complète peut court-circuiter l'IPC
   if [ -e "$RUN/nc-mode-jeu" ]; then
     echo "$(t "Le mode jeu est actif : quitte-le d'abord." "Game mode is on: leave it first.")" >&2
     dire "$(t "Mode jeu actif" "Game mode is on")" "$(t "Quitte le mode jeu avant la présentation." "Leave game mode before presenting.")"
     return 1
   fi
-  local cafe="" dnd=""
-  cafe="$(ile cafeEtat)" && dnd="$(ile concentrationEtat)" || cafe=""
-  case "$cafe/$dnd" in
-    oui/oui|oui/non|non/oui|non/non) ;;
-    *) echo "$(t "L'île ne répond pas : mode Présentation impossible." "The island does not answer: presentation mode is not possible.")" >&2
-       dire "$(t "L'île ne répond pas" "The island does not answer")" "$(t "Le mode Présentation a besoin de l'île." "Presentation mode needs the island.")"
-       return 1 ;;
-  esac
-  printf '%s %s\n' "$cafe" "$dnd" > "$FICHIER.$$" && mv -f "$FICHIER.$$" "$FICHIER" || { rm -f "$FICHIER.$$"; return 1; }
-  if ! ile cafeRegler true >/dev/null || ! ile concentrationRegler true >/dev/null; then
-    restaurer
+  local cafe="" dnd="" phase=""
+  if [ -e "$FICHIER" ]; then
+    # Activation partielle ou restauration échouée : garder les valeurs d'avant, pas l'état intermédiaire.
+    read -r cafe dnd phase < "$FICHIER" || return 1
+  else
+    cafe="$(ile cafeEtat)" && dnd="$(ile concentrationEtat)" || cafe=""
+    case "$cafe/$dnd" in
+      oui/oui|oui/non|non/oui|non/non) ;;
+      *) echo "$(t "L'île ne répond pas : mode Présentation impossible." "The island does not answer: presentation mode is not possible.")" >&2
+         dire "$(t "L'île ne répond pas" "The island does not answer")" "$(t "Le mode Présentation a besoin de l'île." "Presentation mode needs the island.")"
+         return 1 ;;
+    esac
+    sauvegarder "$cafe" "$dnd" restauration || return 1
+  fi
+  if ! cafe_regler true || ! ile concentrationRegler true >/dev/null || ! sauvegarder "$cafe" "$dnd" actif; then
+    restaurer || restauration_echouee
     echo "$(t "Activation du mode Présentation échouée." "Could not turn on Presentation mode.")" >&2
     dire "$(t "Activation échouée" "Activation failed")" "$(t "Le mode Présentation n'a pas pu être activé." "Presentation mode could not be turned on.")"
     return 1
@@ -42,12 +69,13 @@ activer() {
 
 restaurer() {
   [ -e "$FICHIER" ] || return 0
-  local cafe dnd
-  read -r cafe dnd < "$FICHIER"
+  local cafe dnd phase
+  read -r cafe dnd phase < "$FICHIER" || return 1
+  sauvegarder "$cafe" "$dnd" restauration || return 1
   [ "$cafe" = oui ] && cafe=true || cafe=false
   [ "$dnd" = oui ] && dnd=true || dnd=false
   local echec=0
-  ile cafeRegler "$cafe" >/dev/null || echec=1
+  cafe_regler "$cafe" || echec=1
   ile concentrationRegler "$dnd" >/dev/null || echec=1
   [ "$echec" = 0 ] || return 1
   rm -f "$FICHIER"
@@ -56,8 +84,7 @@ restaurer() {
 couper() {
   [ -e "$FICHIER" ] || return 0
   if ! restaurer; then
-    echo "$(t "Restauration du mode Présentation échouée." "Could not restore Presentation mode.")" >&2
-    dire "$(t "Restauration échouée" "Restoration failed")" "$(t "Réessaie de couper le mode Présentation." "Try turning off Presentation mode again.")"
+    restauration_echouee
     return 1
   fi
   dire "$(t "Mode Présentation désactivé" "Presentation mode off")" "$(t "Tout est comme avant." "Everything is back as before.")"
@@ -67,6 +94,6 @@ case "${1:-basculer}" in
   activer) activer ;;
   couper) couper ;;
   basculer) if [ -e "$FICHIER" ]; then couper; else activer; fi ;;
-  etat) [ -e "$FICHIER" ] && echo oui || echo non ;;
+  etat) est_actif && echo oui || echo non ;;
   *) echo "usage : nc-presentation activer | couper | basculer | etat" >&2; exit 2 ;;
 esac
