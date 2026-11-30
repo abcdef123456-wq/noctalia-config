@@ -139,7 +139,16 @@ function nc.zones_message(ctx, msg)
                     if n.sens == sens then
                         local enfant = chemin[i + 1]
                         local cote = ((enfant and n.a == enfant) or (not enfant and n.a.f == adr)) and 1 or -1
-                        n.r = math.max(0.1, math.min(0.9, (n.r or 0.5) + cote * d[1] / d[2]))
+                        -- La découpe imbriquée mesure sa propre taille, avec les mêmes arrondis que placer.
+                        local taille = d[2]
+                        for j = 1, i - 1 do
+                            local ancetre = chemin[j]
+                            if ancetre.sens == sens then
+                                local part = math.floor(taille * math.max(0.1, math.min(0.9, ancetre.r or 0.5)) + 0.5)
+                                taille = ancetre.a == chemin[j + 1] and part or taille - part
+                            end
+                        end
+                        n.r = math.max(0.1, math.min(0.9, (n.r or 0.5) + cote * d[1] / taille))
                         break
                     end
                 end
