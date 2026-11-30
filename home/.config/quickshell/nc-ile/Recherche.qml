@@ -47,11 +47,14 @@ Item {
     readonly property bool chenal: atlas && PetalePanneaux.kanagawa
     readonly property bool atelier: atlas && PetalePanneaux.gruvbox
     readonly property bool cour: atlas && PetalePanneaux.dracula
+    readonly property bool salon: atlas && PetalePanneaux.catppuccin
+    property bool ongletsEnLigne: false
     readonly property int hauteurLigne: atlas ? 29 : 42
-    readonly property int marge: cour ? Math.min(17, width / 10) : atlas ? 10 : 18
+    readonly property int marge: cour || salon ? Math.min(17, width / 10) : atlas ? 10 : 18
     readonly property int espaceResultats: atlas ? 4 : 8
     readonly property int espaceReponse: atlas ? 6 : 10
-    readonly property int hauteurVoulue: barre.height + onglets.height + (zoneReponse.visible ? zoneReponse.height + espaceReponse : 0)
+    readonly property int hauteurVoulue: barre.height + (ongletsEnLigne ? 0 : onglets.height)
+                                         + (zoneReponse.visible ? zoneReponse.height + espaceReponse : 0)
                                          + (resultats.length > 0 ? espaceResultats + resultats.length * hauteurLigne
                                            + (resultats.length - 1) * liste.spacing + (atlas ? 5 : 11) : 0) + pied.height
     readonly property string invite: !atlas ? "" : PetalePanneaux.retro || PetalePanneaux.pluieVerte ? ">"
@@ -1569,7 +1572,8 @@ Item {
             id: champ
             objectName: "nc-spotlight-champ"
             anchors.left: loupe.right; anchors.leftMargin: r.atlas ? 5 : 18
-            anchors.right: echapTouche.left; anchors.rightMargin: r.atlas ? 8 : 12
+            anchors.right: r.ongletsEnLigne ? parent.right : echapTouche.left
+            anchors.rightMargin: r.ongletsEnLigne ? onglets.width + r.marge : r.atlas ? 8 : 12
             anchors.verticalCenter: parent.verticalCenter
             color: r.atlas ? PetalePanneaux.encre : Couleurs.texte
             selectionColor: r.atlas ? PetalePanneaux.rose : Couleurs.accent
@@ -1601,6 +1605,7 @@ Item {
         Rectangle {
             id: echapTouche
             objectName: "nc-lanceur-echap"
+            visible: !r.ongletsEnLigne
             anchors.right: parent.right; anchors.rightMargin: r.marge; anchors.verticalCenter: parent.verticalCenter
             width: r.atlas ? 40 : 49; height: r.atlas ? 18 : 21
             radius: r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 3) : Couleurs.rayon(5, width, height)
@@ -1616,13 +1621,21 @@ Item {
     LanceurOnglets {
         id: onglets
         objectName: "nc-lanceur-onglets"
-        anchors.top: barre.bottom
-        width: parent.width
+        anchors.top: r.ongletsEnLigne ? barre.top : barre.bottom
+        anchors.topMargin: r.ongletsEnLigne ? barre.height - height : 0
+        x: r.ongletsEnLigne ? parent.width - width - r.marge : 0
+        width: r.ongletsEnLigne ? 164 : parent.width
         atlas: r.atlas
-        marge: r.marge
+        marge: r.ongletsEnLigne ? 0 : r.marge
         espace: r.espace
         espaces: r.espaces
         onChoisir: nom => { r.changerEspace(nom); champ.forceActiveFocus() }
+    }
+    Rectangle {
+        visible: r.ongletsEnLigne
+        anchors.bottom: onglets.bottom
+        x: r.marge; width: Math.max(0, r.width - 2 * r.marge); height: 1
+        color: PetalePanneaux.filet; z: -1
     }
 
     // Réponse de l'IA (« ? … »), ou le résumé du bilan (« Que se passe-t-il ? » : celui de nc-diag, puis celui de l'IA)

@@ -59,6 +59,8 @@ class ReglageSakura(unittest.TestCase):
                  [["ligne", "Ligne"], ["cartouche", "Cartouche"], ["galerie", "Galerie"]]),
                 ("dracula", "ILE_DRACULA_VARIANTE",
                  [["penombre", "Pénombre"], ["sceau-nocturne", "Sceau nocturne"], ["velours", "Velours fendu"]]),
+                ("catppuccin", "ILE_CATPPUCCIN_VARIANTE",
+                 [["mousse", "Mousse"], ["macaron", "Macaron"], ["confettis", "Confettis"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"

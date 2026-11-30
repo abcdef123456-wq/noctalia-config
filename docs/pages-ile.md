@@ -230,6 +230,17 @@ Chaque variante s’applique à l’île repliée, aux **Notifications** et à l
 s’ouvre en deux vantaux. Les panneaux et les Réglages gardent la palette Dracula, sans contour néon permanent,
 quelle que soit la variante choisie.
 
+### Catppuccin
+
+Dans **Réglages → Île → Variante Catppuccin**, choisissez :
+
+- **Mousse** (par défaut) : un profil en nuage, des cartes de notification arrondies et un repère rond dans le lecteur.
+- **Macaron** : un bandeau lavande et des cartes de notification avec icônes.
+- **Confettis** : deux bulles séparent l’heure des activités. Les cartes s’ouvrent en dessous et les commandes du lecteur restent en ligne si la largeur le permet.
+
+Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur **Salon velours** se découvre depuis le centre.
+Le Centre de contrôle, les Réglages et les autres panneaux gardent la palette graphite, lavande et pêche, quelle que soit la variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont
