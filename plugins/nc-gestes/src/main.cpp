@@ -264,6 +264,9 @@ namespace {
                     return std::format("nc-gestes : valeur refusée {} {}", KEY, VAL);
             }
             g_config = next;
+            // Coupe-circuit (animations coupées, Économie, mode jeu…) ou passage en natif : la transition en cours cesse.
+            if (!g_config.enabled || !bureauNomme(g_config.bureau))
+                bureauTerminer();
             return "ok";
         }
 
@@ -290,6 +293,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_listeners.emplace_back(Event::bus()->m_events.window.openLate.listen([](PHLWINDOW w) { onOpen(w); }));
     g_listeners.emplace_back(Event::bus()->m_events.tick.listen([] { onTick(); }));
     g_listeners.emplace_back(Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE ws) { onBureau(ws); }));
+    g_listeners.emplace_back(Event::bus()->m_events.workspace.moveToMonitor.listen([](PHLWORKSPACE ws, PHLMONITOR) { bureauDeplace(ws); }));
     g_listeners.emplace_back(Event::bus()->m_events.render.stage.listen([](const Event::SRenderStageEvent& ev) { bureauRendu(ev); }));
     // Bureau actif de chaque écran au chargement : la première transition sait d'où elle part.
     for (auto const& mon : State::monitorState()->monitors())

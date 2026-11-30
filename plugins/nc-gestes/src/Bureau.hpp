@@ -21,7 +21,11 @@ namespace NcGestes {
     void   bureauRendu(const Event::SRenderStageEvent& ev);
     // tick : avance les transitions, rend les bureaux à Hyprland à la fin. true s'il en reste.
     bool   bureauTick();
-    // Déchargement : termine tout tout de suite et libère les images (contexte EGL courant).
+    // Réglage coupé ou passé en natif : termine tout de suite les transitions en cours (le suivi des bureaux reste).
+    void   bureauTerminer();
+    // workspace.moveToMonitor : une transition dont un bureau change d'écran s'arrête net.
+    void   bureauDeplace(PHLWORKSPACE ws);
+    // Déchargement : termine tout tout de suite et libère les images (rend le contexte EGL courant).
     void   bureauArreterTout();
     size_t bureauActifs();
 }

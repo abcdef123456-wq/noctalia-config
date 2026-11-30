@@ -52,15 +52,19 @@ namespace {
     std::map<std::string, SBureauCourant> g_courant; // bureau actif de chaque écran, par nom d'écran
     std::vector<SP<STransition>>          g_transitions;
 
+    // Rend les bureaux à Hyprland. On ne touche à l'opacité que d'un bureau encore sur l'écran de la transition : un
+    // bureau parti sur un autre écran entre-temps y garde celle qu'Hyprland lui a donnée.
     void basculer(STransition& t) {
         if (t.basculee)
             return;
-        t.basculee = true;
+        t.basculee     = true;
+        const auto MON = t.ecran.lock();
         if (const auto A = t.ancien.lock()) {
             A->m_forceRendering = t.forceAvant;
-            A->m_alpha->setValueAndWarp(0.F);
+            if (MON && A->m_monitor == MON && !A->visible())
+                A->m_alpha->setValueAndWarp(0.F);
         }
-        if (const auto N = t.nouveau.lock())
+        if (const auto N = t.nouveau.lock(); N && MON && N->m_monitor == MON)
             N->m_alpha->setValueAndWarp(1.F);
     }
 
@@ -68,6 +72,19 @@ namespace {
         basculer(t);
         if (const auto MON = t.ecran.lock())
             g_pHyprRenderer->damageMonitor(MON);
+        // Les images sont des objets GL : libérées contexte EGL courant (hors rendu, il ne l'est pas forcément).
+        if (Render::GL::g_pHyprOpenGL)
+            Render::GL::g_pHyprOpenGL->makeEGLCurrent();
+        t.fige.reset();
+        t.vif.reset();
+    }
+
+    // La transition tient-elle encore : écran allumé, nouveau bureau actif dessus, ancien bureau (s'il existe encore)
+    // resté sur cet écran ?
+    bool valide(const STransition& t, const PHLMONITOR& mon) {
+        const auto N = t.nouveau.lock();
+        const auto A = t.ancien.lock();
+        return mon && mon->m_enabled && N && N->m_monitor == mon && mon->m_activeWorkspace == N && (!A || A->m_monitor == mon);
     }
 
     // Copie l'image en cours du tampon cible dans « dans » (créé ou recréé à la bonne taille).
@@ -269,7 +286,8 @@ void NcGestes::bureauRendu(const Event::SRenderStageEvent& ev) {
 bool NcGestes::bureauTick() {
     std::erase_if(g_transitions, [](const SP<STransition>& t) {
         const auto MON = t->ecran.lock();
-        if (!MON) {
+        // Écran disparu ou éteint, bureau parti sur un autre écran : la transition s'arrête net.
+        if (!valide(*t, MON)) {
             finir(*t);
             return true;
         }
@@ -293,10 +311,23 @@ bool NcGestes::bureauTick() {
     return !g_transitions.empty();
 }
 
-void NcGestes::bureauArreterTout() {
+void NcGestes::bureauTerminer() {
     for (const auto& t : g_transitions)
         finir(*t);
     g_transitions.clear();
+}
+
+void NcGestes::bureauDeplace(PHLWORKSPACE ws) {
+    std::erase_if(g_transitions, [&](const SP<STransition>& t) {
+        if (t->ancien.lock() != ws && t->nouveau.lock() != ws)
+            return false;
+        finir(*t);
+        return true;
+    });
+}
+
+void NcGestes::bureauArreterTout() {
+    bureauTerminer();
     g_courant.clear();
 }
 

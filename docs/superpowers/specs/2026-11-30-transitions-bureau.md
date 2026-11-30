@@ -99,8 +99,13 @@ Pour que la page tourne, Papier passe à `FENETRES_ANIMATIONS = oui` et `FENETRE
 ## Risques et limites
 
 - **Plusieurs écrans** : une transition par écran, sur l'écran du bureau qui change ; les autres écrans sont rendus
-  normalement. Un bureau déplacé d'un écran à l'autre retombe sur l'animation native. Écran tourné (`transform`) :
-  animation native (le dessin suppose l'orientation normale).
+  normalement. Un bureau déplacé d'un écran à l'autre pendant une transition l'arrête net (`workspace.moveToMonitor`,
+  et revérifié à chaque tick : écran éteint ou disparu, bureau qui n'est plus sur l'écran) ; l'opacité d'un bureau
+  parti sur un autre écran n'est jamais touchée. Un écran branché après le chargement du plugin a son premier
+  changement de bureau en natif. Écran tourné (`transform`) : animation native (le dessin suppose l'orientation
+  normale).
+- **Coupe-circuit** : `set enabled 0` ou `set bureau natif` (animations coupées, Économie, mode jeu…) arrête aussitôt
+  une transition en cours.
 - **Bureaux spéciaux** (terminal déroulant, bloc-notes) : jamais touchés (`specialActive`, animation native). Un bureau
   spécial ouvert pendant une transition figure dans les images copiées (il est dessiné avant les fenêtres épinglées et
   l'élément).
