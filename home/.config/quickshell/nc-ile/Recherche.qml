@@ -80,7 +80,9 @@ Item {
     // Préfixe : Actions ; sinon l'espace choisi à la main ou Applis. chercher() décide du repli selon les résultats.
     function routerEspace() {
         if (estPrefixeAction(q)) espace = "actions"
-        else espace = espaceManuel && espaces.indexOf(espaceChoisi) >= 0 ? espaceChoisi : "applis"
+        else if (espaceManuel) espace = espaces.indexOf(espaceChoisi) >= 0 ? espaceChoisi : "applis"
+        // un calcul déjà passé dans Actions y reste pendant qu'on le tape (pas d'aller-retour des onglets à chaque touche)
+        else if (!(espace === "actions" && estCalcul(q))) espace = "applis"
     }
     // Liens web ou zones lus après la saisie : le préfixe qu'ils reconnaissent change l'espace
     function rerouter() {
@@ -1395,6 +1397,8 @@ Item {
             let aDesApplis = out.some(x => x.e === "applis" && (calcul === "" || x.s >= 80))
             let aDesActions = out.some(x => !x.e) || aInstaller.length > 0 || (execs[prog] && !q.startsWith("/"))
             let voulu = !aDesApplis && aDesActions ? "actions" : "applis"
+            // Calcul déjà dans Actions, qalc pas encore revenu : on y reste pendant la frappe (pas de clignotement des onglets)
+            if (voulu === "applis" && espace === "actions" && calcul === "" && estCalcul(q)) voulu = "actions"
             if (espace !== voulu) {
                 espace = voulu; sel = 0
                 if (voulu === "actions") attentePaquets.restart()

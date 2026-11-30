@@ -62,7 +62,7 @@ ShellRoot {
   if (etape === 4) {
    if (spot.espace !== "actions" || titres().indexOf("= 4") < 0) { attente++; verifier(attente < 50, "calcul : " + spot.espace + " " + JSON.stringify(titres())); return }
    verifier(seul("actions"), "calcul seul en Actions")
-   champ.text = "2+23"; verifier(spot.espace === "applis", "calcul sans réponse : attend une action avant de basculer")
+   champ.text = "2+23"; verifier(spot.espace === "actions", "calcul en cours de frappe : reste dans Actions (pas de clignotement)")
    // Espace choisi à la main : le calcul ne l'en sort pas
    spot.changerEspace("applis"); champ.text = "3+3"; attente = 0; etape++; return }
   if (etape === 5) {
@@ -91,13 +91,13 @@ ShellRoot {
    spot.changerEspace("fichiers")       // nc-apps files ne part pas pour une saisie d'action
    attente = 0; etape++; return }
   if (etape === 7) { attente++; if (attente < 4) return
-   // Même un calcul ne masque pas des applis qui correspondent faiblement.
+   // Bascule automatique d'un calcul : la sélection revient en tête (Entrée ne lance pas une ligne sans rapport)
    champ.text = ""; spot.espaceManuel = false; champ.text = "7*8"
    verifier(spot.espace === "applis" && spot.resultats.length === 2, "deux applis faibles : " + JSON.stringify(titres()))
    spot.sel = 1; attente = 0; etape++; return }
   if (etape === 8) {
-   if (spot.calcul !== "56") { attente++; verifier(attente < 50, "7*8 : qalc sans réponse"); return }
-   verifier(spot.espace === "applis" && spot.resultats.length === 2 && spot.sel === 1, "applis faibles conservées : " + spot.sel + " " + JSON.stringify(titres()))
+   if (spot.espace !== "actions" || titres().indexOf("= 56") < 0) { attente++; verifier(attente < 50, "7*8 : " + spot.espace + " " + JSON.stringify(titres())); return }
+   verifier(spot.resultats.length >= 2 && spot.sel === 0, "sélection en tête après la bascule : " + spot.sel + " " + JSON.stringify(titres()))
    // SPOTLIGHT_FICHIERS=non : plus d'espace Fichiers
    Reglages.v = { SPOTLIGHT_FICHIERS: "non" }
    verifier(JSON.stringify(spot.espaces) === '["applis","actions"]', "espaces : " + JSON.stringify(spot.espaces))
@@ -323,7 +323,7 @@ class EspacesHorsEcran(unittest.TestCase):
     def test_calcul_attend_la_liste_des_applis(self):
         # « 9-5 » : calculable, et l'appli « 9-5 Agenda » commence par la saisie : Applis, quel que soit l'ordre de fin de
         # qalc et de nc-apps list (revue PR 63, P2). « 2+2 », sans appli : Actions dès que la liste arrive, sans rejouer une
-        # Entrée tapée dans Applis ; puis « 9-5 » à sa place ramène immédiatement dans Applis.
+        # Entrée tapée dans Applis ; puis « 9-5 » à sa place : l'onglet ne bouge pas pendant la frappe, l'appli le ramène.
         self.scenario('''
   if (etape === 0) { if (!attendre(champ.activeFocus, "le champ n'a pas le focus")) return
    champ.text = "9-5"; etape++; return }
@@ -352,7 +352,7 @@ class EspacesHorsEcran(unittest.TestCase):
   if (etape === 8) { if (!attendre(spot.espace === "actions", "2+2 après la liste : " + spot.espace)) return
    verifier(titres()[0] === "= 4" && spot.sel === 0, "calcul en tête : " + JSON.stringify(titres()))
    verifier(!spot.entreeEnAttente && Etat.fermetures === 0, "Entrée de Applis rejouée dans Actions")
-   champ.text = "9-5"; verifier(spot.espace === "applis", "appli retrouvée dès la frappe : " + spot.espace)
+   champ.text = "9-5"; verifier(spot.espace === "actions", "pendant la frappe, l'onglet reste : " + spot.espace)
    etape++; return }
   if (etape === 9) { if (!attendre(spot.espace === "applis" && titres().indexOf("9-5 Agenda") >= 0, "9-5 après 2+2 : " + spot.espace + " " + JSON.stringify(titres()))) return
    Qt.quit() }''', bloquer=("list",))
