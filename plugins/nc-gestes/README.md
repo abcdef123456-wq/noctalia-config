@@ -4,8 +4,8 @@ Plugin Hyprland 0.57.2 des gestes d'ouverture de fenêtres de noctalia-config : 
 sur la vraie texture de la fenêtre, par un seul programme GL. La signature d'Émail (Rose Aube) est **la goutte** :
 une goutte de l'émail de l'île (la couleur de sa pilule) gonfle dessous, pend à un col en sablier qui s'amincit jusqu'au
 fil, se pince (une gouttelette suit), tombe en s'étirant un peu, puis s'ouvre en fenêtre à sa place sur un ressort
-amorti. Le vrai contenu de la fenêtre y entre en fondu dès que l'appli l'a dessiné (son premier commit après
-l'ouverture), au plus tard pendant l'ouverture : la goutte n'est jamais un aplat vide.
+amorti. Le vrai contenu de la fenêtre y entre en fondu dès que l'appli l'a dessiné (voir plus bas) : la goutte n'est
+jamais un aplat vide.
 
 | Geste | Thème | Durée | Ce qu'on voit |
 |---|---|---:|---|
@@ -25,16 +25,20 @@ l'ouverture), au plus tard pendant l'ouverture : la goutte n'est jamais un aplat
 | `contour` | oled | 300 ms | le filet du contour fait le tour depuis le haut, puis le contenu apparaît |
 
 Tous les gestes ont la finition de la goutte : couleurs de l'île (surface de la pilule et accent, passées par
-`anchor`), bords lissés sur un pixel physique, lisibles en clair comme en sombre. Tant que l'appli n'a rien dessiné
-(premier commit après l'ouverture, au plus tard à 72 % du geste), un geste montre une carte d'émail du thème à la
-place de la fenêtre, jamais une surface vide ; le contenu y entre ensuite en fondu. Les gestes 2 à 14 finissent en
-fondu sur la vraie fenêtre, au pixel près.
+`anchor`), bords lissés sur un pixel physique, lisibles en clair comme en sombre. Tant que l'appli n'a rien dessiné,
+un geste montre une carte d'émail du thème à la place de la fenêtre, jamais une surface vide ; le contenu y entre
+ensuite en fondu. Seul un signal de rendu compte : un nouveau tampon attaché ou un dommage après l'ouverture (un
+commit qui ne change que la région d'entrée ou opaque n'en est pas un). Si l'appli n'a rien dessiné quand le
+mouvement finit, la carte reste à la place de la fenêtre jusqu'à ce signal. Repli : 1,5 s après le premier rendu sans
+signal, le contenu actuel entre quand même ; **il peut être vide** (appli qui garde son premier tampon vide plus
+longtemps), et une appli qui ouvre déjà dessinée sans plus rien envoyer garde la carte jusque-là. Tous les gestes
+finissent en fondu sur la vraie fenêtre, au pixel près.
 
 L'animation est seulement visuelle : la fenêtre est posée, focalisable et à sa géométrie finale dès l'ouverture.
 Le plugin s'appuie sur les « transformers » de fenêtre d'Hyprland (`Render::IWindowTransformer`), sans aucun
 crochet en mémoire. Seule la goutte dessine loin du cadre de la fenêtre (son col), grâce à `transformedExtents` ; les
 autres gestes ont une petite marge autour du cadre (repères de coupe, battants), l'éventail aussi la hauteur que
-balaient ses lames au-dessus du cadre.
+balaient ses lames au-dessus du cadre, la marée l'écume qui part sous le bord bas.
 
 ## Dans la session
 

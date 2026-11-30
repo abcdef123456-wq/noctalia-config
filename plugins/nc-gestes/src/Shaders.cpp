@@ -30,7 +30,7 @@ uniform float u_scale;      // échelle du moniteur
 uniform float u_radius;     // arrondi de la fenêtre
 uniform int   u_mode;       // geste : 1 goutte, 2..14 voir geste()
 
-uniform float u_pret;       // goutte : fondu du vrai contenu de la fenêtre, 0..1
+uniform float u_pret;       // fondu du vrai contenu de la fenêtre, 0..1 (0 : l'appli n'a encore rien dessiné)
 uniform vec3  u_surface;    // goutte : surface de la pilule (Émail du thème)
 uniform vec3  u_bord;       // goutte : accent du thème, pour le filet
 
@@ -57,6 +57,7 @@ vec4 echantillon(vec2 px) {
 }
 
 vec4 fenPx(vec2 px);
+vec4 finale(vec2 px);
 
 // Profil de goutte (capsule inégale) : cercle r1 à l'origine, cercle r2 à (0, h), y vers le haut. Exacte, donc un
 // contour net à un pixel près quelle que soit la taille.
@@ -224,8 +225,8 @@ vec4 goutte(vec2 p, float t) {
     float ombre = (sombre ? 0.32 : 0.22) * (1.0 - smoothstep(-6.0 * s, 20.0 * s, dO)) * clamp(r1 / (20.0 * s), 0.0, 1.0) * arete;
 
     vec4 res = vec4(c, 1.0) * M + vec4(0.0, 0.0, 0.0, ombre) * (1.0 - M); // alpha prémultiplié
-    // Fin : la vraie fenêtre (bordure et ombre comprises), au pixel près.
-    return mix(res, fenPx(p), smoothstep(0.86, 1.0, t));
+    // Fin : la vraie fenêtre (bordure et ombre comprises), au pixel près, ou la carte tant que l'appli n'a rien dessiné.
+    return mix(res, finale(p), smoothstep(0.86, 1.0, t));
 }
 
 // ---- Gestes 2 à 14 : la fenêtre reste dans son cadre ----
@@ -313,6 +314,13 @@ vec4 matiere(vec2 q) {
 
 vec4 matierePx(vec2 px) {
     return matiere((px - u_inner.xy) / max(u_inner.zw, vec2(1.0)));
+}
+
+// Fin d'un geste : la fenêtre (bordure et ombre comprises), au pixel près ; tant que l'appli n'a rien dessiné, la carte
+// d'émail reste par-dessus sa surface (jamais de fondu vers un tampon encore vide).
+vec4 finale(vec2 px) {
+    vec4 f = fenPx(px);
+    return mix(sur(f, carte((px - u_inner.xy) / max(u_inner.zw, vec2(1.0)))), f, u_pret);
 }
 
 vec4 geste(int mode, vec2 p, float t) {
@@ -513,7 +521,7 @@ void main() {
     float t = clamp(u_t, 0.0, 1.0);
     vec4  g = u_mode == 1 ? goutte(p, t) : geste(u_mode, p, t);
     // Gestes 2 à 14 : fin en fondu sur la vraie fenêtre, au pixel près (la goutte le fait déjà).
-    fragColor = u_mode == 1 ? g : mix(g, fenPx(p), smoothstep(0.88, 1.0, t));
+    fragColor = u_mode == 1 ? g : mix(g, finale(p), smoothstep(0.88, 1.0, t));
 }
 )GLSL";
 

@@ -15,20 +15,28 @@ using namespace NcGestes;
 
 // Délai maximal sans aucun rendu (fenêtre jamais affichée) avant d'abandonner le geste.
 static constexpr auto ATTENTE_PREMIER_RENDU = std::chrono::milliseconds(800);
-// Sans nouveau commit de l'appli, son contenu (tel quel) entre quand même à cette progression du geste.
-static constexpr float PRET_AU_PLUS_TARD = 0.72F;
-static constexpr auto  FONDU_CONTENU     = std::chrono::milliseconds(120);
+// Repli, à part du geste : sans aucun signal de rendu de l'appli 1,5 s après le premier rendu, son contenu actuel entre
+// quand même. Il peut être vide : une appli qui garde son premier tampon vide plus longtemps montre alors une surface vide.
+static constexpr auto ATTENTE_CONTENU = std::chrono::milliseconds(1500);
+static constexpr auto FONDU_CONTENU   = std::chrono::milliseconds(120);
 
 CGestureTransformer::CGestureTransformer(PHLWINDOWREF window, int mode, const CBox& anchor, const Couleurs& couleurs, std::chrono::milliseconds duration) :
     m_window(window), m_mode(mode), m_anchor(anchor), m_couleurs(couleurs), m_duration(duration) {
     // Le premier tampon (celui de l'ouverture) est souvent vide : le suivant apporte le vrai contenu. Jusque-là, chaque
-    // geste montre une carte d'émail du thème.
+    // geste montre une carte d'émail du thème, et la garde à la place de la fenêtre une fois son mouvement fini.
     const auto W = window.lock();
-    if (W && W->resource())
-        m_commit = W->resource()->m_events.commit.listen([this] {
-            if (!m_pretDepuis)
-                m_pretDepuis = clock::now();
-        });
+    if (!W || !W->resource())
+        return;
+    m_commit = W->resource()->m_events.commit.listen([this, surface = WP<CWLSurfaceResource>(W->resource())] {
+        const auto S = surface.lock();
+        if (m_pretDepuis || !S || !S->m_current.texture)
+            return;
+        // Seul un signal de rendu compte : nouveau tampon attaché, ou dommage. Un commit sans l'un ni l'autre (région
+        // d'entrée, région opaque…) ne change rien à l'écran.
+        const auto& ETAT = S->m_current;
+        if (ETAT.updated.bits.buffer || (ETAT.updated.bits.damage && !(ETAT.damage.empty() && ETAT.bufferDamage.empty())))
+            m_pretDepuis = clock::now();
+    });
 }
 
 bool CGestureTransformer::active() const {
@@ -49,15 +57,16 @@ bool CGestureTransformer::tick() {
         return NOW - m_created < ATTENTE_PREMIER_RENDU;
 
     m_t = std::clamp(std::chrono::duration<float>(NOW - *m_start).count() / std::chrono::duration<float>(m_duration).count(), 0.F, 1.F);
-    if (!m_pretDepuis && m_t >= PRET_AU_PLUS_TARD)
+    if (!m_pretDepuis && NOW - *m_start >= ATTENTE_CONTENU)
         m_pretDepuis = NOW;
-    // Fondu court, jamais avant le premier rendu ; borné par la durée du geste pour finir sur la vraie fenêtre.
+    // Fondu court, jamais avant le premier rendu ; borné par la durée du geste pour ne pas le prolonger.
     const auto FONDU = std::min(FONDU_CONTENU, std::chrono::duration_cast<std::chrono::milliseconds>(m_duration * 0.2));
     m_pret           = m_pretDepuis ? std::clamp(std::chrono::duration<float>(NOW - std::max(*m_pretDepuis, *m_start)).count() /
                                                      std::max(std::chrono::duration<float>(FONDU).count(), 1e-3F),
                                                  0.F, 1.F) :
                                       0.F;
-    return m_t < 1.F;
+    // Le geste ne finit que sur le vrai contenu : jusque-là, la carte reste à la place de la fenêtre.
+    return m_t < 1.F || m_pret < 1.F;
 }
 
 CBox CGestureTransformer::transformedExtents(const CBox& currentBox) const {
@@ -74,6 +83,9 @@ CBox CGestureTransformer::transformedExtents(const CBox& currentBox) const {
             b.y -= haut;
             b.h += haut;
         }
+        // Marée : la crête d'écume part jusqu'à 8,5 % de la hauteur sous le bord bas (niveau 1,06 + vague 0,025).
+        if (m_mode == GESTE_MAREE)
+            b.h += currentBox.h * 0.04 + 4.0;
         return b;
     }
 

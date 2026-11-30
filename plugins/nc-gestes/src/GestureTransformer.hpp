@@ -10,6 +10,8 @@
 namespace NcGestes {
     // Numéro de la goutte dans le shader (u_mode) : seul geste qui dessine jusqu'à la pilule, loin du cadre de la fenêtre.
     inline constexpr int GESTE_GOUTTE   = 1;
+    // Marée : son écume part sous le bord bas.
+    inline constexpr int GESTE_MAREE    = 5;
     // Éventail : ses lames pivotent autour du milieu du bord bas et montent au-dessus du cadre.
     inline constexpr int GESTE_EVENTAIL = 6;
 
@@ -28,7 +30,7 @@ namespace NcGestes {
         virtual bool                           active() const override;
         virtual CBox                           transformedExtents(const CBox& currentBox) const override;
 
-        // Avance l'horloge ; false quand le geste est terminé.
+        // Avance l'horloge ; false quand le geste est terminé (mouvement fini et vrai contenu entré).
         bool tick();
         void deactivate();
 
@@ -42,8 +44,8 @@ namespace NcGestes {
         std::chrono::milliseconds        m_duration;
         clock::time_point                m_created = clock::now();
         std::optional<clock::time_point> m_start; // premier rendu réel : rien n'est consommé avant le premier pixel
-        // Contenu prêt : premier commit de l'appli après l'ouverture (le geste montre l'émail jusque-là), au plus tard
-        // à 72 % du geste.
+        // Contenu prêt : premier nouveau tampon ou dommage de l'appli après l'ouverture (le geste montre l'émail
+        // jusque-là), au plus tard ATTENTE_CONTENU après le premier rendu.
         std::optional<clock::time_point> m_pretDepuis;
         CHyprSignalListener              m_commit;
         float                            m_t      = 0.F;
