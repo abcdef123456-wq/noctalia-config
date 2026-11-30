@@ -228,7 +228,9 @@ if [ "$mode" = texte ]; then
   texte="$(grim -g "$zone" -s 2 - | tesseract stdin stdout ${langues:+-l "$langues"} 2>/dev/null | sed -e 's/[[:space:]]*$//' | cat -s)"
   texte="$(printf '%s' "$texte" | sed -e '/./,$!d')"          # sans lignes vides au début
   if [ -z "${texte//[[:space:]]/}" ]; then dire "$(t "Aucun texte trouvé" "No text found")" "$(t "Essaie une zone plus grande ou plus nette." "Try a larger or sharper area.")"; exit 0; fi
-  printf '%s' "$texte" | wl-copy --sensitive  # le texte OCR peut contenir un secret : pas d'historique du presse-papiers
+  # Le texte OCR peut contenir un secret : pas d'historique du presse-papiers. wl-clipboard avant 2.2 ne connaît pas
+  # --sensitive : copie ordinaire plutôt que rien
+  printf '%s' "$texte" | wl-copy --sensitive 2>/dev/null || printf '%s' "$texte" | wl-copy
   # Le texte lu peut être un mot de passe : la notification (et son historique) ne montre que le nombre de caractères,
   # sauf si CAPTURES_APERCU=oui
   if [ "$(reglage CAPTURES_APERCU)" = oui ]; then
