@@ -1,8 +1,11 @@
 """Fermer un cockpit ne doit pas arrêter le shell qui porte aussi l'île."""
 from pathlib import Path
 import shutil
+import io
+import shlex
 import subprocess
 import unittest
+from unittest.mock import patch
 
 REPO=Path(__file__).resolve().parents[1]
 
@@ -25,6 +28,9 @@ hl = {
 }
 io.open=function(path, mode)
  if not comm then return nil end
+ if path:match("/stat$") then
+  return {read=function() return "123 (Discord (test)) " .. string.rep("0 ", 19) .. "456 0" end,close=function() end}
+ end
  return {read=function() return comm end,close=function() end}
 end
 local function fermer()
@@ -48,7 +54,7 @@ essayer('noctalia','noctalia',1)
 assert(closes==1 and #commands==0,'Fermer une fenêtre de Noctalia ne doit pas arrêter la barre')
 essayer('discord','Discord',1)
 assert(closes==1 and #commands==1,'Conserver la fermeture des applications ordinaires')
-assert(commands[1]:find('kill -TERM 123',1,true),'Arrêt de la dernière application perdu')
+print("COMMANDE_DEBUT\n" .. commands[1] .. "\nCOMMANDE_FIN")
 essayer('discord','Discord',2)
 assert(closes==1 and #commands==0,'Ne pas arrêter une application avec une autre fenêtre')
 essayer('kitty','kitty',1)
@@ -61,3 +67,17 @@ print('QUICKSHELL_CLOSE_OK')
         result=subprocess.run(['lua','-'],input=harness,text=True,capture_output=True,timeout=5)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         self.assertIn('QUICKSHELL_CLOSE_OK',result.stdout)
+        commande = result.stdout.split("COMMANDE_DEBUT\n")[1].split("\nCOMMANDE_FIN")[0]
+        programme, option, script = shlex.split(commande)
+        self.assertEqual((programme, option), ("python3", "-c"))
+        for debut, attendus in (("456", [15, 9]), ("789", []), (None, [])):
+            with self.subTest(debut=debut):
+                contenu = "123 (Discord (test)) " + "0 " * 19 + str(debut)
+                with patch("os.pidfd_open", return_value=42) as ouvrir, \
+                     patch("builtins.open", side_effect=FileNotFoundError if debut is None else None,
+                           return_value=io.StringIO(contenu)), \
+                     patch("time.sleep"), patch("signal.pidfd_send_signal") as envoyer:
+                    exec(script, {})
+                ouvrir.assert_called_once_with(123)
+                self.assertEqual([c.args for c in envoyer.call_args_list],
+                                 [(42, signal) for signal in attendus])

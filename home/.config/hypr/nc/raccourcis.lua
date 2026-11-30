@@ -189,20 +189,39 @@ touche(SUPER .. " + SHIFT + code:24", function()
         if autre.pid == w.pid then n = n + 1 end
     end
     local seule = n <= 1
+    -- L'heure de démarrage identifie le processus ; le pidfd empêche de signaler un PID réattribué ensuite.
+    local stat = seule and w.pid and w.pid > 1 and io.open("/proc/" .. w.pid .. "/stat", "r")
+    local debut
+    if stat then
+        debut = stat:read("a"):match("^%d+ %(.+%) " .. string.rep("%S+ ", 19) .. "(%d+)")
+        stat:close()
+    end
     hl.dispatch(hl.dsp.window.close())
-    if seule and w.pid and w.pid > 1 then
-        hl.exec_cmd(string.format(
-            "sleep 5; kill -0 %d 2>/dev/null && { kill -TERM %d; sleep 0.6; kill -0 %d 2>/dev/null && kill -KILL %d; }",
-            w.pid, w.pid, w.pid, w.pid))
+    if debut then
+        hl.exec_cmd(string.format([[python3 -c '
+import os, signal, time
+try:
+    fd = os.pidfd_open(%d)
+    with open("/proc/%d/stat") as f:
+        debut = f.read().rsplit(") ", 1)[1].split()[19]
+    if debut == "%s":
+        time.sleep(5)
+        signal.pidfd_send_signal(fd, signal.SIGTERM)
+        time.sleep(0.6)
+        signal.pidfd_send_signal(fd, signal.SIGKILL)
+except (ProcessLookupError, FileNotFoundError):
+    pass
+']], w.pid, w.pid, debut))
     end
 end, trad("Fenêtres|Fermer (et le programme si dernière)", "Close (and the app if it was the last window)"))
 
 -- Une fenêtre rangée par l'aimant (nc/aimant.lua, chargé plus bas en mode souris) est d'abord remise comme avant
-touche(SUPER .. " + code:55", function()
+local function libre_ou_rangee()
     local w = hl.get_active_window()
     if w and nc.aimant and nc.aimant.remettre(w) then return end
     hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
-end, trad("Fenêtres|Fenêtre libre ↔ rangée", "Floating ↔ tiled window"))
+end
+touche(SUPER .. " + code:55", libre_ou_rangee, trad("Fenêtres|Fenêtre libre ↔ rangée", "Floating ↔ tiled window"))
 -- Réduire (comme le « _ » de Windows) : la fenêtre part dans un bureau caché ; elle revient par la vue des fenêtres,
 -- Spotlight, le dock, Alt + Tab ou Super + Ctrl + M (nc-fenetre)
 touche(SUPER .. " + code:58", cmd("~/.local/bin/nc-fenetre reduire"), trad("Fenêtres|Masquer la fenêtre", "Hide the window"))
@@ -378,7 +397,8 @@ if saisie == "souris" or saisie == "les-deux" then
             si_compris("release", combinaison, aimant.relache)
         end
     end
-    touche(SUPER .. " + mouse:274", hl.dsp.window.float({ action = "toggle" }), trad("Souris|Fenêtre libre ↔ rangée", "Floating ↔ tiled window"))
+    -- Comme Super + V, oublier l'état d'aimantation en remettant la fenêtre comme avant.
+    touche(SUPER .. " + mouse:274", libre_ou_rangee, trad("Souris|Fenêtre libre ↔ rangée", "Floating ↔ tiled window"))
 end
 
 -- ── Système ──────────────────────────────────────────────────────────────────
