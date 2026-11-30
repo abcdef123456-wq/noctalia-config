@@ -53,7 +53,7 @@ env > "$FAUX_DIR/appel-$n.env"
 stat -c %a "$TMPDIR" > "$FAUX_DIR/appel-$n.tmpdir" 2>/dev/null
 [ -f "$m" ] && printf '%s\\n' "$(( $(date +%s) - $(stat -c %Y "$m") ))" > "$FAUX_DIR/appel-$n.age"
 cat > "$FAUX_DIR/appel-$n.stdin"
-CLIPBOARD_STATE=data FAUX_COURANT="$FAUX_DIR/appel-$n.stdin" PATH="$FAUX_PASTE:/usr/bin:/bin" sh "$FAUX_CAPTURE" < "$FAUX_DIR/appel-$n.stdin" > "$FAUX_DIR/appel-$n.capture" 2>&1
+CLIPBOARD_STATE=data FAUX_COURANT="$FAUX_DIR/appel-$n.stdin" PATH="$FAUX_PASTE:/usr/bin:/bin" sh "$FAUX_CAPTURE" texte < "$FAUX_DIR/appel-$n.stdin" > "$FAUX_DIR/appel-$n.capture" 2>&1
 date +%s.%N > "$FAUX_DIR/appel-$n.fin"
 [ -f "$FAUX_DIR/bloque" ] && exec sleep 30
 [ -f "$FAUX_DIR/echec" ] && exit 1
@@ -288,7 +288,7 @@ class Script(unittest.TestCase):
         os.utime(str(f.marque), (vieux, vieux))
         env = dict(HOME=str(f.d), XDG_RUNTIME_DIR=str(f.run), CLIPBOARD_STATE="data",
                    FAUX_COURANT=str(f.appels()[0]), PATH=str(f.paste) + ":/usr/bin:/bin")
-        sortie = subprocess.run(["sh", str(CAPTURE)], env=env, input=f.mot(), capture_output=True, text=True, timeout=10).stdout
+        sortie = subprocess.run(["sh", str(CAPTURE), "texte"], env=env, input=f.mot(), capture_output=True, text=True, timeout=10).stdout
         self.assertEqual(sortie, "T:" + f.mot() + "\n")
 
     def test_copie_lente_puis_delai_depasse(self):
@@ -428,7 +428,7 @@ esac
         return {k: v for k, v in e.items() if v is not None}
 
     def capturer(self):
-        return subprocess.run(["sh", str(CAPTURE)], env=self.env(CLIPBOARD_STATE="data"),
+        return subprocess.run(["sh", str(CAPTURE), "texte"], env=self.env(CLIPBOARD_STATE="data"),
                               input=(self.d / "courant").read_text(), capture_output=True, text=True, timeout=10).stdout
 
     def test_fenetre_de_0_a_4_s_pour_les_deux_marques(self):
@@ -445,7 +445,7 @@ esac
         sel = Path(tempfile.mkdtemp(prefix="sel-", dir=str(self.d)))
         for i, s in enumerate(selections):
             (sel / ("sel-%d" % i)).write_text(s)
-        p = subprocess.Popen([str(self.bin / "wl-paste"), "--watch", str(CAPTURE)], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), **env),
+        p = subprocess.Popen([str(self.bin / "wl-paste"), "--watch", str(CAPTURE), "texte"], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), **env),
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: p.poll() is None and p.kill())
         return p, sel
@@ -474,7 +474,7 @@ esac
         sel = Path(tempfile.mkdtemp(prefix="sel-", dir=str(self.d)))
         for i, t in enumerate(("deja-la", "copie")):
             (sel / ("sel-%d" % i)).write_text(t)
-        p = subprocess.Popen([str(drole), "--watch", str(CAPTURE)], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), FAUX_PAUSE="0.5"),
+        p = subprocess.Popen([str(drole), "--watch", str(CAPTURE), "texte"], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), FAUX_PAUSE="0.5"),
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: p.poll() is None and p.kill())
         fin = time.monotonic() + 10
@@ -530,8 +530,9 @@ esac
 
     def test_l_ile_pose_la_variable_de_la_veille(self):
         pp = (QML / "PressePapiers.qml").read_text(encoding="utf-8")
-        self.assertRegex(pp, r'command: \["wl-paste", "--watch", pp\.bin \+ "nc-presse-capture"\]\n(?:\s*//[^\n]*\n)?'
-                             r'\s*environment: \(\{ "NC_PRESSE_VEILLE": "1" \}\)')
+        veilles = re.findall(r'command: \[pp\.bin \+ "nc-presse-capture", "veille", "(texte|image)"\]\n'
+                             r'\s*environment: \(\{ "NC_PRESSE_VEILLE": "1" \}\)', pp)
+        self.assertEqual(sorted(veilles), ["image", "texte"])
 
 
 class Source(unittest.TestCase):

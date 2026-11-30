@@ -4,6 +4,7 @@ clavier, recopie et collage brut (faux wl-copy et hyprctl). HOME et XDG_STATE_HO
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -16,14 +17,82 @@ BIN = REPO / "home/.local/bin"
 CAPTURE = BIN / "nc-presse-capture"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 1200
 
-FAUX_WL_PASTE = """#!/bin/sh
-# La sélection courante peut changer après l'événement livré sur stdin.
-case "$1" in
-  --list-types) printf '%s\\n' "$NC_TEST_TYPES" ;;
-  -t) if [ "$2" = image/png ]; then cat "$HOME/image.png"; else printf '%s' "$NC_TEST_COURANT"; fi ;;
-  --no-newline) printf '%s' "$NC_TEST_COURANT" ;;
-esac
-"""
+# Faux wl-paste fidèle à wl-clipboard (src/wl-paste.c, tags v2.2.1 et v2.3.0) :
+# - choix du type (mime_type_to_request, l.143-176 en 2.3.0, identique en 2.2.1) : sans --type, text/plain;charset=utf-8,
+#   text/plain, un type texte, sinon le premier ; --type text : les mêmes sans « le premier » ; un type avec « / » : lui seul ;
+# - --watch : une offre sans type convenable est ignorée, la commande n'est pas lancée (l.290-294) ; offre vide : commande
+#   lancée avec CLIPBOARD_STATE=nil et /dev/null (l.265-275) ; sinon les octets du type choisi sur stdin et
+#   CLIPBOARD_STATE=data, ou sensitive si l'offre a x-kde-passwordManagerHint (2.3 seulement, l.103-110 et l.331-335) ;
+#   aucune autre variable (pas de CLIPBOARD_TYPE, l.186-204) ;
+# - --list-types et -t lisent la sélection COURANTE : « puis » simule une copie arrivée pendant l'événement.
+# Offres : fichier JSON, null ou {"types": {type: contenu}, "puis": {type: contenu}, "pause": s} ; « @png » = l'image de test.
+FAUX_WL_PASTE = r'''#!/usr/bin/env python3
+import json, os, subprocess, sys, time
+etat = os.environ["FAUX_ETAT"]
+version = os.environ.get("FAUX_VERSION", "2.3.0")
+with open(os.path.join(etat, "appels"), "a") as f:
+    f.write(" ".join(sys.argv[1:]) + "\n")
+def octets(v):
+    return open(os.path.join(etat, "image.png"), "rb").read() if v == "@png" else v.encode("utf-8")
+def texte(t):
+    return (t.startswith("text/") or t in ("TEXT", "STRING", "UTF8_STRING") or "json" in t
+            or t.endswith(("script", "xml", "yaml", "csv", "ini")))
+def choisir(types, explicite):
+    plain = next((t for t in ("text/plain;charset=utf-8", "text/plain") if t in types), None)
+    if explicite is None:
+        return plain or next((t for t in types if texte(t)), types[0] if types else None)
+    if explicite == "text":
+        return plain or next((t for t in types if texte(t)), None)
+    if "/" in explicite or explicite[:1].isupper():
+        return explicite if explicite in types else None
+    return explicite if explicite in types else next((t for t in types if t.startswith(explicite)), None)
+args, explicite, lister, watch = sys.argv[1:], None, False, None
+i = 0
+while i < len(args):
+    a = args[i]
+    if a in ("-v", "--version"):
+        print("wl-clipboard " + version + "\nCopyright (C) 2018-2026 Sergey Bugaev")
+        sys.exit(0)
+    if a in ("-t", "--type"):
+        explicite = args[i + 1]; i += 2; continue
+    if a in ("-l", "--list-types"):
+        lister = True
+    if a in ("-w", "--watch"):
+        watch = args[i + 1:]; break
+    i += 1
+courante = os.path.join(etat, "courante")
+if watch is None:
+    o = json.load(open(courante)) if os.path.exists(courante) else None
+    if not o:
+        sys.exit(1)
+    if lister:
+        print("\n".join(o)); sys.exit(0)
+    t = choisir(list(o), explicite)
+    if t is None:
+        sys.exit(1)
+    sys.stdout.buffer.write(octets(o[t])); sys.exit(0)
+for o in json.load(open(os.path.join(etat, "offres"))):
+    time.sleep((o or {}).get("pause", float(os.environ.get("FAUX_PAUSE", "0"))))
+    with open(courante + ".tmp" + str(os.getpid()), "w") as f:
+        json.dump(o and o.get("puis", o["types"]), f)
+    os.replace(courante + ".tmp" + str(os.getpid()), courante)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("CLIPBOARD_")}
+    if o is None:
+        subprocess.run(watch, stdin=subprocess.DEVNULL, env=dict(env, CLIPBOARD_STATE="nil"))
+        continue
+    t = choisir(list(o["types"]), explicite)
+    if t is None:
+        continue
+    sensible = version.split(".")[:2] >= ["2", "3"] and "x-kde-passwordManagerHint" in o["types"]
+    subprocess.run(watch, input=octets(o["types"][t]), env=dict(env, CLIPBOARD_STATE="sensitive" if sensible else "data"))
+'''
+
+
+def commandes_de_l_ile():
+    """Les veilles telles que PressePapiers.qml les lance (pp.bin = home/.local/bin du dépôt)."""
+    qml = (QML / "PressePapiers.qml").read_text(encoding="utf-8")
+    return [[str(BIN / m.group(1)) if (m := re.fullmatch(r'pp\.bin \+ "(.*)"', x)) else x.strip('"')
+             for x in re.split(r",\s*", c)] for c in re.findall(r"command: \[(.*)\]", qml)]
 
 
 class Capture(unittest.TestCase):
@@ -35,71 +104,108 @@ class Capture(unittest.TestCase):
         (self.home / "bin/wl-paste").write_text(FAUX_WL_PASTE)
         (self.home / "bin/wl-paste").chmod(0o755)
         (self.home / "image.png").write_bytes(PNG)
+        (self.home / "run").mkdir(mode=0o700)
 
-    def capturer(self, types, texte="", state="data", courant="autre sélection", script=CAPTURE):
-        # Comme wl-paste --watch sans --type : texte en priorité (text/plain;charset=utf-8, text/plain, text/*), sinon le premier
-        offerts = types.split("\n")
-        choisi = next((t for t in ("text/plain;charset=utf-8", "text/plain") if t in offerts), None) \
-            or next((t for t in offerts if t.startswith("text/") or t in ("UTF8_STRING", "STRING", "TEXT")), offerts[0])
-        env = dict(HOME=str(self.home), XDG_STATE_HOME=str(self.home / "state"), NC_ILE_MEMO=str(BIN / "nc-ile-memo"),
-                   CLIPBOARD_STATE=state, CLIPBOARD_TYPE=choisi, NC_TEST_TYPES=types, NC_TEST_COURANT=courant,
-                   PATH=str(self.home / "bin") + os.pathsep + "/usr/bin:/bin")
-        entree = (self.home / "image.png").read_bytes() if choisi == "image/png" else texte.encode("utf-8")
-        r = subprocess.run([str(script)], env=env, input=entree, capture_output=True, timeout=10)
+    def env(self, **plus):
+        return dict(HOME=str(self.home), XDG_STATE_HOME=str(self.home / "state"), NC_ILE_MEMO=str(BIN / "nc-ile-memo"),
+                    FAUX_ETAT=str(self.home), PATH=str(self.home / "bin") + os.pathsep + "/usr/bin:/bin", **plus)
+
+    def capturer(self, genre, entree=b"", state="data", script=CAPTURE):
+        """Un appel de la veille typée : les octets et l'état de la copie, rien d'autre (pas de CLIPBOARD_TYPE)."""
+        r = subprocess.run([str(script), genre], env=self.env(CLIPBOARD_STATE=state),
+                           input=entree if isinstance(entree, bytes) else entree.encode("utf-8"), capture_output=True, timeout=10)
         self.assertEqual((r.returncode, r.stderr), (0, b""))
+        self.assertFalse((self.home / "appels").exists(), "la sélection courante n'est jamais relue")
         return r.stdout.decode("utf-8")
 
+    def veilles(self, offres, version="2.3.0", pause=None):
+        """Les veilles de l'île, lancées ensemble sur la même suite de copies : leurs lignes, triées."""
+        (self.home / "offres").write_text(json.dumps(offres))
+        env = self.env(NC_PRESSE_VEILLE="1", XDG_RUNTIME_DIR=str(self.home / "run"), FAUX_VERSION=version)
+        if pause is not None:
+            env["FAUX_PAUSE"] = str(pause)
+        ps = [subprocess.Popen(c, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) for c in commandes_de_l_ile()]
+        for p in ps:
+            self.addCleanup(lambda p=p: p.poll() is None and p.kill())
+        return sorted(l for p in ps for l in p.communicate(timeout=30)[0].decode("utf-8", "replace").splitlines())
+
+    def appels(self):
+        f = self.home / "appels"
+        return f.read_text().splitlines() if f.exists() else []
+
     def test_texte_image_et_secrets(self):
-        self.assertEqual(self.capturer("text/plain;charset=utf-8\nUTF8_STRING", "bonjour\nle monde"), "T:bonjour\x1fle monde\n")
-        self.assertEqual(self.capturer("text/plain\nx-kde-passwordManagerHint", "m0t-de-passe", state="sensitive"), "", "mot de passe exclu")
-        self.assertEqual(self.capturer("x-nc-secret\ntext/plain", "secret", state="sensitive"), "")
-        # Image copiée d'un navigateur : wl-paste --watch livre le text/html, l'image reste celle gardée
-        sortie = self.capturer("image/png\ntext/html", '<img src="https://exemple.fr/a.png">')
+        self.assertEqual(self.capturer("texte", "bonjour\nle monde"), "T:bonjour\x1fle monde\n")
+        self.assertEqual(self.capturer("texte", "m0t-de-passe", state="sensitive"), "", "mot de passe exclu")
+        self.assertEqual(self.capturer("texte", "secret OCR", state=""), "", "sans CLIPBOARD_STATE, refuser de deviner")
+        self.assertEqual(self.capturer("texte", state="nil"), "", "presse-papiers vidé")
+        sortie = self.capturer("image", PNG)
         self.assertTrue(sortie.startswith("I:" + str(len(PNG)) + ":"), sortie)
         ident, chemin = sortie.strip().split(":")[2:4]
         self.assertEqual(Path(chemin), self.home / "state/nc/ile/images" / (ident + ".png"))
         self.assertEqual(Path(chemin).stat().st_mode & 0o777, 0o600)
-        self.assertEqual(self.capturer("application/x-autre", "\x00\x01binaire"), "", "type inconnu ignoré")
-        self.assertTrue(self.capturer("image/png").startswith("I:"), "image seule livrée sur stdin")
+        self.assertEqual(self.capturer("image", PNG, state="sensitive"), "", "image marquée sensible exclue")
+        self.assertEqual(self.capturer("image", b"\x00\x01binaire"), "", "pas un PNG : rien")
 
-    def test_selection_changeante_texte_et_etat_du_meme_evenement(self):
-        # L'ancien script vérifie les types de « banal », puis relit le secret OCR devenu courant.
-        self.assertEqual(self.capturer("text/plain", "banal", courant="secret OCR"), "T:banal\n")
-        # Même si la sélection courante redevient ordinaire, l'événement sensible n'entre jamais dans l'historique.
-        self.assertEqual(self.capturer("text/plain", "secret OCR", state="sensitive", courant="banal"), "")
-        self.assertEqual(self.capturer("text/plain", "secret OCR", state="", courant="banal"), "",
-                         "sans CLIPBOARD_STATE, refuser de deviner la sensibilité")
+    def test_image_sensible_arrivee_entre_deux_evenements(self):
+        """Texte banal, puis une image marquée sensible prend la sélection pendant son événement : seul le texte entre."""
+        secret = {"image/png": "@png", "x-kde-passwordManagerHint": "secret"}
+        self.assertEqual(self.veilles([None, {"types": {"text/plain": "banal"}, "puis": secret}, {"types": secret},
+                                       {"types": {"text/plain": "secret OCR", "x-kde-passwordManagerHint": "secret"}}]),
+                         ["T:banal"])
+        self.assertFalse((self.home / "state/nc/ile/images").exists(), "aucune image gardée")
+
+    def test_jpeg_ou_type_inconnu_jamais_en_texte(self):
+        self.assertEqual(self.veilles([None, {"types": {"image/jpeg": "\u00ff\u00d8\u00ff\u00e0JFIF"}},
+                                       {"types": {"application/x-inconnu": "\x00\x01binaire"}}]), [])
+
+    def test_wl_paste_2_2_1_aucune_veille(self):
+        """2.2.1 dit « data » même pour un mot de passe : la veille ne démarre pas, rien n'est gardé."""
+        self.assertEqual(self.veilles([None, {"types": {"text/plain": "m0t", "x-kde-passwordManagerHint": "secret"}},
+                                       {"types": {"text/plain": "banal"}}], version="2.2.1"), [])
+        self.assertEqual([a for a in self.appels() if "--watch" in a], [], "wl-paste --watch jamais lancé")
+        self.assertEqual([a for a in self.appels() if "--version" in a][:1], ["--version"], "version demandée")
+
+    def test_texte_et_image_d_une_meme_copie_une_seule_entree(self):
+        """Image copiée d'un navigateur (image/png et text/html) : l'image seule, comme avant ; la copie suivante entre."""
+        sortie = self.veilles([None, {"types": {"text/html": '<img src="https://exemple.fr/a.png">', "image/png": "@png"}},
+                               {"types": {"text/plain": "après"}}], pause=0.6)
+        self.assertEqual(len(sortie), 2, sortie)
+        self.assertRegex(sortie[0], r"^I:%d:h[0-9a-f]{32}:" % len(PNG))
+        self.assertEqual(sortie[1], "T:après")
+
+    def test_premiere_copie_d_une_veille_typee_gardee(self):
+        """Texte déjà là au démarrage : la veille image n'est pas appelée pour lui ; sa première copie (2 s après) entre."""
+        sortie = self.veilles([{"types": {"text/plain": "déjà là"}}, {"types": {"image/png": "@png"}, "pause": 2.3}])
+        self.assertEqual(len(sortie), 1, sortie)
+        self.assertTrue(sortie[0].startswith("I:"), sortie)
 
     def test_retour_chariot_un_seul_separateur(self):
-        self.assertEqual(self.capturer("text/plain", "a\r\nb\r\nc"), "T:a\x1fb\x1fc\n")
+        self.assertEqual(self.capturer("texte", "a\r\nb\r\nc"), "T:a\x1fb\x1fc\n")
 
     def test_meme_image_meme_identifiant(self):
         """Recopier une image la fait recapturer : même contenu, même identifiant, même fichier (une seule entrée)."""
-        a, b = self.capturer("image/png"), self.capturer("image/png")
+        a, b = self.capturer("image", PNG), self.capturer("image", PNG)
         self.assertEqual(a, b)
         self.assertRegex(a, r"^I:\d+:h[0-9a-f]{32}:")
-        (self.home / "image.png").write_bytes(PNG + b"\x01")
-        self.assertNotEqual(self.capturer("image/png").split(":")[2], a.split(":")[2], "autre contenu, autre identifiant")
+        self.assertNotEqual(self.capturer("image", PNG + b"\x01").split(":")[2], a.split(":")[2], "autre contenu, autre identifiant")
         self.assertEqual(len(list((self.home / "state/nc/ile/images").glob("*.png"))), 2)
 
     def test_coupe_en_caracteres_jamais_au_milieu_d_un_accent(self):
         # 3999 « a » puis des « é » (2 octets) : la limite de 4 000 octets tomberait au milieu d'un « é »
         texte = "a" * 3999 + "é" * 50
-        sortie = self.capturer("text/plain", texte)
+        sortie = self.capturer("texte", texte)
         sortie.encode("utf-8")                                   # UTF-8 valide (le test échoue sinon)
         self.assertEqual(sortie, "T:" + "a" * 3999 + "é…\n")  # 4 000 caractères, puis « … » : coupé, et le dit
-        sortie = self.capturer("text/plain", "é" * 5000)
+        sortie = self.capturer("texte", "é" * 5000)
         self.assertEqual(sortie, "T:" + "é" * 4000 + "…\n")
-        self.assertEqual(self.capturer("text/plain", "é" * 4000), "T:" + "é" * 4000 + "\n", "pile 4 000 : pas coupé, pas de « … »")
+        self.assertEqual(self.capturer("texte", "é" * 4000), "T:" + "é" * 4000 + "\n", "pile 4 000 : pas coupé, pas de « … »")
 
     def test_coupe_en_caracteres_sous_dash(self):
         dash = shutil.which("dash")
         if not dash:
             self.skipTest("dash absent")
-        env = dict(HOME=str(self.home), XDG_STATE_HOME=str(self.home / "state"), NC_ILE_MEMO=str(BIN / "nc-ile-memo"),
-                   CLIPBOARD_STATE="data", NC_TEST_TYPES="text/plain", NC_TEST_COURANT="autre sélection",
-                   PATH=str(self.home / "bin") + os.pathsep + "/usr/bin:/bin")
-        r = subprocess.run([dash, str(CAPTURE)], env=env, input=("a" * 3999 + "éé").encode(), capture_output=True, timeout=10)
+        r = subprocess.run([dash, str(CAPTURE), "texte"], env=self.env(CLIPBOARD_STATE="data"),
+                           input=("a" * 3999 + "éé").encode(), capture_output=True, timeout=10)
         self.assertEqual(r.stdout.decode("utf-8"), "T:" + "a" * 3999 + "é…\n")
 
 
@@ -112,8 +218,10 @@ class Page(unittest.TestCase):
             bin = root / ".local/bin"
             bin.mkdir(parents=True)
             shutil.copy2(BIN / "nc-ile-memo", bin / "nc-ile-memo")
-            # Faux wl-paste --watch : émet les lignes de capture données, puis attend ; faux wl-copy et hyprctl : journal
-            (bin / "wl-paste").write_text("#!/bin/sh\nsleep 0.3\nfor n in $(cat \"$HOME/fichiers\" 2>/dev/null); do cp \"$HOME/image.png\" \"$HOME/.local/state/nc/ile/images/$n.png\"; done\ncat \"$HOME/lignes\"\nsleep 30\n")
+            shutil.copy2(BIN / "nc-presse-capture", bin / "nc-presse-capture")
+            # Faux wl-paste 2.3.0 : la veille texte (--type text --watch) émet les lignes de capture données, puis attend ;
+            # la veille image attend. Faux wl-copy et hyprctl : journal
+            (bin / "wl-paste").write_text("#!/bin/sh\ncase \"$1\" in --version) echo 'wl-clipboard 2.3.0'; exit 0 ;; esac\n[ \"$2\" = text ] || exec sleep 30\nsleep 0.3\nfor n in $(cat \"$HOME/fichiers\" 2>/dev/null); do cp \"$HOME/image.png\" \"$HOME/.local/state/nc/ile/images/$n.png\"; done\ncat \"$HOME/lignes\"\nsleep 30\n")
             (root / "image.png").write_bytes(PNG)
             (bin / "wl-copy").write_text('#!/usr/bin/env python3\nimport json,os,sys\nfrom pathlib import Path\nwith Path(os.environ["HOME"],"copies").open("a") as f:f.write(json.dumps(dict(argv=sys.argv[1:],stdin=sys.stdin.read() if not sys.stdin.isatty() and "--" not in sys.argv else ""))+"\\n")\n')
             (bin / "hyprctl").write_text("#!/bin/sh\necho \"$*\" >> \"$HOME/hyprctl\"\n")
@@ -195,7 +303,7 @@ class Page(unittest.TestCase):
                         copies=[json.loads(l) for l in copies.read_text().splitlines()] if copies.exists() else [],
                         hyprctl=(root / "hyprctl").read_text().splitlines() if (root / "hyprctl").exists() else [],
                         images=sorted(p.name for p in images.iterdir()),
-                        lancements=len((root / "lancements").read_text().splitlines()) if (root / "lancements").exists() else 0)
+                        lancements=(root / "lancements").read_text().splitlines() if (root / "lancements").exists() else [])
 
     def test_capture_bornee_et_gardee(self):
         lignes = ["T:texte " + str(i) for i in range(53)] + ["I:1208:img%02d:@IMAGES@/img%02d.png" % (i, i) for i in range(14)] + ["T:texte 52", "T:  ", "I:mal formée"]
@@ -385,7 +493,7 @@ Qt.quit()
 ''', memo=memo)
 
     def test_capture_relancee_si_wl_paste_meurt(self):
-        faux = "#!/bin/sh\necho x >> \"$HOME/lancements\"\nexit 1\n"
+        faux = "#!/bin/sh\ncase \"$1\" in --version) echo 'wl-clipboard 2.3.0' ;; *) echo \"$2\" >> \"$HOME/lancements\"; exit 1 ;; esac\n"
         r = self.executer('''
 if (etape === 0) { creer(); etape++; return }
 if (!PressePapiers.prete) return
@@ -393,8 +501,22 @@ if (test.t0 === 0) { test.t0 = Date.now(); return }
 if (Date.now() - test.t0 < 6500) return
 Qt.quit()
 ''', wl_paste=faux)
-        self.assertGreaterEqual(r["lancements"], 3, "relancée après 2 s")
-        self.assertLessEqual(r["lancements"], 6, "essais bornés")
+        for type in ("text", "image/png"):
+            n = r["lancements"].count(type)
+            self.assertGreaterEqual(n, 3, type + " : relancée après 2 s")
+            self.assertLessEqual(n, 6, type + " : essais bornés")
+
+    def test_wl_clipboard_2_2_1_ni_veille_ni_relance(self):
+        """wl-paste 2.2.1 ne signale pas les copies sensibles : aucune veille, et l'île ne relance pas (code 3)."""
+        faux = "#!/bin/sh\necho \"$*\" >> \"$HOME/lancements\"\ncase \"$1\" in --version) echo 'wl-clipboard 2.2.1' ;; *) sleep 30 ;; esac\n"
+        r = self.executer('''
+if (etape === 0) { creer(); etape++; return }
+if (!PressePapiers.prete) return
+if (test.t0 === 0) { test.t0 = Date.now(); return }
+if (Date.now() - test.t0 < 3000) return
+Qt.quit()
+''', wl_paste=faux)
+        self.assertEqual(r["lancements"], ["--version", "--version"])
 
     def test_image_disparue_ignoree(self):
         r = self.executer('''

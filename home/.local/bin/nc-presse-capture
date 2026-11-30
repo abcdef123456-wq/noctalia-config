@@ -1,22 +1,41 @@
 #!/bin/sh
-# nc-presse-capture : lancé par l'île à chaque copie (wl-paste --watch). Une ligne par copie, sur la sortie standard :
+# nc-presse-capture : historique du presse-papiers de l'île.
+#   nc-presse-capture veille texte|image   lancé par l'île : devient wl-paste --type text|image/png --watch
+#                                          nc-presse-capture texte|image (wl-clipboard 2.3 ou plus, sinon code 3)
+#   nc-presse-capture texte|image          lancé par cette veille à chaque copie qui a ce type. Une ligne par copie :
 #   T:<texte sur une ligne, retours à la ligne remplacés par \037>      texte (4 000 caractères au plus, « … » s'il est coupé)
 #   I:<octets>:<identifiant>:<chemin>                                   image PNG, gardée en fichier privé (0600) par
 #                                                                       nc-ile-memo dans ~/.local/state/nc/ile/images
 #                                                                       (l'identifiant vient de l'empreinte du contenu)
-# Rien pour une copie de la dictée ou un mot de passe de nc-mdp (marques nc-dictee-copie, nc-secret-copie de moins de 5 s), ni pour les textes marqués sensibles par wl-paste (wl-clipboard 2.3+), ni pour la sélection déjà là quand la veille démarre.
-# Le contenu n'est jamais journalisé.
-# Une copie de nc-dictee (texte dicté, marque datée de moins de 5 s) : jamais gardée dans l'historique
+# Rien pour une copie de la dictée ou un mot de passe de nc-mdp (marques nc-dictee-copie, nc-secret-copie de moins de 5 s),
+# ni pour une copie marquée sensible (x-kde-passwordManagerHint : gestionnaires de mots de passe, wl-copy --sensitive),
+# ni pour la sélection déjà là quand la veille démarre. Le contenu n'est jamais journalisé.
 # Un argument inconnu ne lance rien : usage et code 2 (-h, --help, aide : usage et code 0)
-if [ $# -gt 0 ]; then
-  case "$1" in -h|--help|aide) echo "usage : nc-presse-capture (sans argument)"; exit 0 ;; esac
-  echo "usage : nc-presse-capture (sans argument)" >&2; exit 2
+usage() { echo "usage : nc-presse-capture [veille] texte|image"; }
+case "${1:-}" in -h|--help|aide) usage; exit 0 ;; esac
+veille=""
+[ "${1:-}" = veille ] && { veille=1; shift; }
+case "${1:-}" in texte) type=text ;; image) type=image/png ;; *) usage >&2; exit 2 ;; esac
+[ $# -eq 1 ] || { usage >&2; exit 2; }
+genre=$1
+if [ -n "$veille" ]; then
+  # Veille typée : wl-paste ne lance la capture que pour une copie qui a ce type, et lui donne les octets ET l'état
+  # (CLIPBOARD_STATE) de cette même copie ; une copie sans ce type (JPEG seul, type inconnu) n'est jamais lue.
+  # Avant 2.3 (Debian 13 sans backports : 2.2.1), CLIPBOARD_STATE vaut toujours « data », même pour un mot de passe :
+  # pas d'historique du tout plutôt que des secrets gardés. Code 3 : l'île ne relance pas.
+  case "$(wl-paste --version 2>/dev/null | head -n 1)" in
+    "wl-clipboard 2."[3-9]*|"wl-clipboard 2."[1-9][0-9]*|"wl-clipboard "[3-9]*) ;;
+    *) echo "nc-presse-capture : wl-clipboard 2.3 ou plus requis pour écarter les copies sensibles, historique désactivé" >&2; exit 3 ;;
+  esac
+  exec wl-paste --type "$type" --watch "$0" "$genre"
 fi
 # La sélection déjà là quand la veille de l'île (re)démarre n'est jamais gardée : wl-paste --watch lance sa commande
 # aussi pour elle (protocole data-control : « The first selection event is sent upon binding »). Elle est déjà dans
 # l'historique, ou en a été exclue (mot de passe, dictée). L'île pose NC_PRESSE_VEILLE=1 ; le premier appel venu d'un
 # nouveau wl-paste est celui-là : un fichier par veille, nc-presse-veille.<pid du wl-paste>, qui contient l'heure de
 # départ de ce wl-paste (champ 22 de /proc/<pid>/stat) ; absent ou autre heure (pid réutilisé) : premier appel.
+# Une veille typée (--type) n'est pas appelée pour une sélection sans son type : son premier appel peut être une vraie
+# copie. La sélection déjà là arrive dès le départ de wl-paste : un premier appel plus de 2 s après est gardé.
 # Sans XDG_RUNTIME_DIR, ou /proc illisible : rien n'est gardé.
 if [ "${NC_PRESSE_VEILLE:-}" = 1 ]; then
   [ -n "${XDG_RUNTIME_DIR:-}" ] || exit 0
@@ -38,7 +57,11 @@ if [ "${NC_PRESSE_VEILLE:-}" = 1 ]; then
     # un lien posé à la place de « v » est remplacé, jamais suivi ; un dossier n'est jamais rempli)
     n=$(mktemp "$XDG_RUNTIME_DIR/nc-presse-veille-tmp.XXXXXX" 2>/dev/null) || exit 0
     { printf '%s\n' "$h" > "$n" && mv -fT "$n" "$v"; } 2>/dev/null || rm -f "$n"
-    exit 0
+    # shortcut: fenêtre de 2 s ; une copie faite dans les 2 s après le (re)démarrage de la veille est perdue.
+    up=$(cut -d' ' -f1 /proc/uptime 2>/dev/null); tck=$(getconf CLK_TCK 2>/dev/null)
+    case "$up" in [1-9]*.[0-9][0-9]) ;; *) exit 0 ;; esac
+    case "$tck" in ''|0|*[!0-9]*) exit 0 ;; esac
+    [ $(( ${up%.*}${up#*.} - h * 100 / tck )) -ge 200 ] || exit 0
   fi
 fi
 # Marques de moins de 5 s : copie de la dictée, ou mot de passe de nc-mdp (utile quand wl-copy n'a pas --sensitive).
@@ -51,21 +74,30 @@ if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
     [ "$a" -ge 0 ] && [ "$a" -lt 5 ] && exit 0
   done
 fi
-# wl-paste --watch fournit les octets sur stdin et CLIPBOARD_STATE pour la même sélection. Ne jamais relire le texte
-# courant après avoir contrôlé ses types : une nouvelle sélection sensible pourrait arriver entre les deux appels.
+# Octets (stdin) et CLIPBOARD_STATE viennent de la copie qui a lancé cet appel. Ne jamais relire la sélection
+# courante : une copie sensible arrivée entre-temps y serait lue sans son état.
 [ "${CLIPBOARD_STATE:-}" = data ] || exit 0
+# Une image copiée d'un navigateur vient aussi en texte (text/html) : les deux veilles sont lancées pour la même copie
+# et l'image passe avant, comme avant. La veille image note l'heure (ns) dès son appel ; la veille texte la lit.
+im="${XDG_RUNTIME_DIR:-}/nc-presse-image"
+t0=$(date +%s%N 2>/dev/null)
+if [ "$genre" = image ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+  n=$(mktemp "$XDG_RUNTIME_DIR/nc-presse-image-tmp.XXXXXX" 2>/dev/null) &&
+    { printf '%s\n' "$t0" > "$n" && mv -fT "$n" "$im"; } 2>/dev/null || rm -f "$n"
+fi
 tmp=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/nc-presse.XXXXXX" 2>/dev/null) || exit 0
 trap 'rm -f "$tmp"' EXIT
 cat > "$tmp" || exit 0
 [ -s "$tmp" ] || exit 0
-png() { [ "$(head -c 8 "$tmp" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ]; }
-# Sans type demandé, wl-paste --watch prend le texte s'il y en a (une image copiée d'un navigateur vient aussi en
-# text/html) : l'image reste prioritaire, comme avant. La sélection sensible est déjà écartée (CLIPBOARD_STATE) ;
-# si une autre est arrivée entre-temps sans image, le texte reçu reste celui de cet événement.
-if ! png && wl-paste --list-types 2>/dev/null | grep -q '^image/png'; then
-  wl-paste -t image/png > "$tmp" 2>/dev/null || exit 0
+if [ "$genre" = texte ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
+  # shortcut: fenêtre de 0,5 s ; une veille image plus en retard laisse aussi le texte (jamais un secret : état vérifié plus haut).
+  sleep 0.3
+  i=$(head -c 20 "$im" 2>/dev/null)
+  case "$i:$t0" in *[!0-9:]*|:*|*:) ;; *) [ $(( i - t0 )) -gt -500000000 ] && [ $(( i - t0 )) -lt 1000000000 ] && exit 0 ;; esac
 fi
-if png; then
+if [ "$genre" = image ]; then
+  # wl-paste --type image/png : un contenu qui n'est pas un PNG n'est pas gardé
+  [ "$(head -c 8 "$tmp" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] || exit 0
   # Même image copiée plusieurs fois (recopier depuis l'île) : même identifiant, donc même entrée et même fichier.
   id=""
   if command -v sha256sum >/dev/null 2>&1; then
@@ -76,8 +108,7 @@ if png; then
   p=$("${NC_ILE_MEMO:-$HOME/.local/bin/nc-ile-memo}" image "$id" < "$tmp") || exit 0
   [ -n "$p" ] && [ -f "$p" ] && printf 'I:%s:%s:%s\n' "$(wc -c < "$p")" "$id" "$p"
 else
-  # Ni image ni texte (type binaire choisi faute de texte) : rien à garder
-  case "${CLIPBOARD_TYPE:-}" in ""|text/*|UTF8_STRING|STRING|TEXT) ;; *) exit 0 ;; esac
+  # wl-paste --type text : text/plain;charset=utf-8, text/plain ou un autre type texte de la copie, jamais un binaire
   printf 'T:'
   # 4 000 caractères (pas octets) : head -c coupait un caractère accentué en deux. python3 compte en caractères et
   # marche pareil sous dash ; ${x:0:n} n'existe pas en sh. Sans python3 : head -c puis iconv -c, qui retire le

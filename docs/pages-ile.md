@@ -65,9 +65,13 @@ des applications restent comme avant. L’état (lus, reports, applications masq
 
 L’historique est gardé d’une session à l’autre (`~/.local/state/nc/ile/presse.json`, les images en fichiers privés
 0600 dans `~/.local/state/nc/ile/images`, écrits d’un bloc par `nc-ile-memo`) : 50 textes et 12 images au plus, 64 Mio
-d’images en tout ; les plus anciens non épinglés partent, leurs fichiers aussi. La capture (`nc-presse-capture`, lancé
-par `wl-paste --watch`) ignore toujours ce qu’un gestionnaire de mots de passe marque comme secret
-(`x-kde-passwordManagerHint`, `x-nc-secret`) et ne journalise jamais le contenu. Ce qui est déjà dans le
+d’images en tout ; les plus anciens non épinglés partent, leurs fichiers aussi. La capture (`nc-presse-capture`) passe
+par deux veilles typées, `wl-paste --type text --watch` et `wl-paste --type image/png --watch` : les octets et l’état
+de chaque copie viennent de la même offre, sans relire la sélection courante. Elle ignore toujours ce qui est marqué
+sensible (`x-kde-passwordManagerHint` : gestionnaires de mots de passe, `wl-copy --sensitive`), les copies sans texte
+ni PNG (JPEG seul, type inconnu), et ne journalise jamais le contenu. Une image qui vient aussi en texte (navigateur)
+n’entre qu’en image. wl-clipboard 2.3 ou plus est requis : avant (Debian 13 sans trixie-backports : 2.2.1),
+`wl-paste` ne signale pas les copies sensibles et l’historique reste désactivé. Ce qui est déjà dans le
 presse-papiers quand la veille démarre (île relancée) n'entre pas : c'est déjà dans l'historique, ou exclu exprès ;
 seule une copie faite pendant que l'île était arrêtée manque. Dans la page : recherche, filtre
 Tout / Textes / Images, épinglés en tête (épingle sur la carte), suppression d’une carte (croix ou Suppr), aperçu

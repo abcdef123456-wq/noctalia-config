@@ -730,7 +730,7 @@ class Dictee(unittest.TestCase):
         capture = str(REPO / "home/.local/bin/nc-presse-capture")
         def lancer_capture():
             env = dict(HOME=str(self.home), XDG_RUNTIME_DIR=str(run), CLIPBOARD_STATE="data", PATH=str(b) + os.pathsep + "/usr/bin:/bin")
-            return subprocess.run(["sh", capture], env=env, input="bonjour jarvis",
+            return subprocess.run(["sh", capture, "texte"], env=env, input="bonjour jarvis",
                                   capture_output=True, text=True, timeout=10).stdout
         self.assertEqual(lancer_capture(), "", "marque de moins de 5 s : rien n'est gardé")
         vieux = time.time() - 30
