@@ -56,6 +56,7 @@ ShellRoot {
         model: Quickshell.screens
         Ile {
             id: ile
+            lanceurOuvert: racine.codeOuvert
             readonly property bool panneauxRendus: panneaux.pret
             Panneaux {
                 id: panneaux

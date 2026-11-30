@@ -139,6 +139,7 @@ PanelWindow {
         entreeSpot.stop(); fonduSpot = 1
         if (recherche) {
             retourRecherche.stop(); spotDepuisPilule = ile.width <= compact.largeur + survolIle.largeurEnPlus + 1
+            ouverteParSurvol = false
             if (!spotDepuisPilule && !Notifs.enPause && fen.mouv.actif) { fonduSpot = 0; entreeSpot.start() }
         } else { retourRecherche.restart(); repos.restart() }
     }
@@ -177,8 +178,15 @@ PanelWindow {
     readonly property bool recherche: ouverte && Etat.recherche
     // Pilule cachée le temps que le lanceur (Code.qml) sort d'elle : ni survol ni clic ne l'activent (le clic est avalé)
     readonly property bool pilCachee: Etat.lanceurFondu === modelData.name
-    // Survol (nc-reglages → Île → Agrandir au survol) : l'île s'agrandit un peu (loupe, progression du morceau) et se
-    // replie quand le curseur sort. Le survol seul n'ouvre jamais ni les pages ni la recherche
+    // « oui » garde l'agrandissement et la loupe ; « ouvrir » déploie ensuite les pages.
+    property bool lanceurOuvert: false
+    property bool ouverteParSurvol: false
+    readonly property int delaiOuvertureSurvol: 250
+    readonly property int delaiRepliSurvol: 400
+    readonly property bool peutOuvrirAuSurvol: Reglages.val("ILE_SURVOL", "oui") === "ouvrir"
+        && Etat.ecranOuvert === "" && !Etat.recherche && !pilCachee && !banniere && !enCarte
+        && !lanceurOuvert && Etat.lanceurFondu === ""
+    onPeutOuvrirAuSurvolChanged: if (!peutOuvrirAuSurvol && !ouverte) attenteSurvol.stop()
     property bool survolTenu: false
     readonly property bool survolee: survolTenu && !ouverte && !banniere && !enCarte && !pilCachee
     readonly property real hauteurSurvol: survolee ? survolIle.hauteurEnPlus : 0
@@ -197,7 +205,17 @@ PanelWindow {
         interval: 120
         onTriggered: prete = true
     }
-    onOuverteChanged: { prise.prete = false; if (ouverte) prise.restart() }
+    onOuverteChanged: {
+        prise.prete = false
+        attenteSurvol.stop()
+        if (ouverte) prise.restart()
+        else ouverteParSurvol = false
+    }
+    Connections {
+        target: Etat
+        // Une page choisie explicitement (notamment par IPC) n'est plus une simple prévisualisation.
+        function onVueNomChanged() { if (fen.ouverteParSurvol) fen.ouverteParSurvol = false }
+    }
 
     // Taille de chaque page
     function adaptee(nom, mini) { return Qt.size(432, Math.max(mini, Math.min(580, (Etat.hauteurs[nom] || mini) + 32))) }
@@ -373,16 +391,46 @@ PanelWindow {
         Component.onCompleted: Etat.enregistrerPilule(fen.modelData.name, ile)
         Component.onDestruction: Etat.oublierPilule(fen.modelData.name, ile)
 
-        // Survol : après 120 ms sur l'île (juste passer dessus vers la barre ne l'agrandit pas) ; repliée dès la sortie
+        // Un seul délai pour l'agrandissement, puis l'ouverture, ou le repli après sortie.
         HoverHandler {
             id: survol
-            enabled: Reglages.val("ILE_SURVOL", "oui") !== "non" && !fen.pilCachee
-            onHoveredChanged: if (hovered) attenteSurvol.restart(); else { attenteSurvol.stop(); fen.survolTenu = false }
+            enabled: (Reglages.val("ILE_SURVOL", "oui") !== "non" && !fen.pilCachee) || fen.ouverteParSurvol
+            onHoveredChanged: {
+                attenteSurvol.stop()
+                if (!hovered) fen.survolTenu = false
+                if (fen.ouverte) {
+                    if (!hovered && fen.ouverteParSurvol && !fen.recherche) attenteSurvol.restart()
+                } else if (hovered) attenteSurvol.restart()
+            }
         }
         Timer {
             id: attenteSurvol
-            interval: 120
-            onTriggered: fen.survolTenu = survol.hovered
+            interval: fen.ouverte ? fen.delaiRepliSurvol : (fen.survolTenu ? fen.delaiOuvertureSurvol : 120)
+            onTriggered: {
+                if (fen.ouverte) {
+                    if (fen.ouverteParSurvol && !survol.hovered && !fen.recherche) Etat.fermer()
+                } else if (survol.hovered) {
+                    if (!fen.survolTenu) {
+                        fen.survolTenu = true
+                        if (fen.peutOuvrirAuSurvol) restart()
+                    } else if (fen.peutOuvrirAuSurvol) {
+                        Etat.basculer(fen.modelData.name, false)
+                        fen.ouverteParSurvol = fen.ouverte
+                    }
+                }
+            }
+        }
+        // Observation passive : les contrôles des pages gardent leurs clics et leurs gestes tactiles.
+        PointHandler {
+            acceptedButtons: Qt.AllButtons
+            enabled: fen.ouverteParSurvol
+            onActiveChanged: if (active) { fen.ouverteParSurvol = false; attenteSurvol.stop() }
+        }
+        Connections {
+            target: ile.Window.activeFocusItem ? ile.Window.activeFocusItem.Keys : null
+            function onPressed(event) {
+                if (fen.ouverteParSurvol) { fen.ouverteParSurvol = false; attenteSurvol.stop() }
+            }
         }
         Behavior on color { enabled: !Notifs.enPause && fen.mouv.actif; ColorAnimation { duration: fen.mouv.duree } }
         clip: true

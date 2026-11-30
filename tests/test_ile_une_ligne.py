@@ -1,7 +1,7 @@
 """Île Émail sur une seule ligne (décisions du 24/11, docs/superpowers/specs/2026-11-25-refonte-ile-lanceur-goutte-decisions.md,
 points 2 à 4) : au repos, une ligne à la hauteur des pastilles de la barre (pochette, titre, lecture / pause) ; le volume
 remplace un instant ce contenu puis le rend ; au survol, l'île grandit un peu (loupe, progression du morceau) et se replie
-quand le curseur sort, sans jamais ouvrir ni les pages ni la recherche.
+quand le curseur sort, sans ouvrir les pages ni la recherche avec le réglage par défaut « oui ».
 Les essais de comportement tournent hors écran dans une copie de l'île (outils/rendu-ile.py), jamais à l'écran."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
 import importlib.util
@@ -121,14 +121,6 @@ class Source(unittest.TestCase):
     def setUp(self):
         self.ile = (QML / "Ile.qml").read_text(encoding="utf-8")
         self.survol = (QML / "SurvolIle.qml").read_text(encoding="utf-8")
-
-    def test_le_survol_n_ouvre_rien(self):
-        bloc = self.ile[self.ile.index("HoverHandler {"):self.ile.index("Behavior on color")]
-        for appel in ("Etat.basculer", "Etat.chercher", "Etat.aller"):
-            self.assertNotIn(appel, bloc)
-        self.assertNotIn("parSurvol", self.ile)
-        # seul le clic sur la loupe ouvre la recherche, depuis l'île (même chemin que Super + R)
-        self.assertIn("(survolIle.surLoupe(e.x, e.y) ? Etat.chercher(fen.modelData.name)", self.ile)
 
     def test_surface_assez_haute_au_survol(self):
         # la progression dépasse la bande de 56 px : la surface grandit comme pour une bannière
