@@ -404,7 +404,7 @@ hl.get_cursor_pos = function() return { x = x, y = y } end
 hl.dsp = setmetatable({ event = function(t) return t end }, { __index = hl.dsp })
 hl.dispatch = function(t) evenements[#evenements + 1] = t end
 dofile(os.getenv("CFG") .. "/nc/raccourcis.lua")
-for bouton = 272, 279 do
+for bouton = 272, 274 do
     local b = assert(binds["mouse:" .. bouton], "bouton non observé")
     assert(b.o.non_consuming and b.o.ignore_mods and b.o.transparent and b.o.submap_universal)
     b.f()

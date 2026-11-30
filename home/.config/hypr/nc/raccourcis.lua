@@ -337,7 +337,8 @@ touche(SUPER .. " + mouse:272", hl.dsp.window.drag(),   trad("Souris|Déplacer l
 touche(SUPER .. " + mouse:273", hl.dsp.window.resize(), trad("Souris|Redimensionner la fenêtre", "Resize the window"), { mouse = true })
 -- Aperçu passif de l'île : annoncer l'appui via socket2, sans processus, sans focus et sans avaler le clic.
 -- Coordonnées prises ici : un aller-retour rapide du pointeur ne transforme pas le clic extérieur en clic intérieur.
-for bouton = 272, 279 do
+-- Gauche, droit et milieu seulement : les boutons latéraux (mouse:275, l'aimant) ne sont pas des clics extérieurs.
+for bouton = 272, 274 do
     hl.bind("mouse:" .. bouton, function()
         local x, y = xy(hl.get_cursor_pos())
         hl.dispatch(hl.dsp.event("nc-ile-clic," .. x .. "," .. y))
