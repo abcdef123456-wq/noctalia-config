@@ -61,7 +61,7 @@ Item {
     function changerEspace(nom) {
         if (espaces.indexOf(nom) < 0) return
         espace = nom; espaceChoisi = nom; espaceManuel = true; sel = 0; annulerSuppr()
-        attente.restart(); attentePaquets.restart()     // fichiers ou logiciels : cherchés seulement dans leur espace
+        attente.restart(); attentePaquets.restart()
         chercher()
     }
     function espaceSuivant(d) { changerEspace(espaces[(espaces.indexOf(espace) + d + espaces.length) % espaces.length]) }
@@ -82,7 +82,7 @@ Item {
         if (estPrefixeAction(q)) espace = "actions"
         else if (espaceManuel) espace = espaces.indexOf(espaceChoisi) >= 0 ? espaceChoisi : "applis"
         // un calcul déjà passé dans Actions y reste pendant qu'on le tape (pas d'aller-retour des onglets à chaque touche)
-        else if (!(espace === "actions" && estCalcul(q))) espace = "applis"
+        else if (!(espace === "actions" && (calculEnAttente || calcul !== ""))) espace = "applis"
     }
     // Liens web ou zones lus après la saisie : le préfixe qu'ils reconnaissent change l'espace
     function rerouter() {
@@ -320,6 +320,7 @@ Item {
     property var usage: ({})
     property var fichiers: []
     property string calcul: ""
+    property bool calculEnAttente: false     // dès la frappe, jusqu'à la réponse de qalc pour cette saisie (même vide)
     // « heure tokyo » : les zones de zone1970.tab (lues au premier « heure … »), puis la réponse de date pour la zone demandée
     property bool zonesVoulues: false
     // Raccourcis web de l'utilisateur (liens-web.conf) : lus une seule fois, à la première ouverture
@@ -425,8 +426,9 @@ Item {
         reponse = ""; questionPosee = ""; plan = null; choixIA = []; erreurIA = ""; modeAgent = false; modeTexte = false
         commandeIA = ""; reponseAide = ""; confirmer = -1
         espaceManuel = false; espaceChoisi = "applis"
-        champ.text = Etat.saisie; Etat.saisie = ""; sel = 0; fichiers = []; calcul = ""; entreeEnAttente = false; retourSession = null
+        champ.text = Etat.saisie; Etat.saisie = ""; sel = 0; fichiers = []; calcul = ""; calculEnAttente = estCalcul(q); entreeEnAttente = false; retourSession = null
         routerEspace()      // saisie inchangée depuis la dernière ouverture : onQChanged ne passe pas
+        attente.restart()
         retourDock = null
         applisLues = false
         lireApplis.running = true
@@ -466,7 +468,7 @@ Item {
     Process {
         id: lireExecs
         command: ["sh", "-c", "IFS=:; for d in $HOME/.local/bin:$HOME/bin:$PATH; do ls -1 \"$d\" 2>/dev/null; done | sort -u"]
-        stdout: StdioCollector { onStreamFinished: { var e = {}; text.split("\n").forEach(x => { if (x) e[x] = true }); r.execs = e } }
+        stdout: StdioCollector { onStreamFinished: { var e = {}; text.split("\n").forEach(x => { if (x) e[x] = true }); r.execs = e; r.chercher() } }
     }
     Process {
         id: lireIA
@@ -832,9 +834,12 @@ Item {
                 var t = text.trim().split("\n").pop().replace(/^"(\d{4}-\d{2}-\d{2})"$/, "$1")      // date de qalc : sans guillemets
                 // Rien d'utile (texte non compris, même chose que la saisie) : pas de ligne de calcul
                 r.calcul = t === "" || t === calculer.pour || /[A-Za-z]·|rem\(|^\(/.test(t) ? "" : t
+                r.calculEnAttente = false
                 r.chercher()
             }
         }
+        // Une ancienne saisie calculée finit après la frappe : ne pas lui attribuer la nouvelle, puis la calculer.
+        onRunningChanged: if (!running && r.calculEnAttente && pour !== r.q) attente.restart()
     }
     // Logiciels à installer : « + terme » cherche partout (dépôts, AUR, Flatpak) ; sans préfixe, les dépôts seulement
     function termePaquets() {
@@ -842,6 +847,9 @@ Item {
         if (q.startsWith("+")) return q.slice(1).trim()
         return modePaquets === "auto" && q.length >= 3 && !/^(>|\?|!|@|;|g |yt |w |\/|sessions? |(rappels?|reminders?|notes?|mdp|password)(\s|$))/i.test(q) ? q : ""
     }
+    // Sans résultat Applis, les dépôts peuvent fournir à eux seuls le candidat qui déclenche le repli.
+    readonly property bool repliPaquetsPermis: espace === "applis" && !espaceManuel && applisLues && resultats.length === 0
+    onRepliPaquetsPermisChanged: if (repliPaquetsPermis && termePaquets() !== "") attentePaquets.restart()
     Process {
         id: chercheurPaquets
         property string pour: ""
@@ -862,7 +870,7 @@ Item {
         interval: 320
         onTriggered: {
             var t = r.termePaquets()
-            if (r.espace !== "actions" || t.length < 2 || chercheurPaquets.running || t === r.paquetsPour) return
+            if ((r.espace !== "actions" && !r.repliPaquetsPermis) || t.length < 2 || chercheurPaquets.running || t === r.paquetsPour) return
             chercheurPaquets.pour = t
             chercheurPaquets.command = [Etat.bin + "nc-logiciels", "chercher", t].concat(r.q.startsWith("+") ? ["--max", "12"] : ["--rapide", "--max", "6"])
             chercheurPaquets.running = true
@@ -927,7 +935,7 @@ Item {
                 }
             }
             let date = Saisies.dateQalc(q, Date.now())      // « jours jusqu'au 25/12 », « dans 45 jours » : réécrits pour qalc
-            if (r.estCalcul(q)) {
+            if (r.estCalcul(q) && !calculer.running) {
                 calculer.pour = q
                 calculer.command = ["qalc", "-t", date !== "" ? date : q.replace(/\s+en\s+/g, " to ")]      // pas d'option « mix » : inconnue de qalc 5.5 à 5.13
                 calculer.running = true
@@ -1039,8 +1047,9 @@ Item {
 
     // Saisie changée : une Entrée en attente des applis visait l'ancienne
     onQChanged: { if (modeDiag && q !== diagPour) { modeDiag = false; diag.annuler() }
+                  calcul = ""; calculEnAttente = estCalcul(q)
                   routerEspace()
-                  sel = 0; entreeEnAttente = false; annulerSuppr(); retourSession = null; retourMdp = null; retourSnippet = false; if (!dockOccupe) retourDock = null; fichiers = []; calcul = ""; reponseAide = ""; attente.restart(); attentePaquets.restart(); chercher() }
+                  sel = 0; entreeEnAttente = false; annulerSuppr(); retourSession = null; retourMdp = null; retourSnippet = false; if (!dockOccupe) retourDock = null; fichiers = []; reponseAide = ""; attente.restart(); attentePaquets.restart(); chercher() }
 
     function chercher() {
         var q = r.q, qa = sansAccents(q), out = [], act = espace === "actions"     // act : préfixes et cartes, Actions seulement
@@ -1395,10 +1404,10 @@ Item {
         if (applisLues && !espaceManuel && !estPrefixeAction(q) && (espace === "applis" || espace === "actions")) {
             // Un calcul ne reste dans Applis que si une appli commence vraiment par la saisie (score ≥ 80), comme avant
             let aDesApplis = out.some(x => x.e === "applis" && (calcul === "" || x.s >= 80))
-            let aDesActions = out.some(x => !x.e) || aInstaller.length > 0 || (execs[prog] && !q.startsWith("/"))
+            let aDesActions = out.some(x => !x.e) || retourSession !== null || aInstaller.length > 0 || (execs[prog] && !q.startsWith("/"))
             let voulu = !aDesApplis && aDesActions ? "actions" : "applis"
             // Calcul déjà dans Actions, qalc pas encore revenu : on y reste pendant la frappe (pas de clignotement des onglets)
-            if (voulu === "applis" && espace === "actions" && calcul === "" && estCalcul(q)) voulu = "actions"
+            if (voulu === "applis" && espace === "actions" && calculEnAttente) voulu = "actions"
             if (espace !== voulu) {
                 espace = voulu; sel = 0
                 if (voulu === "actions") attentePaquets.restart()
