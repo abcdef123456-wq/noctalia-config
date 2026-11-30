@@ -700,8 +700,8 @@ if [ "$MODE" = restore ]; then
   # Un fichier ajouté par l'installation peut avoir été modifié depuis (tes réglages, ton travail) : il est déplacé, avec
   # son chemin, dans un dossier horodaté de la sauvegarde ; rien n'est supprimé. Pour le récupérer : le remettre à sa place.
   ECARTE="$last/ecarte-$(date +%Y%m%d-%H%M%S)"
+  ecartes=0
   if [ -f "$last/.created" ]; then
-    ecartes=0
     while IFS= read -r rel; do
       [ -n "$rel" ] || continue
       case "$rel" in /*|..|../*|*/..|*/../*) warn "$(t "chemin ignoré : $rel" "path ignored: $rel")"; continue ;; esac
@@ -709,8 +709,13 @@ if [ "$MODE" = restore ]; then
       mkdir -p "$ECARTE/$(dirname "$rel")"
       if mv -- "${HOME:?}/$rel" "$ECARTE/$rel"; then ecartes=$((ecartes + 1)); else warn "$(t "impossible de mettre de côté : ~/$rel" "couldn't move aside: ~/$rel")"; fi
     done < "$last/.created"
-    [ "$ecartes" -eq 0 ] || info "$(t "$ecartes élément(s) mis de côté (pas supprimés) : $ECARTE" "$ecartes item(s) moved aside (not deleted): $ECARTE")"
   fi
+  # Une config Neovim restaurée est un tout : écarter l'actuelle évite de garder ses fichiers ajoutés depuis.
+  if [ -d "$last/.config/nvim" ] && { [ -e "$HOME/.config/nvim" ] || [ -L "$HOME/.config/nvim" ]; }; then
+    mkdir -p "$ECARTE/.config"
+    if mv -- "$HOME/.config/nvim" "$ECARTE/.config/nvim"; then ecartes=$((ecartes + 1)); else warn "$(t "impossible de mettre de côté : ~/.config/nvim" "couldn't move aside: ~/.config/nvim")"; fi
+  fi
+  [ "$ecartes" -eq 0 ] || info "$(t "$ecartes élément(s) mis de côté (pas supprimés) : $ECARTE" "$ecartes item(s) moved aside (not deleted): $ECARTE")"
   (cd "$last" && find . -path ./system -prune -o -path ./silencieux -prune -o -path './ecarte-*' -prune -o \( -type f -o -type l \) ! -name .created -print0 |
     while IFS= read -r -d '' f; do mkdir -p "$HOME/$(dirname "$f")"; cp -a "$last/$f" "$HOME/$f"; done)
   [ -d "$last/system" ] && warn "$(t "Fichiers système sauvegardés dans $last/system : à remettre à la main avec sudo si besoin." "System files backed up in $last/system: put them back by hand with sudo if needed.")"
@@ -1224,11 +1229,16 @@ trap 'sortie_install 143' TERM
 trap sortie_install EXIT
 
 # Sauvegarde d'un fichier ou dossier de ta session avant de le remplacer ou de le supprimer
+declare -A SAUVEGARDES_FAITES=()
 backup() { # backup CHEMIN_RELATIF_À_HOME
   local rel="$1"
+  declare -gA SAUVEGARDES_FAITES
   [ -e "$HOME/$rel" ] || [ -L "$HOME/$rel" ] || return 0
+  # La première copie reste l'état d'avant l'installation, même si plusieurs migrations touchent le même chemin.
+  [ -z "${SAUVEGARDES_FAITES[$rel]+x}" ] || return 0
   mkdir -p "$BK/$(dirname "$rel")"
   cp -a "$HOME/$rel" "$BK/$rel" 2>/dev/null || cp -aL "$HOME/$rel" "$BK/$rel"
+  SAUVEGARDES_FAITES["$rel"]=1
 }
 
 # Écriture d'un seul coup : le contenu arrive sur l'entrée standard, va dans un fichier temporaire du MÊME dossier, puis
@@ -1974,6 +1984,8 @@ declare -A REPOS=(
 )
 need=()
 for d in "$ZSH_DIR" "$ZC/themes/powerlevel10k" "$ZC/plugins/zsh-autosuggestions" "$ZC/plugins/zsh-syntax-highlighting" "$ZC/plugins/fzf-tab"; do
+  # Un clone interrompu contient déjà .git mais aucun commit utilisable : le reprendre comme élément manquant.
+  if have git && [ -d "$d/.git" ] && ! git -C "$d" rev-parse --verify HEAD >/dev/null 2>&1; then rm -rf -- "$d"; fi
   [ -e "$d" ] || need+=("$d")
 done
 has_font() { fc-list : family 2>/dev/null | grep -i "CaskaydiaCove Nerd Font" >/dev/null; }
@@ -2093,8 +2105,12 @@ elif ask "$nv_q" o; then
     info "$(t "Neovim ${nv:-absent}$([ -n "$nv" ] && echo " (trop ancien)") : LazyVim demande la 0.11.2 ou plus." "Neovim ${nv:-missing}$([ -n "$nv" ] && echo " (too old)"): LazyVim needs 0.11.2 or later.")"
     if [ -n "$na" ] && have curl && ask "$(t "Installer la version officielle de Neovim dans ~/.local (depuis $url) ?" "Install the official Neovim release in ~/.local (from $url)?")" o; then
       zd="$(mktemp -d)"
-      if curl -fsSL --retry 3 --connect-timeout 30 --max-time 900 -o "$zd/nvim.tar.gz" "$url" && mkdir -p "$HOME/.local/opt" "$HOME/.local/bin" &&
-         rm -rf "$HOME/.local/opt/$na" && tar -xzf "$zd/nvim.tar.gz" -C "$HOME/.local/opt"; then
+      mkdir -p "$zd/extrait"
+      # L'archive est extraite et son exécutable vérifié avant de toucher à la version déjà installée.
+      if curl -fsSL --retry 3 --connect-timeout 30 --max-time 900 -o "$zd/nvim.tar.gz" "$url" &&
+         tar -xzf "$zd/nvim.tar.gz" -C "$zd/extrait" && [ -x "$zd/extrait/$na/bin/nvim" ] &&
+         mkdir -p "$HOME/.local/opt" "$HOME/.local/bin" && rm -rf "$HOME/.local/opt/$na" &&
+         mv "$zd/extrait/$na" "$HOME/.local/opt/$na"; then
         ln -sfn "$HOME/.local/opt/$na/bin/nvim" "$HOME/.local/bin/nvim"
         nv="$(nv_ver)"; ok "$(t "Neovim $nv installé (~/.local/bin/nvim)." "Neovim $nv installed (~/.local/bin/nvim).")"
       else

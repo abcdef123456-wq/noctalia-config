@@ -78,6 +78,11 @@ class Restauration(Base):
         (self.home / "dossier-ajoute/sous").mkdir(parents=True)
         (self.home / "dossier-ajoute/sous/a.txt").write_text("a\n")
         (self.sauv / ".created").write_text(".config/nc/travail.conf\ndossier-ajoute\n../dehors\n/etc/passwd\n.config/inexistant\n")
+        (self.sauv / ".config/nvim").mkdir()
+        (self.sauv / ".config/nvim/init.lua").write_text("ancienne config\n")
+        (self.home / ".config/nvim").mkdir()
+        (self.home / ".config/nvim/init.lua").write_text("nouvelle config\n")
+        (self.home / ".config/nvim/ajoute.lua").write_text("ajout local\n")
         (self.r / "dehors").write_text("ne pas toucher\n")
 
     def lance(self):
@@ -99,6 +104,9 @@ class Restauration(Base):
         # l'ancien fichier est remis, la sauvegarde reste intacte
         self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), "ancien\n")
         self.assertEqual((self.sauv / ".config/hypr/hyprland.lua").read_text(), "ancien\n")
+        self.assertEqual((self.home / ".config/nvim/init.lua").read_text(), "ancienne config\n")
+        self.assertFalse((self.home / ".config/nvim/ajoute.lua").exists())
+        self.assertEqual((ecartes[0] / ".config/nvim/ajoute.lua").read_text(), "ajout local\n")
         # les chemins dangereux sont ignorés
         self.assertEqual((self.r / "dehors").read_text(), "ne pas toucher\n")
         self.assertIn("chemin ignoré", r.stdout)
@@ -119,6 +127,57 @@ class Restauration(Base):
         self.assertEqual(r.returncode, 10)
         self.assertEqual((self.home / ".config/nc/travail.conf").read_text(), "mon travail\n")
         self.assertFalse(list(self.sauv.glob("ecarte-*")))
+
+
+class SauvegardesUniques(Base):
+    BLOC = entre("declare -A SAUVEGARDES_FAITES=()", "# Écriture d'un seul coup")
+
+    def test_deux_migrations_gardent_la_premiere_version(self):
+        cible = self.home / ".local/state/noctalia/settings.toml"
+        cible.parent.mkdir(parents=True)
+        cible.write_text("original\n")
+        bk = self.r / "backup"
+        script = (PREAMBULE + f'BK="{bk}"\n' + self.BLOC +
+                  '\nbackup .local/state/noctalia/settings.toml\n'
+                  f'printf "modifie\\n" > "{cible}"\n'
+                  'backup .local/state/noctalia/settings.toml\n')
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((bk / ".local/state/noctalia/settings.toml").read_text(), "original\n")
+
+
+class DepotsTerminal(Base):
+    def test_clone_interrompu_est_repris_comme_manquant(self):
+        debut = SOURCE.index("ZSH_DIR=")
+        fin = SOURCE.index("has_font()", debut)
+        bloc = SOURCE[debut:fin]
+        incomplet = self.home / ".oh-my-zsh"
+        (incomplet / ".git").mkdir(parents=True)
+        r = self.bash(PREAMBULE + bloc + '\nprintf "%s\\n" "${need[@]}"\n')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(incomplet.exists())
+        self.assertIn(str(incomplet), r.stdout.splitlines())
+
+
+class ArchiveNeovim(Base):
+    def test_extraction_ratee_garde_la_version_precedente(self):
+        debut = SOURCE.index('      zd="$(mktemp -d)"', SOURCE.index("# Neovim trop ancien"))
+        fin = SOURCE.index('      rm -rf "$zd"', debut) + len('      rm -rf "$zd"\n')
+        bloc = SOURCE[debut:fin]
+        na = "nvim-linux-x86_64"
+        ancien = self.home / ".local/opt" / na / "bin/nvim"
+        ancien.parent.mkdir(parents=True)
+        ancien.write_text("ancienne version\n")
+        ancien.chmod(0o755)
+        archive = self.r / "invalide.tar.gz"
+        archive.write_text("pas une archive\n")
+        script = (PREAMBULE + f'na="{na}"; url=test; ARCHIVE="{archive}"\n'
+                  'curl() { local sortie=""; while [ "$#" -gt 0 ]; do '
+                  'if [ "$1" = -o ]; then sortie="$2"; shift 2; else shift; fi; done; cp "$ARCHIVE" "$sortie"; }\n'
+                  'nv_ver() { printf "0.10.0"; }\n' + bloc)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(ancien.read_text(), "ancienne version\n")
 
 
 class CommitsEpingles(Base):
