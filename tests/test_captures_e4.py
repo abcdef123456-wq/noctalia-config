@@ -133,6 +133,33 @@ class Capture(Base):
         self.assertEqual((self.home / "options").read_text(), "--sensitive\n")
         self.assertEqual((self.home / "presse-papiers").read_text(), "mot de passe")
 
+    def test_texte_ocr_sans_sensitive_ne_se_recopie_pas(self):
+        self.faux_prog("slurp", 'echo "0,0 100x100"')
+        self.faux_prog("grim", 'echo image')
+        self.faux_prog("tesseract", 'case "$1" in --list-langs) echo fra ;; *) echo "mot de passe" ;; esac')
+        self.faux_prog("wl-copy", 'echo "wl-copy $*" >> "$JOURNAL"; case "$*" in --sensitive) exit 2 ;; esac; cat > "$HOME/presse-papiers"')
+        self.faux_prog("notify-send", 'echo "notif $*" >> "$JOURNAL"')
+        r = subprocess.run([shutil.which("bash"), str(BIN / "nc-capture"), "texte"], env=self.env(),
+                           capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.journal.read_text().count("wl-copy"), 1)
+        self.assertNotIn("presse-papiers", [p.name for p in self.home.iterdir()])
+        self.assertIn("Copie du texte impossible", self.journal.read_text())
+        self.assertNotIn("mot de passe", r.stdout + r.stderr + self.journal.read_text())
+
+    def test_texte_ocr_echec_sensitive_ne_se_recopie_pas(self):
+        self.faux_prog("slurp", 'echo "0,0 100x100"')
+        self.faux_prog("grim", 'echo image')
+        self.faux_prog("tesseract", 'case "$1" in --list-langs) echo fra ;; *) echo "mot de passe" ;; esac')
+        self.faux_prog("wl-copy", 'echo "wl-copy $*" >> "$JOURNAL"; exit 1')
+        self.faux_prog("notify-send", 'echo "notif $*" >> "$JOURNAL"')
+        r = subprocess.run([shutil.which("bash"), str(BIN / "nc-capture"), "texte"], env=self.env(),
+                           capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(self.journal.read_text().count("wl-copy"), 1)
+        self.assertNotIn("Texte copié", self.journal.read_text())
+        self.assertNotIn("mot de passe", r.stdout + r.stderr + self.journal.read_text())
+
     def capturer(self, mode="ecran"):
         r = subprocess.run([shutil.which("bash"), str(BIN / "nc-capture"), mode], env=self.env(), capture_output=True,
                            text=True, timeout=20, stdin=subprocess.DEVNULL)

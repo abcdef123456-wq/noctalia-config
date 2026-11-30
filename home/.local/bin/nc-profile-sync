@@ -116,9 +116,17 @@ last_kbd=""                                     # état du clavier lumineux au d
 ECO_AUTO_FLAG="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nc-eco-auto"   # profil d'avant l'Économie automatique
 
 set_profile() {
-  noctalia msg power-set "$1" >/dev/null 2>&1 ||
-    gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles \
-      --method org.freedesktop.DBus.Properties.Set net.hadess.PowerProfiles ActiveProfile "<'$1'>" >/dev/null 2>&1
+  local actuel essai
+  # power-set répond avant que l'écriture D-Bus asynchrone soit terminée.
+  gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles \
+    --method org.freedesktop.DBus.Properties.Set net.hadess.PowerProfiles ActiveProfile "<'$1'>" >/dev/null 2>&1 || return 1
+  # N'annoncer le profil demandé qu'une fois confirmé par le service.
+  for essai in 1 2 3 4 5; do
+    actuel=$(get_profile)
+    [ "$actuel" = "$1" ] && return 0
+    [ "$essai" = 5 ] || sleep 0.1
+  done
+  return 1
 }
 
 batterie_pct() {
@@ -128,8 +136,7 @@ batterie_pct() {
 }
 
 # Profil choisi en branchant / débranchant le chargeur, et Économie automatique sous ECO_AUTO % (nc-reglages → Énergie).
-# Change « profile » de apply() (celui demandé, sans attendre que le service de profils l'ait annoncé) : pas de
-# sous-shell, last_bat doit survivre d'un appel à l'autre.
+# Change « profile » de apply() après confirmation du service ; last_bat survit d'un appel à l'autre.
 profil_auto() {
   local voulu="" avant_eco=""
   if [ -n "$last_bat" ] && [ "$bat" != "$last_bat" ]; then

@@ -233,7 +233,7 @@ def key_label(raw):
         return MOUSE[last]
     if last == "Print":
         return T("Impr. écran", "Print Screen")
-    return traduire(KEY_NAMES.get(last, last.capitalize() if len(last) > 1 else last.upper()))
+    return KEY_NAMES.get(last, last.capitalize() if len(last) > 1 else last.upper())
 
 
 def collect(exiger=False):

@@ -41,6 +41,7 @@ d="$(dirname "$0")"
 case "$*" in
   "binds") [ -f "$d/texte" ] && cat "$d/texte"; [ -f "$d/echec" ] && exit 1; exit 0 ;;
   "binds -j") [ -f "$d/json" ] && cat "$d/json"; exit 0 ;;
+  "getoption input:kb_layout") echo "str: fr"; exit 0 ;;
   *) exit 0 ;;
 esac
 '''
@@ -80,6 +81,7 @@ class Formats(unittest.TestCase):
             self.assertEqual(l[sec][0][1], rows[0][1])
             self.assertEqual(l[sec][0][0][0], "Super")
         self.assertEqual(l["Applis et barre"][0][0], ("Super", "Entrée"))
+        self.assertEqual(l["Système"][0][0], ("Super", "L"))  # code:46 reste L
         return l
 
     def test_format_056_et_057_donnent_la_meme_fiche(self):
@@ -87,6 +89,31 @@ class Formats(unittest.TestCase):
 
     def test_secours_json_si_le_texte_ne_donne_rien(self):
         self.assertEqual(self.comparer(self.lancer("format inconnu\n", JSON_057)), self.comparer(self.lancer(TEXTE_056)))
+    def test_azerty_traduit_seulement_les_codes(self):
+        touches = (("A", "Lettre littérale A"), ("Q", "Lettre littérale Q"),
+                   ("comma", "Symbole littéral"), ("SUPER + code:38", "Position A"),
+                   ("SUPER + code:24", "Position Q"))
+        attendu = {"Lettre littérale A": ("Super", "A"),
+                   "Lettre littérale Q": ("Super", "Q"),
+                   "Symbole littéral": ("Super", "Comma"),
+                   "Position A": ("Super", "Q"),
+                   "Position Q": ("Super", "A")}
+        for version, entete in (("0.56", "bindd"), ("0.57", "bind\n\tflags: ")):
+            texte = ""
+            for touche, description in touches:
+                texte += (f"{entete}\n\tmodmask: 64\n\tsubmap: \n\tkey: {touche}\n"
+                          f"\tdescription: Mes raccourcis|{description}\n\n")
+            with self.subTest(version=version):
+                lignes = self.lignes(self.lancer(texte))["Mes raccourcis"]
+                self.assertEqual({description: keys for keys, description in lignes}, attendu)
+        json_binds = json.dumps([
+            {"modmask": 64, "submap": "", "key": touche if not touche.startswith("SUPER + code:") else "",
+             "keycode": int(touche.split(":")[1]) if touche.startswith("SUPER + code:") else 0,
+             "description": f"Mes raccourcis|{description}"}
+            for touche, description in touches
+        ])
+        lignes = self.lignes(self.lancer("format inconnu\n", json_binds))["Mes raccourcis"]
+        self.assertEqual({description: keys for keys, description in lignes}, attendu)
 
     def test_aucun_raccourci_decrit_une_raison_claire(self):
         # Config de Hyprland en erreur (descriptions perdues), sortie vide, JSON vide : code 1 et une ligne, jamais []
