@@ -4,13 +4,17 @@ remplace un instant ce contenu puis le rend ; au survol, l'île grandit un peu (
 quand le curseur sort, sans ouvrir les pages ni la recherche avec le réglage par défaut « oui ».
 Les essais de comportement tournent hors écran dans une copie de l'île (outils/rendu-ile.py), jamais à l'écran."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
+from contextlib import contextmanager
 import importlib.util
 import json
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import socket
 import tempfile
+import sys
+import threading
 import unittest
 
 DEPOT = Path(__file__).resolve().parents[1]
@@ -118,12 +122,67 @@ class UneLigne(unittest.TestCase):
         self.assertEqual(e["repos"]["h"], 30)
 
 
+@contextmanager
+def compositeur_factice(root):
+    """Socket2 réel de Quickshell, mais événements uniquement à la demande du pilote Qt."""
+    dossier = root / "run/hypr/faux_0_1"
+    dossier.mkdir(parents=True)
+    arret, connecte = threading.Event(), threading.Event()
+    with socket.socket(socket.AF_UNIX) as flux, socket.socket(socket.AF_UNIX) as requetes:
+        for s, nom in ((flux, ".socket2.sock"), (requetes, ".socket.sock")):
+            s.bind(str(dossier / nom))
+            s.listen()
+            s.settimeout(0.1)
+        clients = []
+
+        def servir_flux():
+            while not arret.is_set():
+                try:
+                    c, _ = flux.accept()
+                except socket.timeout:
+                    continue
+                clients.append(c)
+                connecte.set()
+                return
+
+        def servir_requetes():
+            while not arret.is_set():
+                try:
+                    c, _ = requetes.accept()
+                except socket.timeout:
+                    continue
+                with c:
+                    c.settimeout(2)
+                    texte = c.recv(4096).decode()
+                    if texte.startswith("evenement ") and connecte.wait(2):
+                        clients[0].sendall(("custom>>" + texte[len("evenement "):] + "\n").encode())
+                        c.sendall(b"ok")
+                    else:
+                        c.sendall(b"[]")
+
+        fils = [threading.Thread(target=f, daemon=True) for f in (servir_flux, servir_requetes)]
+        for f in fils:
+            f.start()
+        try:
+            yield dossier
+        finally:
+            arret.set()
+            for f in fils:
+                f.join(timeout=3)
+            for c in clients:
+                c.close()
+
+
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
-class Clic(unittest.TestCase):
-    """Vrais événements Qt et IPC dans une copie hors écran ; seul le grab du compositeur est observé par un faux."""
+class SurvolOuvrir(unittest.TestCase):
+    """Pointeur Qt et IPC pilotés ; grab factice et signal brut reçu sur un socket2 isolé."""
 
     def jouer(self, scenario, bloquer_page=False):
         m = charger_rendu()
+        sans_couche = m.sans_couche
+        # Conserver l'expression de production : le rendu enlève normalement toute propriété layer-shell.
+        m.sans_couche = lambda texte: sans_couche(texte.replace(
+            "WlrLayershell.keyboardFocus:", "readonly property var modeClavier:"))
         m.PILOTE = """
     TestCase { id: souris; name: "Survol"; when: false }
     Process {
@@ -151,6 +210,12 @@ class Clic(unittest.TestCase):
         onTriggered: {
             var f = vs.instances[0], i = f.ilot, prise = f.priseObservee
             function entrer() { souris.mouseMove(i, i.width / 2, f.ligne / 2) }
+            function clavier(mode) { verifier(f.modeClavier === mode, "interactivité clavier incorrecte : " + f.modeClavier) }
+            function evenement(texte) {
+                appeler(["evenement", texte])
+                attendre(() => demande.finie, "l'événement compositeur n'est pas livré")
+                verifier(demande.code === 0, "échec du socket compositeur")
+            }
             function sortir() { souris.mouseMove(f.cible, 5, 650) }
             function apercu() {
                 entrer()
@@ -180,21 +245,35 @@ class Clic(unittest.TestCase):
         onActiveChanged: if (active) demarrages++
 """, 1).replace("        active: fen.", "        property bool active: fen.", 1))
             shell = q / "shell.qml"
-            shell.write_text(shell.read_text().replace("import QtQuick\n", "import QtQuick\nimport QtTest\n", 1))
+            shell.write_text(shell.read_text().replace("import QtQuick\n", "import QtQuick\nimport QtTest\nimport Quickshell.Wayland\n", 1))
             script = root / "home/.local/bin/ipc-essai"
-            script.write_text('#!/bin/sh\n'
-                              'if [ -e "$HOME/bloquer-page" ]; then\n'
-                              '  echo retenue\n'
-                              '  while [ -e "$HOME/bloquer-page" ]; do sleep 0.01; done\n'
-                              'fi\n'
-                              'exec "$NCR_QS" -p "$NCR_SHELL" ipc call ile "$@"\n')
+            script.write_text("#!" + sys.executable + "\n" + """
+import os, socket, sys, time
+if sys.argv[1] == "evenement":
+    with socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(2)
+        s.connect(os.environ["NCR_SOCKET"])
+        s.sendall(("evenement " + sys.argv[2]).encode())
+        sys.exit(0 if s.recv(16) == b"ok" else 1)
+if os.path.exists(os.environ["HOME"] + "/bloquer-page"):
+    print("retenue", flush=True)
+    while os.path.exists(os.environ["HOME"] + "/bloquer-page"):
+        time.sleep(0.01)
+os.execv(os.environ["NCR_QS"], [os.environ["NCR_QS"], "-p", os.environ["NCR_SHELL"], "ipc", "call", "ile"] + sys.argv[1:])
+""")
             script.chmod(0o755)
             if bloquer_page:
                 (root / "home/bloquer-page").touch()
             env = m.environnement(root, root / "capture.png")
-            env.update(NCR_QS=_isolation.vrai("qs"), NCR_SHELL=str(shell))
-            r = subprocess.run(["qs", "--no-color", "-p", str(shell)], env=env, text=True,
-                               capture_output=True, timeout=25, stdin=subprocess.DEVNULL)
+            # Comme Fedora : console.log est coupé par défaut, l'option qs doit réactiver ce canal.
+            journal_qt = root / "qtlogging.ini"
+            journal_qt.write_text("[Rules]\n*.debug=false\n")
+            env.update(NCR_QS=_isolation.vrai("qs"), NCR_SHELL=str(shell), QT_LOGGING_CONF=str(journal_qt),
+                       HYPRLAND_INSTANCE_SIGNATURE="faux_0_1")
+            with compositeur_factice(root) as hypr:
+                env["NCR_SOCKET"] = str(hypr / ".socket.sock")
+                r = subprocess.run(["qs", "--no-color", "--log-rules", "qml.debug=true", "-p", str(shell)],
+                                   env=env, text=True, capture_output=True, timeout=25, stdin=subprocess.DEVNULL)
             journal = r.stdout + r.stderr
             self.assertEqual(r.returncode, 0, journal)
             self.assertIn("SCENARIO termine", journal)
@@ -213,6 +292,9 @@ class Clic(unittest.TestCase):
             souris.wait(180)
             verifier(f.ouverteParSurvol && !prise.active && prise.demarrages === 0,
                      "le survol a démarré un grab et pris le clavier")
+            clavier(WlrKeyboardFocus.None)
+            souris.mouseMove(i, i.width / 2 + 2, f.ligne / 2 + 2)
+            clavier(WlrKeyboardFocus.None)
             // Changement automatique : ce n'est pas une interaction.
             Etat.vueNom = "centre"
             sortir(); souris.wait(180); entrer(); souris.wait(450)
@@ -229,6 +311,7 @@ class Clic(unittest.TestCase):
             souris.keyClick(Qt.Key_Escape)
             verifier(!f.ouverte && !prise.active, "Échap ne ferme pas l'île cliquée")
             entrer(); souris.mouseClick(i, 5, 5, Qt.LeftButton)
+            clavier(WlrKeyboardFocus.OnDemand)
             attendre(() => prise.active, "l'ouverture au clic ne prend pas le focus")
             souris.keyClick(Qt.Key_Escape)
             verifier(!f.ouverte && !prise.active, "Échap ne ferme pas l'ouverture explicite")
@@ -246,9 +329,11 @@ class Clic(unittest.TestCase):
             attendre(() => f.recherche, "le relâchement sur la loupe n'ouvre pas la recherche")
             souris.wait(450)
             verifier(f.recherche && !f.ouverteParSurvol, "la recherche est traitée comme un aperçu")
+            clavier(WlrKeyboardFocus.Exclusive)
             // Le vrai fond de recherche ferme au clic extérieur, sans compositeur.
             souris.mouseClick(f.cible, 5, 650, Qt.LeftButton)
             verifier(!f.ouverte, "le clic extérieur ne ferme pas la recherche")
+            clavier(WlrKeyboardFocus.None)
             sortir(); entrer()
             attendre(() => f.survolTenu, "pas de survol après la recherche")
             souris.wait(160)
@@ -260,6 +345,28 @@ class Clic(unittest.TestCase):
             attendre(() => f.ouverte, "le survol n'est pas réarmé après le clic droit")
             verifier(f.ouverteParSurvol, "le survol réarmé n'est plus passif")
         """)
+
+    def test_clic_exterieur_apercu_et_echap_sans_focus(self):
+        self.jouer("""
+            apercu()
+            clavier(WlrKeyboardFocus.None)
+            // Un appui intérieur signalé avant sa livraison Qt ne doit pas fermer l'aperçu.
+            evenement("nc-ile-clic," + (f.modelData.x + f.modelData.width / 2) + "," + (f.modelData.y + i.y + 20))
+            verifier(f.ouverteParSurvol && !prise.active, "l'observation du clic intérieur ferme ou active l'aperçu")
+            sortir()
+            souris.wait(40)
+            souris.mouseClick(f.cible, 5, 650, Qt.LeftButton)
+            // Revenir AVANT la livraison : sans la fermeture compositeur, le timer est annulé et le test doit échouer.
+            entrer()
+            verifier(f.ouverteParSurvol, "l'aperçu s'est replié avant le clic compositeur")
+            evenement("nc-ile-clic," + (f.modelData.x + 5) + "," + (f.modelData.y + 650))
+            verifier(!f.ouverte, "le clic extérieur ne ferme pas l'aperçu après le retour")
+            sortir(); entrer()
+            attendre(() => f.ouverte, "pas de nouvel aperçu après le clic extérieur")
+            evenement("nc-ile-echap")
+            verifier(!f.ouverte && prise.demarrages === 0, "Échap compositeur ne ferme pas l'aperçu passif")
+        """)
+
 
     def test_ipc_page_et_page_ou_annulent_le_repli(self):
         for arguments in (["page", "son"], ["pageOu", "inexistante", "son"]):
@@ -279,6 +386,38 @@ class Clic(unittest.TestCase):
             souris.keyClick(Qt.Key_Escape)
             verifier(!f.ouverte, "Échap ne ferme pas la page demandée")
         """.replace("ARGS", json.dumps(arguments)), bloquer_page=True)
+
+
+@unittest.skipUnless(shutil.which("lua"), "Lua requis")
+class ObservationCompositeur(unittest.TestCase):
+    def test_appuis_non_consommes_et_coordonnees_a_l_appui(self):
+        from tests.test_hyprland_chargement import Chargement
+        sortie = Chargement().lancer(r'''
+local binds, evenements = {}, {}
+local ancien_bind = hl.bind
+hl.bind = function(k, f, o)
+    binds[k] = { f = f, o = o or {} }
+    return ancien_bind(k)
+end
+local x, y = -123.5, 650.25
+hl.get_cursor_pos = function() return { x = x, y = y } end
+hl.dsp = setmetatable({ event = function(t) return t end }, { __index = hl.dsp })
+hl.dispatch = function(t) evenements[#evenements + 1] = t end
+dofile(os.getenv("CFG") .. "/nc/raccourcis.lua")
+for bouton = 272, 279 do
+    local b = assert(binds["mouse:" .. bouton], "bouton non observé")
+    assert(b.o.non_consuming and b.o.ignore_mods and b.o.transparent and b.o.submap_universal)
+    b.f()
+    x, y = x + 1, y + 1
+    assert(evenements[#evenements] == "nc-ile-clic," .. (x - 1) .. "," .. (y - 1), "coordonnées perdues")
+end
+local b = assert(binds.Escape, "Échap non observé")
+assert(b.o.non_consuming and b.o.transparent and b.o.submap_universal)
+hl.dispatch(b.f)
+assert(evenements[#evenements] == "nc-ile-echap")
+print("OBSERVATION correcte")
+''')
+        self.assertIn("OBSERVATION correcte", sortie)
 
 
 class Source(unittest.TestCase):

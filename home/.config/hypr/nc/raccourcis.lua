@@ -335,6 +335,17 @@ touche(SUPER .. " + SHIFT + code:49", vers_cache("term"),  trad("Bureaux|Fenêtr
 -- Super + glisser : déplacer la tuile (la lâcher sur une autre fenêtre la place à côté) ; Super + clic droit : redimensionner.
 touche(SUPER .. " + mouse:272", hl.dsp.window.drag(),   trad("Souris|Déplacer la fenêtre", "Move the window"),       { mouse = true })
 touche(SUPER .. " + mouse:273", hl.dsp.window.resize(), trad("Souris|Redimensionner la fenêtre", "Resize the window"), { mouse = true })
+-- Aperçu passif de l'île : annoncer l'appui via socket2, sans processus, sans focus et sans avaler le clic.
+-- Coordonnées prises ici : un aller-retour rapide du pointeur ne transforme pas le clic extérieur en clic intérieur.
+for bouton = 272, 279 do
+    hl.bind("mouse:" .. bouton, function()
+        local x, y = xy(hl.get_cursor_pos())
+        hl.dispatch(hl.dsp.event("nc-ile-clic," .. x .. "," .. y))
+    end, { non_consuming = true, ignore_mods = true, transparent = true, submap_universal = true })
+end
+hl.bind("Escape", hl.dsp.event("nc-ile-echap"),
+    { non_consuming = true, transparent = true, submap_universal = true })
+
 -- Super + Alt : détacher la fenêtre et la poser ou la redimensionner librement (Super + V la remet dans le pavage)
 touche(SUPER .. " + ALT + mouse:272", hl.dsp.window.float({ action = "enable" }))
 touche(SUPER .. " + ALT + mouse:272", hl.dsp.window.drag(),   trad("Souris|Détacher et placer librement", "Detach and place freely"), { mouse = true })

@@ -173,8 +173,8 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "nc-ile"
-    // Recherche : le clavier va tout de suite à l'île ; sinon seulement quand on clique dedans
-    WlrLayershell.keyboardFocus: recherche ? WlrKeyboardFocus.Exclusive : (ouverte ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
+    // Le survol reste sans clavier, même avec follow_mouse=1 ; seules les ouvertures explicites y ont droit.
+    WlrLayershell.keyboardFocus: recherche ? WlrKeyboardFocus.Exclusive : (ouverte && !ouverteParSurvol ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
     readonly property bool recherche: ouverte && Etat.recherche
     // Pilule cachée le temps que le lanceur (Code.qml) sort d'elle : ni survol ni clic ne l'activent (le clic est avalé)
     readonly property bool pilCachee: Etat.lanceurFondu === modelData.name
@@ -215,6 +215,20 @@ PanelWindow {
     onOuverteChanged: {
         attenteSurvol.stop()
         if (!ouverte) ouverteParSurvol = false
+    }
+    // Le compositeur observe les appuis sans les consommer (nc/raccourcis.lua). Les coordonnées sont celles
+    // de l'appui, pas celles du pointeur à réception : revenir dans les 400 ms ne doit pas annuler ce clic.
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (!fen.ouverte || !fen.ouverteParSurvol || event.name !== "custom") return
+            const champs = event.data.split(",")
+            if (champs[0] === "nc-ile-echap") { Etat.fermer(); return }
+            if (champs[0] !== "nc-ile-clic" || champs.length !== 3) return
+            const x = Number(champs[1]) - fen.modelData.x - (fen.modelData.width - ile.width) / 2
+            const y = Number(champs[2]) - fen.modelData.y - ile.y
+            if (x < 0 || x >= ile.width || y < 0 || y >= ile.height) Etat.fermer()
+        }
     }
 
     // Taille de chaque page
@@ -400,7 +414,7 @@ PanelWindow {
                 if (!hovered) fen.survolTenu = false
                 if (fen.ouverte) {
                     if (!hovered && fen.ouverteParSurvol && !fen.recherche) attenteSurvol.restart()
-                } else if (hovered && !clicPilule.pressed) attenteSurvol.restart()
+                } else if (hovered && !appuiPilule.pressed) attenteSurvol.restart()
             }
         }
         Timer {
@@ -409,7 +423,7 @@ PanelWindow {
             onTriggered: {
                 if (fen.ouverte) {
                     if (fen.ouverteParSurvol && !survol.hovered && !fen.recherche) Etat.fermer()
-                } else if (survol.hovered && !clicPilule.pressed) {
+                } else if (survol.hovered && !appuiPilule.pressed) {
                     if (!fen.survolTenu) {
                         fen.survolTenu = true
                         if (fen.peutOuvrirAuSurvol) restart()
@@ -582,7 +596,7 @@ PanelWindow {
         Connections { target: fen; function onBanniereChanged() { if (!fen.banniere) garderBanniere.restart() } }
 
         MouseArea {
-            id: clicPilule
+            id: appuiPilule
             anchors.fill: parent
             enabled: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
             acceptedButtons: Qt.LeftButton | Qt.RightButton
