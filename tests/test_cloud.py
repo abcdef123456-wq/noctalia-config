@@ -1288,6 +1288,9 @@ elif sys.argv[1] == "clear":
     def test_note_par_l_entree_standard_dossier_notes_et_nom_pris(self):
         self.associer()
         texte = "Idée : acheter du café, éteindre le four !\nDeuxième ligne — été.\n"
+        # Les deux notes doivent tomber dans la même minute (le nom porte l'heure) : jamais à cheval sur un changement
+        if time.localtime().tm_sec >= 45:
+            time.sleep(61 - time.localtime().tm_sec)
         r = self.nc_entree(texte.encode(), "note", code=0)
         notes = [e for e in self.faux.entries.values() if e["kind"] == "directory" and e["name"] == "Notes"]
         self.assertEqual(len(notes), 1)
