@@ -21,7 +21,7 @@ Item {
     readonly property bool petale: PetalePanneaux.actif
     readonly property color texte: petale ? PetalePanneaux.encre : Couleurs.texte
     readonly property color secondaire: petale ? PetalePanneaux.secondaire : Couleurs.texteSec
-    readonly property color accent: petale ? PetalePanneaux.accent : Couleurs.accent
+    readonly property color accent: petale ? PetalePanneaux.accentTexte : Couleurs.accent
     readonly property color filet: petale ? PetalePanneaux.filet : Couleurs.bordureSubtile
     readonly property color danger: petale ? PetalePanneaux.danger : Couleurs.rouge
     readonly property color alerte: petale ? PetalePanneaux.ambre : Couleurs.orange

@@ -46,8 +46,9 @@ Item {
     property bool atlas: false
     readonly property bool chenal: atlas && PetalePanneaux.kanagawa
     readonly property bool atelier: atlas && PetalePanneaux.gruvbox
+    readonly property bool cour: atlas && PetalePanneaux.dracula
     readonly property int hauteurLigne: atlas ? 29 : 42
-    readonly property int marge: atlas ? 10 : 18
+    readonly property int marge: cour ? Math.min(17, width / 10) : atlas ? 10 : 18
     readonly property int espaceResultats: atlas ? 4 : 8
     readonly property int espaceReponse: atlas ? 6 : 10
     readonly property int hauteurVoulue: barre.height + onglets.height + (zoneReponse.visible ? zoneReponse.height + espaceReponse : 0)
@@ -1548,6 +1549,11 @@ Item {
             visible: r.atelier
             anchors.top: parent.top; anchors.topMargin: 2
             x: r.marge; width: 30; height: 2; color: PetalePanneaux.ambre
+        }
+        Rectangle {
+            visible: r.cour
+            anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: 6
+            width: 36; height: 1; color: PetalePanneaux.filet
         }
         Item {
             id: loupe

@@ -218,6 +218,18 @@ La variante habille l’île au repos, **Notifications** et **Musique**. Le lanc
 son volet brun et ses résultats d’applications numérotés. Le Centre de contrôle, les Réglages et les autres
 panneaux gardent la palette Gruvbox ; ils ne changent pas avec la variante.
 
+### Dracula
+
+Dans **Réglages → Île → Variante Dracula**, choisissez :
+
+- **Pénombre** (par défaut) : une arche mate surmontée d’un croissant.
+- **Sceau nocturne** : un losange et des pans biseautés, avec des lignes de notification en relief.
+- **Velours fendu** : deux capsules séparées pour l’heure et les activités. Les cartes s’ouvrent du côté des activités.
+
+Chaque variante s’applique à l’île repliée, aux **Notifications** et à la **Musique**. Le lanceur **Cour du château**
+s’ouvre en deux vantaux. Les panneaux et les Réglages gardent la palette Dracula, sans contour néon permanent,
+quelle que soit la variante choisie.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

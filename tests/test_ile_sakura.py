@@ -57,6 +57,8 @@ class ReglageSakura(unittest.TestCase):
                  [["signal", "Signal"], ["balise", "Balise"], ["circuit", "Circuit"]]),
                 ("clair-neutre", "ILE_NEUTRE_VARIANTE",
                  [["ligne", "Ligne"], ["cartouche", "Cartouche"], ["galerie", "Galerie"]]),
+                ("dracula", "ILE_DRACULA_VARIANTE",
+                 [["penombre", "Pénombre"], ["sceau-nocturne", "Sceau nocturne"], ["velours", "Velours fendu"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"
@@ -69,14 +71,12 @@ class ReglageSakura(unittest.TestCase):
                     self.assertEqual(cli("get", cle).strip(), choix[0][0])
                     cli("set", cle, choix[-1][0])
 
-            for theme in ("dracula", "noctalia"):
-                with self.subTest(theme=theme):
-                    style.write_text(f"STYLE={theme}\n")
-                    catalogue = {r["cle"] for r in json.loads(cli("catalogue"))}
-                    self.assertFalse(cles & catalogue)
-                    liste = cli("liste")
-                    for cle in cles:
-                        self.assertNotIn(cle, liste)
+            style.write_text("STYLE=noctalia\n")
+            catalogue = {r["cle"] for r in json.loads(cli("catalogue"))}
+            self.assertFalse(cles & catalogue)
+            liste = cli("liste")
+            for cle in cles:
+                self.assertNotIn(cle, liste)
             # La fenêtre garde les réglages hors thème pour les bascules sans relecture.
             catalogue = {r["cle"] for r in json.loads(cli("catalogue", "--fenetre"))}
             self.assertTrue(cles <= catalogue)
@@ -245,7 +245,7 @@ SCENARIO = r'''
                     test.etape++
                 }
             } else if (test.etape === 5) {
-                if (!test.element("nc-notifs-tout-effacer")?.visible) return
+                if (!test.element("nc-dracula-notifs-tout-effacer")?.visible) return
                 if (!verifier(!s && Couleurs.themeActif === "dracula", "une variante Sakura a fui vers Dracula")) return
                 Etat.fermer()
                 Reglages.style = { STYLE: "sakura" }

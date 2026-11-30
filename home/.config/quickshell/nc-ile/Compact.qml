@@ -219,6 +219,7 @@ Item {
         readonly property bool sousBois: c.volumePetale && PetalePanneaux.foret
         readonly property bool neutre: c.volumePetale && PetalePanneaux.neutre
         readonly property bool chenal: c.volumePetale && PetalePanneaux.kanagawa
+        readonly property bool nocturne: c.volumePetale && PetalePanneaux.dracula
         montre: c.mode === "volume" || c.mode === "luminosite"
         Ico {
             anchors.verticalCenter: parent.verticalCenter
@@ -258,11 +259,11 @@ Item {
             }
         }
         Rectangle {
-            objectName: jauge.chenal ? "nc-kanagawa-volume" : jauge.neutre ? "nc-neutre-volume" : jauge.sousBois ? "nc-foret-volume" : jauge.oceanique ? "nc-ocean-volume" : jauge.editorial ? "nc-papier-volume" : jauge.cire ? "nc-penombre-volume" : ""
+            objectName: jauge.nocturne ? "nc-dracula-volume" : jauge.chenal ? "nc-kanagawa-volume" : jauge.neutre ? "nc-neutre-volume" : jauge.sousBois ? "nc-foret-volume" : jauge.oceanique ? "nc-ocean-volume" : jauge.editorial ? "nc-papier-volume" : jauge.cire ? "nc-penombre-volume" : ""
             visible: !jauge.segmentsActifs
             width: 130; height: jauge.editorial ? 2 : 6
             radius: jauge.editorial ? 0 : c.volumePetale ? 3 : Couleurs.rayon(3, width, height)
-            color: jauge.cire || jauge.editorial || jauge.oceanique || jauge.sousBois || jauge.neutre || jauge.chenal ? PetalePanneaux.filet : c.volumePetale ? PetalePanneaux.rose : Couleurs.gris3
+            color: jauge.cire || jauge.editorial || jauge.oceanique || jauge.sousBois || jauge.neutre || jauge.chenal || jauge.nocturne ? PetalePanneaux.filet : c.volumePetale ? PetalePanneaux.rose : Couleurs.gris3
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: jauge.editorial ? -2 : 0
             Rectangle {
@@ -278,11 +279,11 @@ Item {
                 Behavior on width { SpringAnimation { spring: 5; damping: 0.5 } }
             }
             Rectangle {
-                visible: (jauge.oceanique || jauge.neutre) && niveau.width > 0
+                visible: (jauge.oceanique || jauge.neutre || jauge.nocturne) && niveau.width > 0
                 anchors.verticalCenter: parent.verticalCenter
                 x: Math.max(0, Math.min(parent.width - width, niveau.width - width / 2))
                 width: 10; height: width; radius: width / 2
-                color: jauge.neutre ? PetalePanneaux.accent : PetalePanneaux.sarcelle
+                color: jauge.nocturne ? PetalePanneaux.accentTexte : jauge.neutre ? PetalePanneaux.accent : PetalePanneaux.sarcelle
                 border.width: 1; border.color: PetalePanneaux.papier
             }
             Rectangle {
@@ -298,7 +299,7 @@ Item {
         Texte {
             anchors.verticalCenter: parent.verticalCenter; text: Math.round(jauge.valeur * 100) + Reglages.t(" %", "%")
             font.weight: Font.DemiBold; width: 42; horizontalAlignment: Text.AlignRight
-            font.family: jauge.editorial ? PetalePanneaux.titre : jauge.segmentsActifs || jauge.cire || jauge.oceanique || jauge.sousBois || jauge.neutre || jauge.chenal ? PetalePanneaux.corps : Couleurs.police
+            font.family: jauge.editorial ? PetalePanneaux.titre : jauge.segmentsActifs || jauge.cire || jauge.oceanique || jauge.sousBois || jauge.neutre || jauge.chenal || jauge.nocturne ? PetalePanneaux.corps : Couleurs.police
             color: c.volumePetale ? PetalePanneaux.encre : Couleurs.texte
         }
     }
