@@ -127,7 +127,20 @@ class Ecriture(unittest.TestCase):
         self.assertTrue(ligne and "valeur invalide ignorée" in ligne[0])
         self.assertEqual(self.nc("get", "SPOTLIGHT_RESULTATS").stdout.strip(), "6")
         self.conf.write_text("ILE_BANNIERE_DUREE=7\n")
-        self.assertEqual(self.nc("get", "ILE_BANNIERE_DUREE").stdout.strip(), "7")
+        self.assertEqual(self.nc("get", "ILE_BANNIERE_DUREE").stdout.strip(), defaut)
+
+    def test_entier_manuel_valide_comme_a_la_saisie(self):
+        cle = "SPOTLIGHT_RESULTATS"
+        r = self.mod.PAR_CLE[cle]
+        for mauvais in ("6.5", str(r.maxi + 1)):
+            with self.subTest(valeur=mauvais):
+                with self.assertRaises(ValueError):
+                    r.valider(mauvais)
+                self.conf.write_text(f"{cle}={mauvais}\n")
+                self.assertEqual(self.nc("get", cle).stdout.strip(), r.defaut)
+                self.assertEqual(self.mod.montrer_sure({cle: mauvais}, cle),
+                                 r.montrer(r.defaut) + " (valeur invalide ignorée)")
+        self.assertEqual(self.mod.valeur_sure({cle: "7"}, cle), ("7", False))
 
 
 if __name__ == "__main__":

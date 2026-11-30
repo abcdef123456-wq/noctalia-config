@@ -3012,14 +3012,12 @@ def valeur_sure(vals, cle):
     v = valeur(vals, cle)
     r = PAR_CLE[cle]
     if cle in vals and r.genre in ("ouinon", "hz", "entier"):
-        if r.genre == "entier":
-            ok = re.fullmatch(r"-?\d+(\.\d+)?", v) is not None
-        else:
-            try:
-                r.valider(v)
-                ok = True
-            except ValueError:
-                ok = False
+        # Même validation qu'à la saisie : un décimal n'est pas un entier valide.
+        try:
+            r.valider(v)
+            ok = True
+        except ValueError:
+            ok = False
         if not ok:
             base = style_vals().get(cle, r.defaut) if cle != "STYLE" else r.defaut
             return base, True

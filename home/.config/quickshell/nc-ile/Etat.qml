@@ -307,21 +307,26 @@ Singleton {
     Process {
         id: lecteurTel
         command: ["sh", "-c", "d=$(xdg-user-dir DOWNLOAD 2>/dev/null); [ -d \"$d\" ] || d=$HOME/Downloads; "
-                  + "find \"$d\" -maxdepth 1 -type f \\( -name '*.part' -o -name '*.crdownload' -o -name '*.tmp' \\) -printf '%s\\t%f\\n' 2>/dev/null; echo \"#$d\""]
+                  + "find \"$d\" -maxdepth 1 -type f -printf '%s\\t%i\\t%f\\n' 2>/dev/null; echo \"#$d\""]
         stdout: StdioCollector {
             onStreamFinished: {
-                var l = [], vu = {}, dossier = ""
+                var l = [], vu = {}, finaux = {}, dossier = ""
                 text.split("\n").forEach(x => {
                     if (x.startsWith("#")) { dossier = x.slice(1); return }
                     var p = x.split("\t")
-                    if (p.length < 2) return
-                    var nom = p[1].replace(/\.(part|crdownload|tmp)$/, "").replace(/^Unconfirmed \d+$/, etat.sansNom)
-                    var taille = parseInt(p[0]) || 0, avant = etat.tailles[p[1]]
-                    vu[p[1]] = { taille: taille, nom: nom }
+                    if (p.length < 3) return
+                    if (!/\.(part|crdownload|tmp)$/.test(p[2])) { finaux[p[1]] = p[2]; return }
+                    var nom = p[2].replace(/\.(part|crdownload|tmp)$/, "").replace(/^Unconfirmed \d+$/, etat.sansNom)
+                    var taille = parseInt(p[0]) || 0, avant = etat.tailles[p[2]]
+                    vu[p[2]] = { taille: taille, nom: nom, inode: p[1] }
                     l.push({ nom: nom, taille: taille, vitesse: avant !== undefined ? Math.max(0, (taille - avant.taille) / 2) : 0 })
                 })
                 // Un fichier temporaire disparu : téléchargement fini (si le vrai fichier est là, pas annulé)
-                for (let k in etat.tailles) if (!vu[k] && etat.tailles[k].nom !== etat.sansNom) verifFin.verifier(dossier, etat.tailles[k].nom)
+                for (let k in etat.tailles) if (!vu[k]) {
+                    // L'inode suit le renommage Chromium sans confondre deux fichiers de même taille.
+                    var ancien = etat.tailles[k], fini = ancien.nom === etat.sansNom ? finaux[ancien.inode] : ancien.nom
+                    if (fini) verifFin.verifier(dossier, fini)
+                }
                 if (dossier.charAt(0) === "/") etat.dossierTel = dossier
                 etat.tailles = vu
                 etat.telechargements = l
@@ -331,10 +336,23 @@ Singleton {
     Process {
         id: verifFin
         property string nom: ""
-        function verifier(dossier, n) { nom = n; command = ["test", "-s", dossier + "/" + n]; running = true }
+        property var file: []
+        function verifier(dossier, n) {
+            // Sérialiser garde le nom associé au processus jusqu'à son résultat.
+            file.push({ dossier: dossier, nom: n })
+            suivante()
+        }
+        function suivante() {
+            if (nom !== "" || !file.length) return
+            var f = file.shift()
+            nom = f.nom
+            command = ["test", "-s", f.dossier + "/" + f.nom]
+            running = true
+        }
         // 8 s au lieu de 4,5 quand « Envoyer au cloud » est proposé : le temps de cliquer
         onExited: code => { if (code === 0 && Reglages.val("ILE_TELECHARGEMENTS", "oui") !== "non" && !Partage.silence) { etat.telechargeFini = nom
-                            etat.activite("telechargement-fini", CloudEtat.telechargementEnvoyable(etat.dossierTel, nom) ? 8000 : 4500) } }
+                            etat.activite("telechargement-fini", CloudEtat.telechargementEnvoyable(etat.dossierTel, nom) ? 8000 : 4500) }
+                            nom = ""; Qt.callLater(suivante) }
     }
     // Fin d'un téléchargement vue par inotify (inotifywait, du paquet inotify-tools, s'il est installé) : le dossier Téléchargements
     // est surveillé, et le relevé ci-dessus ne se fait qu'à l'apparition ou à la disparition d'un .part, .crdownload ou .tmp. Au

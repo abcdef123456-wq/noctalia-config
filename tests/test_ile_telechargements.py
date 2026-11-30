@@ -8,8 +8,10 @@ rien pendant un partage d'écran.
   test (comme test_ile_energie), avec de faux inotifywait, xdg-user-dir et xdg-open qui notent leurs arguments.
 HOME et XDG_* isolés, sans Wayland."""
 from pathlib import Path
+import json
 import re
 import shutil
+import subprocess
 import tempfile
 import textwrap
 import unittest
@@ -55,6 +57,84 @@ class Source(unittest.TestCase):
     def test_aucun_sondage_en_plus(self):
         b = re.sub(r"//.*", "", bloc())
         self.assertEqual(len(re.findall(r"repeat: true", b)), 1)             # le seul : le relevé de repli
+
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js requis pour exécuter le JavaScript sans qs")
+class Fins(unittest.TestCase):
+    def lancer(self, fichiers, operations):
+        # Exécuter les vrais gestionnaires ; seul l'hôte Process est remplacé, avec une sortie différée.
+        b = bloc()
+        commande = b.split("command: ", 1)[1].split("\n        stdout:", 1)[0]
+        releve = b.split("onStreamFinished: {", 1)[1].split("\n            }", 1)[0]
+        fonctions = b.split("        function verifier(", 1)[1].split("        // 8 s", 1)[0]
+        sortie = b.split("onExited: code => ", 1)[1].split("\n    }", 1)[0]
+        with tempfile.TemporaryDirectory(prefix="nc-fins-") as d:
+            root = Path(d)
+            for nom in fichiers:
+                (root / nom).write_text("contenu")
+            xdg = root / "xdg-user-dir"
+            xdg.write_text('#!/bin/sh\nprintf "%s\\n" "$HOME"\n')
+            xdg.chmod(0o755)
+            script = """
+                const fs = require("fs"), vm = require("vm"), cp = require("child_process");
+                const dossier = process.argv[1], notifications = [], attentes = [];
+                const etat = { tailles: {}, sansNom: "Téléchargement", telechargeFini: "",
+                    activite() { notifications.push(this.telechargeFini) } };
+                const contexte = vm.createContext({
+                    etat, nom: "", file: [], command: [], running: false,
+                    Reglages: { val: () => "oui" }, Partage: { silence: false },
+                    CloudEtat: { telechargementEnvoyable: () => false },
+                    Qt: { callLater: f => attentes.push(f) }
+                });
+                vm.runInContext(FONCTIONS, contexte);
+                contexte.verifFin = { verifier: contexte.verifier };
+                const quitter = vm.runInContext("(code) => " + SORTIE, contexte);
+                const commande = vm.runInContext(COMMANDE, contexte);
+                function relever() {
+                    contexte.text = cp.execFileSync(commande[0], commande.slice(1), {
+                        encoding: "utf8", env: {...process.env, HOME: dossier, PATH: dossier + ":" + process.env.PATH}
+                    });
+                    vm.runInContext(RELEVE, contexte);
+                }
+                function terminer() {
+                    while (contexte.running || attentes.length) {
+                        if (contexte.running) {
+                            const c = contexte.command;
+                            const code = cp.spawnSync(c[0], c.slice(1)).status;
+                            contexte.running = false;
+                            quitter(code);
+                        }
+                        while (attentes.length) attentes.shift()();
+                    }
+                }
+                relever();
+                for (const [avant, apres] of OPERATIONS) {
+                    if (apres === null) fs.unlinkSync(dossier + "/" + avant);
+                    else fs.renameSync(dossier + "/" + avant, dossier + "/" + apres);
+                }
+                relever();
+                terminer();
+                console.log(JSON.stringify(notifications));
+            """
+            donnees = {"FONCTIONS": "function verifier(" + fonctions, "SORTIE": sortie,
+                       "COMMANDE": commande, "RELEVE": releve, "OPERATIONS": operations}
+            declarations = "\n".join(f"const {k} = {json.dumps(v)};" for k, v in donnees.items())
+            p = subprocess.run(["node", "-e", declarations + script, d],
+                               capture_output=True, text=True, timeout=5)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            return json.loads(p.stdout)
+
+    def test_fins_simultanees_gardent_chacun_leur_nom(self):
+        noms = ("a.pdf", "b.pdf", "c.pdf")
+        self.assertCountEqual(self.lancer([n + ".part" for n in noms],
+                                         [(n + ".part", n) for n in noms]), noms)
+
+    def test_chromium_renomme_et_annulation_sans_faux_positif(self):
+        self.assertCountEqual(self.lancer(
+            ["Unconfirmed 1.crdownload", "Unconfirmed 2.crdownload", "Unconfirmed 3.crdownload", "ancien.pdf"],
+            [("Unconfirmed 1.crdownload", "rapport.pdf"), ("Unconfirmed 2.crdownload", "image.png"),
+             ("Unconfirmed 3.crdownload", None)]), ["rapport.pdf", "image.png"])
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
