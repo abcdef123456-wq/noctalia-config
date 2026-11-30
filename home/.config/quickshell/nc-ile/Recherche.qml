@@ -1391,7 +1391,8 @@ Item {
             aInstaller = paquets.filter(p => !p.installe && p.score >= 85 && noms.indexOf(p.nom.toLowerCase()) < 0).slice(0, 2)
         }
         if (applisLues && !espaceManuel && !estPrefixeAction(q) && (espace === "applis" || espace === "actions")) {
-            let aDesApplis = out.some(x => x.e === "applis")
+            // Un calcul ne reste dans Applis que si une appli commence vraiment par la saisie (score ≥ 80), comme avant
+            let aDesApplis = out.some(x => x.e === "applis" && (calcul === "" || x.s >= 80))
             let aDesActions = out.some(x => !x.e) || aInstaller.length > 0 || (execs[prog] && !q.startsWith("/"))
             let voulu = !aDesApplis && aDesActions ? "actions" : "applis"
             if (espace !== voulu) {
