@@ -295,11 +295,11 @@ def recadrer(png, cadre, forcer_alpha=False):
     forcer_alpha : si Qt a écrit du RGB (le transparent est devenu noir), rend du RGBA : opaque dans le cadre de l'île, transparent autour."""
     x, y, ew, eh, pw, ph = cadre
     w, h, bpp, lignes = lire_png(png)
-    if forcer_alpha and bpp == 3:
-        lignes = [b"".join(l[i:i + 3] + (b"\xff" if x <= i // 3 < x + ew and y <= j < y + eh else b"\0") for i in range(0, w * 3, 3))
-                  for j, l in enumerate(lignes)]
-        bpp = 4
     e = w / pw if pw else 1
+    if forcer_alpha and bpp == 3:      # le cadre est en pixels logiques, l'image à l'échelle --echelle
+        lignes = [b"".join(l[i:i + 3] + (b"\xff" if x * e <= i // 3 < (x + ew) * e and y * e <= j < (y + eh) * e else b"\0")
+                           for i in range(0, w * 3, 3)) for j, l in enumerate(lignes)]
+        bpp = 4
     x0, y0 = int(round((x - MARGE) * e)), int(round((y - MARGE) * e))
     lw, lh = int(round((ew + 2 * MARGE) * e)), int(round((eh + 2 * MARGE) * e))
     noir = bytes(bpp) * lw
