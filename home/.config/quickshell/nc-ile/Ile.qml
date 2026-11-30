@@ -192,11 +192,18 @@ PanelWindow {
     readonly property real hauteurSurvol: survolee ? survolIle.hauteurEnPlus : 0
     mask: Region { item: fen.recherche ? fondClic : ile; Region { item: bulle } }
 
+    // L'aperçu au survol reste passif : démarrer un grab Hyprland prend aussi le clavier.
+    readonly property bool priseVoulue: ouverte && !ouverteParSurvol
+    onPriseVoulueChanged: {
+        prise.stop()
+        prise.prete = false
+        if (priseVoulue) prise.restart()
+    }
     // Clic hors de l'île : elle se referme. Activé un instant après l'ouverture : en recherche, l'île prend le clavier
     // en même temps, et Hyprland annulait la prise aussitôt (l'île se refermait seule)
     HyprlandFocusGrab {
         windows: [fen]
-        active: fen.ouverte && prise.prete
+        active: fen.priseVoulue && prise.prete
         onCleared: Etat.fermer()
     }
     Timer {
@@ -206,10 +213,8 @@ PanelWindow {
         onTriggered: prete = true
     }
     onOuverteChanged: {
-        prise.prete = false
         attenteSurvol.stop()
-        if (ouverte) prise.restart()
-        else ouverteParSurvol = false
+        if (!ouverte) ouverteParSurvol = false
     }
 
     // Taille de chaque page
@@ -395,7 +400,7 @@ PanelWindow {
                 if (!hovered) fen.survolTenu = false
                 if (fen.ouverte) {
                     if (!hovered && fen.ouverteParSurvol && !fen.recherche) attenteSurvol.restart()
-                } else if (hovered) attenteSurvol.restart()
+                } else if (hovered && !clicPilule.pressed) attenteSurvol.restart()
             }
         }
         Timer {
@@ -404,13 +409,14 @@ PanelWindow {
             onTriggered: {
                 if (fen.ouverte) {
                     if (fen.ouverteParSurvol && !survol.hovered && !fen.recherche) Etat.fermer()
-                } else if (survol.hovered) {
+                } else if (survol.hovered && !clicPilule.pressed) {
                     if (!fen.survolTenu) {
                         fen.survolTenu = true
                         if (fen.peutOuvrirAuSurvol) restart()
                     } else if (fen.peutOuvrirAuSurvol) {
+                        fen.ouverteParSurvol = true
                         Etat.basculer(fen.modelData.name, false)
-                        fen.ouverteParSurvol = fen.ouverte
+                        if (!fen.ouverte) fen.ouverteParSurvol = false
                     }
                 }
             }
@@ -576,9 +582,17 @@ PanelWindow {
         Connections { target: fen; function onBanniereChanged() { if (!fen.banniere) garderBanniere.restart() } }
 
         MouseArea {
+            id: clicPilule
             anchors.fill: parent
             enabled: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onPressedChanged: {
+                attenteSurvol.stop()
+                // onClicked doit finir avant de décider si le survol peut reprendre (relâchement ou annulation).
+                if (!pressed) Qt.callLater(() => {
+                    if (!pressed && !fen.ouverte && survol.hovered) attenteSurvol.restart()
+                })
+            }
             onClicked: e => e.button === Qt.RightButton ? Etat.lecturePause()
                             // Loupe de l'île survolée : la recherche part de l'île, au même endroit que Super + R
                             : (survolIle.surLoupe(e.x, e.y) ? Etat.chercher(fen.modelData.name)
