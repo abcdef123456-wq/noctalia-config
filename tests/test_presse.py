@@ -20,7 +20,8 @@ FAUX_WL_PASTE = """#!/bin/sh
 # La sélection courante peut changer après l'événement livré sur stdin.
 case "$1" in
   --list-types) printf '%s\\n' "$NC_TEST_TYPES" ;;
-  -t|--no-newline) printf '%s' "$NC_TEST_COURANT" ;;
+  -t) if [ "$2" = image/png ]; then cat "$HOME/image.png"; else printf '%s' "$NC_TEST_COURANT"; fi ;;
+  --no-newline) printf '%s' "$NC_TEST_COURANT" ;;
 esac
 """
 
@@ -36,10 +37,14 @@ class Capture(unittest.TestCase):
         (self.home / "image.png").write_bytes(PNG)
 
     def capturer(self, types, texte="", state="data", courant="autre sélection", script=CAPTURE):
+        # Comme wl-paste --watch sans --type : texte en priorité (text/plain;charset=utf-8, text/plain, text/*), sinon le premier
+        offerts = types.split("\n")
+        choisi = next((t for t in ("text/plain;charset=utf-8", "text/plain") if t in offerts), None) \
+            or next((t for t in offerts if t.startswith("text/") or t in ("UTF8_STRING", "STRING", "TEXT")), offerts[0])
         env = dict(HOME=str(self.home), XDG_STATE_HOME=str(self.home / "state"), NC_ILE_MEMO=str(BIN / "nc-ile-memo"),
-                   CLIPBOARD_STATE=state, NC_TEST_TYPES=types, NC_TEST_COURANT=courant,
+                   CLIPBOARD_STATE=state, CLIPBOARD_TYPE=choisi, NC_TEST_TYPES=types, NC_TEST_COURANT=courant,
                    PATH=str(self.home / "bin") + os.pathsep + "/usr/bin:/bin")
-        entree = (self.home / "image.png").read_bytes() if types.startswith("image/png") else texte.encode("utf-8")
+        entree = (self.home / "image.png").read_bytes() if choisi == "image/png" else texte.encode("utf-8")
         r = subprocess.run([str(script)], env=env, input=entree, capture_output=True, timeout=10)
         self.assertEqual((r.returncode, r.stderr), (0, b""))
         return r.stdout.decode("utf-8")
@@ -48,12 +53,14 @@ class Capture(unittest.TestCase):
         self.assertEqual(self.capturer("text/plain;charset=utf-8\nUTF8_STRING", "bonjour\nle monde"), "T:bonjour\x1fle monde\n")
         self.assertEqual(self.capturer("text/plain\nx-kde-passwordManagerHint", "m0t-de-passe", state="sensitive"), "", "mot de passe exclu")
         self.assertEqual(self.capturer("x-nc-secret\ntext/plain", "secret", state="sensitive"), "")
-        sortie = self.capturer("image/png\ntext/html")
+        # Image copiée d'un navigateur : wl-paste --watch livre le text/html, l'image reste celle gardée
+        sortie = self.capturer("image/png\ntext/html", '<img src="https://exemple.fr/a.png">')
         self.assertTrue(sortie.startswith("I:" + str(len(PNG)) + ":"), sortie)
         ident, chemin = sortie.strip().split(":")[2:4]
         self.assertEqual(Path(chemin), self.home / "state/nc/ile/images" / (ident + ".png"))
         self.assertEqual(Path(chemin).stat().st_mode & 0o777, 0o600)
-        self.assertEqual(self.capturer("application/x-autre"), "", "type inconnu ignoré")
+        self.assertEqual(self.capturer("application/x-autre", "\x00\x01binaire"), "", "type inconnu ignoré")
+        self.assertTrue(self.capturer("image/png").startswith("I:"), "image seule livrée sur stdin")
 
     def test_selection_changeante_texte_et_etat_du_meme_evenement(self):
         # L'ancien script vérifie les types de « banal », puis relit le secret OCR devenu courant.
