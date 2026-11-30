@@ -252,6 +252,17 @@ Dans **Réglages → Île → Variante Nord**, choisissez :
 Le lanceur **Horizon froid** remonte depuis l’île basse. Si l’île est intégrée à la bande du haut, les cartes s’ouvrent en dessous.
 Le Centre de contrôle, les Réglages et les autres panneaux gardent la palette ardoise et bleu glacier, quelle que soit la variante.
 
+### Noir pur (OLED)
+
+Dans **Réglages → Île → Variante Noir pur**, choisissez :
+
+- **Obturateur** (par défaut) : une fine fente à droite ; les commandes du lecteur passent à côté du titre si la largeur le permet.
+- **Noir sur noir** : aucun contour autour de la capsule, des titres centrés et les commandes du lecteur sous la progression.
+- **Pixels jumeaux** : deux blocs distincts pour l’heure et les activités ; les cartes s’ouvrent en dessous sans déplacer l’heure.
+
+Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur **Relief nocturne** montre d’abord un filet,
+puis le contenu sans déplacement. Le Centre de contrôle, les Réglages et les autres panneaux gardent la palette noir pur, sans halo.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

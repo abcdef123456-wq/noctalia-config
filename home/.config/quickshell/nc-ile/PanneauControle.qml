@@ -189,7 +189,7 @@ PanelWindow {
 
         // Ombre portée douce derrière la carte (sauf Brutaliste/Terminal qui jouent sur la bordure nette)
         Rectangle {
-            visible: !PetalePanneaux.angulaire && !fen.estBrut
+            visible: !PetalePanneaux.angulaire && !fen.estBrut && !PetalePanneaux.oled
             anchors.fill: fond
             anchors.margins: fen.petale ? 0 : -3
             transform: Translate { y: fen.petale ? 4 : 0 }
@@ -219,10 +219,10 @@ PanelWindow {
             objectName: "nc-controle-fond"
             anchors.fill: parent
             radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : PetalePanneaux.brut ? 0 : PetalePanneaux.angulaire ? 2
-                : PetalePanneaux.nord ? Math.min(9, width / 2, height / 2)
+                : PetalePanneaux.nord || PetalePanneaux.oled ? Math.min(9, width / 2, height / 2)
                 : fen.petale ? Math.min(24, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonPanneau, width, height)
             color: fen.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
-            border.width: PetalePanneaux.brut || PetalePanneaux.penombre || PetalePanneaux.dracula || PetalePanneaux.catppuccin || PetalePanneaux.nord ? 1
+            border.width: PetalePanneaux.brut || PetalePanneaux.penombre || PetalePanneaux.dracula || PetalePanneaux.catppuccin || PetalePanneaux.nord || PetalePanneaux.oled ? 1
                 : (fen.estBrut || fen.estEditorial || !Couleurs.aContour) ? Couleurs.epaisseurBordureCarte : 1
             border.color: !PetalePanneaux.angulaire && fen.estBrut ? Couleurs.accent : fen.filet
             clip: true

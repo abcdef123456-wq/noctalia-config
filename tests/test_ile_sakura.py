@@ -63,6 +63,8 @@ class ReglageSakura(unittest.TestCase):
                  [["mousse", "Mousse"], ["macaron", "Macaron"], ["confettis", "Confettis"]]),
                 ("nord", "ILE_NORD_VARIANTE",
                  [["glacier", "Glacier"], ["isobare", "Isobare"], ["banquise", "Banquise"]]),
+                ("oled", "ILE_OLED_VARIANTE",
+                 [["obturateur", "Obturateur"], ["noir-sur-noir", "Noir sur noir"], ["pixels-jumeaux", "Pixels jumeaux"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"
