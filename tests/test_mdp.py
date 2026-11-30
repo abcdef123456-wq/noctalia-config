@@ -53,7 +53,7 @@ env > "$FAUX_DIR/appel-$n.env"
 stat -c %a "$TMPDIR" > "$FAUX_DIR/appel-$n.tmpdir" 2>/dev/null
 [ -f "$m" ] && printf '%s\\n' "$(( $(date +%s) - $(stat -c %Y "$m") ))" > "$FAUX_DIR/appel-$n.age"
 cat > "$FAUX_DIR/appel-$n.stdin"
-FAUX_COURANT="$FAUX_DIR/appel-$n.stdin" PATH="$FAUX_PASTE:/usr/bin:/bin" sh "$FAUX_CAPTURE" > "$FAUX_DIR/appel-$n.capture" 2>&1
+CLIPBOARD_STATE=data FAUX_COURANT="$FAUX_DIR/appel-$n.stdin" PATH="$FAUX_PASTE:/usr/bin:/bin" sh "$FAUX_CAPTURE" < "$FAUX_DIR/appel-$n.stdin" > "$FAUX_DIR/appel-$n.capture" 2>&1
 date +%s.%N > "$FAUX_DIR/appel-$n.fin"
 [ -f "$FAUX_DIR/bloque" ] && exec sleep 30
 [ -f "$FAUX_DIR/echec" ] && exit 1
@@ -286,8 +286,9 @@ class Script(unittest.TestCase):
         # Contrôle du contrôle : la même capture, marque périmée, garde la copie
         vieux = time.time() - 30
         os.utime(str(f.marque), (vieux, vieux))
-        env = dict(HOME=str(f.d), XDG_RUNTIME_DIR=str(f.run), FAUX_COURANT=str(f.appels()[0]), PATH=str(f.paste) + ":/usr/bin:/bin")
-        sortie = subprocess.run(["sh", str(CAPTURE)], env=env, capture_output=True, text=True, timeout=10).stdout
+        env = dict(HOME=str(f.d), XDG_RUNTIME_DIR=str(f.run), CLIPBOARD_STATE="data",
+                   FAUX_COURANT=str(f.appels()[0]), PATH=str(f.paste) + ":/usr/bin:/bin")
+        sortie = subprocess.run(["sh", str(CAPTURE)], env=env, input=f.mot(), capture_output=True, text=True, timeout=10).stdout
         self.assertEqual(sortie, "T:" + f.mot() + "\n")
 
     def test_copie_lente_puis_delai_depasse(self):
@@ -412,7 +413,7 @@ case "$1" in
     esac
     for s in "$FAUX_SEL"/sel-*; do
       [ -n "${FAUX_PAUSE:-}" ] && sleep "$FAUX_PAUSE"
-      FAUX_COURANT="$s" "$@" < "$s"
+      CLIPBOARD_STATE=data FAUX_COURANT="$s" "$@" < "$s"
     done ;;
   --list-types) printf '%s\\n' text/plain ;;
   *) cat "${FAUX_COURANT:-$FAUX_DIR/courant}" ;;
@@ -427,7 +428,8 @@ esac
         return {k: v for k, v in e.items() if v is not None}
 
     def capturer(self):
-        return subprocess.run(["sh", str(CAPTURE)], env=self.env(), capture_output=True, text=True, timeout=10).stdout
+        return subprocess.run(["sh", str(CAPTURE)], env=self.env(CLIPBOARD_STATE="data"),
+                              input=(self.d / "courant").read_text(), capture_output=True, text=True, timeout=10).stdout
 
     def test_fenetre_de_0_a_4_s_pour_les_deux_marques(self):
         for nom in ("nc-secret-copie", "nc-dictee-copie"):
@@ -546,9 +548,8 @@ class Source(unittest.TestCase):
         self.assertNotRegex(SOURCE, r"\bprint\([^)]*(generer|mot)\b")
         self.assertNotRegex(SOURCE, r"\b(logging|syslog)\b")
 
-    def test_historique_ignore_la_marque(self):
-        # --sensitive pose x-kde-passwordManagerHint, que la capture de l'île ignore (voir aussi test_presse)
-        self.assertRegex(CAPTURE.read_text(encoding="utf-8"), r"x-kde-passwordManagerHint\*\|")
+    def test_historique_ignore_l_etat_sensible(self):
+        self.assertIn('CLIPBOARD_STATE:-', CAPTURE.read_text(encoding="utf-8"))
 
 
 class Recherche(unittest.TestCase):

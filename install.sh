@@ -1322,6 +1322,16 @@ elif [ "$MODE" != files ]; then
   for g in "${GENERIC[@]}"; do
     p="$(pname "$g")"
     if [ -z "$p" ]; then manual+=("$g"); continue; fi
+    # Debian 13 : même déjà installé en 2.2.1, wl-clipboard doit passer en 2.3+ pour --sensitive
+    # et pour que --watch fournisse CLIPBOARD_STATE sur la même sélection que son entrée standard.
+    if [ "$OSID" = debian ] && [ "$OSCODE" = trixie ] && [ "$g" = wl-clipboard ]; then
+      if bpo_on && bpo_install "$p"; then
+        info "$(t "installé depuis trixie-backports : $p" "installed from trixie-backports: $p")"
+      else
+        warn "$(t "Copie OCR protégée indisponible : installe « sudo apt install -t trixie-backports wl-clipboard » (version 2.3 ou plus)." "Protected OCR copy unavailable: install “sudo apt install -t trixie-backports wl-clipboard” (version 2.3 or later).")"
+      fi
+      continue
+    fi
     pkg_installed "$p" && continue
     [ "$g" = enregistreur ] && { have pw-record || have parec || have arecord; } && continue
     # Arch : libva-mesa-driver n'est plus un paquet à part (dans mesa) ; ne pas le croire « introuvable »

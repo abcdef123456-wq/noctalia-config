@@ -13,14 +13,14 @@ import unittest
 REPO = Path(__file__).resolve().parents[1]
 QML = REPO / "home/.config/quickshell/nc-ile"
 BIN = REPO / "home/.local/bin"
+CAPTURE = BIN / "nc-presse-capture"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 1200
 
 FAUX_WL_PASTE = """#!/bin/sh
-# --list-types : les types du faux presse-papiers ; -t image/png : le PNG ; -t text : le texte
+# La sélection courante peut changer après l'événement livré sur stdin.
 case "$1" in
   --list-types) printf '%s\\n' "$NC_TEST_TYPES" ;;
-  -t) if [ "$2" = image/png ]; then cat "$NC_TEST_PNG"; else printf '%s' "$NC_TEST_TEXTE"; fi ;;
-  --no-newline) printf '%s' "$NC_TEST_TEXTE" ;;
+  -t|--no-newline) printf '%s' "$NC_TEST_COURANT" ;;
 esac
 """
 
@@ -35,24 +35,33 @@ class Capture(unittest.TestCase):
         (self.home / "bin/wl-paste").chmod(0o755)
         (self.home / "image.png").write_bytes(PNG)
 
-    def capturer(self, types, texte=""):
+    def capturer(self, types, texte="", state="data", courant="autre sélection", script=CAPTURE):
         env = dict(HOME=str(self.home), XDG_STATE_HOME=str(self.home / "state"), NC_ILE_MEMO=str(BIN / "nc-ile-memo"),
-                   NC_TEST_TYPES=types, NC_TEST_TEXTE=texte, NC_TEST_PNG=str(self.home / "image.png"),
+                   CLIPBOARD_STATE=state, NC_TEST_TYPES=types, NC_TEST_COURANT=courant,
                    PATH=str(self.home / "bin") + os.pathsep + "/usr/bin:/bin")
-        r = subprocess.run([str(BIN / "nc-presse-capture")], env=env, capture_output=True, text=True, timeout=10)
-        self.assertEqual((r.returncode, r.stderr), (0, ""))
-        return r.stdout
+        entree = (self.home / "image.png").read_bytes() if types.startswith("image/png") else texte.encode("utf-8")
+        r = subprocess.run([str(script)], env=env, input=entree, capture_output=True, timeout=10)
+        self.assertEqual((r.returncode, r.stderr), (0, b""))
+        return r.stdout.decode("utf-8")
 
     def test_texte_image_et_secrets(self):
         self.assertEqual(self.capturer("text/plain;charset=utf-8\nUTF8_STRING", "bonjour\nle monde"), "T:bonjour\x1fle monde\n")
-        self.assertEqual(self.capturer("text/plain\nx-kde-passwordManagerHint", "m0t-de-passe"), "", "mot de passe exclu")
-        self.assertEqual(self.capturer("x-nc-secret\ntext/plain", "secret"), "")
+        self.assertEqual(self.capturer("text/plain\nx-kde-passwordManagerHint", "m0t-de-passe", state="sensitive"), "", "mot de passe exclu")
+        self.assertEqual(self.capturer("x-nc-secret\ntext/plain", "secret", state="sensitive"), "")
         sortie = self.capturer("image/png\ntext/html")
         self.assertTrue(sortie.startswith("I:" + str(len(PNG)) + ":"), sortie)
         ident, chemin = sortie.strip().split(":")[2:4]
         self.assertEqual(Path(chemin), self.home / "state/nc/ile/images" / (ident + ".png"))
         self.assertEqual(Path(chemin).stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.capturer("application/x-autre"), "", "type inconnu ignoré")
+
+    def test_selection_changeante_texte_et_etat_du_meme_evenement(self):
+        # L'ancien script vérifie les types de « banal », puis relit le secret OCR devenu courant.
+        self.assertEqual(self.capturer("text/plain", "banal", courant="secret OCR"), "T:banal\n")
+        # Même si la sélection courante redevient ordinaire, l'événement sensible n'entre jamais dans l'historique.
+        self.assertEqual(self.capturer("text/plain", "secret OCR", state="sensitive", courant="banal"), "")
+        self.assertEqual(self.capturer("text/plain", "secret OCR", state="", courant="banal"), "",
+                         "sans CLIPBOARD_STATE, refuser de deviner la sensibilité")
 
     def test_retour_chariot_un_seul_separateur(self):
         self.assertEqual(self.capturer("text/plain", "a\r\nb\r\nc"), "T:a\x1fb\x1fc\n")
@@ -81,9 +90,9 @@ class Capture(unittest.TestCase):
         if not dash:
             self.skipTest("dash absent")
         env = dict(HOME=str(self.home), XDG_STATE_HOME=str(self.home / "state"), NC_ILE_MEMO=str(BIN / "nc-ile-memo"),
-                   NC_TEST_TYPES="text/plain", NC_TEST_TEXTE="a" * 3999 + "éé", NC_TEST_PNG=str(self.home / "image.png"),
+                   CLIPBOARD_STATE="data", NC_TEST_TYPES="text/plain", NC_TEST_COURANT="autre sélection",
                    PATH=str(self.home / "bin") + os.pathsep + "/usr/bin:/bin")
-        r = subprocess.run([dash, str(BIN / "nc-presse-capture")], env=env, capture_output=True, timeout=10)
+        r = subprocess.run([dash, str(CAPTURE)], env=env, input=("a" * 3999 + "éé").encode(), capture_output=True, timeout=10)
         self.assertEqual(r.stdout.decode("utf-8"), "T:" + "a" * 3999 + "é…\n")
 
 
