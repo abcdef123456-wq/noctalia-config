@@ -42,23 +42,30 @@ void CGestureTransformer::deactivate() {
     m_active = false;
 }
 
+// Tampon de travail en virgule flottante (render:use_fp16, sorties HDR ou 10 bits) : GLES n'y garantit la lecture
+// qu'en GL_RGBA + GL_FLOAT. Les autres (8 ou 10 bits normalisés) se lisent toujours en GL_RGBA + GL_UNSIGNED_BYTE.
+static bool formatFlottant(DRMFormat f) {
+    return f == DRM_FORMAT_ABGR16161616F || f == DRM_FORMAT_ARGB16161616F || f == DRM_FORMAT_XBGR16161616F || f == DRM_FORMAT_XRGB16161616F;
+}
+
 // La fenêtre a-t-elle déjà du contenu ? Sonde sa texture (déjà rendue) en cinq points intérieurs, loin des coins
 // arrondis, de la bordure et de l'ombre : un tampon vide (le premier de kitty…) y est transparent partout. Lecture
-// asynchrone (tampon de pixels et barrière) relue à une image suivante : le GPU n'est jamais attendu.
+// asynchrone (tampon de pixels et barrière) relue à une image suivante : le GPU n'est jamais attendu. Une lecture
+// ratée ne vaut jamais « contenu prêt » : elle est refaite à l'image suivante, le repli d'ATTENTE_CONTENU reste le filet.
 void CGestureTransformer::sonder(const SP<Render::IFramebuffer>& fb, const CBox& texBox, const CBox& inner) {
     static constexpr int NPOINTS = 5;
+    static constexpr int OCTETS  = 16; // par point : RGBA en GL_FLOAT (4 suffisent en GL_UNSIGNED_BYTE)
     if (m_sondeFence) {
         const auto ETAT = glClientWaitSync(m_sondeFence, 0, 0);
         if (ETAT == GL_TIMEOUT_EXPIRED)
             return; // pas encore lue par le GPU : on regarde à l'image suivante
         glDeleteSync(m_sondeFence);
         m_sondeFence = nullptr;
-        bool plein   = ETAT == GL_WAIT_FAILED;
+        bool plein   = false;
         glBindBuffer(GL_PIXEL_PACK_BUFFER, m_sonde);
-        const auto PX = plein ? nullptr : sc<const GLubyte*>(glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, NPOINTS * 4, GL_MAP_READ_BIT));
-        plein         = plein || !PX;
+        const auto PX = ETAT == GL_WAIT_FAILED ? nullptr : glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, NPOINTS * OCTETS, GL_MAP_READ_BIT);
         for (int i = 0; PX && i < NPOINTS; ++i)
-            plein = plein || PX[i * 4 + 3] > 4;
+            plein = plein || (m_sondeFlottante ? sc<const GLfloat*>(PX)[i * 4 + 3] > 4.F / 255.F : sc<const GLubyte*>(PX)[i * 4 + 3] > 4);
         if (PX)
             glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
         glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
@@ -66,9 +73,11 @@ void CGestureTransformer::sonder(const SP<Render::IFramebuffer>& fb, const CBox&
             m_pretDepuis = clock::now();
             return;
         }
+        // Vide, ou lecture ratée : nouvelle sonde ci-dessous.
     }
 
-    // Pas de sonde possible (autre tampon, erreur GL) : le contenu entre tout de suite, le geste ne retarde jamais l'appli.
+    // Aucune sonde possible (tampon d'un autre moteur de rendu) : le contenu entre tout de suite, le geste ne retarde
+    // jamais l'appli.
     const auto GLFB = dynamic_cast<Render::GL::CGLFramebuffer*>(fb.get());
     if (!GLFB) {
         m_pretDepuis = clock::now();
@@ -79,26 +88,31 @@ void CGestureTransformer::sonder(const SP<Render::IFramebuffer>& fb, const CBox&
     if (!m_sonde) {
         glGenBuffers(1, &m_sonde);
         glBindBuffer(GL_PIXEL_PACK_BUFFER, m_sonde);
-        glBufferData(GL_PIXEL_PACK_BUFFER, NPOINTS * 4, nullptr, GL_STREAM_READ);
+        glBufferData(GL_PIXEL_PACK_BUFFER, NPOINTS * OCTETS, nullptr, GL_STREAM_READ);
     } else
         glBindBuffer(GL_PIXEL_PACK_BUFFER, m_sonde);
+    m_sondeFlottante = formatFlottant(fb->m_drmFormat);
+    const GLenum TYPE = m_sondeFlottante ? GL_FLOAT : GL_UNSIGNED_BYTE;
+    const int    PAS  = m_sondeFlottante ? 16 : 4;
     Render::GL::g_pHyprOpenGL->bindFramebuffer(GL_READ_FRAMEBUFFER, GLFB->getFBID());
     // Points symétriques : le sens des lignes du tampon (haut ou bas d'abord) n'y change rien.
     static constexpr std::array<std::array<double, 2>, NPOINTS> POINTS = {{{0.5, 0.5}, {0.25, 0.25}, {0.75, 0.25}, {0.25, 0.75}, {0.75, 0.75}}};
     for (int i = 0; i < NPOINTS; ++i)
-        glReadPixels(sc<GLint>(inner.x - texBox.x + inner.w * POINTS[i][0]), sc<GLint>(inner.y - texBox.y + inner.h * POINTS[i][1]), 1, 1, GL_RGBA,
-                     GL_UNSIGNED_BYTE, rc<void*>(sc<uintptr_t>(i * 4)));
+        glReadPixels(sc<GLint>(inner.x - texBox.x + inner.w * POINTS[i][0]), sc<GLint>(inner.y - texBox.y + inner.h * POINTS[i][1]), 1, 1, GL_RGBA, TYPE,
+                     rc<void*>(sc<uintptr_t>(i * PAS)));
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-    if (glGetError() != GL_NO_ERROR) {
-        m_pretDepuis = clock::now();
-        return;
-    }
+    if (glGetError() != GL_NO_ERROR)
+        return; // lecture refusée : refaite à l'image suivante
     m_sondeFence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    // Sans envoi explicite, la barrière peut rester dans un lot non soumis : mesuré avec le flou, elle n'était signalée
+    // qu'après un temps égal à celui déjà écoulé (36, 83, 179, 372 ms…), au lieu de l'image suivante.
+    glFlush();
 }
 
 bool CGestureTransformer::tick() {
     if (!m_active)
         return false;
+    m_sondeeCetteImage = false;
 
     const auto NOW = clock::now();
     if (!m_start)
@@ -192,9 +206,12 @@ Render::SWindowTransformBuffer CGestureTransformer::transform(Render::CRenderCon
     GL::CFramebufferBindingGuard bindings{g_pHyprRenderer->glBackend()};
     auto                         state = ctx.saveDrawState();
     // Le premier tampon (celui de l'ouverture) est souvent vide : chaque geste montre alors une carte d'émail du thème,
-    // et la garde à la place de la fenêtre une fois son mouvement fini, jusqu'au vrai contenu.
-    if (!m_pretDepuis)
+    // et la garde à la place de la fenêtre une fois son mouvement fini, jusqu'au vrai contenu. Seule la première passe
+    // de l'image sonde (le contenu) ; celle du masque du flou suit le geste sans rien lire (voir m_sondeeCetteImage).
+    if (!m_pretDepuis && !m_sondeeCetteImage) {
+        m_sondeeCetteImage = true;
         sonder(in.framebuffer, in.box, INNER);
+    }
     g_pHyprRenderer->bindFB(ctx, OUT); // fixe aussi le viewport à la taille du tampon
 
     GLB->disableScissor();

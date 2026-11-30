@@ -29,12 +29,15 @@ Tous les gestes ont la finition de la goutte : couleurs de l'île (surface de la
 un geste montre une carte d'émail du thème à la place de la fenêtre, jamais une surface vide ; le contenu y entre
 ensuite en fondu. « Rien dessiné » se lit sur la texture même : à chaque image, cinq points intérieurs de la surface
 (centre et quarts, loin des coins, de la bordure et de l'ombre) sont relus de façon asynchrone (tampon de pixels et
-barrière, sans attendre le GPU) ; tous transparents, le tampon est vide. Une appli qui s'ouvre déjà dessinée a donc
-son contenu dès le premier fondu ; une appli qui garde un tampon vide (même en en attachant un second, ou en
+barrière, sans attendre le GPU) ; tous transparents, le tampon est vide. Seule la passe du contenu est sondée, une fois
+par image : avec le flou, Hyprland rappelle le geste pour le masque du flou (opaque), qui suit le geste sans être lu.
+Un tampon de travail FP16 (`render:use_fp16`, sorties HDR ou 10 bits) se lit en `GL_FLOAT`, les autres en octets ; une
+lecture ratée est refaite à l'image suivante et ne vaut jamais « contenu prêt ». Une appli qui s'ouvre déjà dessinée
+a donc son contenu dès le premier fondu ; une appli qui garde un tampon vide (même en en attachant un second, ou en
 changeant sa région d'entrée) garde la carte, aussi après la fin du mouvement, jusqu'à son vrai contenu. Repli : 1,5 s
-après le premier rendu, un tampon toujours vide entre tel quel, **donc une surface vide**. Une appli dont ces cinq
-points restent transparents (fond entièrement transparent) garde aussi la carte jusque-là. Tous les gestes finissent
-en fondu sur la vraie fenêtre, au pixel près.
+après le premier rendu, un tampon toujours vide (ou jamais lisible) entre tel quel, **donc une surface vide**. Une
+appli dont ces cinq points restent transparents (fond entièrement transparent) garde aussi la carte jusque-là. Tous
+les gestes finissent en fondu sur la vraie fenêtre, au pixel près.
 
 L'animation est seulement visuelle : la fenêtre est posée, focalisable et à sa géométrie finale dès l'ouverture.
 Le plugin s'appuie sur les « transformers » de fenêtre d'Hyprland (`Render::IWindowTransformer`), sans aucun

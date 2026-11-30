@@ -54,6 +54,10 @@ namespace NcGestes {
         std::optional<clock::time_point> m_pretDepuis;
         GLuint                           m_sonde      = 0;       // tampon de lecture des cinq points sondés
         GLsync                           m_sondeFence = nullptr; // sonde en vol : lue à une image suivante
+        bool                             m_sondeFlottante = false; // sonde en vol lue en GL_FLOAT (tampon FP16)
+        // Une sonde au plus par image, à la première passe après tick() : celle du contenu. Avec le flou, Hyprland
+        // rappelle transform() dans la même image pour le masque du flou (opaque), qui ne doit jamais être sondé.
+        bool                             m_sondeeCetteImage = false;
         float                            m_t      = 0.F;
         float                            m_pret   = 0.F; // fondu du vrai contenu, 0..1
         bool                             m_active = true;
