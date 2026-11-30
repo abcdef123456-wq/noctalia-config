@@ -173,6 +173,9 @@ DOUBLE_CLIC_BULLE = """
                                                minuteur: Etat.minuteurFin > 0, page: Etat.vues.indexOf("minuteur") >= 0 }))
         clic()
         note("premier-clic")
+        // repère de l'appui : par rapport au milieu de la surface (centrée sur l'écran), donc le même point de l'écran
+        // quand la surface s'élargit ; le rendu hors écran ne peut pas élargir la fenêtre, d'où cette vérification directe
+        console.log("ETAPE " + JSON.stringify({ nom: "repere", x: f.appuiP.x, attendu: p.x - f.width / 2, y: f.appuiP.y, attenduY: p.y }))
         var local = i.mapFromItem(f.cible, p.x, p.y)
         console.log("ETAPE " + JSON.stringify({ nom: "second-clic-sur-fond", horsIle: local.x >= i.width }))
         clic()
@@ -253,6 +256,10 @@ class Clic(unittest.TestCase):
         self.assertEqual(e["bulle"], {"nom": "bulle", "visible": True, "musique": True, "minuteur": True, "page": False},
                          journal[-1500:])
         self.assertTrue(e["second-clic-sur-fond"]["horsIle"], "le second clic doit atteindre le fond pendant l'élargissement")
+        r = e["repere"]
+        # QTest envoie des positions entières : à un pixel près
+        self.assertAlmostEqual(r["x"], r["attendu"], delta=1, msg="appui noté par rapport au milieu de la surface")
+        self.assertAlmostEqual(r["y"], r["attenduY"], delta=1)
         for nom in ("premier-clic", "second-clic", "second-clic-tardif"):
             self.assertNotEqual(e[nom]["ouverte"], "", nom)
             self.assertTrue(e[nom]["recherche"], nom)

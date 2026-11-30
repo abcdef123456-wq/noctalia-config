@@ -209,13 +209,15 @@ PanelWindow {
         interval: 120
         onTriggered: prete = true
     }
-    // Dernier appui gauche sur la pilule ou sa bulle (fenêtre, ms) : le second clic d'un double-clic, au même endroit,
-    // tombe sur fondClic pendant que le lanceur s'élargit ; lui seul n'y ferme rien (plus bas)
+    // Dernier appui gauche sur la pilule ou sa bulle (ms ; position par rapport au milieu de la surface, centrée en haut
+    // de l'écran : stable quand elle s'élargit pour le lanceur) : le second clic d'un double-clic, au même endroit, tombe
+    // sur fondClic pendant que le lanceur s'élargit ; lui seul n'y ferme rien (plus bas)
     property real appuiT: 0
     property point appuiP: Qt.point(-1e6, -1e6)
-    function noterAppui(item, e) { if (e.button === Qt.LeftButton) { appuiT = Date.now(); appuiP = item.mapToItem(null, e.x, e.y) } }
+    function pointStable(item, e) { const p = item.mapToItem(null, e.x, e.y); return Qt.point(p.x - fen.width / 2, p.y) }
+    function noterAppui(item, e) { if (e.button === Qt.LeftButton) { appuiT = Date.now(); appuiP = pointStable(item, e) } }
     function secondClic(item, e) {
-        const p = item.mapToItem(null, e.x, e.y), d = Qt.styleHints.startDragDistance
+        const p = pointStable(item, e), d = Qt.styleHints.startDragDistance
         return e.button === Qt.LeftButton && Date.now() - appuiT < Qt.styleHints.mouseDoubleClickInterval
                && Math.abs(p.x - appuiP.x) <= d && Math.abs(p.y - appuiP.y) <= d
     }
