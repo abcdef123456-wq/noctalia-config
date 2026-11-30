@@ -166,6 +166,7 @@ ShellRoot {
   property bool lance: false
   onLoaded: lance = true
  }
+ Timer { id: delaiRecherche; interval: 350 }
  Connections {
   target: spot
   function onResultatsChanged() { verifier(titres().indexOf("ancien-resultat.txt") < 0, "ancien résultat affiché") }
@@ -319,8 +320,8 @@ class EspacesHorsEcran(unittest.TestCase):
    Qt.quit() }''', bloquer=("list",))
 
     def test_fichiers_relances_apres_une_saisie_changee(self):
-        # Le premier nc-apps files reste retenu après la nouvelle saisie : sa sortie ne doit jamais apparaître,
-        # puis la recherche courante doit repartir à sa libération, sans touche supplémentaire.
+        # Le premier nc-apps files reste retenu jusqu'après le délai de la nouvelle saisie (120 ms dans Recherche.qml) :
+        # sans garde, son ancien résultat s'afficherait ; sans relance à sa fin, le nouveau n'arriverait jamais.
         appels = self.scenario('''
   if (etape === 0) { if (!attendre(spot.applisLues && champ.activeFocus, "Applis ou focus absents")) return
    clavier.keyClick(Qt.Key_Tab); verifier(spot.espace === "fichiers", "Tab : Fichiers")
@@ -330,8 +331,11 @@ class EspacesHorsEcran(unittest.TestCase):
    verifier(titres().indexOf("ancien-resultat.txt") < 0, "ancien résultat avant libération")
    champ.selectAll(); ecrire("nouveau")
    verifier(spot.q === "nouveau" && spot.espace === "fichiers", "nouvelle saisie : " + spot.q)
+   delaiRecherche.restart(); etape++; return }
+  if (etape === 2) { if (!attendre(!delaiRecherche.running, "délai de la nouvelle saisie non écoulé")) return
+   verifier(titres().indexOf("ancien-resultat.txt") < 0, "ancien résultat pendant le chevauchement")
    liberer("files"); etape++; return }
-  if (etape === 2) { if (!attendre(titres().indexOf("nouveau-resultat.txt") >= 0, "nouveaux résultats sans autre frappe : " + JSON.stringify(titres()))) return
+  if (etape === 3) { if (!attendre(titres().indexOf("nouveau-resultat.txt") >= 0, "nouveaux résultats sans autre frappe : " + JSON.stringify(titres()))) return
    verifier(spot.resultats.every(x => (x.e || "actions") === "fichiers"), "résultats hors Fichiers")
    Qt.quit() }''', bloquer=("files",))
         self.assertEqual([a for a in appels if a.startswith("files ")], ["files ancien", "files nouveau"], appels)
