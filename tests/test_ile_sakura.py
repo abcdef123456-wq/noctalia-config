@@ -67,6 +67,8 @@ class ReglageSakura(unittest.TestCase):
                  [["obturateur", "Obturateur"], ["noir-sur-noir", "Noir sur noir"], ["pixels-jumeaux", "Pixels jumeaux"]]),
                 ("apple", "ILE_APPLE_VARIANTE",
                  [["verre-continu", "Verre continu"], ["encoche", "Encoche"], ["verre-double", "Verre double"]]),
+                ("noctalia", "ILE_NOCTALIA_VARIANTE",
+                 [["halo-adaptatif", "Halo adaptatif"], ["prisme-adaptatif", "Prisme adaptatif"], ["satellites", "Satellites"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"
@@ -79,7 +81,7 @@ class ReglageSakura(unittest.TestCase):
                     self.assertEqual(cli("get", cle).strip(), choix[0][0])
                     cli("set", cle, choix[-1][0])
 
-            style.write_text("STYLE=noctalia\n")
+            style.write_text("STYLE=tokyo\n")
             catalogue = {r["cle"] for r in json.loads(cli("catalogue"))}
             self.assertFalse(cles & catalogue)
             liste = cli("liste")

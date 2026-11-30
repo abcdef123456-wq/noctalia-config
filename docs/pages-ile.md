@@ -274,6 +274,17 @@ Dans **Réglages → Île → Variante Apple**, choisissez :
 Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur **Aluminium et verre** est clair et grandit autour de son centre.
 Le Centre de contrôle, les Réglages et les autres panneaux restent en graphite et bleu, quelle que soit la variante.
 
+### Noctalia Config
+
+Dans **Réglages → Île → Variante Noctalia Config**, choisissez :
+
+- **Halo adaptatif** (par défaut) : une capsule arrondie soulignée par un filet teinté par le fond d’écran.
+- **Prisme adaptatif** : des pans biseautés et deux tonalités dérivées du même fond d’écran.
+- **Satellites** : l’heure reste en place quand les activités s’ouvrent dans une carte détachée ; sur un écran étroit, les commandes musicales passent sous la progression.
+
+Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur **Profil d’origine** apparaît par un fondu court, sans déplacement.
+Le Centre de contrôle, les Réglages et les autres panneaux suivent les couleurs du fond d’écran sans changer de forme avec la variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

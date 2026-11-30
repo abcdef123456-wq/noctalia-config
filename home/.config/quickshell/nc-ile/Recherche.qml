@@ -1540,10 +1540,10 @@ Item {
 
     // ── Dessin ──
     Rectangle {
-        objectName: "nc-spotlight-horizon"
-        visible: r.atlas && PetalePanneaux.nord
+        objectName: PetalePanneaux.noctalia ? "nc-spotlight-profil-origine" : "nc-spotlight-horizon"
+        visible: r.atlas && (PetalePanneaux.nord || PetalePanneaux.noctalia)
         anchors.fill: parent
-        radius: Math.min(9, width / 2, height / 2)
+        radius: Math.min(PetalePanneaux.noctalia ? 15 : 9, width / 2, height / 2)
         color: PetalePanneaux.papier
         border.color: PetalePanneaux.filet
     }
