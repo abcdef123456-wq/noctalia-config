@@ -105,6 +105,8 @@ class Equivalence(Base):
                 d = json.loads((THEMES / (nom + ".json")).read_text(encoding="utf-8"))
                 if nom in ENRICHIS:     # un thème enrichi garde chaque valeur de l'ancien style, et en ajoute
                     self.assertEqual({k: d["reglages"][k] for k in styles.get(nom, {})}, styles.get(nom, {}))
+                elif nom == "noctalia":
+                    self.assertEqual(d["reglages"], dict(styles.get(nom, {}), ILE_EMAIL="relief"))
                 else:
                     self.assertEqual(d["reglages"], styles.get(nom, {}))
                 pal = palettes.get(nom)
@@ -128,7 +130,8 @@ class Equivalence(Base):
                 # Seul ajout voulu depuis les anciens styles : le dossier de fonds du thème, s'il en a un
                 self.assertEqual(vals.pop("FONDS_DOSSIER", ""),
                                  str(self.home / "Pictures/Wallpapers" / d["fonds"]) if d["fonds"] else "")
-                attendu = dict(styles.get(nom, {}), **d["reglages"]) if nom in ENRICHIS else styles.get(nom, {})
+                attendu = (dict(styles.get(nom, {}), **d["reglages"]) if nom in ENRICHIS else
+                           dict(styles.get(nom, {}), ILE_EMAIL="relief") if nom == "noctalia" else styles.get(nom, {}))
                 self.assertEqual(vals, attendu)
 
     def test_choix_dans_l_ordre(self):
@@ -169,13 +172,14 @@ class Reapplication(Base):
                 self.assertNotIn("FONDS_DOSSIER", self.style_conf())
 
     def test_noctalia_identique_a_main_a_l_octet(self):
-        """STYLE=noctalia : style.conf strictement identique à l'ancien (aucune ligne ajoutée ni changée)."""
+        """STYLE=noctalia : seul ILE_EMAIL s'ajoute, le reste est inchangé octet par octet."""
         avant = REFERENCE["style_conf"]["noctalia"]
         (self.home / ".config/nc/style.conf").write_text(avant, encoding="utf-8")
         (self.home / ".config/nc/reglages.conf").write_text("STYLE=noctalia\n", encoding="utf-8")
         r = self.nc("appliquer")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(self.style_conf(), avant)
+        # Décision de Théo du 30/11 : détacher l'île claire du fond lilas ; seule cette clé déroge à l'identité à main.
+        self.assertEqual(self.style_conf(), avant + "ILE_EMAIL=relief\n")
 
     def test_anciens_reglages_ignores(self):
         """Les clés retirées d'une ancienne configuration n'empêchent ni lecture ni réapplication."""

@@ -1,5 +1,5 @@
 {
- "noctalia": [],
+ "noctalia": ["ILE_EMAIL=relief"],
  "apple": [
   "ILE_POLICE=Inter",
   "FENETRES_OMBRE=30",

@@ -8,7 +8,9 @@
     "source": "fond",
     "nom": ""
   },
-  "reglages": {},
+  "reglages": {
+    "ILE_EMAIL": "relief"
+  },
   "noctalia": {},
   "theme_sync": {
     "bordure": "degrade",

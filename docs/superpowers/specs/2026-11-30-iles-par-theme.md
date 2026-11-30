@@ -1,7 +1,7 @@
 # Île par thème : une finition d'Émail par thème
 
 Date : 2026-11-30
-Statut : lots 1 et 2 codés. Les 23 thèmes ont leur décision ; Noctalia reste inchangé et Apple garde son encoche.
+Statut : lots 1 et 2 codés. Les 23 thèmes ont leur décision ; Noctalia détache son île claire, Apple garde son encoche.
 Point de départ : les planches de Raphaël (PR #60, commentaire du 27/11 : 23 thèmes × 3 pistes, états replié,
 notifications et musique) et son code de la PR #60 (Sakura en trois variantes, Dracula biseauté sans chauve-souris).
 Rien n'est repris tel quel de la PR #60 : elle part de l'ancienne île sur plusieurs lignes. Seules les idées sont portées.
@@ -59,7 +59,7 @@ paramètre : `strate`, le feuillet sans coin (assise texte, reflet sur toute l'a
 
 | Thème | Geste (atlas) | Proposition | Codé | Décision |
 | --- | --- | --- | --- | --- |
-| Noctalia | Profil d'origine : fondu court | `email` (défaut) | inchangé | aucune clé ajoutée, octets conservés |
+| Noctalia | Profil d'origine : fondu court | `email` (défaut) | `relief` | décision de Théo du 30/11 : l'île claire se fondait dans le lilas pâle ; voile, assise et ombre d'accent la détachent, sans nouveau paramètre ni changement du reste du thème |
 | Apple | Grandit autour de son centre | encoche | `email` | clé explicite ; l'encoche n'a pas de bloc Émail |
 | Clair neutre | Apparaît à sa place | `email` | `relief` | voile et ombre pour détacher le clair du fond presque blanc |
 | Solarized clair | Plan de coupe : deux repères | équerres fines aux coins | `estampe` | reflet texte partant de la gauche : repère sans ajouter de primitive de dessin |
@@ -96,12 +96,18 @@ haut du fond d'écran de départ du thème. Papier survolé sort en RGB du rendu
 transparence d'après le cadre de l'île, donc sans son filet de 1 px sur cette vignette seulement. Rose Aube (finition
 `email`) a été rendu avant et après le changement : mêmes pixels au repos, au survol et avec musique, en clair et en sombre.
 
-`docs/superpowers/captures/iles-par-theme-lot2.webp` : les 17 thèmes du tableau, chacun en clair et sombre, dans les
-trois états repos, survol et musique (`outils/rendu-ile.py --echelle 2`). Les vignettes agrandissent toutes les îles
-de la même façon, sur le haut de leur fond de départ, sans voile ni correction de contraste ajouté au montage.
+`docs/superpowers/captures/iles-par-theme-lot2.webp` : les 17 thèmes du tableau avant la décision du 30/11,
+chacun en clair et sombre, dans les trois états repos, survol et musique (`outils/rendu-ile.py --echelle 2`).
+Les vignettes agrandissent toutes les îles de la même façon, sur le haut de leur fond de départ, sans voile ni correction de contraste ajouté au montage.
 Les styles noirs d'Apple, Brut et OLED restent noirs dans les deux modes : c'est leur réglage, pas une palette claire.
-Noctalia ne fixe ni palette ni fond : la planche utilise `Noctalia-default` et un aplat de sa surface, cas défavorable
-de référence, sans changer son thème. Le résultat sur un fond personnel extrait dynamiquement n'est pas vérifié.
+Noctalia ne fixe ni palette ni fond : la planche du lot 2 utilisait `Noctalia-default` et un aplat de sa surface,
+cas défavorable de référence, avant l'ajout de `ILE_EMAIL=relief`. Le résultat sur un fond personnel extrait
+dynamiquement n'est pas vérifié.
+
+`docs/superpowers/captures/iles-par-theme-noctalia.webp` : Noctalia après la décision du 30/11, clair et sombre,
+au repos, survol et avec musique, sur l'aplat de sa surface (`Noctalia-default`, échelle 2). Fond, carte et accent
+viennent des fonctions de `nc-theme-sync` ; les couleurs secondaires simulées ne sont pas celles du schéma complet.
+
 Les palettes personnalisées viennent du dépôt, les intégrées des schémas Noctalia installés ; leurs couleurs d'île
 sont calculées par les fonctions de `nc-theme-sync`, sans exécuter ses écritures ou ses commandes de session.
 Les rendus utilisent un HOME temporaire, aucun bus D-Bus, Qt hors écran et la police Material Symbols Rounded dans

@@ -2,7 +2,7 @@
 
 - Les finitions de Couleurs.qml sont exactement les choix de nc-reglages ; « email » (l'allure d'origine) est le défaut.
 - La finition « email » ne pose ni voile, ni assise, ni coin, et garde le reflet d'origine (0 → 0,46 → 0).
-- Les deux lots portent leur finition ; Noctalia reste sans clé, Apple conserve son encoche."""
+- Les deux lots portent leur finition ; Noctalia utilise relief, Apple conserve son encoche."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
 import json
 from pathlib import Path
@@ -16,7 +16,7 @@ COULEURS = DEPOT / "home/.config/quickshell/nc-ile/Couleurs.qml"
 THEMES = DEPOT / "home/.local/share/nc/themes"
 LOT1 = {"sakura": "petale", "dracula": "velours", "kanagawa": "estampe", "papier": "feuillet", "matrice": "trace"}
 LOT2 = {
-    "apple": "email", "brutaliste": "strate", "catppuccin": "velours", "clair-neutre": "relief",
+    "apple": "email", "noctalia": "relief", "brutaliste": "strate", "catppuccin": "velours", "clair-neutre": "relief",
     "cyberjaune": "trace", "everforest": "relief", "gruvbox": "strate", "nord": "strate",
     "ocean": "petale", "oled": "relief", "pluie-verte": "trace", "retro": "trace",
     "solarized-clair": "estampe", "synthwave": "trace", "tokyo": "velours", "vaporwave": "trace",
