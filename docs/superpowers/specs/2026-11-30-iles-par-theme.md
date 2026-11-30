@@ -35,6 +35,7 @@ rectangle fermés, survol, bannière, carte ; les pages ouvertes gardent leur fo
 | `assise` | filet d'un pixel sous l'île (accent, ombre, texte) : l'épaisseur de l'émail, pas un contour |
 | `trace` | l'assise vive à gauche, effacée à droite, sur 2 px |
 | `coin` | coin haut droit replié |
+| `portee` | ombre portée d'accent sous l'île fermée : deux aplats décalés de 2 et 4 px, sans flou |
 
 Pas de fichier QML par thème ; aucun flou ; un seul reflet en haut dans tous les cas.
 
@@ -43,9 +44,9 @@ Pas de fichier QML par thème ; aucun flou ; un seul reflet en haut dans tous le
 | Thème | Geste (atlas) | Finition | Surface | Arête | Reflet | Accent | Motif | Piste de Raphaël |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Rose Aube | Émail : la goutte | `email` | fond du thème | douce, sans filet | blanc, centré (0 → 0,46 → 0) | aucun au repos | aucun | 01 Arche d'aube : c'est la référence Émail, gardée telle quelle |
-| Sakura | Paravent : deux volets | `petale` | voile rosé (accent 6 %) | assise rose dessous (accent 45 % en clair, 35 % en sombre) | blanc, large et symétrique (0,35 → 0,5 → 0,35), comme deux volets | voile et assise | aucun | 01 Pétale (capsule de papier rosé, filet rose) ; ni ticket ni deux bourgeons : l'île reste une ligne |
+| Sakura | Paravent : deux volets | `petale` | voile rosé (accent 10 %), un cran plus soutenu que le fond | assise rose dessous (accent 60 % en clair, 45 % en sombre) et ombre portée rosée (accent 14 % / 22 %, deux aplats) | blanc, large et symétrique (0,35 → 0,5 → 0,35), comme deux volets | voile, assise et ombre | aucun | 01 Pétale (capsule de papier rosé, filet rose) ; ni ticket ni deux bourgeons : l'île reste une ligne. Sur main, l'île de Sakura clair (#fff5f7) se fondait déjà dans son fond d'écran : l'ombre portée corrige ce défaut |
 | Dracula | Cour du château : deux vantaux | `velours` | violet fumé (accent 5 %) | biseau : ombre d'un pixel dessous | lavande, centré | lumière et reflet teintés d'accent | aucun (pas de chauve-souris) | 01 Pénombre + le « contour biseauté » du dernier essai, rendu en lumière au lieu d'un trait ; contour et lueur ne restent qu'à l'île ouverte (`ILE_CONTOUR_FERMEE=non`) |
-| Kanagawa | Chenal d'encre : le courant des colonnes | `estampe` | encre indigo du thème | douce ; le filet discret d'avant reste (`ILE_CONTOUR_FERMEE=oui`, 1 px) | papier chaud (couleur du texte), parti de la gauche (0,9 → 0,12 → 0) : la lèvre de la vague | filet discret d'avant | aucun | 01 Estampe (« la lèvre de la vague forme le toit ; le reste demeure calme ») |
+| Kanagawa | Chenal d'encre : le courant des colonnes | `estampe` | encre indigo du thème | douce ; le filet discret d'avant reste (`ILE_CONTOUR_FERMEE=oui`, 1 px) | papier chaud (texte du thème à 85 %), plein à gauche, encore vif au quart, effacé à droite (1 → 0,22 → 0,12) : la lèvre de la vague | filet discret d'avant | aucun | 01 Estampe (« la lèvre de la vague forme le toit ; le reste demeure calme ») |
 | Papier | Épreuves : une feuille glisse d'une pile | `feuillet` | crème du thème, coins carrés (`ILE_RAYON=carre`, inchangé) | assise grise (texte 14 %) : la tranche de la feuille | blanc, sur toute l'arête | filet discret d'avant (1 px) | coin haut droit replié | 01 Feuillet plié (« un coin replié donne la profondeur ; rouge réservé aux marques ») |
 | Matrice | Console en points : balayage de gauche à droite | `trace` | noir du thème, à peine vert (accent 3 %) | soulignement vert de 2 px, vif à gauche, effacé à droite | blanc, centré (d'origine) | le soulignement seul | aucun | 03 Trace fantôme (« un soulignement vert suffit ») ; la forme passe de `point` à `pilule` pour tenir une ligne au repos, comme Raphaël l'avait fait |
 

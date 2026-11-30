@@ -300,6 +300,22 @@ PanelWindow {
         MouseArea { anchors.fill: parent; onClicked: { Etat.basculer(fen.modelData.name, false); Etat.aller(bulle.minuteur ? "minuteur" : (bulle.terminal ? "terminal" : "claude")) } }
     }
 
+    // Ombre portée de la finition (ILE_EMAIL, « portee », Couleurs.qml) : deux aplats d'accent décalés sous l'île
+    // fermée, qui se superposent en dégradé ; ni flou ni contour. Ouverte, rien (les pages gardent leur allure)
+    Repeater {
+        model: Couleurs.email.portee ? [4, 2] : []
+        Rectangle {
+            required property int modelData
+            x: ile.x - modelData / 2; y: ile.y + modelData
+            width: ile.width + modelData; height: ile.height
+            radius: ile.radius + modelData / 2
+            color: Couleurs.emailPortee
+            opacity: !fen.ouverte && !fen.pilCachee && (Couleurs.forme === "pilule" || Couleurs.forme === "rectangle") ? 1 : 0
+            visible: opacity > 0.01
+            Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour } }
+        }
+    }
+
     // Contour de l'île ouverte : le dégradé de la bordure des fenêtres (comme une fenêtre active), dessiné derrière
     // l'île et dépassant de son épaisseur ; pilule fermée : sans contour, sauf ILE_CONTOUR_FERMEE=oui (voir Couleurs.qml).
     // Tout est statique : des rectangles qui suivent l'île, aucune animation au repos

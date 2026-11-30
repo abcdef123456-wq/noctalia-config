@@ -144,22 +144,24 @@ Singleton {
     //   voile : part d'accent posée sur la surface ; lumiere, reflet : blanc, accent ou texte ;
     //   debut, pic, fin : le reflet le long de l'arête (opacité à gauche, endroit le plus vif, opacité à droite) ;
     //   assise : filet sous l'île, l'épaisseur de l'émail (accent, ombre ou texte) ; trace : l'assise part de la gauche
-    //   et s'efface ; coin : coin haut droit replié
+    //   et s'efface ; coin : coin haut droit replié ; portee : ombre portée d'accent, en aplats décalés (sans flou), pour
+    //   détacher l'île d'un fond d'écran presque de sa couleur (Sakura clair)
     readonly property var finitions: ({
-        email:    { voile: 0,    lumiere: "blanc",  reflet: "blanc",  debut: 0,    pic: 0.46, fin: 0,    assise: "",       trace: false, coin: false },
-        petale:   { voile: 0.06, lumiere: "blanc",  reflet: "blanc",  debut: 0.35, pic: 0.5,  fin: 0.35, assise: "accent", trace: false, coin: false },
-        velours:  { voile: 0.05, lumiere: "accent", reflet: "accent", debut: 0,    pic: 0.5,  fin: 0,    assise: "ombre",  trace: false, coin: false },
-        estampe:  { voile: 0,    lumiere: "blanc",  reflet: "texte",  debut: 0.9,  pic: 0.12, fin: 0,    assise: "",       trace: false, coin: false },
-        feuillet: { voile: 0,    lumiere: "blanc",  reflet: "blanc",  debut: 0.5,  pic: 0.5,  fin: 0.5,  assise: "texte",  trace: false, coin: true },
-        trace:    { voile: 0.03, lumiere: "blanc",  reflet: "blanc",  debut: 0,    pic: 0.46, fin: 0,    assise: "accent", trace: true,  coin: false }
+        email:    { voile: 0,    lumiere: "blanc",  reflet: "blanc",  debut: 0,    pic: 0.46, fin: 0,    assise: "",       trace: false, coin: false, portee: false },
+        petale:   { voile: 0.1,  lumiere: "blanc",  reflet: "blanc",  debut: 0.35, pic: 0.5,  fin: 0.35, assise: "accent", trace: false, coin: false, portee: true },
+        velours:  { voile: 0.05, lumiere: "accent", reflet: "accent", debut: 0,    pic: 0.5,  fin: 0,    assise: "ombre",  trace: false, coin: false, portee: false },
+        estampe:  { voile: 0,    lumiere: "blanc",  reflet: "texte",  debut: 1,    pic: 0.22, fin: 0.12, assise: "",       trace: false, coin: false, portee: false },
+        feuillet: { voile: 0,    lumiere: "blanc",  reflet: "blanc",  debut: 0.5,  pic: 0.5,  fin: 0.5,  assise: "texte",  trace: false, coin: true,  portee: false },
+        trace:    { voile: 0.03, lumiere: "blanc",  reflet: "blanc",  debut: 0,    pic: 0.46, fin: 0,    assise: "accent", trace: true,  coin: false, portee: false }
     })
     readonly property string finition: finitions.hasOwnProperty(Reglages.val("ILE_EMAIL", "")) ? Reglages.val("ILE_EMAIL", "") : "email"
     readonly property var email: finitions[finition]
     readonly property color emailVoile: Qt.alpha(accent, email.voile)
     readonly property color emailLumiere: email.lumiere === "accent" ? Qt.alpha(accent, sombre ? 0.1 : 0.16) : Qt.rgba(1, 1, 1, sombre ? 0.06 : 0.3)
     readonly property color emailReflet: Qt.tint(fond, email.reflet === "accent" ? Qt.alpha(accent, sombre ? 0.6 : 0.75)
-                                                 : email.reflet === "texte" ? Qt.alpha(texte, sombre ? 0.5 : 0.35)
+                                                 : email.reflet === "texte" ? Qt.alpha(texte, sombre ? 0.85 : 0.6)
                                                  : Qt.rgba(1, 1, 1, sombre ? 0.4 : 0.85))
-    readonly property color emailAssise: email.assise === "accent" ? Qt.alpha(accent, email.trace ? 0.9 : (sombre ? 0.35 : 0.45))
+    readonly property color emailAssise: email.assise === "accent" ? Qt.alpha(accent, email.trace ? 0.9 : (sombre ? 0.45 : 0.6))
                                          : email.assise === "ombre" ? Qt.rgba(0, 0, 0, sombre ? 0.4 : 0.12) : Qt.alpha(texte, sombre ? 0.2 : 0.14)
+    readonly property color emailPortee: Qt.alpha(accent, sombre ? 0.22 : 0.14)
 }

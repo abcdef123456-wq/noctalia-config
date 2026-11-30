@@ -526,10 +526,10 @@ REGLAGES = [
        ("cadre", L("Cadre de texte", "Text frame")), ("point", L("Point", "Dot"))]),
     R("ILE_EMAIL", "Île", L("Finition de l'île fermée", "Closed island finish"), "choix", "email",
       L("Émail : surface mate, un reflet fin en haut, sans flou ni contour épais. Chaque thème choisit la sienne ; "
-        "pétale (voile rosé, filet dessous), velours (biseau de lumière), estampe (reflet qui part de la gauche), "
+        "pétale (voile rosé, filet et ombre rosée dessous), velours (biseau de lumière), estampe (reflet qui part de la gauche), "
         "feuillet (coin replié) ou trace (soulignement d'accent qui s'efface).",
         "Enamel: matte surface, one thin highlight on top, no blur or thick outline. Each theme picks its own; "
-        "petal (rosy veil, line underneath), velvet (light bevel), print (highlight from the left), "
+        "petal (rosy veil, line and rosy shadow underneath), velvet (light bevel), print (highlight from the left), "
         "sheet (folded corner) or trace (accent underline that fades)."),
       [("email", L("Émail", "Enamel")), ("petale", L("Pétale", "Petal")), ("velours", L("Velours", "Velvet")),
        ("estampe", L("Estampe", "Print")), ("feuillet", L("Feuillet plié", "Folded sheet")), ("trace", L("Trace", "Trace"))]),
