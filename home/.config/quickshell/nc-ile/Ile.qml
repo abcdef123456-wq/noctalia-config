@@ -309,9 +309,11 @@ PanelWindow {
         Ico { anchors.centerIn: parent; nom: "terminal"; taille: 14; color: Couleurs.accentClair; visible: bulle.terminal }
         Etincelle { anchors.centerIn: parent; taille: 15; tourne: bulle.montre && bulle.agent; visible: bulle.agent
                     agent: Agents.agent(Agents.principale) }
-        // Sa page si elle est affichée, sinon le lanceur (comme un clic sur la pilule, fen.clicPilule)
-        MouseArea { anchors.fill: parent; onClicked: Etat.ouvrirSur(fen.modelData.name, bulle.minuteur ? "minuteur" : (bulle.terminal ? "terminal" : "claude"))
-                                                     || Etat.chercher(fen.modelData.name) }
+        // Sa page si elle est affichée, sinon le lanceur (comme un clic sur la pilule, fen.clicPilule). Coupée dès que la
+        // bulle part : pendant son fondu de sortie, un double-clic ne rouvrirait plus rien
+        MouseArea { anchors.fill: parent; enabled: bulle.montre
+                    onClicked: Etat.ouvrirSur(fen.modelData.name, bulle.minuteur ? "minuteur" : (bulle.terminal ? "terminal" : "claude"))
+                               || Etat.chercher(fen.modelData.name) }
     }
 
     // Contour de l'île ouverte : le dégradé de la bordure des fenêtres (comme une fenêtre active), dessiné derrière

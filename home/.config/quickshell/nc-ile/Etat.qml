@@ -111,12 +111,19 @@ Singleton {
         vueNom = nom
         lirePage()
     }
-    // L'île fermée, ouverte directement sur une page si elle est affichable (clic sur une activité de la pilule, Ile.qml) ;
-    // faux sinon (page coupée dans les réglages ou sans contenu), l'île reste fermée
+    // L'île ouverte directement sur une page si elle est affichable (clic sur une activité de la pilule, Ile.qml), sans
+    // bascule : un second clic la laisse ouverte sur cette page. Faux sinon (page coupée ou sans contenu), l'île reste fermée
     function ouvrirSur(ecran, nom) {
         if (vues.indexOf(nom) < 0) return false
-        basculer(ecran, false)
-        aller(nom)
+        recherche = false
+        vueNom = nom
+        if (ecranOuvert !== ecran) {
+            ecranOuvert = ecran
+            activiteType = ""
+            lire()
+            lireLuminosite(false)
+        }
+        lirePage()
         return true
     }
 
