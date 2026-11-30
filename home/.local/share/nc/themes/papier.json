@@ -37,7 +37,8 @@
     "ANIM_BUREAUX": "fade",
     "VERROU_COULEUR": "blanc",
     "DOCK": "non",
-    "THEME_MODE": "light"
+    "THEME_MODE": "light",
+    "ILE_EMAIL": "feuillet"
   },
   "noctalia": {
     "bar.default": {

@@ -37,7 +37,8 @@
     "DOCK_AUTO": "oui",
     "ILE_BANDE": "non",
     "FENETRES_COLONNE_LARGEUR": "0.50",
-    "FENETRES_SEULE_CENTREE": "16:10"
+    "FENETRES_SEULE_CENTREE": "16:10",
+    "ILE_EMAIL": "estampe"
   },
   "noctalia": {
     "bar.default": {

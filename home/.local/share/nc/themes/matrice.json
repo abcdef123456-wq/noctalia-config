@@ -37,7 +37,8 @@
     "VERROU_COULEUR": "accent",
     "DOCK": "non",
     "ILE_BANDE": "oui",
-    "ILE_FORME": "point"
+    "ILE_FORME": "pilule",
+    "ILE_EMAIL": "trace"
   },
   "noctalia": {
     "bar.default": {

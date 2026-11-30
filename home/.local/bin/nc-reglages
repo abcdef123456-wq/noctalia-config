@@ -524,6 +524,15 @@ REGLAGES = [
         "Original pill, notch stuck to the top screen edge (square top corners), rectangle (small corners) a plain text frame (accent border, almost transparent background) or a small accent dot when closed. Open pages keep the same corner shape."),
       [("pilule", L("Pilule", "Pill")), ("encoche", L("Encoche", "Notch")), ("rectangle", L("Rectangle", "Rectangle")),
        ("cadre", L("Cadre de texte", "Text frame")), ("point", L("Point", "Dot"))]),
+    R("ILE_EMAIL", "Île", L("Finition de l'île fermée", "Closed island finish"), "choix", "email",
+      L("Émail : surface mate, un reflet fin en haut, sans flou ni contour épais. Chaque thème choisit la sienne ; "
+        "pétale (voile rosé, filet dessous), velours (biseau de lumière), estampe (reflet qui part de la gauche), "
+        "feuillet (coin replié) ou trace (soulignement d'accent qui s'efface).",
+        "Enamel: matte surface, one thin highlight on top, no blur or thick outline. Each theme picks its own; "
+        "petal (rosy veil, line underneath), velvet (light bevel), print (highlight from the left), "
+        "sheet (folded corner) or trace (accent underline that fades)."),
+      [("email", L("Émail", "Enamel")), ("petale", L("Pétale", "Petal")), ("velours", L("Velours", "Velvet")),
+       ("estampe", L("Estampe", "Print")), ("feuillet", L("Feuillet plié", "Folded sheet")), ("trace", L("Trace", "Trace"))]),
     R("ILE_CONTOUR_EPAISSEUR", "Île", L("Épaisseur du contour", "Outline thickness"), "entier", "2",
       L("En pixels ; 0 retire le contour.", "In pixels; 0 removes the outline."), mini=0, maxi=4, unite="px"),
     R("ILE_VERRE", "Île", L("Opacité du fond", "Background opacity"), "entier", "100",
@@ -1994,7 +2003,7 @@ MATERIEL = {
     "PAVE_PENDANT_FRAPPE": "pave", "PAVE_CLIC_MILIEU": "pave", "PARTAGE_DISCRET": "ile", "NPD_AUTO": "ile",
     "ILE_RESUME_REVEIL": "ile", "GARMIN_RESUME_MATIN": "ile", "ILE_CONCENTRATION": "ile",
     # Réglages que seule l'île Quickshell lit (le plugin Noctalia nc/ile n'en lit aucun) : cachés sans elle
-    **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
+    **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_EMAIL", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
                           "BARRE_REACTION", "BARRE_CONTENU")},
     **{"ILE_PAGE_" + x.upper(): "ile" for x in ("musique", "claude", "minuteur", "charge", "jeu", "centre", "assistant", "notifications", "son",

@@ -145,7 +145,8 @@ class Source(unittest.TestCase):
         couleurs = (QML / "Couleurs.qml").read_text(encoding="utf-8")
         self.assertIn("readonly property color emailLumiere:", couleurs)
         self.assertIn("readonly property color emailReflet: Qt.tint(fond,", couleurs)
-        self.assertIn("GradientStop { position: 0.46; color: Couleurs.emailReflet }", self.ile)
+        # le plus vif du reflet : 0,46 pour la finition d'origine (test_ile_finitions), réglé par la finition du thème
+        self.assertIn("GradientStop { position: Couleurs.email.pic; color: Couleurs.emailReflet }", self.ile)
         self.assertIn("opacity: fen.ouverte ? 0 : 1", self.ile)     # pages ouvertes : leur fond d'avant
 
 

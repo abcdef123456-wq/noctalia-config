@@ -16,7 +16,7 @@
     "ILE_VERRE": "100",
     "ILE_LUEUR": "oui",
     "ILE_ACCENTS": "accent",
-    "ILE_CONTOUR_FERMEE": "oui",
+    "ILE_CONTOUR_FERMEE": "non",
     "FENETRES_BORDURE": "2",
     "FENETRES_OMBRE": "32",
     "ILE_STYLE": "terminal",
@@ -35,7 +35,8 @@
     "DOCK": "non",
     "ILE_BANDE": "oui",
     "FENETRES_ESPACE": "0",
-    "FENETRES_MARGE": "0"
+    "FENETRES_MARGE": "0",
+    "ILE_EMAIL": "velours"
   },
   "noctalia": {
     "bar.default": {

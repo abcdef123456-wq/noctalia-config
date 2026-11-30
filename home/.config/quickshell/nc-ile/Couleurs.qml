@@ -13,6 +13,7 @@ pragma Singleton
 //   ILE_POLICE=Adwaita Sans, ou une liste « A, B » : la première installée (aucune : Adwaita Sans) ; ILE_MAJUSCULES=non | oui
 //   ILE_FORME=pilule (par défaut) | encoche (collée au bord haut, coins du haut carrés) | rectangle (coins faibles) | cadre (bordure d'accent fine, voile du fond à 72 % : le texte reste lisible sur un fond clair) | point (fermée : un point d'accent de 10 px)
 //   ILE_ANIM=ressort (allure d'origine) | doux | vif | sec ; ILE_LUEUR=non | oui (halo autour de l'île ouverte)
+//   ILE_EMAIL=email (par défaut) | petale | velours | estampe | feuillet | trace : finition de l'Émail de l'île fermée (plus bas)
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -138,6 +139,27 @@ Singleton {
 
     // Émail (île fermée, Ile.qml) : surface mate du fond du thème, une lumière douce en haut et un reflet fin sur
     // l'arête ; du blanc posé sur le fond, donc teinté par chaque thème. Pas de flou, pas de contour
-    readonly property color emailLumiere: Qt.rgba(1, 1, 1, sombre ? 0.06 : 0.3)
-    readonly property color emailReflet: Qt.tint(fond, Qt.rgba(1, 1, 1, sombre ? 0.4 : 0.85))
+    // ILE_EMAIL (posé par le thème) : sa finition, mêmes règles pour toutes, chacune dans la famille du geste de son thème
+    // (docs/superpowers/specs/2026-11-30-iles-par-theme.md) ; inconnue ou absente : « email », l'allure d'origine.
+    //   voile : part d'accent posée sur la surface ; lumiere, reflet : blanc, accent ou texte ;
+    //   debut, pic, fin : le reflet le long de l'arête (opacité à gauche, endroit le plus vif, opacité à droite) ;
+    //   assise : filet sous l'île, l'épaisseur de l'émail (accent, ombre ou texte) ; trace : l'assise part de la gauche
+    //   et s'efface ; coin : coin haut droit replié
+    readonly property var finitions: ({
+        email:    { voile: 0,    lumiere: "blanc",  reflet: "blanc",  debut: 0,    pic: 0.46, fin: 0,    assise: "",       trace: false, coin: false },
+        petale:   { voile: 0.06, lumiere: "blanc",  reflet: "blanc",  debut: 0.35, pic: 0.5,  fin: 0.35, assise: "accent", trace: false, coin: false },
+        velours:  { voile: 0.05, lumiere: "accent", reflet: "accent", debut: 0,    pic: 0.5,  fin: 0,    assise: "ombre",  trace: false, coin: false },
+        estampe:  { voile: 0,    lumiere: "blanc",  reflet: "texte",  debut: 0.9,  pic: 0.12, fin: 0,    assise: "",       trace: false, coin: false },
+        feuillet: { voile: 0,    lumiere: "blanc",  reflet: "blanc",  debut: 0.5,  pic: 0.5,  fin: 0.5,  assise: "texte",  trace: false, coin: true },
+        trace:    { voile: 0.03, lumiere: "blanc",  reflet: "blanc",  debut: 0,    pic: 0.46, fin: 0,    assise: "accent", trace: true,  coin: false }
+    })
+    readonly property string finition: finitions.hasOwnProperty(Reglages.val("ILE_EMAIL", "")) ? Reglages.val("ILE_EMAIL", "") : "email"
+    readonly property var email: finitions[finition]
+    readonly property color emailVoile: Qt.alpha(accent, email.voile)
+    readonly property color emailLumiere: email.lumiere === "accent" ? Qt.alpha(accent, sombre ? 0.1 : 0.16) : Qt.rgba(1, 1, 1, sombre ? 0.06 : 0.3)
+    readonly property color emailReflet: Qt.tint(fond, email.reflet === "accent" ? Qt.alpha(accent, sombre ? 0.6 : 0.75)
+                                                 : email.reflet === "texte" ? Qt.alpha(texte, sombre ? 0.5 : 0.35)
+                                                 : Qt.rgba(1, 1, 1, sombre ? 0.4 : 0.85))
+    readonly property color emailAssise: email.assise === "accent" ? Qt.alpha(accent, email.trace ? 0.9 : (sombre ? 0.35 : 0.45))
+                                         : email.assise === "ombre" ? Qt.rgba(0, 0, 0, sombre ? 0.4 : 0.12) : Qt.alpha(texte, sombre ? 0.2 : 0.14)
 }

@@ -399,14 +399,42 @@ PanelWindow {
                 GradientStop { position: 0; color: Couleurs.emailLumiere }
                 GradientStop { position: 0.6; color: Qt.alpha(Couleurs.emailLumiere, 0) }
             }
+            // Finition du thème (ILE_EMAIL, Couleurs.qml) : voile d'accent, reflet le long de l'arête, assise, coin replié.
+            // Finition « email » : ni voile, ni assise, ni coin ; le reflet garde ses valeurs d'origine
+            Rectangle {
+                anchors.fill: parent
+                radius: ile.radius
+                visible: Couleurs.email.voile > 0
+                color: Couleurs.emailVoile
+            }
             Rectangle {
                 x: ile.radius; y: 1; width: Math.max(0, parent.width - 2 * ile.radius); height: 1
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Qt.alpha(Couleurs.emailReflet, 0) }
-                    GradientStop { position: 0.46; color: Couleurs.emailReflet }
-                    GradientStop { position: 1; color: Qt.alpha(Couleurs.emailReflet, 0) }
+                    GradientStop { position: 0; color: Qt.alpha(Couleurs.emailReflet, Couleurs.email.debut) }
+                    GradientStop { position: Couleurs.email.pic; color: Couleurs.emailReflet }
+                    GradientStop { position: 1; color: Qt.alpha(Couleurs.emailReflet, Couleurs.email.fin) }
                 }
+            }
+            // Assise : un filet sous l'île ; « trace » (Matrice) : vif à gauche, effacé à droite, comme son balayage
+            Rectangle {
+                visible: Couleurs.email.assise !== ""
+                x: ile.radius; width: Math.max(0, parent.width - 2 * ile.radius)
+                height: Couleurs.email.trace ? 2 : 1; y: parent.height - height
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Couleurs.email.trace ? Couleurs.emailAssise : Qt.alpha(Couleurs.emailAssise, 0) }
+                    GradientStop { position: 0.5; color: Couleurs.emailAssise }
+                    GradientStop { position: 1; color: Qt.alpha(Couleurs.emailAssise, 0) }
+                }
+            }
+            // Coin replié (Papier) : un carré tourné sur le coin haut droit, l'île n'en garde que le rabat (clip)
+            Rectangle {
+                visible: Couleurs.email.coin
+                width: 13; height: 13; rotation: 45; antialiasing: true
+                x: parent.width - width / 2; y: -height / 2
+                color: Qt.tint(Couleurs.fond, Qt.alpha(Couleurs.texte, 0.08))
+                border.width: 1; border.color: Qt.alpha(Couleurs.texte, 0.16)
             }
         }
 
