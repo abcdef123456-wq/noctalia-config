@@ -803,9 +803,10 @@ Singleton {
             etat.bandes = b
         }
     }
-    // cava (analyse du son, 30 fois par seconde) : pas en Économie ni sans effets ; l'onde reste alors immobile
+    // cava (analyse du son, 30 fois par seconde) : seulement quand l'onde se voit (page Musique ouverte ; la pilule d'une
+    // ligne n'en a plus), pas en Économie ni sans effets ; l'onde reste alors immobile
     Process {
-        running: etat.joue && etat.ecranVu && !Reglages.sobre
+        running: etat.barresAffichees && !Reglages.sobre
         command: ["sh", "-c", "f=\"${XDG_RUNTIME_DIR:-/tmp}/nc-ile-cava.conf\"; printf '[general]\\nbars = 10\\nframerate = 30\\n[input]\\nmethod = pipewire\\nsource = auto\\n[output]\\nmethod = raw\\nraw_target = /dev/stdout\\ndata_format = ascii\\nascii_max_range = 100\\nbar_delimiter = 59\\nframe_delimiter = 10\\n' > \"$f\"; exec cava -p \"$f\""]
         stdout: SplitParser {
             onRead: data => {

@@ -791,6 +791,8 @@ Item {
                 r.chercher()
             }
         }
+        // Saisie changée pendant la recherche (frappe rapide) : relancée pour la dernière, sinon ses fichiers ne venaient jamais
+        onRunningChanged: if (!running && r.espace === "fichiers" && pour !== r.q) attente.restart()
     }
     FileView {
         id: fichierZones
@@ -907,12 +909,14 @@ Item {
         interval: 120
         onTriggered: {
             var q = r.q
-            if (r.espace === "fichiers" && q.length >= 3 && !r.estPrefixeAction(q) && r.fichiersActifs) {
+            // Recherche encore en cours : on ne change pas sa requête (ses résultats passeraient pour ceux de la nouvelle
+            // saisie) ; elle relance attente en finissant (onRunningChanged)
+            if (r.espace === "fichiers" && q.length >= 3 && !r.estPrefixeAction(q) && r.fichiersActifs && !lireFichiers.running) {
                 lireFichiers.pour = q
                 lireFichiers.command = [Etat.bin + "nc-apps", "files", q]
                 lireFichiers.running = true
             }
-            if (r.demandeProc) {        // une liste d'arguments, jamais de shell ; la saisie a déjà passé la liste blanche
+            if (r.demandeProc && !lireProc.running) {        // une liste d'arguments, jamais de shell ; la saisie a déjà passé la liste blanche
                 lireProc.pour = q
                 lireProc.command = [Etat.bin + "nc-processus"].concat(r.demandeProc.port ? ["port", String(r.demandeProc.port)] : ["processus", r.demandeProc.nom])
                 lireProc.running = true
