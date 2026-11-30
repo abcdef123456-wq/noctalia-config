@@ -89,12 +89,14 @@ class Apparence(unittest.TestCase):
         self.assertEqual(a[2][4], "slide bottom")
 
     def test_gestes_natifs_tous_differents(self):
-        """Deux thèmes à geste natif n'ouvrent pas leurs fenêtres de la même façon (même style windowsIn)."""
+        """Deux thèmes à geste natif n'ouvrent pas leurs fenêtres de la même façon (même style windowsIn) ; le repli sans
+        plugin de rail et feuille non plus."""
         plugin = set(gestes_du_plugin())
         styles = {}
         for v, _ in charger_reglages().PAR_CLE["FENETRES_GESTE"].choix():
-            if v != "auto" and v not in plugin:
+            if v != "auto" and (v not in plugin or v in ("rail", "feuille")):
                 styles[v] = lancer({"FENETRES_GESTE": v})[1][2][4]
+        self.assertEqual(len(styles), 9, styles)
         self.assertEqual(len(set(styles.values())), len(styles), styles)
         self.assertEqual(styles["apparition"], "gnomed")
 

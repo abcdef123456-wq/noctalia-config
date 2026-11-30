@@ -175,9 +175,10 @@ local gestes = {
     debouche   = { style = "slide" },                                              -- tokyo : débouche d'un bord, taille fixe
     bloc       = { style = "slide left" },                                         -- brutaliste : glisse de côté, s'arrête net
     volet      = { style = "slide top" },                                          -- gruvbox : coulisse le long de la pile
-    -- Gestes du plugin nc-gestes (mêmes noms) : ici seulement leur repli, quand le plugin n'est pas chargé
-    rail       = { style = "slide", courbe = { { 0.15, 0.95 }, { 0.2, 1.04 } }, plugin = true },  -- cyberjaune
-    feuille    = { style = "slide left", courbe = { { 0.25, 0.1 }, { 0.25, 1 } }, plugin = true }, -- papier
+    -- Gestes du plugin nc-gestes (mêmes noms) : ici seulement leur repli, quand le plugin n'est pas chargé. Ceux de rail
+    -- et feuille ont un style qu'aucun geste natif n'a : sans plugin non plus, deux thèmes ne se ressemblent pas.
+    rail       = { style = "popin 55%", courbe = { { 0.15, 0.95 }, { 0.2, 1.04 } }, plugin = true },   -- cyberjaune : s'enclenche
+    feuille    = { style = "slide bottom", courbe = { { 0.25, 0.1 }, { 0.25, 1 } }, plugin = true }, -- papier : glisse sur la table
     goutte     = { style = "popin 85%", plugin = true },
     paravent   = { style = "popin 92%", plugin = true },
     coupe      = { style = "popin 95%", plugin = true },
