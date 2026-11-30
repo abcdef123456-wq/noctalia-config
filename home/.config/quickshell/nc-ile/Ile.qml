@@ -209,7 +209,8 @@ PanelWindow {
         interval: 120
         onTriggered: prete = true
     }
-    onOuverteChanged: { prise.prete = false; if (ouverte) prise.restart() }
+    property real ouverteA: 0      // heure d'ouverture : fondClic ignore le second clic d'un double-clic (plus bas)
+    onOuverteChanged: { prise.prete = false; if (ouverte) { ouverteA = Date.now(); prise.restart() } }
 
     // Taille de chaque page
     function adaptee(nom, mini) { return Qt.size(432, Math.max(mini, Math.min(580, (Etat.hauteurs[nom] || mini) + 32))) }
@@ -260,9 +261,9 @@ PanelWindow {
             enabled: fen.recherche
             acceptedButtons: Qt.AllButtons
             // Fermée au relâchement : le clic entier reste ici. Fermée à l'appui, le relâchement tombait sur ce qu'il y a
-            // dessous (un bouton de la barre, une fenêtre…) et le déclenchait. Même délai que la prise du focus :
-            // le second clic sur l'ancienne bulle ne ferme pas le lanceur encore en train de s'élargir.
-            onReleased: if (prise.prete) Etat.fermer()
+            // dessous (un bouton de la barre, une fenêtre…) et le déclenchait. Le second clic d'un double-clic (bulle,
+            // pilule) arrive pendant que le lanceur s'élargit encore : ignoré jusqu'au délai de double-clic du système
+            onReleased: if (prise.prete && Date.now() - fen.ouverteA >= Qt.styleHints.mouseDoubleClickInterval) Etat.fermer()
         }
     }
     Rectangle {

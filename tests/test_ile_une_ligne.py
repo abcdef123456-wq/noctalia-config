@@ -177,7 +177,8 @@ DOUBLE_CLIC_BULLE = """
         console.log("ETAPE " + JSON.stringify({ nom: "second-clic-sur-fond", horsIle: local.x >= i.width }))
         clic()
         note("second-clic")
-        Qt.createQmlObject('import QtQuick; Timer { interval: 300; running: true }', racine).triggered.connect(function() {
+        // clic extérieur après le délai de double-clic du système : celui-là ferme
+        Qt.createQmlObject('import QtQuick; Timer { interval: Qt.styleHints.mouseDoubleClickInterval + 100; running: true }', racine).triggered.connect(function() {
             note("apres-double-clic")
             souris.mouseClick(f.cible, 5, 600, Qt.LeftButton, Qt.NoModifier, 0)
             note("clic-exterieur")
