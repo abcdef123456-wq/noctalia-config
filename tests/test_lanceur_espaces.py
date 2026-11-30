@@ -1,6 +1,6 @@
 """Lanceur de l'île (Recherche.qml) : trois espaces stricts, Applis, Fichiers et Actions, jamais mêlés. Joué hors écran
 avec le vrai Recherche.qml et de faux nc-apps / qalc qui notent leurs appels : Tab (espaceSuivant) et les onglets changent
-d'espace, un préfixe (? > + ; : mdp note…) mène aux Actions, un calcul aussi tant que l'espace n'est pas choisi à la main,
+d'espace, un préfixe (? > + ; : mdp note…) mène aux Actions, une saisie sans appli s'y replie si une action correspond,
 et nc-apps files n'est lancé que dans l'espace Fichiers. Avec une liste d'applis ou un qalc retenus (fichiers bloquer-*),
 les tests d'ordre : une Entrée en attente n'est jamais rejouée dans un autre espace, un calcul attend les applis, et les
 raccourcis web ou les zones lus après la saisie réévaluent l'espace. Les touches passent par le vrai champ (TestCase)."""
@@ -62,7 +62,7 @@ ShellRoot {
   if (etape === 4) {
    if (spot.espace !== "actions" || titres().indexOf("= 4") < 0) { attente++; verifier(attente < 50, "calcul : " + spot.espace + " " + JSON.stringify(titres())); return }
    verifier(seul("actions"), "calcul seul en Actions")
-   champ.text = "2+23"; verifier(spot.espace === "actions", "calcul en cours de frappe : reste dans Actions (pas de clignotement)")
+   champ.text = "2+23"; verifier(spot.espace === "applis", "calcul sans réponse : attend une action avant de basculer")
    // Espace choisi à la main : le calcul ne l'en sort pas
    spot.changerEspace("applis"); champ.text = "3+3"; attente = 0; etape++; return }
   if (etape === 5) {
@@ -91,13 +91,13 @@ ShellRoot {
    spot.changerEspace("fichiers")       // nc-apps files ne part pas pour une saisie d'action
    attente = 0; etape++; return }
   if (etape === 7) { attente++; if (attente < 4) return
-   // Bascule automatique d'un calcul : la sélection revient en tête (Entrée ne lance pas une ligne sans rapport)
+   // Même un calcul ne masque pas des applis qui correspondent faiblement.
    champ.text = ""; spot.espaceManuel = false; champ.text = "7*8"
    verifier(spot.espace === "applis" && spot.resultats.length === 2, "deux applis faibles : " + JSON.stringify(titres()))
    spot.sel = 1; attente = 0; etape++; return }
   if (etape === 8) {
-   if (spot.espace !== "actions" || titres().indexOf("= 56") < 0) { attente++; verifier(attente < 50, "7*8 : " + spot.espace + " " + JSON.stringify(titres())); return }
-   verifier(spot.resultats.length >= 2 && spot.sel === 0, "sélection en tête après la bascule : " + spot.sel + " " + JSON.stringify(titres()))
+   if (spot.calcul !== "56") { attente++; verifier(attente < 50, "7*8 : qalc sans réponse"); return }
+   verifier(spot.espace === "applis" && spot.resultats.length === 2 && spot.sel === 1, "applis faibles conservées : " + spot.sel + " " + JSON.stringify(titres()))
    // SPOTLIGHT_FICHIERS=non : plus d'espace Fichiers
    Reglages.v = { SPOTLIGHT_FICHIERS: "non" }
    verifier(JSON.stringify(spot.espaces) === '["applis","actions"]', "espaces : " + JSON.stringify(spot.espaces))
@@ -238,6 +238,64 @@ class EspacesHorsEcran(unittest.TestCase):
         # pour un préfixe (« ? quelle heure » passé en Fichiers), un calcul, ni dans Applis
         self.assertEqual([a for a in appels if a.startswith("files")], ["files fire", "files notebook"], appels)
 
+    def test_bascule_automatique_sur_actions(self):
+        self.scenario('''
+  if (etape === 0) { if (!attendre(champ.activeFocus, "le champ n'a pas le focus")) return
+   champ.text = "verrouiller"
+   verifier(spot.espace === "applis", "pas de repli avant la liste des applis")
+   spot.valider(0, false); verifier(spot.entreeEnAttente, "Entrée en attente")
+   liberer("list"); etape++; return }
+  if (etape === 1) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
+   verifier(spot.espace === "actions" && !spot.espaceManuel && spot.espaceChoisi === "applis", "repli sans choix manuel")
+   verifier(JSON.stringify(titres()) === '["Verrouiller"]', "action seule : " + JSON.stringify(titres()))
+   verifier(trouver(spot, "nc-lanceur-onglets").espace === "actions", "onglet Actions actif")
+   verifier(!spot.entreeEnAttente && Etat.faits.length === 0 && Etat.fermetures === 0, "Entrée jamais rejouée")
+   champ.text = "éteindre"
+   verifier(spot.espace === "actions" && titres()[0] === "Éteindre, redémarrer…", "éteindre : repli")
+   champ.text = ""; verifier(spot.espace === "applis" && spot.resultats.length === 0, "champ vide : espace de départ")
+   Qt.quit() }''', bloquer=("list",))
+
+    def test_retour_automatique_sur_applis(self):
+        self.scenario('''
+  if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
+   spot.applis = spot.applis.concat([{id: "verrouiller-plus", name: "VerrouillerPlus", generic: "", icon: "", exe: ""}])
+   champ.text = "verrouiller"; verifier(spot.espace === "applis", "une appli correspond : pas de repli")
+   spot.applis = spot.applis.filter(x => x.id !== "verrouiller-plus"); spot.chercher()
+   verifier(spot.espace === "actions", "repli automatique")
+   // Une appli apparue pendant le repli doit être retrouvée en continuant à taper.
+   spot.applis = spot.applis.concat([{id: "verrouiller-plus", name: "VerrouillerPlus", generic: "", icon: "", exe: ""}])
+   champ.text += "P"
+   verifier(spot.espace === "applis" && JSON.stringify(titres()) === '["VerrouillerPlus"]', "retour automatique sans mélange")
+   champ.text = "éteindre"; verifier(spot.espace === "actions", "nouveau repli")
+   champ.text = "fire"; verifier(spot.espace === "applis" && titres()[0] === "Firefox", "retour vers Firefox")
+   Qt.quit() }''')
+
+    def test_pas_de_retour_apres_choix_manuel(self):
+        self.scenario('''
+  if (etape === 0) { if (!attendre(spot.applisLues && champ.activeFocus, "applis ou focus absents")) return
+   champ.text = "verrouiller"; verifier(spot.espace === "actions", "repli automatique")
+   trouver(spot, "nc-lanceur-onglets").choisir("actions")
+   champ.text = "fire"
+   verifier(spot.espace === "actions" && spot.espaceChoisi === "actions" && titres().indexOf("Firefox") < 0, "Actions choisi par clic : aucun retour")
+   champ.text = ""; verifier(spot.espace === "actions", "champ vide : espace choisi retrouvé")
+   clavier.keyClick(Qt.Key_Tab); verifier(spot.espace === "applis", "Tab : Applis choisi")
+   champ.text = "verrouiller"; verifier(spot.espace === "applis" && spot.resultats.length === 0, "Applis manuel : aucun repli")
+   clavier.keyClick(Qt.Key_Backtab, Qt.ShiftModifier); verifier(spot.espace === "actions", "Maj + Tab : Actions choisi")
+   champ.text = "fire"; verifier(spot.espace === "actions" && titres().indexOf("Firefox") < 0, "Actions choisi par Tab : aucun retour")
+   trouver(spot, "nc-lanceur-onglets").choisir("fichiers")
+   champ.text = "verrouiller"; verifier(spot.espace === "fichiers", "jamais de repli depuis Fichiers")
+   Qt.quit() }''')
+
+    def test_aucun_repli_si_actions_vide(self):
+        self.scenario('''
+  if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
+   champ.text = "zzzintrouvable"
+   verifier(spot.espace === "applis" && spot.resultats.length === 0, "aucun résultat : Applis reste actif")
+   champ.text = "verrouiller"; verifier(spot.espace === "actions", "repli automatique")
+   champ.text += "zzz"
+   verifier(spot.espace === "applis" && spot.resultats.length === 0, "action disparue : pas de repli vide")
+   Qt.quit() }''')
+
     def test_entree_en_attente_oubliee_hors_de_son_espace(self):
         # Liste d'applis lente : Entrée sur « verrouiller » dans Applis, puis Maj + Tab vers Actions. L'arrivée de la liste
         # ne doit pas valider l'action Verrouiller sélectionnée entre-temps (revue PR 63, P1). Touches dans le vrai champ.
@@ -265,7 +323,7 @@ class EspacesHorsEcran(unittest.TestCase):
     def test_calcul_attend_la_liste_des_applis(self):
         # « 9-5 » : calculable, et l'appli « 9-5 Agenda » commence par la saisie : Applis, quel que soit l'ordre de fin de
         # qalc et de nc-apps list (revue PR 63, P2). « 2+2 », sans appli : Actions dès que la liste arrive, sans rejouer une
-        # Entrée tapée dans Applis ; puis « 9-5 » à sa place : l'onglet ne bouge pas pendant la frappe, l'appli le ramène.
+        # Entrée tapée dans Applis ; puis « 9-5 » à sa place ramène immédiatement dans Applis.
         self.scenario('''
   if (etape === 0) { if (!attendre(champ.activeFocus, "le champ n'a pas le focus")) return
    champ.text = "9-5"; etape++; return }
@@ -294,7 +352,7 @@ class EspacesHorsEcran(unittest.TestCase):
   if (etape === 8) { if (!attendre(spot.espace === "actions", "2+2 après la liste : " + spot.espace)) return
    verifier(titres()[0] === "= 4" && spot.sel === 0, "calcul en tête : " + JSON.stringify(titres()))
    verifier(!spot.entreeEnAttente && Etat.fermetures === 0, "Entrée de Applis rejouée dans Actions")
-   champ.text = "9-5"; verifier(spot.espace === "actions", "pendant la frappe, l'onglet reste : " + spot.espace)
+   champ.text = "9-5"; verifier(spot.espace === "applis", "appli retrouvée dès la frappe : " + spot.espace)
    etape++; return }
   if (etape === 9) { if (!attendre(spot.espace === "applis" && titres().indexOf("9-5 Agenda") >= 0, "9-5 après 2+2 : " + spot.espace + " " + JSON.stringify(titres()))) return
    Qt.quit() }''', bloquer=("list",))
