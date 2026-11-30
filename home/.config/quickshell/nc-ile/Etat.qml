@@ -307,7 +307,10 @@ Singleton {
     Process {
         id: lecteurTel
         command: ["sh", "-c", "d=$(xdg-user-dir DOWNLOAD 2>/dev/null); [ -d \"$d\" ] || d=$HOME/Downloads; "
-                  + "find \"$d\" -maxdepth 1 -type f -printf '%s\\t%i\\t%f\\n' 2>/dev/null; echo \"#$d\""]
+                  // fichiers temporaires, plus ceux modifiés depuis 2 min (le renommage final d'un « Unconfirmed N ») :
+                  // jamais tout le dossier toutes les 6 s
+                  + "find \"$d\" -maxdepth 1 -type f \\( -name '*.part' -o -name '*.crdownload' -o -name '*.tmp' -o -mmin -2 \\) "
+                  + "-printf '%s\\t%i\\t%f\\n' 2>/dev/null; echo \"#$d\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 var l = [], vu = {}, finaux = {}, dossier = ""
