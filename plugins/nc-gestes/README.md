@@ -27,12 +27,14 @@ jamais un aplat vide.
 Tous les gestes ont la finition de la goutte : couleurs de l'île (surface de la pilule et accent, passées par
 `anchor`), bords lissés sur un pixel physique, lisibles en clair comme en sombre. Tant que l'appli n'a rien dessiné,
 un geste montre une carte d'émail du thème à la place de la fenêtre, jamais une surface vide ; le contenu y entre
-ensuite en fondu. Seul un signal de rendu compte : un nouveau tampon attaché ou un dommage après l'ouverture (un
-commit qui ne change que la région d'entrée ou opaque n'en est pas un). Si l'appli n'a rien dessiné quand le
-mouvement finit, la carte reste à la place de la fenêtre jusqu'à ce signal. Repli : 1,5 s après le premier rendu sans
-signal, le contenu actuel entre quand même ; **il peut être vide** (appli qui garde son premier tampon vide plus
-longtemps), et une appli qui ouvre déjà dessinée sans plus rien envoyer garde la carte jusque-là. Tous les gestes
-finissent en fondu sur la vraie fenêtre, au pixel près.
+ensuite en fondu. « Rien dessiné » se lit sur la texture même : à chaque image, cinq points intérieurs de la surface
+(centre et quarts, loin des coins, de la bordure et de l'ombre) sont relus de façon asynchrone (tampon de pixels et
+barrière, sans attendre le GPU) ; tous transparents, le tampon est vide. Une appli qui s'ouvre déjà dessinée a donc
+son contenu dès le premier fondu ; une appli qui garde un tampon vide (même en en attachant un second, ou en
+changeant sa région d'entrée) garde la carte, aussi après la fin du mouvement, jusqu'à son vrai contenu. Repli : 1,5 s
+après le premier rendu, un tampon toujours vide entre tel quel, **donc une surface vide**. Une appli dont ces cinq
+points restent transparents (fond entièrement transparent) garde aussi la carte jusque-là. Tous les gestes finissent
+en fondu sur la vraie fenêtre, au pixel près.
 
 L'animation est seulement visuelle : la fenêtre est posée, focalisable et à sa géométrie finale dès l'ouverture.
 Le plugin s'appuie sur les « transformers » de fenêtre d'Hyprland (`Render::IWindowTransformer`), sans aucun

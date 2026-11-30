@@ -4,39 +4,34 @@
 #include <hyprland/src/desktop/view/window/Window.hpp>
 #include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/output/Monitor.hpp>
-#include <hyprland/src/protocols/core/Compositor.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Renderer.hpp>
+#include <hyprland/src/render/gl/GLFramebuffer.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 using namespace NcGestes;
 
 // Délai maximal sans aucun rendu (fenêtre jamais affichée) avant d'abandonner le geste.
 static constexpr auto ATTENTE_PREMIER_RENDU = std::chrono::milliseconds(800);
-// Repli, à part du geste : sans aucun signal de rendu de l'appli 1,5 s après le premier rendu, son contenu actuel entre
-// quand même. Il peut être vide : une appli qui garde son premier tampon vide plus longtemps montre alors une surface vide.
+// Repli pour un tampon toujours vide : 1,5 s après le premier rendu, la surface entre telle quelle, vide comprise (une
+// appli qui garde son premier tampon vide plus longtemps montre alors une surface vide).
 static constexpr auto ATTENTE_CONTENU = std::chrono::milliseconds(1500);
 static constexpr auto FONDU_CONTENU   = std::chrono::milliseconds(120);
 
 CGestureTransformer::CGestureTransformer(PHLWINDOWREF window, int mode, const CBox& anchor, const Couleurs& couleurs, std::chrono::milliseconds duration) :
-    m_window(window), m_mode(mode), m_anchor(anchor), m_couleurs(couleurs), m_duration(duration) {
-    // Le premier tampon (celui de l'ouverture) est souvent vide : le suivant apporte le vrai contenu. Jusque-là, chaque
-    // geste montre une carte d'émail du thème, et la garde à la place de la fenêtre une fois son mouvement fini.
-    const auto W = window.lock();
-    if (!W || !W->resource())
+    m_window(window), m_mode(mode), m_anchor(anchor), m_couleurs(couleurs), m_duration(duration) {}
+
+CGestureTransformer::~CGestureTransformer() {
+    if ((!m_sonde && !m_sondeFence) || !Render::GL::g_pHyprOpenGL)
         return;
-    m_commit = W->resource()->m_events.commit.listen([this, surface = WP<CWLSurfaceResource>(W->resource())] {
-        const auto S = surface.lock();
-        if (m_pretDepuis || !S || !S->m_current.texture)
-            return;
-        // Seul un signal de rendu compte : nouveau tampon attaché, ou dommage. Un commit sans l'un ni l'autre (région
-        // d'entrée, région opaque…) ne change rien à l'écran.
-        const auto& ETAT = S->m_current;
-        if (ETAT.updated.bits.buffer || (ETAT.updated.bits.damage && !(ETAT.damage.empty() && ETAT.bufferDamage.empty())))
-            m_pretDepuis = clock::now();
-    });
+    Render::GL::g_pHyprOpenGL->makeEGLCurrent();
+    if (m_sondeFence)
+        glDeleteSync(m_sondeFence);
+    if (m_sonde)
+        glDeleteBuffers(1, &m_sonde);
 }
 
 bool CGestureTransformer::active() const {
@@ -45,7 +40,60 @@ bool CGestureTransformer::active() const {
 
 void CGestureTransformer::deactivate() {
     m_active = false;
-    m_commit.reset();
+}
+
+// La fenêtre a-t-elle déjà du contenu ? Sonde sa texture (déjà rendue) en cinq points intérieurs, loin des coins
+// arrondis, de la bordure et de l'ombre : un tampon vide (le premier de kitty…) y est transparent partout. Lecture
+// asynchrone (tampon de pixels et barrière) relue à une image suivante : le GPU n'est jamais attendu.
+void CGestureTransformer::sonder(const SP<Render::IFramebuffer>& fb, const CBox& texBox, const CBox& inner) {
+    static constexpr int NPOINTS = 5;
+    if (m_sondeFence) {
+        const auto ETAT = glClientWaitSync(m_sondeFence, 0, 0);
+        if (ETAT == GL_TIMEOUT_EXPIRED)
+            return; // pas encore lue par le GPU : on regarde à l'image suivante
+        glDeleteSync(m_sondeFence);
+        m_sondeFence = nullptr;
+        bool plein   = ETAT == GL_WAIT_FAILED;
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, m_sonde);
+        const auto PX = plein ? nullptr : sc<const GLubyte*>(glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, NPOINTS * 4, GL_MAP_READ_BIT));
+        plein         = plein || !PX;
+        for (int i = 0; PX && i < NPOINTS; ++i)
+            plein = plein || PX[i * 4 + 3] > 4;
+        if (PX)
+            glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        if (plein) {
+            m_pretDepuis = clock::now();
+            return;
+        }
+    }
+
+    // Pas de sonde possible (autre tampon, erreur GL) : le contenu entre tout de suite, le geste ne retarde jamais l'appli.
+    const auto GLFB = dynamic_cast<Render::GL::CGLFramebuffer*>(fb.get());
+    if (!GLFB) {
+        m_pretDepuis = clock::now();
+        return;
+    }
+    for (int i = 0; i < 8 && glGetError() != GL_NO_ERROR; ++i) {
+    }
+    if (!m_sonde) {
+        glGenBuffers(1, &m_sonde);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, m_sonde);
+        glBufferData(GL_PIXEL_PACK_BUFFER, NPOINTS * 4, nullptr, GL_STREAM_READ);
+    } else
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, m_sonde);
+    Render::GL::g_pHyprOpenGL->bindFramebuffer(GL_READ_FRAMEBUFFER, GLFB->getFBID());
+    // Points symétriques : le sens des lignes du tampon (haut ou bas d'abord) n'y change rien.
+    static constexpr std::array<std::array<double, 2>, NPOINTS> POINTS = {{{0.5, 0.5}, {0.25, 0.25}, {0.75, 0.25}, {0.25, 0.75}, {0.75, 0.75}}};
+    for (int i = 0; i < NPOINTS; ++i)
+        glReadPixels(sc<GLint>(inner.x - texBox.x + inner.w * POINTS[i][0]), sc<GLint>(inner.y - texBox.y + inner.h * POINTS[i][1]), 1, 1, GL_RGBA,
+                     GL_UNSIGNED_BYTE, rc<void*>(sc<uintptr_t>(i * 4)));
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    if (glGetError() != GL_NO_ERROR) {
+        m_pretDepuis = clock::now();
+        return;
+    }
+    m_sondeFence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
 }
 
 bool CGestureTransformer::tick() {
@@ -143,6 +191,10 @@ Render::SWindowTransformBuffer CGestureTransformer::transform(Render::CRenderCon
 
     GL::CFramebufferBindingGuard bindings{g_pHyprRenderer->glBackend()};
     auto                         state = ctx.saveDrawState();
+    // Le premier tampon (celui de l'ouverture) est souvent vide : chaque geste montre alors une carte d'émail du thème,
+    // et la garde à la place de la fenêtre une fois son mouvement fini, jusqu'au vrai contenu.
+    if (!m_pretDepuis)
+        sonder(in.framebuffer, in.box, INNER);
     g_pHyprRenderer->bindFB(ctx, OUT); // fixe aussi le viewport à la taille du tampon
 
     GLB->disableScissor();

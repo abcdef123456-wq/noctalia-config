@@ -1,7 +1,8 @@
 #pragma once
 
-#include <hyprland/src/helpers/signal/Signal.hpp>
 #include <hyprland/src/render/transformer/Transformer.hpp>
+
+#include <GLES3/gl32.h>
 
 #include <array>
 #include <chrono>
@@ -24,6 +25,7 @@ namespace NcGestes {
       public:
         // anchor : pilule de l'île, en coordonnées logiques globales (seule la goutte s'en sert, avec couleurs).
         CGestureTransformer(PHLWINDOWREF window, int mode, const CBox& anchor, const Couleurs& couleurs, std::chrono::milliseconds duration);
+        virtual ~CGestureTransformer();
 
         virtual Render::SWindowTransformBuffer transform(Render::CRenderContext& ctx, const Render::SWindowTransformBuffer& in,
                                                          const Render::SWindowTransformContext& context) override;
@@ -37,6 +39,9 @@ namespace NcGestes {
       private:
         using clock = std::chrono::steady_clock;
 
+        // Sonde le contenu de la fenêtre dans fb (voir GestureTransformer.cpp) ; pose m_pretDepuis dès qu'il est là.
+        void sonder(const SP<Render::IFramebuffer>& fb, const CBox& texBox, const CBox& inner);
+
         PHLWINDOWREF                     m_window;
         int                              m_mode;
         CBox                             m_anchor;
@@ -44,10 +49,11 @@ namespace NcGestes {
         std::chrono::milliseconds        m_duration;
         clock::time_point                m_created = clock::now();
         std::optional<clock::time_point> m_start; // premier rendu réel : rien n'est consommé avant le premier pixel
-        // Contenu prêt : premier nouveau tampon ou dommage de l'appli après l'ouverture (le geste montre l'émail
+        // Contenu prêt : première image où la texture de la fenêtre n'est plus vide (le geste montre l'émail
         // jusque-là), au plus tard ATTENTE_CONTENU après le premier rendu.
         std::optional<clock::time_point> m_pretDepuis;
-        CHyprSignalListener              m_commit;
+        GLuint                           m_sonde      = 0;       // tampon de lecture des cinq points sondés
+        GLsync                           m_sondeFence = nullptr; // sonde en vol : lue à une image suivante
         float                            m_t      = 0.F;
         float                            m_pret   = 0.F; // fondu du vrai contenu, 0..1
         bool                             m_active = true;
