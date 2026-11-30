@@ -94,6 +94,24 @@ class ProfileSync(unittest.TestCase):
     def rechargements(self):
         return self.journal.read_text().count("noctalia msg config-reload")
 
+    def test_economie_auto_reessaie_apres_echec_du_profil(self):
+        self.reglages("ECO_AUTO=20\n")
+        self.secteur(False)
+        (self.alim / "BAT0/capacity").write_text("15\n")
+        for nom in ("noctalia", "gdbus"):
+            outil = self.faux / nom
+            original = outil.read_text()
+            outil.write_text('#!/bin/sh\ncase "$*" in *power-set*|*Properties.Set*) exit 1 ;; esac\n' + original)
+        self.lancer("balanced")
+        marque = self.run_dir / "nc-eco-auto"
+        self.assertFalse(marque.exists())
+        self.assertIn('profil = "balanced"', (self.home / ".config/hypr/nc/profil.lua").read_text())
+        for nom, corps in FAUX.items():
+            (self.faux / nom).write_text("#!/bin/sh\n" + corps + "\n")
+        self.lancer("balanced")
+        self.assertEqual(marque.read_text(), "balanced\n")
+        self.assertIn('profil = "power-saver"', (self.home / ".config/hypr/nc/profil.lua").read_text())
+
     def test_equilibre_sur_batterie_releves_espaces(self):
         self.secteur(False)
         self.lancer("balanced")

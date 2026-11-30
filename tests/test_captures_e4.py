@@ -124,6 +124,15 @@ class Capture(Base):
         self.dossier = self.home / "Pictures/Captures"
         self.conf = self.home / ".config/swappy/config"
 
+    def test_texte_ocr_copie_sans_historique(self):
+        self.faux_prog("slurp", 'echo "0,0 100x100"')
+        self.faux_prog("grim", 'echo image')
+        self.faux_prog("tesseract", 'case "$1" in --list-langs) echo fra ;; *) echo "mot de passe" ;; esac')
+        self.faux_prog("wl-copy", 'printf "%s\\n" "$*" > "$HOME/options"; cat > "$HOME/presse-papiers"')
+        self.capturer("texte")
+        self.assertEqual((self.home / "options").read_text(), "--sensitive\n")
+        self.assertEqual((self.home / "presse-papiers").read_text(), "mot de passe")
+
     def capturer(self, mode="ecran"):
         r = subprocess.run([shutil.which("bash"), str(BIN / "nc-capture"), mode], env=self.env(), capture_output=True,
                            text=True, timeout=20, stdin=subprocess.DEVNULL)

@@ -70,9 +70,10 @@ if [ -z "$force" ]; then
 fi
 
 sortie=$(h dispatch "hl.dsp.dpms({ action = \"$action\" })" 2>&1); code=$?
-bordure
-# L'heure n'est notée qu'en cas de succès : après un échec (hyprctl bloqué, erreur de Hyprland), l'appel suivant
-# ne doit pas être pris pour un doublon des 5 s de garde
+# Un DPMS refusé ne change ni la marque de rechargement ni la bordure.
 case "$sortie" in *[Ee]rror*|*[Ee]rreur*|*nvalid*) code=1 ;; esac
-[ "$code" = 0 ] && printf '%s %s\n' "$action" "$(date +%s)" > "$ETAT"
+if [ "$code" = 0 ]; then
+  bordure
+  printf '%s %s\n' "$action" "$(date +%s)" > "$ETAT"
+fi
 exit 0

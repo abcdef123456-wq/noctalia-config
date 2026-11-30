@@ -79,6 +79,7 @@ class Formats(unittest.TestCase):
             self.assertEqual(len(l[sec]), 1, l[sec])
             self.assertEqual(l[sec][0][1], rows[0][1])
             self.assertEqual(l[sec][0][0][0], "Super")
+        self.assertEqual(l["Applis et barre"][0][0], ("Super", "Entrée"))
         return l
 
     def test_format_056_et_057_donnent_la_meme_fiche(self):
