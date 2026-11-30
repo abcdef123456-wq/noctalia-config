@@ -45,6 +45,7 @@ Item {
     property bool actif: false
     property bool atlas: false
     readonly property bool chenal: atlas && PetalePanneaux.kanagawa
+    readonly property bool atelier: atlas && PetalePanneaux.gruvbox
     readonly property int hauteurLigne: atlas ? 29 : 42
     readonly property int marge: atlas ? 10 : 18
     readonly property int espaceResultats: atlas ? 4 : 8
@@ -53,7 +54,7 @@ Item {
                                          + (resultats.length > 0 ? espaceResultats + resultats.length * hauteurLigne
                                            + (resultats.length - 1) * liste.spacing + (atlas ? 5 : 11) : 0) + pied.height
     readonly property string invite: !atlas ? "" : PetalePanneaux.retro || PetalePanneaux.pluieVerte ? ">"
-        : PetalePanneaux.themePapier || PetalePanneaux.matrice ? "/" : ""
+        : atelier || PetalePanneaux.themePapier || PetalePanneaux.matrice ? "/" : ""
 
     // Les espaces (Fichiers seulement avec SPOTLIGHT_FICHIERS) ; espaceManuel : choisi au clavier ou à la souris,
     // espaceChoisi : lequel (retrouvé dès qu'un préfixe passager, « note » de « notebook », est dépassé)
@@ -1543,6 +1544,11 @@ Item {
     Item {
         id: barre
         width: parent.width; height: r.atlas ? 40 : 64
+        Rectangle {
+            visible: r.atelier
+            anchors.top: parent.top; anchors.topMargin: 2
+            x: r.marge; width: 30; height: 2; color: PetalePanneaux.ambre
+        }
         Item {
             id: loupe
             x: r.marge + 2; width: r.atlas ? 15 : 20; height: width
@@ -1708,7 +1714,7 @@ Item {
             LanceurLigne {
                 width: liste.width; height: r.hauteurLigne
                 atlas: r.atlas
-                numerote: atlas && r.espace === "applis" && (PetalePanneaux.themePapier || PetalePanneaux.matrice)
+                numerote: atlas && r.espace === "applis" && (r.atelier || PetalePanneaux.themePapier || PetalePanneaux.matrice)
                 choisi: index === r.sel
                 confirme: index === r.confirmer
                 onSurvol: p => r.survol(index, p)

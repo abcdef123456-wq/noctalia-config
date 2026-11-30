@@ -233,7 +233,7 @@ Item {
         }
         Row {
             id: segments
-            objectName: PetalePanneaux.brut ? "nc-brut-volume" : PetalePanneaux.cyberJaune ? "nc-cyberjaune-volume" : PetalePanneaux.matrice ? "nc-matrice-volume" : PetalePanneaux.pluieVerte ? "nc-pluie-verte-volume" : "nc-retro-volume"
+            objectName: PetalePanneaux.gruvbox ? "nc-gruvbox-volume" : PetalePanneaux.brut ? "nc-brut-volume" : PetalePanneaux.cyberJaune ? "nc-cyberjaune-volume" : PetalePanneaux.matrice ? "nc-matrice-volume" : PetalePanneaux.pluieVerte ? "nc-pluie-verte-volume" : "nc-retro-volume"
             visible: jauge.segmentsActifs
             anchors.verticalCenter: parent.verticalCenter
             spacing: PetalePanneaux.matrice ? 3 : 2
@@ -244,7 +244,7 @@ Item {
                     required property int index
                     anchors.bottom: parent.bottom
                     width: PetalePanneaux.matrice ? 7 : 9
-                    height: PetalePanneaux.brut ? 10 : PetalePanneaux.pluieVerte ? 4 + Math.floor(index / 2) : PetalePanneaux.cyberJaune ? (index % 3 === 0 ? 11 : 7) : 7
+                    height: PetalePanneaux.gruvbox ? (index % 4 === 0 ? 10 : 6) : PetalePanneaux.brut ? 10 : PetalePanneaux.pluieVerte ? 4 + Math.floor(index / 2) : PetalePanneaux.cyberJaune ? (index % 3 === 0 ? 11 : 7) : 7
                     radius: PetalePanneaux.matrice ? 3.5 : 0
                     color: PetalePanneaux.filet
                     Rectangle {
@@ -252,7 +252,7 @@ Item {
                         height: parent.height
                         radius: parent.radius
                         color: PetalePanneaux.matrice && parent.index >= 10 ? PetalePanneaux.danger
-                             : (PetalePanneaux.retro || PetalePanneaux.cyberJaune) && parent.index >= 10 ? PetalePanneaux.ambre : PetalePanneaux.accent
+                             : (PetalePanneaux.retro || PetalePanneaux.cyberJaune || PetalePanneaux.gruvbox) && parent.index >= 10 ? PetalePanneaux.ambre : PetalePanneaux.accent
                     }
                 }
             }

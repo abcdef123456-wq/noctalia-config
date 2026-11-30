@@ -30,7 +30,7 @@ PanelWindow {
     readonly property bool wifiActif: filaire ? s.filaire === "1" : Etat.valeur("wifi", s.wifi) === "on"
     readonly property bool btActif: Etat.valeur("bluetooth", s.bluetooth) === "on"
     readonly property bool cloudDispo: CloudEtat.actif && CloudEtat.associe
-    readonly property bool estBrut: !PetalePanneaux.penombre && !PetalePanneaux.kanagawa && (Couleurs.styleBrut || Couleurs.styleTerminal)
+    readonly property bool estBrut: !PetalePanneaux.penombre && !PetalePanneaux.kanagawa && !PetalePanneaux.gruvbox && (Couleurs.styleBrut || Couleurs.styleTerminal)
     readonly property bool estEditorial: Couleurs.styleEditorial
     readonly property bool estNeon: Couleurs.styleNeon
     readonly property bool estApple: Couleurs.styleApple
@@ -225,6 +225,13 @@ PanelWindow {
             border.color: !PetalePanneaux.angulaire && fen.estBrut ? Couleurs.accent : fen.filet
             clip: true
 
+            Rectangle {
+                visible: PetalePanneaux.gruvbox
+                anchors.top: parent.top; anchors.left: parent.left
+                anchors.topMargin: 1; anchors.leftMargin: 16
+                width: 48; height: 2; color: PetalePanneaux.ambre
+            }
+
             // Finition supérieure par archétype (reflet verre Apple/Noctalia, ligne néon, sceau éditorial)
             Rectangle {
                 visible: !fen.estBrut && !fen.petale
@@ -238,7 +245,7 @@ PanelWindow {
 
             // Repères d'angle CRT / Terminal
             Repeater {
-                model: Couleurs.styleTerminal && !PetalePanneaux.penombre && !PetalePanneaux.kanagawa ? 4 : 0
+                model: Couleurs.styleTerminal && !PetalePanneaux.penombre && !PetalePanneaux.kanagawa && !PetalePanneaux.gruvbox ? 4 : 0
                 Item {
                     required property int index
                     readonly property bool droite: index % 2 === 1

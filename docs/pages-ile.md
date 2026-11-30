@@ -206,6 +206,18 @@ Dans **Réglages → Île → Variante Kanagawa**, trois formes partagent les ti
 Le lanceur conserve le style **Chenal d’encre** et s’ouvre avec le même raccourci. L’heure ouvre le Centre de contrôle ;
 **Notifications** et **Musique** restent dans l’île. La variante ne change ni le Centre, ni les Réglages, ni les alertes.
 
+### Gruvbox
+
+Dans **Réglages → Île → Variante Gruvbox**, choisissez :
+
+- **Cassette** (par défaut) : un boîtier à décrochements avec un filet olive en haut.
+- **Cadran ambre** : une plaque à graduations dans le lecteur, avec les commandes sous la piste.
+- **Étiquette kraft** : un coin plié et un filet ocre.
+
+La variante habille l’île au repos, **Notifications** et **Musique**. Le lanceur **Atelier minéral** garde
+son volet brun et ses résultats d’applications numérotés. Le Centre de contrôle, les Réglages et les autres
+panneaux gardent la palette Gruvbox ; ils ne changent pas avec la variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

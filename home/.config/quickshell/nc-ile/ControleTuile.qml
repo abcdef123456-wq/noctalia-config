@@ -14,7 +14,7 @@ Rectangle {
     signal basculer(Item bouton)
     signal ouvrirDetails(Item bouton)
 
-    readonly property bool estBrut: !PetalePanneaux.kanagawa && (Couleurs.styleBrut || Couleurs.styleTerminal)
+    readonly property bool estBrut: !PetalePanneaux.kanagawa && !PetalePanneaux.gruvbox && (Couleurs.styleBrut || Couleurs.styleTerminal)
     readonly property bool estEditorial: Couleurs.styleEditorial
     readonly property bool estNeon: Couleurs.styleNeon
     readonly property bool petale: PetalePanneaux.actif
@@ -36,7 +36,7 @@ Rectangle {
     }
     border.width: (estBrut || estEditorial || estNeon || actif) ? Couleurs.epaisseurBordureCarte : 1
     border.color: {
-        if (selectionBrut || (PetalePanneaux.kanagawa && actif)) return PetalePanneaux.accent
+        if (selectionBrut || ((PetalePanneaux.kanagawa || PetalePanneaux.gruvbox) && actif)) return PetalePanneaux.accent
         if (petale) return PetalePanneaux.filet
         if (actif) return estBrut || estNeon ? couleurActive : Qt.alpha(couleurActive, Couleurs.sombre ? 0.45 : 0.36)
         return zm.contientPointeur ? Couleurs.accentBord : Couleurs.bordureSubtile
