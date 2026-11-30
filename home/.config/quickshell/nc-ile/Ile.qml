@@ -190,6 +190,18 @@ PanelWindow {
     property bool survolTenu: false
     readonly property bool survolee: survolTenu && !ouverte && !banniere && !enCarte && !pilCachee
     readonly property real hauteurSurvol: survolee ? survolIle.hauteurEnPlus : 0
+    // Clic sur la pilule fermée (hors boutons et cas particuliers) : l'île n'ouvre plus le centre de contrôle (décision
+    // du 26/11). Une activité en cours ouvre sa page si elle est affichée (nc-reglages → Pages de l'île) ; la musique sans
+    // sa page met l'appli qui joue devant. Sinon, et toujours au repos : le lanceur, comme la loupe et Super + R
+    readonly property var pageDuMode: ({ musique: "musique", piste: "musique", minuteur: "minuteur", "minuteur-fini": "minuteur",
+                                         claude: "claude", "claude-fini": "claude", appel: "appel", "appel-muet": "appel", terminal: "terminal",
+                                         charge: "charge", jeu: "jeu" })
+    function clicPilule() {
+        const page = pageDuMode[compact.mode]
+        if (page && Etat.ouvrirSur(modelData.name, page)) return
+        if (page === "musique" && Etat.lecteur && Etat.lecteur.canRaise) { Etat.lecteur.raise(); return }
+        Etat.chercher(modelData.name)
+    }
     mask: Region { item: fen.recherche ? fondClic : ile; Region { item: bulle } }
 
     // L'aperçu au survol reste passif : démarrer un grab Hyprland prend aussi le clavier.
@@ -212,23 +224,23 @@ PanelWindow {
         interval: 120
         onTriggered: prete = true
     }
+    // Aperçu au survol : sans clavier ni prise, il se replie 400 ms après la sortie du pointeur (attenteSurvol) ;
+    // clic extérieur et Échap le ferment après un clic dedans, qui le rend explicite
     onOuverteChanged: {
         attenteSurvol.stop()
         if (!ouverte) ouverteParSurvol = false
     }
-    // Le compositeur observe les appuis sans les consommer (nc/raccourcis.lua). Les coordonnées sont celles
-    // de l'appui, pas celles du pointeur à réception : revenir dans les 400 ms ne doit pas annuler ce clic.
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (!fen.ouverte || !fen.ouverteParSurvol || event.name !== "custom") return
-            const champs = event.data.split(",")
-            if (champs[0] === "nc-ile-echap") { Etat.fermer(); return }
-            if (champs[0] !== "nc-ile-clic" || champs.length !== 3) return
-            const x = Number(champs[1]) - fen.modelData.x - (fen.modelData.width - ile.width) / 2
-            const y = Number(champs[2]) - fen.modelData.y - ile.y
-            if (x < 0 || x >= ile.width || y < 0 || y >= ile.height) Etat.fermer()
-        }
+    // Dernier appui gauche sur la pilule ou sa bulle (ms ; position par rapport au milieu de la surface, centrée en haut
+    // de l'écran : stable quand elle s'élargit pour le lanceur) : le second clic d'un double-clic, au même endroit, tombe
+    // sur fondClic pendant que le lanceur s'élargit ; lui seul n'y ferme rien (plus bas)
+    property real appuiT: 0
+    property point appuiP: Qt.point(-1e6, -1e6)
+    function pointStable(item, e) { const p = item.mapToItem(null, e.x, e.y); return Qt.point(p.x - fen.width / 2, p.y) }
+    function noterAppui(item, e) { if (e.button === Qt.LeftButton) { appuiT = Date.now(); appuiP = pointStable(item, e) } }
+    function secondClic(item, e) {
+        const p = pointStable(item, e), d = Qt.styleHints.startDragDistance
+        return e.button === Qt.LeftButton && Date.now() - appuiT < Qt.styleHints.mouseDoubleClickInterval
+               && Math.abs(p.x - appuiP.x) <= d && Math.abs(p.y - appuiP.y) <= d
     }
 
     // Taille de chaque page
@@ -280,8 +292,9 @@ PanelWindow {
             enabled: fen.recherche
             acceptedButtons: Qt.AllButtons
             // Fermée au relâchement : le clic entier reste ici. Fermée à l'appui, le relâchement tombait sur ce qu'il y a
-            // dessous (un bouton de la barre, une fenêtre…) et le déclenchait
-            onReleased: Etat.fermer()
+            // dessous (un bouton de la barre, une fenêtre…) et le déclenchait. Seul le second clic d'un double-clic sur la
+            // pilule ou la bulle (même endroit, dans le délai du système) n'y ferme rien : le lanceur s'élargit encore
+            onReleased: e => { if (!fen.secondClic(this, e)) Etat.fermer() }
         }
     }
     Rectangle {
@@ -329,7 +342,12 @@ PanelWindow {
         Ico { anchors.centerIn: parent; nom: "terminal"; taille: 14; color: Couleurs.accentClair; visible: bulle.terminal }
         Etincelle { anchors.centerIn: parent; taille: 15; tourne: bulle.montre && bulle.agent; visible: bulle.agent
                     agent: Agents.agent(Agents.principale) }
-        MouseArea { anchors.fill: parent; onClicked: { Etat.basculer(fen.modelData.name, false); Etat.aller(bulle.minuteur ? "minuteur" : (bulle.terminal ? "terminal" : "claude")) } }
+        // Sa page si elle est affichée, sinon le lanceur (comme un clic sur la pilule, fen.clicPilule). Coupée dès que la
+        // bulle part ; son appui est noté pour que le second clic d'un double-clic ne ferme pas le lanceur (fondClic).
+        MouseArea { anchors.fill: parent; enabled: bulle.montre
+                    onPressed: e => fen.noterAppui(this, e)
+                    onClicked: Etat.ouvrirSur(fen.modelData.name, bulle.minuteur ? "minuteur" : (bulle.terminal ? "terminal" : "claude"))
+                               || Etat.chercher(fen.modelData.name) }
     }
 
     // Contour de l'île ouverte : le dégradé de la bordure des fenêtres (comme une fenêtre active), dessiné derrière
@@ -607,6 +625,7 @@ PanelWindow {
                     if (!pressed && !fen.ouverte && survol.hovered) attenteSurvol.restart()
                 })
             }
+            onPressed: e => fen.noterAppui(this, e)
             onClicked: e => e.button === Qt.RightButton ? Etat.lecturePause()
                             // Loupe de l'île survolée : la recherche part de l'île, au même endroit que Super + R
                             : (survolIle.surLoupe(e.x, e.y) ? Etat.chercher(fen.modelData.name)
@@ -621,8 +640,8 @@ PanelWindow {
                                : (compact.surEnvoiTelechargement(e.x, e.y) ? (CloudEtat.recevoirTelechargement(Etat.dossierTel, Etat.telechargeFini) && CloudEtat.ouvrirPanneau())
                                : (Etat.activiteType === "telechargement-fini" && Etat.dossierTel !== "" ? Etat.ouvrirTelechargements()
                                : (Etat.activiteType === "terminal-fini" && Terminal.fini ? Terminal.aller(Terminal.fini.pid)
-                               // Un agent t'attend dans son terminal : sa question, directement
-                               : (Agents.ouvrirAttente(fen.modelData.name) || Etat.basculer(fen.modelData.name, false)))))))))))
+                               // Un agent t'attend dans son terminal : sa question, directement ; sinon fen.clicPilule()
+                               : (Agents.ouvrirAttente(fen.modelData.name) || fen.clicPilule()))))))))))
             onWheel: w => Etat.reglerVolume(Etat.volume + (w.angleDelta.y > 0 ? 0.05 : -0.05))
         }
 

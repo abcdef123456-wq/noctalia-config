@@ -256,7 +256,8 @@ local MEMOIRE_MAX = 200
 
 local function memoire()
     local m, ordre = {}, {}
-    for k, x, y, l, h in (lire(MEMOIRE) or ""):gmatch("([^\n]-)=([%d.]+),([%d.]+),([%d.]+),([%d.]+)") do
+    -- Une fenêtre dépassant à gauche ou en haut garde des coordonnées négatives.
+    for k, x, y, l, h in (lire(MEMOIRE) or ""):gmatch("([^\n]-)=(-?[%d.]+),(-?[%d.]+),([%d.]+),([%d.]+)") do
         if not m[k] then ordre[#ordre + 1] = k end
         m[k] = { tonumber(x), tonumber(y), tonumber(l), tonumber(h) }
     end

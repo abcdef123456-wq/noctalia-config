@@ -189,20 +189,43 @@ touche(SUPER .. " + SHIFT + code:24", function()
         if autre.pid == w.pid then n = n + 1 end
     end
     local seule = n <= 1
+    -- L'heure de démarrage identifie le processus ; le pidfd empêche de signaler un PID réattribué ensuite.
+    local stat = seule and w.pid and w.pid > 1 and io.open("/proc/" .. w.pid .. "/stat", "r")
+    local debut
+    if stat then
+        -- procfs peut répondre ESRCH entre l'ouverture et la lecture (processus parti) : nil, et la fenêtre se ferme quand même
+        local texte = stat:read("a")
+        stat:close()
+        debut = texte and texte:match("^%d+ %(.+%) " .. string.rep("%S+ ", 19) .. "(%d+)")
+    end
     hl.dispatch(hl.dsp.window.close())
-    if seule and w.pid and w.pid > 1 then
-        hl.exec_cmd(string.format(
-            "sleep 5; kill -0 %d 2>/dev/null && { kill -TERM %d; sleep 0.6; kill -0 %d 2>/dev/null && kill -KILL %d; }",
-            w.pid, w.pid, w.pid, w.pid))
+    -- /proc/PID/stat lu en binaire : comm (tronqué à 15 octets) n'est pas forcément de l'UTF-8. Pas d'apostrophe dans
+    -- le code Python ci-dessous : il est passé entre apostrophes au shell
+    if debut then
+        hl.exec_cmd(string.format([[python3 -c '
+import os, signal, time
+try:
+    fd = os.pidfd_open(%d)
+    with open("/proc/%d/stat", "rb") as f:
+        debut = f.read().rsplit(b") ", 1)[1].split()[19]
+    if debut == b"%s":
+        time.sleep(5)
+        signal.pidfd_send_signal(fd, signal.SIGTERM)
+        time.sleep(0.6)
+        signal.pidfd_send_signal(fd, signal.SIGKILL)
+except OSError:
+    pass
+']], w.pid, w.pid, debut))
     end
 end, trad("Fenêtres|Fermer (et le programme si dernière)", "Close (and the app if it was the last window)"))
 
 -- Une fenêtre rangée par l'aimant (nc/aimant.lua, chargé plus bas en mode souris) est d'abord remise comme avant
-touche(SUPER .. " + code:55", function()
+local function libre_ou_rangee()
     local w = hl.get_active_window()
     if w and nc.aimant and nc.aimant.remettre(w) then return end
     hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
-end, trad("Fenêtres|Fenêtre libre ↔ rangée", "Floating ↔ tiled window"))
+end
+touche(SUPER .. " + code:55", libre_ou_rangee, trad("Fenêtres|Fenêtre libre ↔ rangée", "Floating ↔ tiled window"))
 -- Réduire (comme le « _ » de Windows) : la fenêtre part dans un bureau caché ; elle revient par la vue des fenêtres,
 -- Spotlight, le dock, Alt + Tab ou Super + Ctrl + M (nc-fenetre)
 touche(SUPER .. " + code:58", cmd("~/.local/bin/nc-fenetre reduire"), trad("Fenêtres|Masquer la fenêtre", "Hide the window"))
@@ -335,18 +358,6 @@ touche(SUPER .. " + SHIFT + code:49", vers_cache("term"),  trad("Bureaux|Fenêtr
 -- Super + glisser : déplacer la tuile (la lâcher sur une autre fenêtre la place à côté) ; Super + clic droit : redimensionner.
 touche(SUPER .. " + mouse:272", hl.dsp.window.drag(),   trad("Souris|Déplacer la fenêtre", "Move the window"),       { mouse = true })
 touche(SUPER .. " + mouse:273", hl.dsp.window.resize(), trad("Souris|Redimensionner la fenêtre", "Resize the window"), { mouse = true })
--- Aperçu passif de l'île : annoncer l'appui via socket2, sans processus, sans focus et sans avaler le clic.
--- Coordonnées prises ici : un aller-retour rapide du pointeur ne transforme pas le clic extérieur en clic intérieur.
--- Gauche, droit et milieu seulement : les boutons latéraux (mouse:275, l'aimant) ne sont pas des clics extérieurs.
-for bouton = 272, 274 do
-    hl.bind("mouse:" .. bouton, function()
-        local x, y = xy(hl.get_cursor_pos())
-        hl.dispatch(hl.dsp.event("nc-ile-clic," .. x .. "," .. y))
-    end, { non_consuming = true, ignore_mods = true, transparent = true, submap_universal = true })
-end
-hl.bind("Escape", hl.dsp.event("nc-ile-echap"),
-    { non_consuming = true, transparent = true, submap_universal = true })
-
 -- Super + Alt : détacher la fenêtre et la poser ou la redimensionner librement (Super + V la remet dans le pavage)
 touche(SUPER .. " + ALT + mouse:272", hl.dsp.window.float({ action = "enable" }))
 touche(SUPER .. " + ALT + mouse:272", hl.dsp.window.drag(),   trad("Souris|Détacher et placer librement", "Detach and place freely"), { mouse = true })
@@ -390,7 +401,8 @@ if saisie == "souris" or saisie == "les-deux" then
             si_compris("release", combinaison, aimant.relache)
         end
     end
-    touche(SUPER .. " + mouse:274", hl.dsp.window.float({ action = "toggle" }), trad("Souris|Fenêtre libre ↔ rangée", "Floating ↔ tiled window"))
+    -- Comme Super + V, oublier l'état d'aimantation en remettant la fenêtre comme avant.
+    touche(SUPER .. " + mouse:274", libre_ou_rangee, trad("Souris|Fenêtre libre ↔ rangée", "Floating ↔ tiled window"))
 end
 
 -- ── Système ──────────────────────────────────────────────────────────────────
