@@ -31,18 +31,35 @@ activer() {
        return 1 ;;
   esac
   printf '%s %s\n' "$cafe" "$dnd" > "$FICHIER.$$" && mv -f "$FICHIER.$$" "$FICHIER" || { rm -f "$FICHIER.$$"; return 1; }
-  ile cafeRegler true >/dev/null; ile concentrationRegler true >/dev/null
+  if ! ile cafeRegler true >/dev/null || ! ile concentrationRegler true >/dev/null; then
+    restaurer
+    echo "$(t "Activation du mode Présentation échouée." "Could not turn on Presentation mode.")" >&2
+    dire "$(t "Activation échouée" "Activation failed")" "$(t "Le mode Présentation n'a pas pu être activé." "Presentation mode could not be turned on.")"
+    return 1
+  fi
   dire "$(t "Mode Présentation activé" "Presentation mode on")" "$(t "L'écran reste allumé, notifications en pause." "The screen stays on, notifications are paused.")"
 }
 
-couper() {
+restaurer() {
   [ -e "$FICHIER" ] || return 0
   local cafe dnd
   read -r cafe dnd < "$FICHIER"
   [ "$cafe" = oui ] && cafe=true || cafe=false
   [ "$dnd" = oui ] && dnd=true || dnd=false
-  ile cafeRegler "$cafe" >/dev/null; ile concentrationRegler "$dnd" >/dev/null
+  local echec=0
+  ile cafeRegler "$cafe" >/dev/null || echec=1
+  ile concentrationRegler "$dnd" >/dev/null || echec=1
+  [ "$echec" = 0 ] || return 1
   rm -f "$FICHIER"
+}
+
+couper() {
+  [ -e "$FICHIER" ] || return 0
+  if ! restaurer; then
+    echo "$(t "Restauration du mode Présentation échouée." "Could not restore Presentation mode.")" >&2
+    dire "$(t "Restauration échouée" "Restoration failed")" "$(t "Réessaie de couper le mode Présentation." "Try turning off Presentation mode again.")"
+    return 1
+  fi
   dire "$(t "Mode Présentation désactivé" "Presentation mode off")" "$(t "Tout est comme avant." "Everything is back as before.")"
 }
 

@@ -15,6 +15,9 @@ SCRIPT = RACINE / "home/.local/bin/nc-presentation"
 FAUX_QS = '''#!/bin/sh
 echo "$*" >> "$D/journal"
 [ -n "$QS_MUET" ] && exit 1
+[ -f "$D/refus" ] && grep -qF "$(cat "$D/refus")" <<EOF && exit 1
+$*
+EOF
 case "$*" in
   *cafeEtat*) cat "$D/cafe" ;;
   *concentrationEtat*) cat "$D/dnd" ;;
@@ -119,6 +122,31 @@ class Presentation(unittest.TestCase):
         self.etats("non", "non")
         self.lance("activer")
         self.assertIn("activé", (self.d / "notifs").read_text())
+
+    def test_echecs_ipc_conservent_l_etat_necessaire(self):
+        self.etats("non", "non")
+        refus = self.d / "refus"
+        for commande in ("cafeRegler true", "concentrationRegler true"):
+            with self.subTest(commande=commande):
+                refus.write_text(commande)
+                r = self.lance("activer")
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("échouée", r.stderr)
+                self.assertEqual(self.lire(), ("non", "non"))
+                self.assertFalse(self.fichier.exists())
+                self.assertNotIn("Mode Présentation activé", (self.d / "notifs").read_text())
+                (self.d / "notifs").unlink()
+        refus.unlink()
+        self.assertEqual(self.lance("activer").returncode, 0)
+        refus.write_text("cafeRegler false")
+        r = self.lance("couper")
+        self.assertEqual(r.returncode, 1)
+        self.assertTrue(self.fichier.exists())
+        self.assertNotIn("Mode Présentation désactivé", (self.d / "notifs").read_text())
+        refus.unlink()
+        self.assertEqual(self.lance("couper").returncode, 0)
+        self.assertEqual(self.lire(), ("non", "non"))
+        self.assertFalse(self.fichier.exists())
 
     def test_ipc_de_l_ile_a_les_fonctions(self):
         src = (RACINE / "home/.config/quickshell/nc-ile/shell.qml").read_text()
