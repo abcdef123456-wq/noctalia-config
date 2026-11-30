@@ -194,7 +194,7 @@ PanelWindow {
             anchors.margins: fen.petale ? 0 : -3
             transform: Translate { y: fen.petale ? 4 : 0 }
             radius: fond.radius + (fen.petale ? 0 : 3)
-            color: PetalePanneaux.dracula || PetalePanneaux.catppuccin ? Qt.alpha("#000000", 0.32)
+            color: PetalePanneaux.dracula || PetalePanneaux.catppuccin || PetalePanneaux.nord ? Qt.alpha("#000000", 0.32)
                 : fen.petale ? Qt.alpha(PetalePanneaux.encre, 0.15) : Qt.alpha("#000000", Couleurs.sombre ? 0.34 : 0.14)
         }
 
@@ -219,9 +219,10 @@ PanelWindow {
             objectName: "nc-controle-fond"
             anchors.fill: parent
             radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : PetalePanneaux.brut ? 0 : PetalePanneaux.angulaire ? 2
+                : PetalePanneaux.nord ? Math.min(9, width / 2, height / 2)
                 : fen.petale ? Math.min(24, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonPanneau, width, height)
             color: fen.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
-            border.width: PetalePanneaux.brut || PetalePanneaux.penombre || PetalePanneaux.dracula || PetalePanneaux.catppuccin ? 1
+            border.width: PetalePanneaux.brut || PetalePanneaux.penombre || PetalePanneaux.dracula || PetalePanneaux.catppuccin || PetalePanneaux.nord ? 1
                 : (fen.estBrut || fen.estEditorial || !Couleurs.aContour) ? Couleurs.epaisseurBordureCarte : 1
             border.color: !PetalePanneaux.angulaire && fen.estBrut ? Couleurs.accent : fen.filet
             clip: true

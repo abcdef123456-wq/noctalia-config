@@ -1537,6 +1537,14 @@ Item {
     }
 
     // ── Dessin ──
+    Rectangle {
+        objectName: "nc-spotlight-horizon"
+        visible: r.atlas && PetalePanneaux.nord
+        anchors.fill: parent
+        radius: Math.min(9, width / 2, height / 2)
+        color: PetalePanneaux.papier
+        border.color: PetalePanneaux.filet
+    }
     // Un clic sur une zone sans rien dedans (loupe, marges) garde le Spotlight ouvert et rend le focus au champ
     MouseArea {
         objectName: "nc-spotlight-fond"

@@ -34,14 +34,17 @@ PanelWindow {
     readonly property bool gruvbox: PetalePanneaux.gruvbox
     readonly property bool dracula: PetalePanneaux.dracula
     readonly property bool catppuccin: PetalePanneaux.catppuccin
-    readonly property bool atlas: brut || kanagawa || gruvbox || dracula || catppuccin
+    readonly property bool nord: PetalePanneaux.nord
+    readonly property bool atlas: brut || kanagawa || gruvbox || dracula || catppuccin || nord
     // Béton franc : une ligne sous la barre, alignée à gauche avec ses cartes et son lanceur.
     property int reserveHauteBrut: 0
     readonly property bool bandeIle: Reglages.val("ILE_BANDE", "non") === "oui"
     readonly property bool placeBrut: brut && !bandeIle
+    readonly property bool basAtlas: nord && !bandeIle
     readonly property int bordBrut: placeBrut ? Math.min(16, Math.floor(modelData.width / 16)) : 0
     readonly property real origineX: placeBrut
         ? (pleinEcran ? 0 : bordBrut) : (modelData.width - width) / 2
+    readonly property real origineY: basAtlas ? Math.max(0, modelData.height - height) : 0
     readonly property real largeurDisponible: Math.max(1, modelData.width - 2 * bordBrut)
     function gaucheIle(largeur) { return placeBrut ? bordBrut : (modelData.width - largeur) / 2 }
     readonly property bool ligneAtlas: atlas && !ouverte && capsuleActive
@@ -53,8 +56,9 @@ PanelWindow {
     readonly property int margeIle: bandeIle ? 6
         : placeBrut ? reserveHauteBrut + 8 : (Number.parseInt(Reglages.val("ILE_Y", "9")) || 9)
     readonly property real yRepos: !atlas && Couleurs.forme === "encoche" ? 0 : margeIle
-    readonly property real largeurRecherche: Math.min(largeurDisponible, brut ? 338 : kanagawa ? 326 : gruvbox ? 314 : dracula ? 306 : catppuccin ? 348 : 438)
+    readonly property real largeurRecherche: Math.min(largeurDisponible, brut ? 338 : kanagawa ? 326 : gruvbox ? 314 : dracula ? 306 : catppuccin ? 348 : nord ? 358 : 438)
     readonly property real largeurCapsuleMax: Math.min(800, largeurDisponible)
+    function hautRepos(h) { return basAtlas ? modelData.height - margeIle - h : yRepos }
     readonly property string variante: {
         if (brut) return "bloc"
         if (kanagawa) {
@@ -72,6 +76,10 @@ PanelWindow {
         if (catppuccin) {
             const choix = Reglages.val("ILE_CATPPUCCIN_VARIANTE", "mousse")
             return choix === "macaron" || choix === "confettis" ? choix : "mousse"
+        }
+        if (nord) {
+            const choix = Reglages.val("ILE_NORD_VARIANTE", "glacier")
+            return choix === "isobare" || choix === "banquise" ? choix : "glacier"
         }
         if (neutre) {
             const choix = Reglages.val("ILE_NEUTRE_VARIANTE", "ligne")
@@ -116,7 +124,7 @@ PanelWindow {
         const choix = Reglages.val("ILE_SAKURA_VARIANTE", "petale")
         return choix === "ticket" || choix === "bourgeons" ? choix : "petale"
     }
-    readonly property bool ilotsSepares: variante === "bourgeons" || variante === "medaillon" || variante === "colonnes" || variante === "sceau" || variante === "archipel" || variante === "noeuds" || variante === "velours" || variante === "confettis"
+    readonly property bool ilotsSepares: variante === "bourgeons" || variante === "medaillon" || variante === "colonnes" || variante === "sceau" || variante === "archipel" || variante === "noeuds" || variante === "velours" || variante === "confettis" || variante === "banquise"
     // Garder la même capsule lorsqu'on ouvre ou replie sa carte.
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
         ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique")
@@ -125,13 +133,13 @@ PanelWindow {
     readonly property bool capsuleOuverte: ouverte && capsuleActive
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumePetale
     readonly property bool surfaceThematique: volumeThematique || (PetalePanneaux.actif && banniere)
-    readonly property int hauteurAtlas: Math.min(ligne, gruvbox || dracula || catppuccin ? 32 : 28)
+    readonly property int hauteurAtlas: Math.min(ligne, gruvbox || dracula || catppuccin || nord ? 32 : 28)
     readonly property int hauteurPilule: terminalAtlas ? hauteurAtlas
         : ligneAtlas ? (capsule.item?.hauteurRepos ?? ligne)
         : (themePapier || ocean || foret || cyberJaune || neutre || atlas) && capsuleActive ? (capsule.item?.hauteurRepos ?? 34)
         : capsuleActive || volumeThematique ? 30 : ligne
     readonly property real largeurRepos: capsule.item?.largeurRepos
-        ?? ((PetalePanneaux.angulaire || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin) && volumeThematique ? Math.min(compact.largeur, modelData.width) : compact.largeur)
+        ?? ((PetalePanneaux.angulaire || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord) && volumeThematique ? Math.min(compact.largeur, modelData.width) : compact.largeur)
 
     function basculerContexte(nom) {
         if (ouverte && Etat.vueActive === nom) { Etat.fermer(); return }
@@ -144,7 +152,7 @@ PanelWindow {
         const largeur = point ? 10 : largeurRepos
         const h = point ? 10 : hauteurPilule
         const x = Math.floor(gaucheIle(largeur) - 5)
-        const haut = yRepos
+        const haut = hautRepos(h)
         const y = Math.max(0, Math.floor(haut - 5))
         return Qt.rect(x, y, Math.ceil(largeur + 10), Math.ceil(haut + h + 5) - y)
     }
@@ -162,10 +170,11 @@ PanelWindow {
         if (bulle.visible) droite = Math.max(droite, origineX + bulle.x + bulle.width)
         if (pointPrive.visible) droite = Math.max(droite, origineX + pointPrive.x + pointPrive.width)
         const x = Math.floor(gauche - contour)
-        const haut = ile.yEcran
+        const hauteur = Math.max(ile.height, ile.cibleHauteur)
+        const haut = basAtlas ? ile.yEcran + ile.height - hauteur : ile.yEcran
         const y = Math.max(0, Math.floor(haut - contour))
         return Qt.rect(x, y, Math.ceil(droite + contour) - x,
-                       Math.ceil(haut + Math.max(ile.height, ile.cibleHauteur) + contour) - y)
+                       Math.ceil(haut + hauteur + contour) - y)
     }
 
     // Emprise courante (animée image par image) de l'île ou d'une surface issue de la pilule sur cet écran.
@@ -231,7 +240,7 @@ PanelWindow {
         const l = Couleurs.forme === "point" ? 10 : largeurRepos
         const h = Couleurs.forme === "point" ? 10 : hauteurPilule
         const a = [modelData.name, Math.round(gaucheIle(l)),
-                   Math.round(yRepos), Math.round(l), h].map(String).concat(couleursGestes.split(" "))
+                   Math.round(hautRepos(h)), Math.round(l), h].map(String).concat(couleursGestes.split(" "))
         if (!forcer && a.join(" ") === _ancreGestes) return
         _ancreGestes = a.join(" ")
         Quickshell.execDetached(["hyprctl", "nc-gestes", "anchor"].concat(a))
@@ -245,7 +254,8 @@ PanelWindow {
     // clavier en exclusif, et Hyprland ne laisse aucun clic arriver ailleurs : une couche séparée ne les recevait pas
     // Le bord reste fixe pendant l'ouverture et le retour.
     anchors {
-        top: true
+        top: !fen.basAtlas
+        bottom: fen.basAtlas
         left: fen.placeBrut
     }
     margins {
@@ -267,7 +277,7 @@ PanelWindow {
             retourRecherche.stop()
             spotDepuisPilule = atlas ? ile.height <= hauteurPilule + survolIle.hauteurEnPlus + 1
                 : ile.width <= compact.largeur + survolIle.largeurEnPlus + 1
-            if ((kanagawa || gruvbox || dracula || catppuccin || !spotDepuisPilule) && !Notifs.enPause && fen.mouv.actif) { fonduSpot = 0; entreeSpot.start() }
+            if ((kanagawa || gruvbox || dracula || catppuccin || nord || !spotDepuisPilule) && !Notifs.enPause && fen.mouv.actif) { fonduSpot = 0; entreeSpot.start() }
         } else { retourRecherche.restart(); repos.restart() }
     }
     Timer { id: retourRecherche; interval: 900 }
@@ -397,7 +407,7 @@ PanelWindow {
         readonly property bool montre: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee && (Etat.microActif || Etat.cameraActive)
                                        && !retour.running && !retourRecherche.running      // pas avant que l'île ait fini de rétrécir
         x: ile.x + ile.width + (bulle.montre ? 44 : 9)
-        y: ile.y + fen.hauteurPilule / 2 - height / 2
+        y: ile.y + (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2
         width: 8; height: 8; radius: 4
         color: Etat.cameraActive ? Couleurs.vert : Couleurs.orange
         opacity: montre ? 1 : 0
@@ -417,7 +427,8 @@ PanelWindow {
                                        && (minuteur || Agents.travaille || Terminal.enCours) && Etat.activiteType === ""
                                        && !retour.running && !retourRecherche.running
         x: ile.x + ile.width + (montre ? 7 : -30)
-        y: ile.y + (fen.hauteurPilule - height) / 2; width: 30; height: 30; radius: 15
+        y: ile.y + (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2
+        width: 30; height: 30; radius: 15
         color: Couleurs.fond
         opacity: montre ? 1 : 0
         visible: opacity > 0.01
@@ -482,16 +493,17 @@ PanelWindow {
         anchors.leftMargin: fen.bordBrut - fen.origineX
         anchors.horizontalCenter: fen.placeBrut ? undefined : parent.horizontalCenter
         anchors.alignWhenCentered: !fen.capsuleActive || !fen.ilotsSepares
-        y: !fen.fondAtlas && !fen.capsuleActive && !fen.surfaceThematique && Couleurs.forme === "encoche" ? 0 : fen.margeIle
+        y: fen.basAtlas ? parent.height - height - fen.margeIle
+            : !fen.fondAtlas && !fen.capsuleActive && !fen.surfaceThematique && Couleurs.forme === "encoche" ? 0 : fen.margeIle
         readonly property real xEcran: fen.origineX + x
-        readonly property real yEcran: y
+        readonly property real yEcran: fen.origineY + y
         // Tailles voulues (le ressort y mène width et height) : lues par fen.revenue()
         // Forme « point » : fermée, l'île n'est qu'un point plein d'accent de 10 px (ouverte, bannière ou carte : comme d'habitude)
         // Survolé, le point redevient l'île d'une ligne, agrandie comme les autres formes
         readonly property bool pointFerme: Couleurs.forme === "point" && !fen.ouverte && !fen.enCarte && !fen.banniere && !fen.confirmGpu
                                            && !fen.confirmNoeud && !fen.demandeClaude && !fen.sessionNoeud && !fen.recherche && !fen.survolTenu
         readonly property real cibleLargeur: fen.ouverte ? fen.taille.width
-            : fen.enCarte ? 460 : fen.banniere ? ((PetalePanneaux.angulaire || fen.themePapier || fen.ocean || fen.foret || fen.neutre || fen.kanagawa || fen.dracula || fen.catppuccin) ? Math.min(440, fen.modelData.width) : 440) : pointFerme ? 10
+            : fen.enCarte ? 460 : fen.banniere ? ((PetalePanneaux.angulaire || fen.themePapier || fen.ocean || fen.foret || fen.neutre || fen.kanagawa || fen.dracula || fen.catppuccin || fen.nord) ? Math.min(440, fen.modelData.width) : 440) : pointFerme ? 10
             : fen.largeurRepos + (fen.survolee ? survolIle.largeurEnPlus : 0)
         readonly property real cibleHauteur: fen.ouverte ? fen.taille.height : fen.confirmGpu ? fen.hauteurGpu
             : fen.confirmNoeud ? fen.hauteurNoeud : fen.demandeClaude ? fen.hauteurDemande : fen.sessionNoeud ? fen.hauteurSession
@@ -516,11 +528,13 @@ PanelWindow {
                 : fen.hauteurPilule / 2 + (PetalePanneaux.rayonChenal - fen.hauteurPilule / 2) * ((fen.recherche || retourSpot) ? etirementRecherche : 0))
             : fen.dracula && (fen.recherche || retourSpot || fen.surfaceThematique) ? Math.min(width / 2, height / 2, 23)
             : fen.catppuccin && (fen.recherche || retourSpot || fen.surfaceThematique) ? Math.min(width / 2, height / 2, 19)
+            : fen.nord && fen.surfaceThematique ? Math.min(width / 2, height / 2, 7)
             : fen.fondAtlas || (fen.brut && fen.surfaceThematique) ? 0
             : (PetalePanneaux.angulaire || fen.themePapier) && fen.surfaceThematique ? (fen.banniere ? 4 : 3) : rayonAnime
         property real rayonAnime: fen.surfaceThematique ? (fen.banniere ? 22 : fen.hauteurPilule / 2)
             : fen.ouverte && !fen.recherche ? Math.min(rayonTheme, 16 / (1 - Math.SQRT1_2)) : rayonTheme
-        color: (fen.kanagawa || fen.gruvbox || fen.dracula || fen.catppuccin) && fen.ligneAtlas ? "transparent"
+        color: fen.nord && (fen.recherche || retourSpot)
+            || (fen.kanagawa || fen.gruvbox || fen.dracula || fen.catppuccin || fen.nord) && fen.ligneAtlas ? "transparent"
             : fen.dracula && (fen.recherche || retourSpot) ? PetalePanneaux.fondCour
             : fen.gruvbox && (fen.recherche || retourSpot) ? PetalePanneaux.fondAtelier
             : fen.brut && (fen.recherche || retourSpot) ? PetalePanneaux.fondLanceurBrut
@@ -528,7 +542,8 @@ PanelWindow {
         property color fondAnime: fen.surfaceThematique ? PetalePanneaux.papier
             : fen.capsuleActive ? "transparent" : pointFerme ? Couleurs.accent : Couleurs.forme === "encoche" ? "transparent"
             : Qt.alpha(Couleurs.fond, Couleurs.forme === "cadre" ? 0.72 : Couleurs.verre)
-        border.width: (fen.kanagawa || fen.gruvbox || fen.dracula || fen.catppuccin) && fen.ligneAtlas ? 0
+        border.width: fen.nord && (fen.recherche || retourSpot)
+            || (fen.kanagawa || fen.gruvbox || fen.dracula || fen.catppuccin || fen.nord) && fen.ligneAtlas ? 0
             : fen.fondAtlas ? (fen.kanagawa || fen.recherche || retourSpot ? 1 : 0)
             : fen.surfaceThematique || (!fen.capsuleActive && Couleurs.forme === "cadre") ? 1 : 0
         border.color: fen.fondAtlas || fen.surfaceThematique ? PetalePanneaux.filet : Couleurs.accent
@@ -552,7 +567,7 @@ PanelWindow {
         }
         Behavior on fondAnime { enabled: !fen.capsuleActive && !fen.surfaceThematique && !Notifs.enPause && fen.mouv.actif; ColorAnimation { duration: fen.mouv.duree } }
         // Chaque îlot découpe son propre fond, indépendamment de l'enveloppe animée.
-        clip: !fen.capsuleActive || !fen.ilotsSepares
+        clip: fen.nord || !fen.capsuleActive || !fen.ilotsSepares
         FormeIle { visible: !fen.fondAtlas && !fen.capsuleActive && !fen.surfaceThematique && Couleurs.forme === "encoche"; anchors.fill: parent; rayon: ile.radius; couleur: Qt.alpha(Couleurs.fond, Couleurs.verre) }
         // Émail (île fermée : pilule, survol, bannière, carte) : lumière douce en haut et reflet fin sur l'arête, aux
         // couleurs du thème (Couleurs.qml) ; statique, sans flou ni contour. Ouverte, les pages gardent leur fond
@@ -607,7 +622,7 @@ PanelWindow {
         Compact {
             id: compact
             // Toujours sur la ligne du haut : au survol, l'île grandit vers le bas (progression) et des deux côtés (loupe)
-            anchors.top: parent.top
+            y: fen.basAtlas ? parent.height - height : 0
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
             height: fen.hauteurPilule
@@ -627,7 +642,8 @@ PanelWindow {
             active: fen.capsuleActive || fen.transitionAtlas
             enabled: !fen.pilCachee && !fen.recherche
             opacity: fen.transitionAtlas ? 1 - ile.etirementRecherche : 1
-            sourceComponent: fen.catppuccin ? capsuleCatppuccin : fen.dracula ? capsuleDracula : fen.gruvbox ? capsuleGruvbox
+            z: fen.nord && fen.transitionAtlas ? 1 : 0
+            sourceComponent: fen.nord ? capsuleNord : fen.catppuccin ? capsuleCatppuccin : fen.dracula ? capsuleDracula : fen.gruvbox ? capsuleGruvbox
                 : fen.ligneAtlas || fen.transitionAtlas ? (fen.kanagawa ? piluleKanagawa : capsuleAtlas)
                 : fen.brut ? capsuleBrut : fen.kanagawa ? capsuleKanagawa : fen.neutre ? capsuleNeutre
                 : fen.cyberJaune ? capsuleCyberJaune : fen.foret ? capsuleForet
@@ -797,12 +813,24 @@ PanelWindow {
                 agrandie: fen.survolee
             }
         }
+        Component {
+            id: capsuleNord
+            IleNord {
+                variante: fen.variante
+                page: fen.capsuleOuverte ? Etat.vueActive : ""
+                largeurMax: fen.largeurCapsuleMax
+                hauteurRepos: fen.hauteurAtlas
+                agrandie: fen.survolee
+                enBas: fen.basAtlas
+            }
+        }
         SurvolIle {
             id: survolIle
             anchors.fill: parent
             montre: fen.survolee
             ligne: fen.hauteurPilule
             atlas: fen.ligneAtlas
+            enBas: fen.basAtlas
             z: fen.ligneAtlas ? 1 : 0
             onChercher: Etat.chercher(fen.modelData.name)
             mouv: fen.mouv
@@ -822,12 +850,14 @@ PanelWindow {
                 actif: fen.recherche
                 enabled: fen.recherche
                 atlas: fen.atlas
-                ongletsEnLigne: fen.catppuccin && fen.largeurRecherche >= 320
+                ongletsEnLigne: (fen.catppuccin || fen.nord) && fen.largeurRecherche >= 320
                 transform: Translate {
                     x: fen.kanagawa && fen.recherche ? (1 - fen.fonduSpot) * 24 : 0
-                    y: fen.gruvbox && fen.recherche ? (fen.fonduSpot - 1) * 18 : 0
+                    y: fen.nord && (fen.recherche || ile.retourSpot)
+                        ? (1 - (fen.recherche ? fen.fonduSpot : ile.etirementRecherche)) * 24
+                        : fen.gruvbox && fen.recherche ? (fen.fonduSpot - 1) * 18 : 0
                 }
-                opacity: fen.recherche || ile.retourSpot ? ile.etirementRecherche * (fen.dracula || fen.catppuccin ? 1 : fen.fonduSpot) : 0
+                opacity: fen.recherche || ile.retourSpot ? ile.etirementRecherche * (fen.dracula || fen.catppuccin || fen.nord ? 1 : fen.fonduSpot) : 0
                 visible: opacity > 0.01
                 // Sortie vers une page, une bannière ou une carte : l'île reste large, le contenu s'efface en 120 ms au lieu de sauter
                 Behavior on opacity { enabled: !Notifs.enPause && !fen.recherche && !ile.retourSpot; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }

@@ -241,6 +241,17 @@ Dans **Réglages → Île → Variante Catppuccin**, choisissez :
 Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur **Salon velours** se découvre depuis le centre.
 Le Centre de contrôle, les Réglages et les autres panneaux gardent la palette graphite, lavande et pêche, quelle que soit la variante.
 
+### Nord
+
+Dans **Réglages → Île → Variante Nord**, choisissez :
+
+- **Glacier** (par défaut) : une crête facettée, des notifications avec icônes et un repère rond dans le lecteur.
+- **Isobare** : un rail à repères, des notifications séparées par un filet et une barre de lecture segmentée.
+- **Banquise** : deux dalles pour l’heure et les activités. Les cartes s’ouvrent au-dessus sans déplacer l’heure ; les commandes du lecteur passent à côté du titre si la largeur le permet.
+
+Le lanceur **Horizon froid** remonte depuis l’île basse. Si l’île est intégrée à la bande du haut, les cartes s’ouvrent en dessous.
+Le Centre de contrôle, les Réglages et les autres panneaux gardent la palette ardoise et bleu glacier, quelle que soit la variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

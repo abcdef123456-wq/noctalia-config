@@ -8,6 +8,7 @@ Item {
     id: s
     property bool montre: false
     property bool atlas: false
+    property bool enBas: false
     signal chercher()
     property int ligne: 30
     property var mouv: ({ actif: false, dureeCourte: 0, courbe: Easing.OutCubic })
@@ -35,10 +36,16 @@ Item {
         id: loupe
         objectName: "nc-ile-loupe"
         x: s.width - width - 12
-        y: (s.ligne - height) / 2
+        y: (s.enBas ? s.height - s.ligne : 0) + (s.ligne - height) / 2
         nom: "search"; taille: 17; color: s.atlas ? PetalePanneaux.secondaire : Couleurs.texteDoux
         Accessible.role: Accessible.Button
         Accessible.name: Reglages.t("Rechercher", "Search")
+        Rectangle {
+            visible: PetalePanneaux.nord
+            anchors.centerIn: parent; width: 23; height: width
+            radius: 5; z: -1
+            color: PetalePanneaux.papier; border.color: PetalePanneaux.filet
+        }
         MouseArea {
             anchors.fill: parent
             enabled: s.atlas && s.montre
@@ -51,9 +58,14 @@ Item {
         id: progression
         objectName: "nc-ile-progression"
         visible: s.musique
-        x: 14; y: s.ligne + 2
+        x: 14; y: s.enBas ? s.height - s.ligne - height - 2 : s.ligne + 2
         width: s.width - 28; height: 28
         readonly property real f: s.musique ? Math.max(0, Math.min(1, Etat.lecteur.position / Etat.lecteur.length)) : 0
+        Rectangle {
+            visible: PetalePanneaux.nord
+            x: -6; y: -3; width: parent.width + 12; height: parent.height + 3
+            radius: 5; color: PetalePanneaux.papier; border.color: PetalePanneaux.filet
+        }
         Rectangle {
             id: rail
             width: parent.width; height: 3; radius: Couleurs.rayon(1.5, width, height)
