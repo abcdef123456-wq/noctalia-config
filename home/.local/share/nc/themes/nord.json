@@ -35,7 +35,8 @@
     "FENETRES_MAITRE_ORIENTATION": "gauche",
     "FENETRES_MAITRE_PART": "0.60",
     "DOCK": "non",
-    "ILE_BANDE": "oui"
+    "ILE_BANDE": "oui",
+    "ILE_EMAIL": "strate"
   },
   "noctalia": {
     "bar.default": {

@@ -12,7 +12,7 @@
     "ILE_STYLE": "terminal",
     "ILE_CONTOUR": "degrade",
     "ILE_CONTOUR_EPAISSEUR": "2",
-    "ILE_CONTOUR_FERMEE": "oui",
+    "ILE_CONTOUR_FERMEE": "non",
     "ILE_RAYON": "carre",
     "ILE_VERRE": "100",
     "ILE_POLICE": "Rajdhani, Share Tech Mono, Inter",
@@ -40,7 +40,8 @@
     "DOCK_AUTO": "non",
     "DOCK_TAILLE": "40",
     "ILE_BANDE": "oui",
-    "ILE_FORME": "rectangle"
+    "ILE_FORME": "rectangle",
+    "ILE_EMAIL": "trace"
   },
   "noctalia": {
     "bar.default": {

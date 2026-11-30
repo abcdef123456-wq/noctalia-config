@@ -36,7 +36,8 @@
     "FENETRES_ESPACE": "0",
     "ANIM_BUREAUX": "fade",
     "VERROU_COULEUR": "accent",
-    "DOCK": "non"
+    "DOCK": "non",
+    "ILE_EMAIL": "trace"
   },
   "noctalia": {
     "bar.default": {

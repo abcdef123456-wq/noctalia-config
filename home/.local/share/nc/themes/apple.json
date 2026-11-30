@@ -48,7 +48,8 @@
     "DOCK_POSITION": "bottom",
     "DOCK_AUTO": "non",
     "ILE_FORME": "encoche",
-    "FENETRES_SEULE_CENTREE": "16:10"
+    "FENETRES_SEULE_CENTREE": "16:10",
+    "ILE_EMAIL": "email"
   },
   "noctalia": {
     "bar.default": {

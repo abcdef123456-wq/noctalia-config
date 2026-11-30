@@ -2,7 +2,7 @@
 
 - Les finitions de Couleurs.qml sont exactement les choix de nc-reglages ; « email » (l'allure d'origine) est le défaut.
 - La finition « email » ne pose ni voile, ni assise, ni coin, et garde le reflet d'origine (0 → 0,46 → 0).
-- Les thèmes du lot 1 portent leur finition ; les autres n'en posent pas (allure d'origine)."""
+- Les deux lots portent leur finition ; Noctalia reste sans clé, Apple conserve son encoche."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
 import json
 from pathlib import Path
@@ -15,6 +15,12 @@ DEPOT = Path(__file__).resolve().parents[1]
 COULEURS = DEPOT / "home/.config/quickshell/nc-ile/Couleurs.qml"
 THEMES = DEPOT / "home/.local/share/nc/themes"
 LOT1 = {"sakura": "petale", "dracula": "velours", "kanagawa": "estampe", "papier": "feuillet", "matrice": "trace"}
+LOT2 = {
+    "apple": "email", "brutaliste": "strate", "catppuccin": "velours", "clair-neutre": "relief",
+    "cyberjaune": "trace", "everforest": "relief", "gruvbox": "strate", "nord": "strate",
+    "ocean": "petale", "oled": "relief", "pluie-verte": "trace", "retro": "trace",
+    "solarized-clair": "estampe", "synthwave": "trace", "tokyo": "velours", "vaporwave": "trace",
+}
 
 
 def finitions():
@@ -39,7 +45,7 @@ class Finitions(unittest.TestCase):
         for f in sorted(THEMES.glob("*.json")):
             with self.subTest(theme=f.stem):
                 reg = json.loads(f.read_text(encoding="utf-8"))["reglages"]
-                self.assertEqual(reg.get("ILE_EMAIL"), LOT1.get(f.stem))
+                self.assertEqual(reg.get("ILE_EMAIL"), {**LOT1, **LOT2}.get(f.stem))
                 self.assertNotEqual(reg.get("ILE_FORME"), "point", "au repos, l'île tient sur une ligne")
 
 

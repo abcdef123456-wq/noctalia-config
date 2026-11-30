@@ -36,7 +36,8 @@
     "FENETRES_MAITRE_ORIENTATION": "centre",
     "FENETRES_FOND": "noir",
     "DOCK": "non",
-    "BARRE_SYSTEME": "non"
+    "BARRE_SYSTEME": "non",
+    "ILE_EMAIL": "relief"
   },
   "noctalia": {
     "theme": {

@@ -36,7 +36,8 @@
     "ANIM_BUREAUX": "slidefade",
     "VERROU_COULEUR": "accent",
     "DOCK": "non",
-    "ILE_BANDE": "non"
+    "ILE_BANDE": "non",
+    "ILE_EMAIL": "relief"
   },
   "noctalia": {
     "bar.default": {

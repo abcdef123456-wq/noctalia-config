@@ -35,7 +35,8 @@
     "FENETRES_OMBRE": "0",
     "ANIM_BUREAUX": "slide",
     "VERROU_COULEUR": "accent",
-    "DOCK": "non"
+    "DOCK": "non",
+    "ILE_EMAIL": "strate"
   },
   "noctalia": {
     "bar.default": {

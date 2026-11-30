@@ -35,7 +35,8 @@
     "FENETRES_COINS_FORME": "doux",
     "DOCK": "oui",
     "DOCK_POSITION": "left",
-    "DOCK_AUTO": "non"
+    "DOCK_AUTO": "non",
+    "ILE_EMAIL": "velours"
   },
   "noctalia": {
     "bar.default": {

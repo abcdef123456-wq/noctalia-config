@@ -39,7 +39,8 @@
     "DOCK_POSITION": "right",
     "DOCK_AUTO": "non",
     "DOCK_TAILLE": "32",
-    "THEME_MODE": "light"
+    "THEME_MODE": "light",
+    "ILE_EMAIL": "estampe"
   },
   "noctalia": {
     "bar.default": {

@@ -1,8 +1,7 @@
 # Île par thème : une finition d'Émail par thème
 
 Date : 2026-11-30
-Statut : lot 1 codé sur `feat/iles-par-theme` (Sakura, Dracula, Rose Aube, Matrice, Papier, Kanagawa). Les autres thèmes
-gardent l'Émail d'origine ; leur colonne « proposition » n'est pas codée.
+Statut : lots 1 et 2 codés. Les 23 thèmes ont leur décision ; Noctalia reste inchangé et Apple garde son encoche.
 Point de départ : les planches de Raphaël (PR #60, commentaire du 27/11 : 23 thèmes × 3 pistes, états replié,
 notifications et musique) et son code de la PR #60 (Sakura en trois variantes, Dracula biseauté sans chauve-souris).
 Rien n'est repris tel quel de la PR #60 : elle part de l'ancienne île sur plusieurs lignes. Seules les idées sont portées.
@@ -52,27 +51,31 @@ Pas de fichier QML par thème ; aucun flou ; un seul reflet en haut dans tous le
 
 Clair et sombre : chaque finition calcule ses couleurs depuis la palette (`Couleurs.sombre`), sans valeur en dur par thème.
 
-## Autres thèmes (non codés : Émail d'origine)
+## Lot 2 (codé)
 
-| Thème | Geste (atlas) | Proposition | Piste de Raphaël à regarder |
-| --- | --- | --- | --- |
-| Noctalia | Profil d'origine : fondu court | `email` (défaut) | — |
-| Apple | Grandit autour de son centre | forme `encoche` : pas de bloc Émail, rien à changer | — |
-| Clair neutre | Apparaît à sa place | `email` | — |
-| Solarized clair | Plan de coupe : deux repères | nouvelle finition « repères » (deux équerres fines aux coins), à dessiner | cadre de coupe |
-| Cyberjaune | Chronométrage : rail | `trace` (le rail) | — |
-| Tokyo Night | Enseigne de ruelle | `velours` (reflet d'accent) | — |
-| Vaporwave | Régie vidéo : une ligne s'ouvre | `trace` centrée (à ajouter si retenu) | — |
-| Synthwave | Point de fuite | `trace` | — |
-| Brut | Béton franc | `feuillet` sans coin (assise seule) | Béton franc |
-| Pluie verte | Averse typographique | `trace` | — |
-| Rétro terminal | Atelier phosphore : deux paliers | `trace` | — |
-| OLED | Relief nocturne | `email` (assise ombre à essayer) | — |
-| Nord | Horizon froid | assise texte (ligne d'horizon) | — |
-| Océan | Ligne de flottaison | `petale` (assise d'accent = ligne d'eau) | — |
-| Everforest | Clairière : éventail | `email` | — |
-| Gruvbox | Atelier minéral | `feuillet` sans coin | — |
-| Catppuccin | Salon velours | `velours` | — |
+Les finitions existantes sont réutilisées dès qu'elles conviennent. Deux combinaisons supplémentaires, sans nouveau
+paramètre : `strate`, le feuillet sans coin (assise texte, reflet sur toute l'arête), et `relief`, un voile d'accent de
+10 %, un reflet texte et une ombre portée d'accent pour distinguer la surface d'un fond presque uniforme.
+
+| Thème | Geste (atlas) | Proposition | Codé | Décision |
+| --- | --- | --- | --- | --- |
+| Noctalia | Profil d'origine : fondu court | `email` (défaut) | inchangé | aucune clé ajoutée, octets conservés |
+| Apple | Grandit autour de son centre | encoche | `email` | clé explicite ; l'encoche n'a pas de bloc Émail |
+| Clair neutre | Apparaît à sa place | `email` | `relief` | voile et ombre pour détacher le clair du fond presque blanc |
+| Solarized clair | Plan de coupe : deux repères | équerres fines aux coins | `estampe` | reflet texte partant de la gauche : repère sans ajouter de primitive de dessin |
+| Cyberjaune | Chronométrage : rail | `trace` | `trace` | rail d'accent, épaisseur 2 px, effacé à droite ; contour et lueur réservés à l'île ouverte |
+| Tokyo Night | Enseigne de ruelle | `velours` | `velours` | lumière et reflet d'accent |
+| Vaporwave | Régie vidéo : une ligne s'ouvre | trace centrée | `trace` | réemploi du rail existant ; pas de nouveau paramètre de centrage |
+| Synthwave | Point de fuite | `trace` | `trace` | soulignement d'accent ; contour et lueur réservés à l'île ouverte |
+| Brut | Béton franc | feuillet sans coin | `strate` | tranche texte et reflet horizontal, sans rabat |
+| Pluie verte | Averse typographique | `trace` | `trace` | soulignement vert |
+| Rétro terminal | Atelier phosphore : deux paliers | `trace` | `trace` | assise phosphore |
+| OLED | Relief nocturne | `email`, assise ombre à essayer | `relief` | l'ombre noire serait invisible sur le noir : voile et ombre d'accent, assise texte |
+| Nord | Horizon froid | assise texte | `strate` | horizon sous l'île, sans coin |
+| Océan | Ligne de flottaison | `petale` | `petale` | ligne d'eau et ombre d'accent |
+| Everforest | Clairière : éventail | `email` | `relief` | le sombre d'origine se détache trop peu du haut des sapins : voile vert, assise texte et ombre d'accent |
+| Gruvbox | Atelier minéral | feuillet sans coin | `strate` | tranche minérale, sans rabat |
+| Catppuccin | Salon velours | `velours` | `velours` | voile, lumière et reflet d'accent |
 
 ## À décider
 
@@ -82,7 +85,8 @@ Clair et sombre : chaque finition calcule ses couleurs depuis la palette (`Coule
   pur ?
 - **Raphaël** : les variantes Ticket de thé et Deux bourgeons de Sakura ne tiennent pas sur une ligne ; elles restent
   hors de l'île fermée.
-- **Raphaël** : valider les propositions des autres thèmes avant le lot 2.
+- Les propositions du lot 2 sont arbitrées dans la colonne « Codé » ; les équerres et le centrage de trace ne justifient
+  pas de nouvelle primitive.
 
 ## Preuve
 
@@ -91,3 +95,14 @@ Clair et sombre : chaque finition calcule ses couleurs depuis la palette (`Coule
 haut du fond d'écran de départ du thème. Papier survolé sort en RGB du rendu logiciel de Qt : l'outil refait la
 transparence d'après le cadre de l'île, donc sans son filet de 1 px sur cette vignette seulement. Rose Aube (finition
 `email`) a été rendu avant et après le changement : mêmes pixels au repos, au survol et avec musique, en clair et en sombre.
+
+`docs/superpowers/captures/iles-par-theme-lot2.webp` : les 17 thèmes du tableau, chacun en clair et sombre, dans les
+trois états repos, survol et musique (`outils/rendu-ile.py --echelle 2`). Les vignettes agrandissent toutes les îles
+de la même façon, sur le haut de leur fond de départ, sans voile ni correction de contraste ajouté au montage.
+Les styles noirs d'Apple, Brut et OLED restent noirs dans les deux modes : c'est leur réglage, pas une palette claire.
+Noctalia ne fixe ni palette ni fond : la planche utilise `Noctalia-default` et un aplat de sa surface, cas défavorable
+de référence, sans changer son thème. Le résultat sur un fond personnel extrait dynamiquement n'est pas vérifié.
+Les palettes personnalisées viennent du dépôt, les intégrées des schémas Noctalia installés ; leurs couleurs d'île
+sont calculées par les fonctions de `nc-theme-sync`, sans exécuter ses écritures ou ses commandes de session.
+Les rendus utilisent un HOME temporaire, aucun bus D-Bus, Qt hors écran et la police Material Symbols Rounded dans
+un dossier temporaire. Ils ne vérifient pas le compositeur Wayland réel ni les polices personnelles du bureau.

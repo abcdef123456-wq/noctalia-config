@@ -37,7 +37,8 @@
     "ANIM_BUREAUX": "fade",
     "DOCK": "non",
     "ILE_FORME": "rectangle",
-    "FENETRES_MAITRE_PART": "0.55"
+    "FENETRES_MAITRE_PART": "0.55",
+    "ILE_EMAIL": "strate"
   },
   "noctalia": {
     "bar.default": {

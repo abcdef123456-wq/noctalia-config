@@ -39,7 +39,8 @@
     "DOCK_POSITION": "left",
     "DOCK_AUTO": "oui",
     "DOCK_TAILLE": "44",
-    "ILE_BANDE": "oui"
+    "ILE_BANDE": "oui",
+    "ILE_EMAIL": "petale"
   },
   "noctalia": {
     "bar.default": {

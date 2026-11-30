@@ -13,7 +13,7 @@ pragma Singleton
 //   ILE_POLICE=Adwaita Sans, ou une liste « A, B » : la première installée (aucune : Adwaita Sans) ; ILE_MAJUSCULES=non | oui
 //   ILE_FORME=pilule (par défaut) | encoche (collée au bord haut, coins du haut carrés) | rectangle (coins faibles) | cadre (bordure d'accent fine, voile du fond à 72 % : le texte reste lisible sur un fond clair) | point (fermée : un point d'accent de 10 px)
 //   ILE_ANIM=ressort (allure d'origine) | doux | vif | sec ; ILE_LUEUR=non | oui (halo autour de l'île ouverte)
-//   ILE_EMAIL=email (par défaut) | petale | velours | estampe | feuillet | trace : finition de l'Émail de l'île fermée (plus bas)
+//   ILE_EMAIL=email (par défaut) | petale | velours | estampe | feuillet | trace | strate | relief : finition de l'Émail de l'île fermée (plus bas)
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -152,7 +152,9 @@ Singleton {
         velours:  { voile: 0.05, lumiere: "accent", reflet: "accent", debut: 0,    pic: 0.5,  fin: 0,    assise: "ombre",  trace: false, coin: false, portee: false },
         estampe:  { voile: 0,    lumiere: "blanc",  reflet: "texte",  debut: 1,    pic: 0.22, fin: 0.12, assise: "",       trace: false, coin: false, portee: false },
         feuillet: { voile: 0,    lumiere: "blanc",  reflet: "blanc",  debut: 0.5,  pic: 0.5,  fin: 0.5,  assise: "texte",  trace: false, coin: true,  portee: false },
-        trace:    { voile: 0.03, lumiere: "blanc",  reflet: "blanc",  debut: 0,    pic: 0.46, fin: 0,    assise: "accent", trace: true,  coin: false, portee: false }
+        trace:    { voile: 0.03, lumiere: "blanc",  reflet: "blanc",  debut: 0,    pic: 0.46, fin: 0,    assise: "accent", trace: true,  coin: false, portee: false },
+        strate:   { voile: 0,    lumiere: "blanc",  reflet: "blanc",  debut: 0.5,  pic: 0.5,  fin: 0.5,  assise: "texte",  trace: false, coin: false, portee: false },
+        relief:   { voile: 0.1,  lumiere: "blanc",  reflet: "texte",  debut: 0.35, pic: 0.5,  fin: 0.35, assise: "texte",  trace: false, coin: false, portee: true }
     })
     readonly property string finition: finitions.hasOwnProperty(Reglages.val("ILE_EMAIL", "")) ? Reglages.val("ILE_EMAIL", "") : "email"
     readonly property var email: finitions[finition]
