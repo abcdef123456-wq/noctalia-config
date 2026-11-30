@@ -1,5 +1,5 @@
 """FENETRES_GESTE : un geste d'ouverture par thème. nc/apparence.lua en tire le style natif de windowsIn (et sa courbe
-pour rail et feuille) ; pour les gestes du plugin nc-gestes, ce style est le repli quand le plugin n'est pas chargé.
+pour le repli de rail et feuille) ; pour les gestes du plugin nc-gestes, ce style est le repli quand le plugin n'est pas chargé.
 « auto », absent ou inconnu rendent exactement les appels d'avant. nc.gestes_sync (nc/energie.lua) donne au plugin le
 geste, coupé avec les animations. Faux hl / nc (test_caractere_animations)."""
 import json
@@ -48,7 +48,7 @@ class Choix(unittest.TestCase):
     def test_plugin_et_reglages_d_accord(self):
         valeurs = [v for v, _ in charger_reglages().PAR_CLE["FENETRES_GESTE"].choix()]
         plugin = gestes_du_plugin()
-        self.assertEqual(len(plugin), 14)
+        self.assertEqual(len(plugin), 16)
         self.assertEqual(valeurs[0], "auto")
         for g in plugin:
             self.assertIn(g, valeurs)          # chaque geste du plugin se choisit dans nc-reglages
@@ -87,6 +87,16 @@ class Apparence(unittest.TestCase):
     def test_le_geste_passe_avant_l_ouverture(self):
         _, a, _ = lancer({"FENETRES_GESTE": "horizon", "FENETRES_OUVERTURE": "gnomed"})
         self.assertEqual(a[2][4], "slide bottom")
+
+    def test_gestes_natifs_tous_differents(self):
+        """Deux thèmes à geste natif n'ouvrent pas leurs fenêtres de la même façon (même style windowsIn)."""
+        plugin = set(gestes_du_plugin())
+        styles = {}
+        for v, _ in charger_reglages().PAR_CLE["FENETRES_GESTE"].choix():
+            if v != "auto" and v not in plugin:
+                styles[v] = lancer({"FENETRES_GESTE": v})[1][2][4]
+        self.assertEqual(len(set(styles.values())), len(styles), styles)
+        self.assertEqual(styles["apparition"], "gnomed")
 
 
 @unittest.skipUnless(LUA, "lua absent")

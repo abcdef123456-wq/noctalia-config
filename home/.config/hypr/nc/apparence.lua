@@ -165,18 +165,19 @@ local bureaux = ({ slidefadevert = "slidefadevert 15%", slidefade = "slidefade 1
 local ouverture = ({ popin = "popin 90%", slide = "slide", gnomed = "gnomed" })[nc.reglage("FENETRES_OUVERTURE", "popin")] or "popin 90%"
 -- Geste d'ouverture du thème (nc-reglages, FENETRES_GESTE) : style de windowsIn et windowsOut, et sa courbe s'il en a
 -- une. « auto », absent ou inconnu : FENETRES_OUVERTURE, comme avant. Styles de fenêtre d'Hyprland : « popin N% »,
--- « slide » (bord le plus proche), « slide top|bottom|left|right », « gnomed ».
+-- « slide » (bord le plus proche), « slide top|bottom|left|right », « gnomed ». Les gestes natifs ont chacun un style
+-- à eux : deux thèmes n'ouvrent pas leurs fenêtres de la même façon.
 local gestes = {
     fondu      = { style = "popin 100%" },                                         -- fondu court, sans déplacement
-    apparition = { style = "popin 97%" },                                          -- clair-neutre : à son emplacement
+    apparition = { style = "gnomed" },                                             -- clair-neutre : s'ouvre à sa place, depuis sa ligne médiane
     centre     = { style = "popin 82%" },                                          -- apple : grandit autour de son centre
     courant    = { style = "slide right" },                                        -- kanagawa : dans le courant des colonnes
     debouche   = { style = "slide" },                                              -- tokyo : débouche d'un bord, taille fixe
     bloc       = { style = "slide left" },                                         -- brutaliste : glisse de côté, s'arrête net
-    rail       = { style = "slide", courbe = { { 0.15, 0.95 }, { 0.2, 1.04 } } },  -- cyberjaune : file sur un rail, s'enclenche
-    feuille    = { style = "slide left", courbe = { { 0.25, 0.1 }, { 0.25, 1 } } }, -- papier : glisse hors d'une pile, sans rebond
     volet      = { style = "slide top" },                                          -- gruvbox : coulisse le long de la pile
     -- Gestes du plugin nc-gestes (mêmes noms) : ici seulement leur repli, quand le plugin n'est pas chargé
+    rail       = { style = "slide", courbe = { { 0.15, 0.95 }, { 0.2, 1.04 } }, plugin = true },  -- cyberjaune
+    feuille    = { style = "slide left", courbe = { { 0.25, 0.1 }, { 0.25, 1 } }, plugin = true }, -- papier
     goutte     = { style = "popin 85%", plugin = true },
     paravent   = { style = "popin 92%", plugin = true },
     coupe      = { style = "popin 95%", plugin = true },
@@ -212,7 +213,7 @@ hl.curve("emphasized",      { type = "bezier", points = car.e })
 hl.curve("emphasizedAccel", { type = "bezier", points = car.a })
 hl.curve("standard",        { type = "bezier", points = car.s })
 hl.curve("linear",          { type = "bezier", points = car.l })
--- Courbe propre au geste (rail, feuille) : posée seulement pour lui, « auto » ne déclare rien de plus
+-- Courbe propre au repli d'un geste (rail, feuille) : posée seulement pour lui, « auto » ne déclare rien de plus
 local courbe_ouverture = "emphasized"
 if geste and geste.courbe then
     hl.curve("geste", { type = "bezier", points = geste.courbe })
