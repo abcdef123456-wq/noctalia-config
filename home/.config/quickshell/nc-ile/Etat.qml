@@ -787,9 +787,9 @@ Singleton {
     property var bandes: [0, 0, 0, 0, 0]
     // Économie ou sans effets : l'onde se pose sur une forme calme au lieu de rester figée au milieu d'un mouvement
     Connections { target: Reglages; function onSobreChanged() { if (Reglages.sobre) etat.bandes = [0.3, 0.45, 0.55, 0.45, 0.3] } }
-    // Barres réellement affichées : île ouverte sur la page Musique (la pilule n'a plus d'onde). Écran éteint ou session
-    // verrouillée : jamais.
-    readonly property bool barresAffichees: joue && ecranVu && ecranOuvert !== "" && vueActive === "musique"
+    // Barres réellement affichées : île ouverte sur la page Musique, hors Spotlight (la pilule n'a plus d'onde).
+    // Écran éteint ou session verrouillée : jamais.
+    readonly property bool barresAffichees: joue && ecranVu && ecranOuvert !== "" && !recherche && vueActive === "musique"
     property real dernierSon: 0
     // 30 images/s, sans animation entre deux pas (une animation de 70 ms à chaque pas faisait redessiner l'île à 165 Hz)
     Timer {
