@@ -186,7 +186,7 @@ PanelWindow {
     // du 26/11). Une activité en cours ouvre sa page si elle est affichée (nc-reglages → Pages de l'île) ; la musique sans
     // sa page met l'appli qui joue devant. Sinon, et toujours au repos : le lanceur, comme la loupe et Super + R
     readonly property var pageDuMode: ({ musique: "musique", piste: "musique", minuteur: "minuteur", "minuteur-fini": "minuteur",
-                                         claude: "claude", "claude-fini": "claude", appel: "appel", terminal: "terminal",
+                                         claude: "claude", "claude-fini": "claude", appel: "appel", "appel-muet": "appel", terminal: "terminal",
                                          charge: "charge", jeu: "jeu" })
     function clicPilule() {
         const page = pageDuMode[compact.mode]
@@ -260,8 +260,9 @@ PanelWindow {
             enabled: fen.recherche
             acceptedButtons: Qt.AllButtons
             // Fermée au relâchement : le clic entier reste ici. Fermée à l'appui, le relâchement tombait sur ce qu'il y a
-            // dessous (un bouton de la barre, une fenêtre…) et le déclenchait
-            onReleased: Etat.fermer()
+            // dessous (un bouton de la barre, une fenêtre…) et le déclenchait. Même délai que la prise du focus :
+            // le second clic sur l'ancienne bulle ne ferme pas le lanceur encore en train de s'élargir.
+            onReleased: if (prise.prete) Etat.fermer()
         }
     }
     Rectangle {
@@ -310,7 +311,7 @@ PanelWindow {
         Etincelle { anchors.centerIn: parent; taille: 15; tourne: bulle.montre && bulle.agent; visible: bulle.agent
                     agent: Agents.agent(Agents.principale) }
         // Sa page si elle est affichée, sinon le lanceur (comme un clic sur la pilule, fen.clicPilule). Coupée dès que la
-        // bulle part : pendant son fondu de sortie, un double-clic ne rouvrirait plus rien
+        // bulle part ; fondClic attend la prise du focus pour ne pas fermer le lanceur au second clic.
         MouseArea { anchors.fill: parent; enabled: bulle.montre
                     onClicked: Etat.ouvrirSur(fen.modelData.name, bulle.minuteur ? "minuteur" : (bulle.terminal ? "terminal" : "claude"))
                                || Etat.chercher(fen.modelData.name) }

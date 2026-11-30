@@ -137,6 +137,54 @@ CLIC_MUSIQUE = """
     })
 """
 
+# Appel déjà en cours : pendant les cinq secondes de « Micro coupé », le clic garde la même destination que l'appel.
+CLIC_APPEL_MUET = """
+    var f = vs.instances[0], i = f.ilot
+    var souris = Qt.createQmlObject('import QtTest; TestCase { name: "Souris"; when: false }', f.cible)
+    Appel.enCours = true
+    Etat.pret = true
+    Etat.activite("appel-muet", 5000)
+    Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
+        var c = i.children.find(x => x.largeur !== undefined && x.actif !== undefined)
+        var mode = c.mode
+        souris.mousePress(i, 24, f.ligne / 2, Qt.LeftButton, Qt.NoModifier, 0)
+        souris.mouseRelease(i, 24, f.ligne / 2, Qt.LeftButton, Qt.NoModifier, 0)
+        console.log("ETAPE " + JSON.stringify({ nom: "clic-appel-muet", mode: mode, ouverte: Etat.ecranOuvert,
+                                               recherche: Etat.recherche, vue: Etat.vueActive }))
+    })
+"""
+
+# Deux clics au même point de l'écran : le second tombe sur le fond, pas sur la bulle qui vient de partir.
+DOUBLE_CLIC_BULLE = """
+    var f = vs.instances[0], i = f.ilot
+    var souris = Qt.createQmlObject('import QtTest; TestCase { name: "Souris"; when: false }', f.cible)
+    Etat.lancerMinuteur(5)
+    Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
+        var b = f.cible.children.find(x => x.minuteur !== undefined && x.agent !== undefined)
+        var p = b.mapToItem(f.cible, b.width - 2, b.height / 2)
+        function clic() {
+            souris.mousePress(f.cible, p.x, p.y, Qt.LeftButton, Qt.NoModifier, 0)
+            souris.mouseRelease(f.cible, p.x, p.y, Qt.LeftButton, Qt.NoModifier, 0)
+        }
+        function note(nom) {
+            console.log("ETAPE " + JSON.stringify({ nom: nom, ouverte: Etat.ecranOuvert, recherche: Etat.recherche }))
+        }
+        console.log("ETAPE " + JSON.stringify({ nom: "bulle", visible: b.montre && b.visible, musique: Etat.aMusique,
+                                               minuteur: Etat.minuteurFin > 0, page: Etat.vues.indexOf("minuteur") >= 0 }))
+        clic()
+        note("premier-clic")
+        var local = i.mapFromItem(f.cible, p.x, p.y)
+        console.log("ETAPE " + JSON.stringify({ nom: "second-clic-sur-fond", horsIle: local.x >= i.width }))
+        clic()
+        note("second-clic")
+        Qt.createQmlObject('import QtQuick; Timer { interval: 300; running: true }', racine).triggered.connect(function() {
+            note("apres-double-clic")
+            souris.mouseClick(f.cible, 5, 600, Qt.LeftButton, Qt.NoModifier, 0)
+            note("clic-exterieur")
+        })
+    })
+"""
+
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
 class Clic(unittest.TestCase):
@@ -171,6 +219,28 @@ class Clic(unittest.TestCase):
         self.assertNotEqual(e["clic-musique"]["ouverte"], "")
         e, journal = self.etapes("musique", CLIC_MUSIQUE, 1600, "ILE_PAGE_MUSIQUE=non\n")
         self.assertTrue(e["clic-musique"]["recherche"], journal[-1500:])
+
+    def test_clic_appel_muet_page_si_affichee_sinon_lanceur(self):
+        for page in ("oui", "non"):
+            with self.subTest(page_appel=page):
+                e, journal = self.etapes("fermee", CLIC_APPEL_MUET, 1800, f"ILE_PAGE_APPEL={page}\n")
+                c = e["clic-appel-muet"]
+                self.assertEqual(c["mode"], "appel-muet", journal[-1500:])
+                self.assertNotEqual(c["ouverte"], "")
+                self.assertEqual(c["recherche"], page == "non", c)
+                if page == "oui":
+                    self.assertEqual(c["vue"], "appel", c)
+
+    def test_double_clic_bulle_sans_page_minuteur_garde_le_lanceur(self):
+        e, journal = self.etapes("musique", DOUBLE_CLIC_BULLE, 1900, "ILE_PAGE_MINUTEUR=non\n")
+        self.assertEqual(e["bulle"], {"nom": "bulle", "visible": True, "musique": True, "minuteur": True, "page": False},
+                         journal[-1500:])
+        self.assertTrue(e["second-clic-sur-fond"]["horsIle"], "le second clic doit atteindre le fond pendant l'élargissement")
+        for nom in ("premier-clic", "second-clic", "apres-double-clic"):
+            self.assertNotEqual(e[nom]["ouverte"], "", nom)
+            self.assertTrue(e[nom]["recherche"], nom)
+        self.assertEqual(e["clic-exterieur"]["ouverte"], "")
+        self.assertFalse(e["clic-exterieur"]["recherche"])
 
 
 class Source(unittest.TestCase):
