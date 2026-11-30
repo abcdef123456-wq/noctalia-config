@@ -405,6 +405,9 @@ class Ile(unittest.TestCase):
             root = Path(d)
             (root / "runtime/nc-claude").mkdir(parents=True, mode=0o700)
             (root / "runtime/nc-claude/etat.json").write_text(json.dumps(etat))
+            # La page des agents est coupée par défaut depuis le 22/11 (Reglages.pagesCoupees) : ces tests la naviguent
+            (root / ".config/nc").mkdir(parents=True)
+            (root / ".config/nc/reglages.conf").write_text("ILE_PAGE_CLAUDE=oui\n")
             for nom in ("Agents", "Reglages", "Claude", "DemandeClaude", "Texte", "Ico", "Defilement", "Couleurs"):
                 shutil.copy2(QML / (nom + ".qml"), root)
             (root / "Etincelle.qml").write_text("import QtQuick\nItem { property real taille: 16; property bool tourne: false; property string agent: \"claude\" }")
@@ -498,7 +501,7 @@ ShellRoot {
         self.executer(self.etat(age_question=10), '''
  if (etape === 0) { if (Agents.sessions.length === 2) etape++; return }
  if (etape === 1) {
-  Reglages.valeurs = ({}); Etat.basculer("TEST", true)
+  Reglages.valeurs = ({ ILE_PAGE_CLAUDE: "oui" }); Etat.basculer("TEST", true)
   verifier(Etat.vueActive === "centre", "départ")
   Agents.montrer("Q"); etape++; return
  }
