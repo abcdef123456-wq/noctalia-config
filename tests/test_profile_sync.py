@@ -7,6 +7,7 @@ brightnessctl, bluetoothctl et notify-send ; alimentation et clavier lumineux da
 XDG_RUNTIME_DIR temporaires.
 """
 import os
+import signal
 from pathlib import Path
 import subprocess
 import tempfile
@@ -209,20 +210,36 @@ class ProfileSync(unittest.TestCase):
                    NC_SYNC_SECOURS=str(secours))
         p = subprocess.Popen(["bash", str(SCRIPT)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              stdin=subprocess.DEVNULL, start_new_session=True)
-        self.addCleanup(lambda: (p.poll() is None) and (p.kill(), p.wait()))
+        self.addCleanup(self.arreter, p)
         return p, profil
+
+    @staticmethod
+    def arreter(p):
+        """Tout le groupe du service (bash, passage en cours, faux gdbus) : un enfant survivant écrivait encore dans le
+        dossier temporaire pendant son effacement (« Directory not empty »)."""
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        p.wait()
+        fin = time.time() + 5
+        while time.time() < fin:
+            try:
+                os.killpg(p.pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.05)
 
     def passages(self):
         return self.journal.read_text().count("hyprctl monitors")
 
     def test_reveil_de_secours_rien_ne_change_rien_n_est_applique(self):
-        p, _ = self.service_ouvert(1)
+        self.service_ouvert(1)
         time.sleep(4.5)                                   # plusieurs réveils de secours (1 s), rien de changé
         self.assertEqual(self.passages(), 1, self.journal.read_text())
-        p.kill()
 
     def test_reveil_de_secours_profil_change_applique(self):
-        p, profil = self.service_ouvert(1)
+        _, profil = self.service_ouvert(1)
         time.sleep(1.5)
         profil.write_text("power-saver\n")
         # Attendre le contenu, pas le compte des passages : « hyprctl monitors » est appelé au début du passage, avant
@@ -234,7 +251,6 @@ class ProfileSync(unittest.TestCase):
             time.sleep(0.2)
         self.assertGreaterEqual(self.passages(), 2, self.journal.read_text())
         self.assertIn('profil = "power-saver"', lire())
-        p.kill()
 
     def test_bluetooth_arrete_ne_bloque_pas(self):
         # bluetooth.service arrêté : « bluetoothctl show » attend sans fin ; le passage doit quand même finir
