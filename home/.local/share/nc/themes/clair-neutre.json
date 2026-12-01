@@ -26,6 +26,7 @@
     "TERMINAL_CURSEUR": "beam",
     "FENETRES_CARACTERE": "doux",
     "FENETRES_GESTE": "apparition",
+    "BUREAUX_TRANSITION": "fondu",
     "FENETRES_OMBRE_DECALAGE": "bas",
     "FENETRES_DISPOSITION": "dwindle",
     "FENETRES_COINS_FORME": "rond",

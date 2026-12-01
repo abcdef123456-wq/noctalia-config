@@ -45,10 +45,10 @@ class ShaderNcGestes(unittest.TestCase):
         """Le programme n'est compilé par Hyprland qu'à la première ouverture : une erreur y passerait inaperçue."""
         src = (PLUGIN / "src/Shaders.cpp").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as tmp:
-            for nom, ext in (("VERT", "vert"), ("FRAG", "frag")):
+            for nom, ext in (("VERT", "vert"), ("FRAG", "frag"), ("FRAG_BUREAU", "frag")):
                 m = re.search(r'const std::string ' + nom + r' = R"GLSL\((.*?)\)GLSL";', src, re.S)
                 self.assertIsNotNone(m, nom)
-                f = Path(tmp) / ("geste." + ext)
+                f = Path(tmp) / (nom.lower() + "." + ext)
                 f.write_text(m.group(1), encoding="utf-8")
                 r = subprocess.run(["glslangValidator", str(f)], capture_output=True, text=True, timeout=60)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
