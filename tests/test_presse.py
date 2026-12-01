@@ -26,6 +26,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 1200
 #   aucune autre variable (pas de CLIPBOARD_TYPE, l.186-204) ;
 # - --list-types et -t lisent la sélection COURANTE : « puis » simule une copie arrivée pendant l'événement.
 # Offres : fichier JSON, null ou {"types": {type: contenu}, "puis": {type: contenu}, "pause": s} ; « @png » = l'image de test.
+# Sélection courante au départ (lue par la veille avant de lancer wl-paste) : fichier « courante », la première offre.
 FAUX_WL_PASTE = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys, time
 etat = os.environ["FAUX_ETAT"]
@@ -118,9 +119,11 @@ class Capture(unittest.TestCase):
         self.assertFalse((self.home / "appels").exists(), "la sélection courante n'est jamais relue")
         return r.stdout.decode("utf-8")
 
-    def veilles(self, offres, version="2.3.0", pause=None):
-        """Les veilles de l'île, lancées ensemble sur la même suite de copies : leurs lignes, triées."""
+    def veilles(self, offres, version="2.3.0", pause=None, avant=False):
+        """Les veilles de l'île, lancées ensemble sur la même suite de copies : leurs lignes, triées. La sélection déjà là
+        est la première offre, ou « avant » (une copie arrive alors entre la lecture de la veille et le départ de wl-paste)."""
         (self.home / "offres").write_text(json.dumps(offres))
+        (self.home / "courante").write_text(json.dumps(avant if avant is not False else offres[0] and offres[0]["types"]))
         env = self.env(NC_PRESSE_VEILLE="1", XDG_RUNTIME_DIR=str(self.home / "run"), FAUX_VERSION=version)
         if pause is not None:
             env["FAUX_PAUSE"] = str(pause)
@@ -165,19 +168,39 @@ class Capture(unittest.TestCase):
         self.assertEqual([a for a in self.appels() if "--watch" in a], [], "wl-paste --watch jamais lancé")
         self.assertEqual([a for a in self.appels() if "--version" in a][:1], ["--version"], "version demandée")
 
-    def test_texte_et_image_d_une_meme_copie_une_seule_entree(self):
-        """Image copiée d'un navigateur (image/png et text/html) : l'image seule, comme avant ; la copie suivante entre."""
-        sortie = self.veilles([None, {"types": {"text/html": '<img src="https://exemple.fr/a.png">', "image/png": "@png"}},
-                               {"types": {"text/plain": "après"}}], pause=0.6)
+    def test_texte_et_image_d_une_meme_copie_deux_entrees(self):
+        """Image copiée d'un navigateur (image/png et text/html) : rien ne relie les deux appels, les deux entrent."""
+        sortie = self.veilles([None, {"types": {"text/html": '<img src="https://exemple.fr/a.png">', "image/png": "@png"}}])
         self.assertEqual(len(sortie), 2, sortie)
         self.assertRegex(sortie[0], r"^I:%d:h[0-9a-f]{32}:" % len(PNG))
-        self.assertEqual(sortie[1], "T:après")
+        self.assertEqual(sortie[1], 'T:<img src="https://exemple.fr/a.png">')
 
-    def test_premiere_copie_d_une_veille_typee_gardee(self):
-        """Texte déjà là au démarrage : la veille image n'est pas appelée pour lui ; sa première copie (2 s après) entre."""
-        sortie = self.veilles([{"types": {"text/plain": "déjà là"}}, {"types": {"image/png": "@png"}, "pause": 2.3}])
+    def test_png_puis_texte_200_ms_apres_les_deux_entrent(self):
+        sortie = self.veilles([None, {"types": {"image/png": "@png"}}, {"types": {"text/plain": "copié juste après"}}], pause=0.2)
+        self.assertEqual(len(sortie), 2, sortie)
+        self.assertTrue(sortie[0].startswith("I:"), sortie)
+        self.assertEqual(sortie[1], "T:copié juste après")
+
+    def test_png_copie_pendant_le_traitement_du_texte(self):
+        sortie = self.veilles([None, {"types": {"text/plain": "d'abord"}}, {"types": {"image/png": "@png"}}], pause=0.1)
+        self.assertEqual(len(sortie), 2, sortie)
+        self.assertTrue(sortie[0].startswith("I:"), sortie)
+        self.assertEqual(sortie[1], "T:d'abord")
+
+    def test_texte_deja_la_puis_png_une_seconde_apres(self):
+        """Redémarrage avec du texte déjà là : la veille image n'est pas appelée pour lui ; le PNG copié 1 s après entre."""
+        sortie = self.veilles([{"types": {"text/plain": "déjà là"}}, {"types": {"image/png": "@png"}, "pause": 1.0}])
         self.assertEqual(len(sortie), 1, sortie)
         self.assertTrue(sortie[0].startswith("I:"), sortie)
+
+    def test_png_deja_la_jamais_reimporte(self):
+        sortie = self.veilles([{"types": {"image/png": "@png"}}, {"types": {"text/plain": "après"}, "pause": 0.5}])
+        self.assertEqual(sortie, ["T:après"])
+
+    def test_copie_entre_la_lecture_de_la_veille_et_le_depart_de_wl_paste(self):
+        """La veille a lu « avant » ; « nouveau » est la sélection quand wl-paste démarre : une vraie copie, elle entre."""
+        sortie = self.veilles([{"types": {"text/plain": "nouveau"}, "pause": 1.0}], avant={"text/plain": "avant"})
+        self.assertEqual(sortie, ["T:nouveau"])
 
     def test_retour_chariot_un_seul_separateur(self):
         self.assertEqual(self.capturer("texte", "a\r\nb\r\nc"), "T:a\x1fb\x1fc\n")
@@ -219,9 +242,10 @@ class Page(unittest.TestCase):
             bin.mkdir(parents=True)
             shutil.copy2(BIN / "nc-ile-memo", bin / "nc-ile-memo")
             shutil.copy2(BIN / "nc-presse-capture", bin / "nc-presse-capture")
-            # Faux wl-paste 2.3.0 : la veille texte (--type text --watch) émet les lignes de capture données, puis attend ;
-            # la veille image attend. Faux wl-copy et hyprctl : journal
-            (bin / "wl-paste").write_text("#!/bin/sh\ncase \"$1\" in --version) echo 'wl-clipboard 2.3.0'; exit 0 ;; esac\n[ \"$2\" = text ] || exec sleep 30\nsleep 0.3\nfor n in $(cat \"$HOME/fichiers\" 2>/dev/null); do cp \"$HOME/image.png\" \"$HOME/.local/state/nc/ile/images/$n.png\"; done\ncat \"$HOME/lignes\"\nsleep 30\n")
+            # Faux wl-paste 2.3.0 : presse-papiers vide pour la lecture de départ de la veille ; la veille texte
+            # (--type text --watch) émet les lignes de capture données, puis attend ; la veille image attend.
+            # Faux wl-copy et hyprctl : journal
+            (bin / "wl-paste").write_text("#!/bin/sh\ncase \"$1\" in --version) echo 'wl-clipboard 2.3.0'; exit 0 ;; --list-types|--no-newline) exit 1 ;; esac\n[ \"$2\" = text ] || exec sleep 30\nsleep 0.3\nfor n in $(cat \"$HOME/fichiers\" 2>/dev/null); do cp \"$HOME/image.png\" \"$HOME/.local/state/nc/ile/images/$n.png\"; done\ncat \"$HOME/lignes\"\nsleep 30\n")
             (root / "image.png").write_bytes(PNG)
             (bin / "wl-copy").write_text('#!/usr/bin/env python3\nimport json,os,sys\nfrom pathlib import Path\nwith Path(os.environ["HOME"],"copies").open("a") as f:f.write(json.dumps(dict(argv=sys.argv[1:],stdin=sys.stdin.read() if not sys.stdin.isatty() and "--" not in sys.argv else ""))+"\\n")\n')
             (bin / "hyprctl").write_text("#!/bin/sh\necho \"$*\" >> \"$HOME/hyprctl\"\n")

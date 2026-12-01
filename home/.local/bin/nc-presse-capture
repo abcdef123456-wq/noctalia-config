@@ -27,16 +27,27 @@ if [ -n "$veille" ]; then
     "wl-clipboard 2."[3-9]*|"wl-clipboard 2."[1-9][0-9]*|"wl-clipboard "[3-9]*) ;;
     *) echo "nc-presse-capture : wl-clipboard 2.3 ou plus requis pour écarter les copies sensibles, historique désactivé" >&2; exit 3 ;;
   esac
+  # Empreinte de la sélection déjà là, dans ce type (voir plus bas) : jamais pour une copie marquée sensible (son appel
+  # est écarté par CLIPBOARD_STATE de toute façon). Sélection vide ou sans ce type : empreinte du vide, jamais égale à
+  # celle d'une copie gardée (une copie vide n'est jamais gardée).
+  initiale=""
+  if ! wl-paste --list-types 2>/dev/null | grep -qx 'x-kde-passwordManagerHint'; then
+    initiale=$(wl-paste --no-newline --type "$type" 2>/dev/null | sha256sum 2>/dev/null | cut -c1-64)
+  fi
+  export NC_PRESSE_INITIALE="$initiale"
   exec wl-paste --type "$type" --watch "$0" "$genre"
 fi
 # La sélection déjà là quand la veille de l'île (re)démarre n'est jamais gardée : wl-paste --watch lance sa commande
 # aussi pour elle (protocole data-control : « The first selection event is sent upon binding »). Elle est déjà dans
-# l'historique, ou en a été exclue (mot de passe, dictée). L'île pose NC_PRESSE_VEILLE=1 ; le premier appel venu d'un
-# nouveau wl-paste est celui-là : un fichier par veille, nc-presse-veille.<pid du wl-paste>, qui contient l'heure de
-# départ de ce wl-paste (champ 22 de /proc/<pid>/stat) ; absent ou autre heure (pid réutilisé) : premier appel.
-# Une veille typée (--type) n'est pas appelée pour une sélection sans son type : son premier appel peut être une vraie
-# copie. La sélection déjà là arrive dès le départ de wl-paste : un premier appel plus de 2 s après est gardé.
+# l'historique, ou en a été exclue (dictée, entrée supprimée). Rien dans l'appel ne dit qu'il vient de cet événement, et
+# une veille typée n'est pas appelée pour une sélection sans son type (wl-paste.c v2.3.0 l.287-294) : son premier appel
+# peut être une vraie copie. Le premier appel n'est donc écarté que si ses octets sont ceux que la veille a lus juste
+# avant de lancer wl-paste (NC_PRESSE_INITIALE, empreinte sha256) ; une copie faite entre cette lecture et le départ de
+# wl-paste a d'autres octets et entre. L'île pose NC_PRESSE_VEILLE=1 ; premier appel d'un wl-paste : un fichier par
+# veille, nc-presse-veille.<pid du wl-paste>, qui contient l'heure de départ de ce wl-paste (champ 22 de
+# /proc/<pid>/stat) ; absent ou autre heure (pid réutilisé) : premier appel.
 # Sans XDG_RUNTIME_DIR, ou /proc illisible : rien n'est gardé.
+premier=""
 if [ "${NC_PRESSE_VEILLE:-}" = 1 ]; then
   [ -n "${XDG_RUNTIME_DIR:-}" ] || exit 0
   st=$(cat "/proc/$PPID/stat" 2>/dev/null) || exit 0
@@ -54,14 +65,11 @@ if [ "${NC_PRESSE_VEILLE:-}" = 1 ]; then
       [ -d "/proc/$q" ] || rm -f "$f" 2>/dev/null
     done
     # Écrit à côté (mktemp : 0600, création exclusive, préfixe hors du motif du ménage) puis renommé (mv -T : atomique ;
-    # un lien posé à la place de « v » est remplacé, jamais suivi ; un dossier n'est jamais rempli)
+    # un lien posé à la place de « v » est remplacé, jamais suivi ; un dossier n'est jamais rempli). Pas écrit : chaque
+    # appel paraîtrait le premier, rien n'est gardé.
     n=$(mktemp "$XDG_RUNTIME_DIR/nc-presse-veille-tmp.XXXXXX" 2>/dev/null) || exit 0
-    { printf '%s\n' "$h" > "$n" && mv -fT "$n" "$v"; } 2>/dev/null || rm -f "$n"
-    # shortcut: fenêtre de 2 s ; une copie faite dans les 2 s après le (re)démarrage de la veille est perdue.
-    up=$(cut -d' ' -f1 /proc/uptime 2>/dev/null); tck=$(getconf CLK_TCK 2>/dev/null)
-    case "$up" in [1-9]*.[0-9][0-9]) ;; *) exit 0 ;; esac
-    case "$tck" in ''|0|*[!0-9]*) exit 0 ;; esac
-    [ $(( ${up%.*}${up#*.} - h * 100 / tck )) -ge 200 ] || exit 0
+    { printf '%s\n' "$h" > "$n" && mv -fT "$n" "$v"; } 2>/dev/null || { rm -f "$n"; exit 0; }
+    premier=1
   fi
 fi
 # Marques de moins de 5 s : copie de la dictée, ou mot de passe de nc-mdp (utile quand wl-copy n'a pas --sensitive).
@@ -78,22 +86,15 @@ fi
 # courante : une copie sensible arrivée entre-temps y serait lue sans son état.
 [ "${CLIPBOARD_STATE:-}" = data ] || exit 0
 # Une image copiée d'un navigateur vient aussi en texte (text/html) : les deux veilles sont lancées pour la même copie
-# et l'image passe avant, comme avant. La veille image note l'heure (ns) dès son appel ; la veille texte la lit.
-im="${XDG_RUNTIME_DIR:-}/nc-presse-image"
-t0=$(date +%s%N 2>/dev/null)
-if [ "$genre" = image ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
-  n=$(mktemp "$XDG_RUNTIME_DIR/nc-presse-image-tmp.XXXXXX" 2>/dev/null) &&
-    { printf '%s\n' "$t0" > "$n" && mv -fT "$n" "$im"; } 2>/dev/null || rm -f "$n"
-fi
+# et elle entre deux fois (image et texte). Rien ne relie les deux appels à la même offre : les fondre ferait perdre
+# des copies distinctes faites coup sur coup.
 tmp=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/nc-presse.XXXXXX" 2>/dev/null) || exit 0
 trap 'rm -f "$tmp"' EXIT
 cat > "$tmp" || exit 0
 [ -s "$tmp" ] || exit 0
-if [ "$genre" = texte ] && [ -n "${XDG_RUNTIME_DIR:-}" ]; then
-  # shortcut: fenêtre de 0,5 s ; une veille image plus en retard laisse aussi le texte (jamais un secret : état vérifié plus haut).
-  sleep 0.3
-  i=$(head -c 20 "$im" 2>/dev/null)
-  case "$i:$t0" in *[!0-9:]*|:*|*:) ;; *) [ $(( i - t0 )) -gt -500000000 ] && [ $(( i - t0 )) -lt 1000000000 ] && exit 0 ;; esac
+if [ -n "$premier" ] && [ -n "${NC_PRESSE_INITIALE:-}" ] &&
+   [ "$(sha256sum < "$tmp" 2>/dev/null | cut -c1-64)" = "$NC_PRESSE_INITIALE" ]; then
+  exit 0
 fi
 if [ "$genre" = image ]; then
   # wl-paste --type image/png : un contenu qui n'est pas un PNG n'est pas gardé

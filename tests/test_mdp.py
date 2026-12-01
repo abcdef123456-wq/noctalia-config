@@ -4,6 +4,7 @@ tout programme lancé autre que wl-copy, tout syslog et toute socket ; la captur
 faux wl-paste ; la source ; puis Recherche.qml réel hors écran avec un faux nc-mdp."""
 from tests import _isolation  # noqa: F401
 import collections
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -445,6 +446,8 @@ esac
         sel = Path(tempfile.mkdtemp(prefix="sel-", dir=str(self.d)))
         for i, s in enumerate(selections):
             (sel / ("sel-%d" % i)).write_text(s)
+        # Comme « nc-presse-capture veille texte » : l'empreinte de la sélection déjà là, lue avant de lancer wl-paste
+        env.setdefault("NC_PRESSE_INITIALE", hashlib.sha256(selections[0].encode()).hexdigest())
         p = subprocess.Popen([str(self.bin / "wl-paste"), "--watch", str(CAPTURE), "texte"], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), **env),
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: p.poll() is None and p.kill())
@@ -474,7 +477,8 @@ esac
         sel = Path(tempfile.mkdtemp(prefix="sel-", dir=str(self.d)))
         for i, t in enumerate(("deja-la", "copie")):
             (sel / ("sel-%d" % i)).write_text(t)
-        p = subprocess.Popen([str(drole), "--watch", str(CAPTURE), "texte"], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), FAUX_PAUSE="0.5"),
+        p = subprocess.Popen([str(drole), "--watch", str(CAPTURE), "texte"], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), FAUX_PAUSE="0.5",
+                                                                                         NC_PRESSE_INITIALE=hashlib.sha256(b"deja-la").hexdigest()),
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: p.poll() is None and p.kill())
         fin = time.monotonic() + 10

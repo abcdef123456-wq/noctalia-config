@@ -70,10 +70,13 @@ par deux veilles typées, `wl-paste --type text --watch` et `wl-paste --type ima
 de chaque copie viennent de la même offre, sans relire la sélection courante. Elle ignore toujours ce qui est marqué
 sensible (`x-kde-passwordManagerHint` : gestionnaires de mots de passe, `wl-copy --sensitive`), les copies sans texte
 ni PNG (JPEG seul, type inconnu), et ne journalise jamais le contenu. Une image qui vient aussi en texte (navigateur)
-n’entre qu’en image. wl-clipboard 2.3 ou plus est requis : avant (Debian 13 sans trixie-backports : 2.2.1),
+donne deux entrées, image et texte : rien ne relie les deux appels de `wl-paste`, et les fondre ferait perdre des copies
+distinctes faites coup sur coup. wl-clipboard 2.3 ou plus est requis : avant (Debian 13 sans trixie-backports : 2.2.1),
 `wl-paste` ne signale pas les copies sensibles et l’historique reste désactivé. Ce qui est déjà dans le
-presse-papiers quand la veille démarre (île relancée) n'entre pas : c'est déjà dans l'historique, ou exclu exprès ;
-seule une copie faite pendant que l'île était arrêtée manque. Dans la page : recherche, filtre
+presse-papiers quand la veille démarre (île relancée) n'entre pas : c'est déjà dans l'historique, ou exclu exprès.
+Chaque veille lit la sélection de son type juste avant de lancer `wl-paste` et n’écarte son premier appel que s’il
+apporte exactement ces octets (empreinte sha256) ; une copie faite ensuite, même une seconde après, entre. Seule une
+copie faite pendant que l'île était arrêtée manque. Dans la page : recherche, filtre
 Tout / Textes / Images, épinglés en tête (épingle sur la carte), suppression d’une carte (croix ou Suppr), aperçu
 complet d’un texte long (flèche), « Coller en texte brut » (recopie en `text/plain`, ferme l’île et envoie Ctrl + V
 à la fenêtre active par le dispatcher `send_shortcut` de Hyprland), « Effacer » (les épinglés restent). Clavier : ↑ ↓ choisir,
