@@ -28,7 +28,7 @@ uniform vec4  u_anchor;     // pilule de l'île
 uniform float u_t;          // progression 0..1
 uniform float u_scale;      // échelle du moniteur
 uniform float u_radius;     // arrondi de la fenêtre
-uniform int   u_mode;       // geste : 1 goutte, 2..14 voir geste()
+uniform int   u_mode;       // geste : 1 goutte, 2..16 voir geste()
 
 uniform float u_pret;       // fondu du vrai contenu de la fenêtre, 0..1 (0 : l'appli n'a encore rien dessiné)
 uniform vec3  u_surface;    // goutte : surface de la pilule (Émail du thème)
@@ -229,7 +229,7 @@ vec4 goutte(vec2 p, float t) {
     return mix(res, finale(p), smoothstep(0.86, 1.0, t));
 }
 
-// ---- Gestes 2 à 14 : la fenêtre reste dans son cadre ----
+// ---- Gestes 2 à 16 : la fenêtre reste près de son cadre ----
 
 float eo(float x) {
     x = clamp(x, 0.0, 1.0);
@@ -321,6 +321,12 @@ vec4 matierePx(vec2 px) {
 vec4 finale(vec2 px) {
     vec4 f = fenPx(px);
     return mix(sur(f, carte((px - u_inner.xy) / max(u_inner.zw, vec2(1.0)))), f, u_pret);
+}
+
+// Repère d'une feuille centrée en c, tournée de a (radians) et agrandie de k : point de l'écran -> pixels de la feuille.
+vec2 versFeuille(vec2 p, vec2 c, float a, float k) {
+    vec2 d = p - c;
+    return vec2(cos(a) * d.x + sin(a) * d.y, -sin(a) * d.x + cos(a) * d.y) / k;
 }
 
 vec4 geste(int mode, vec2 p, float t) {
@@ -513,6 +519,87 @@ vec4 geste(int mode, vec2 p, float t) {
         vec4  col   = matiere(q) * smoothstep(0.35, 1.0, t);
         return sur(col, trait(trace));
     }
+    if (mode == 15) {
+        // Feuille (papier) : la feuille du dessus d'une petite pile, soulevée, un peu tournée, coin bas droit corné, est
+        // tirée jusqu'à sa place et s'y pose à plat : elle descend (son ombre de papier se resserre), se redresse, puis le
+        // coin se déplie. La pile s'efface dessous. Dos du papier : l'émail de l'île, filet de l'accent.
+        float L      = 1.0 - eo(t / 0.8); // 1 soulevée -> 0 posée
+        vec2  h      = iS * 0.5;
+        vec2  pile   = winC + vec2(-0.09 * iS.x, 0.05 * iS.y);
+        vec2  c      = mix(winC, pile, L);
+        float a      = -0.06 * L;
+        float k      = 1.0 + 0.035 * L;
+        bool  sombre = themeSombre();
+        vec3  papier = email();
+        vec3  arete  = mix(papier, u_bord, sombre ? 0.8 : 0.7);
+        // Pile : deux feuilles d'émail sous la première, qui s'effacent pendant qu'on la tire.
+        vec4 res = vec4(0.0);
+        for (int j = 0; j < 2; ++j) {
+            vec2  cj = pile + (j == 0 ? vec2(-5.0, 7.0) : vec2(4.0, 3.0)) * s;
+            float aj = j == 0 ? -0.1 : -0.03;
+            float dj = sdBox(versFeuille(p, cj, aj, 1.0), h, u_radius);
+            float oj = sdBox(versFeuille(p - vec2(0.0, 3.0 * s), cj, aj, 1.0), h, u_radius);
+            vec3  cf = mix(papier * (j == 0 ? 0.92 : 0.96), arete, (1.0 - smoothstep(0.6 * s, 1.4 * s, -dj)) * 0.7);
+            res      = sur(res, vec4(0.0, 0.0, 0.0, (sombre ? 0.3 : 0.14) * (1.0 - smoothstep(-3.0 * s, 6.0 * s, oj))));
+            res      = sur(res, vec4(cf, 1.0) * couvre(dj));
+        }
+        res *= 1.0 - smoothstep(0.08, 0.5, t);
+        // Ombre de papier sur la table : plus large et plus décalée tant que la feuille est soulevée.
+        float flou = (3.0 + 20.0 * L) * s;
+        float dO   = sdBox(versFeuille(p - vec2(3.0 + 8.0 * L, 5.0 + 14.0 * L) * s, c, a, k), h, u_radius) * k;
+        res        = sur(res, vec4(0.0, 0.0, 0.0, (sombre ? 0.45 : 0.26) * mix(0.4, 1.0, L) * (1.0 - smoothstep(-flou, flou, dO))));
+        // Coin corné : pli à 45° près du coin bas droit, la pointe rabattue par-dessus la feuille (reflet par le pli).
+        vec2  u     = versFeuille(p, c, a, k);
+        float cr    = 0.26 * min(iS.x, iS.y) * (1.0 - smoothstep(0.3, 0.85, t));
+        vec2  n     = vec2(0.70710678);
+        float kp    = dot(u - h, n) + cr; // > 0 : au-delà du pli
+        float dS    = max(sdBox(u, h, u_radius), kp) * k;
+        float dF    = max(sdBox(u - 2.0 * kp * n, h, u_radius), kp) * k;
+        // Recto : la fenêtre, assombrie au ras du rabat qui la survole ; arête de l'accent tant qu'elle est soulevée.
+        vec4  recto = teinte(matiere(u / iS + 0.5), 1.0 - 0.3 * (1.0 - smoothstep(0.0, 10.0 * s, dF)) * step(0.5, cr));
+        recto       = sur(recto * couvre(dS), trait(0.5 * L * couvre(abs(dS) - 0.5 * s)));
+        // Verso du coin : papier plus clair au pli (le papier s'y arrondit), plus sombre vers la pointe.
+        float g   = clamp(-kp / max(cr, 1.0), 0.0, 1.0);
+        vec3  dos = min(mix(papier, vec3(sombre ? 1.0 : 0.0), 0.05) * mix(1.08, 0.88, g), vec3(1.0));
+        dos       = mix(dos, arete, (1.0 - smoothstep(0.6 * s, 1.4 * s, -dF)) * (sombre ? 0.85 : 0.6));
+        return sur(sur(res, recto), vec4(dos, 1.0) * couvre(dF)) * apparait;
+    }
+    if (mode == 16) {
+        // Rail (cyberjaune) : deux glissières balisées (bandes de l'accent et noires, à 45°) se tracent le long des bords
+        // haut et bas ; la fenêtre y file depuis la gauche en accélérant, arrive encore lancée en bout de course, cogne,
+        // recule d'un cran et s'enclenche : quatre butées en équerre serrent ses coins, le contour s'allume un instant.
+        const float T_BUTEE = 0.55;
+        float D      = 0.45 * iS.x;
+        float x      = clamp(t / T_BUTEE, 0.0, 1.0);
+        float course = x * x * (2.2 - 1.2 * x);
+        float tc     = max(t - T_BUTEE, 0.0);
+        // Choc en bout de course, arrondi au pixel physique : la fenêtre avance par crans nets, sans flou de ressort.
+        float choc = floor(7.0 * s * exp(-tc / 0.05) * sin(tc * PI / 0.05) + 0.5);
+        vec2  pw   = p - vec2(-D * (1.0 - course) + choc, 0.0);
+        float dWin = sdBox(pw - winC, iS * 0.5, u_radius);
+        vec4  col  = matiere((pw - u_inner.xy) / iS) * couvre(dWin) * apparait;
+        // Glissières : de la place de départ au bout de course, à 2 × ep au-dessus et au-dessous du cadre.
+        float ep    = 3.0 * s;
+        float x0    = u_inner.x - D;
+        float bout  = mix(x0, u_inner.x + iS.x + 2.0 * ep, eo(t / 0.18)); // le rail se trace avant le départ
+        float dy    = min(abs(p.y - (u_inner.y - 3.0 * ep)), abs(p.y - (u_inner.y + iS.y + 3.0 * ep))) - ep;
+        float rail  = couvre(max(dy, max(x0 - p.x, p.x - bout))) * efface;
+        float per   = 12.0 * s;
+        float jaune = couvre((abs(fract((p.x + p.y) / per) - 0.5) - 0.25) * per * 0.70710678);
+        vec4  rails = vec4(mix(vec3(0.04), u_bord, jaune), 1.0) * rail;
+        // Butées : surgissent d'un peu plus loin et claquent contre les coins au moment du choc.
+        float off  = 14.0 * s * (1.0 - eo((t - T_BUTEE) / 0.06)) + 2.0 * s;
+        float bras = 16.0 * s;
+        float dBut = 1e5;
+        for (int j = 0; j < 4; ++j) {
+            vec2 o = vec2(j % 2 == 0 ? -1.0 : 1.0, j < 2 ? -1.0 : 1.0);
+            vec2 K = winC + o * (iS * 0.5 + off);
+            dBut   = min(dBut, min(segment(p, K, K - vec2(o.x * bras, 0.0)), segment(p, K, K - vec2(0.0, o.y * bras))));
+        }
+        float butees = couvre(dBut - 1.5 * s) * step(T_BUTEE - 0.04, t) * efface;
+        float eclair = couvre(abs(dWin) - 0.75 * s) * step(T_BUTEE, t) * (1.0 - smoothstep(T_BUTEE, T_BUTEE + 0.2, t));
+        return sur(sur(rails, col), trait(max(butees, eclair)));
+    }
     return fen(q);
 }
 
@@ -520,7 +607,7 @@ void main() {
     vec2  p = u_canvas + gl_FragCoord.xy;
     float t = clamp(u_t, 0.0, 1.0);
     vec4  g = u_mode == 1 ? goutte(p, t) : geste(u_mode, p, t);
-    // Gestes 2 à 14 : fin en fondu sur la vraie fenêtre, au pixel près (la goutte le fait déjà).
+    // Gestes 2 à 16 : fin en fondu sur la vraie fenêtre, au pixel près (la goutte le fait déjà).
     fragColor = u_mode == 1 ? g : mix(g, finale(p), smoothstep(0.88, 1.0, t));
 }
 )GLSL";
