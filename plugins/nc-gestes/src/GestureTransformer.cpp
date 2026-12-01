@@ -135,8 +135,8 @@ CBox CGestureTransformer::transformedExtents(const CBox& currentBox) const {
     const auto PWINDOW = m_window.lock();
     if (!m_active || !PWINDOW)
         return currentBox;
-    // Gestes dans le cadre : un peu de marge pour les repères de coupe qui dépassent et les battants qui viennent vers
-    // nous. Seule la goutte va jusqu'à la pilule.
+    // Gestes près du cadre : un peu de marge pour les repères de coupe qui dépassent, les battants qui viennent vers
+    // nous, les glissières et les butées du rail. Seule la goutte va jusqu'à la pilule.
     if (m_mode != GESTE_GOUTTE) {
         CBox b = currentBox.copy().expand(std::max(currentBox.h * 0.05, 16.0));
         // Éventail : une lame extérieure, refermée au milieu, monte jusqu'à hypot(w/2, h) au-dessus du bord bas.
@@ -148,6 +148,14 @@ CBox CGestureTransformer::transformedExtents(const CBox& currentBox) const {
         // Marée : la crête d'écume part jusqu'à 8,5 % de la hauteur sous le bord bas (niveau 1,06 + vague 0,025).
         if (m_mode == GESTE_MAREE)
             b.h += currentBox.h * 0.04 + 4.0;
+        // Feuille : décalage, rotation et agrandissement tant qu'elle est soulevée, plus son ombre (48 px au plus).
+        if (m_mode == GESTE_FEUILLE)
+            b = currentBox.copy().expand(currentBox.w * 0.12 + currentBox.h * 0.08 + 48.0);
+        // Rail : la course part de 45 % de la largeur à gauche.
+        if (m_mode == GESTE_RAIL) {
+            b.x -= currentBox.w * 0.45;
+            b.w += currentBox.w * 0.45;
+        }
         return b;
     }
 

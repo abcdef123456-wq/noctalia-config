@@ -1,6 +1,6 @@
 # nc-gestes
 
-Plugin Hyprland 0.57.2 des gestes d'ouverture de fenêtres de noctalia-config : quatorze gestes de thème dessinés
+Plugin Hyprland 0.57.2 des gestes d'ouverture de fenêtres de noctalia-config : seize gestes de thème dessinés
 sur la vraie texture de la fenêtre, par un seul programme GL. La signature d'Émail (Rose Aube) est **la goutte** :
 une goutte de l'émail de l'île (la couleur de sa pilule) gonfle dessous, pend à un col en sablier qui s'amincit jusqu'au
 fil, se pince (une gouttelette suit), tombe en s'étirant un peu, puis s'ouvre en fenêtre à sa place sur un ressort
@@ -23,6 +23,8 @@ jamais un aplat vide.
 | `averse` | pluie-verte | 300 ms | lignes de haut en bas par colonnes décalées, tête de colonne qui luit |
 | `paliers` | retro | 290 ms | une bande s'élargit, puis s'étend en hauteur, par crans, dans un cadre |
 | `contour` | oled | 300 ms | le filet du contour fait le tour depuis le haut, puis le contenu apparaît |
+| `feuille` | papier | 420 ms | la feuille du dessus d'une pile, soulevée, tournée et coin corné, se pose à plat et le coin se déplie |
+| `rail` | cyberjaune | 380 ms | file depuis la gauche entre deux glissières balisées, cogne, recule d'un cran ; quatre butées l'enclenchent |
 
 Tous les gestes ont la finition de la goutte : couleurs de l'île (surface de la pilule et accent, passées par
 `anchor`), bords lissés sur un pixel physique, lisibles en clair comme en sombre. Tant que l'appli n'a rien dessiné,
@@ -42,8 +44,9 @@ les gestes finissent en fondu sur la vraie fenêtre, au pixel près.
 L'animation est seulement visuelle : la fenêtre est posée, focalisable et à sa géométrie finale dès l'ouverture.
 Le plugin s'appuie sur les « transformers » de fenêtre d'Hyprland (`Render::IWindowTransformer`), sans aucun
 crochet en mémoire. Seule la goutte dessine loin du cadre de la fenêtre (son col), grâce à `transformedExtents` ; les
-autres gestes ont une petite marge autour du cadre (repères de coupe, battants), l'éventail aussi la hauteur que
-balaient ses lames au-dessus du cadre, la marée l'écume qui part sous le bord bas.
+autres gestes ont une petite marge autour du cadre (repères de coupe, battants, glissières), l'éventail aussi la
+hauteur que balaient ses lames au-dessus du cadre, la marée l'écume qui part sous le bord bas, la feuille la place
+de la pile et de son ombre, le rail sa course (45 % de la largeur, à gauche).
 
 ## Transitions de bureau
 
@@ -126,3 +129,6 @@ le programme GL ne compile pas, rien ne change : l'animation `windowsIn` d'Hyprl
 chaque geste, `nc/apparence.lua` (réglage `FENETRES_GESTE`) garde une animation native proche. Le plugin ne remplace
 l'animation native que pour les fenêtres auxquelles il attache réellement un geste.
 Les transitions de bureau du plugin ont de même un repli natif dans `nc/apparence.lua` (réglage `BUREAUX_TRANSITION`).
+Une version plus ancienne du plugin restée chargée (nc-plugin-sync n'a pas pu la remplacer) refuse un geste qu'elle ne
+connaît pas et rejette toute la commande : `nc.gestes_sync` (`nc/energie.lua`) renvoie alors la même configuration en
+`mode natif`, ce qui garde le repli natif et respecte `enabled 0`.
