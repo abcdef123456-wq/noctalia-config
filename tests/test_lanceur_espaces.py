@@ -1,7 +1,7 @@
 """Lanceur de l'île (Recherche.qml) : trois espaces stricts, Applis, Fichiers et Actions, jamais mêlés. Joué hors écran
 avec le vrai Recherche.qml et de faux nc-apps / qalc qui notent leurs appels : Tab (espaceSuivant) et les onglets changent
-d'espace, un préfixe (? > + ; : mdp note…) mène aux Actions, un calcul aussi tant que l'espace n'est pas choisi à la main,
-et nc-apps files n'est lancé que dans l'espace Fichiers. Avec une liste d'applis ou un qalc retenus (fichiers bloquer-*),
+d'espace, seuls les préfixes et les calculs sans appli correspondante mènent seuls aux Actions. nc-apps files n'est lancé
+que dans l'espace Fichiers. Avec une liste d'applis ou un qalc retenus (fichiers bloquer-*),
 les tests d'ordre : une Entrée en attente n'est jamais rejouée dans un autre espace, un calcul attend les applis, et les
 raccourcis web ou les zones lus après la saisie réévaluent l'espace. Les touches passent par le vrai champ (TestCase)."""
 import os
@@ -117,7 +117,15 @@ printf '%s\n' "$*" >> "$HOME/appels"
 case "$1" in
   list) while [ -e "$HOME/bloquer-list" ]; do sleep 0.05; done
         printf '%s\n' '[{"id": "firefox", "name": "Firefox", "generic": "Navigateur", "icon": "", "exe": "firefox"}, {"id": "o1", "name": "Outil7*8a", "generic": "", "icon": "", "exe": "o1"}, {"id": "o2", "name": "Outil7*8b", "generic": "", "icon": "", "exe": "o2"}, {"id": "agenda", "name": "9-5 Agenda", "generic": "", "icon": "", "exe": "agenda"}]' ;;
-  files) printf '%s\n' '[{"name": "firefox-notes.txt", "path": "/home/user/firefox-notes.txt", "dir": false, "parent": "~"}]' ;;
+  files) if [ "$2" = ancien ]; then
+           touch "$HOME/files-demarre"
+           while [ -e "$HOME/bloquer-files" ]; do sleep 0.05; done
+           printf '%s\n' '[{"name": "ancien-resultat.txt", "path": "/home/user/ancien-resultat.txt", "dir": false, "parent": "~"}]'
+         elif [ "$2" = nouveau ]; then
+           printf '%s\n' '[{"name": "nouveau-resultat.txt", "path": "/home/user/nouveau-resultat.txt", "dir": false, "parent": "~"}]'
+         else
+           printf '%s\n' '[{"name": "firefox-notes.txt", "path": "/home/user/firefox-notes.txt", "dir": false, "parent": "~"}]'
+         fi ;;
   *) printf '%s\n' '[]' ;;
 esac
 '''
@@ -128,6 +136,12 @@ case "$2" in
   3+3) echo 6 ;;
   7\*8) echo 56 ;;
   9-5) echo 4 ;;
+esac
+'''
+
+FAUX_SESSION = r'''#!/bin/sh
+case "$1" in
+  liste) printf '%s\n' '[{"nom": "Plan7*8", "fenetres": 1, "applis": []}]' ;;
 esac
 '''
 
@@ -151,6 +165,18 @@ ShellRoot {
  Process { id: commande }
  FloatingWindow { visible: true; implicitWidth: 438; implicitHeight: 600
   Recherche { id: spot; width: 438; height: 600; actif: ACTIF } }
+ FileView {
+  id: filesDemarres
+  path: Quickshell.env("HOME") + "/files-demarre"
+  printErrors: false
+  property bool lance: false
+  onLoaded: lance = true
+ }
+ Timer { id: delaiRecherche; interval: 350 }
+ Connections {
+  target: spot
+  function onResultatsChanged() { verifier(titres().indexOf("ancien-resultat.txt") < 0, "ancien résultat affiché") }
+ }
  Timer { interval: 100; running: true; repeat: true; onTriggered: {
   var champ = trouver(spot, "nc-spotlight-champ")
 SCENARIO
@@ -173,8 +199,7 @@ class Source(unittest.TestCase):
 @unittest.skipUnless(shutil.which("qs"), "Quickshell absent")
 class EspacesHorsEcran(unittest.TestCase):
     def jouer(self, shell, bloquer=(), fichiers=None):
-        """Joue shell hors écran ; bloquer : faux scripts retenus au départ ; fichiers : {chemin sous HOME: texte}.
-        Rend les appels de nc-apps."""
+        """Joue le lanceur hors écran, avec des scripts retenus si demandé. Rend les appels de nc-apps."""
         with tempfile.TemporaryDirectory(prefix="ncl-") as d:
             root = Path(d)
             q = root / "qml"
@@ -205,7 +230,7 @@ class EspacesHorsEcran(unittest.TestCase):
                        "nc-demander": '#!/bin/sh\ncase "$1" in --ia) printf \'%s\\n\' \'{"nom": "-", "agent": "claude", "coupee": true}\' ;; esac\n',
                        "nc-logiciels": "#!/bin/sh\nprintf '%s\\n' '[]'\n", "nc-processus": "#!/bin/sh\nprintf '%s\\n' '{\"ss\": true, \"lignes\": []}'\n",
                        # une session qui répond aussi à « 7*8 » : les Actions ont deux lignes après la bascule du calcul
-                       "nc-session": "#!/bin/sh\nprintf '%s\\n' '[{\"nom\": \"Plan7*8\", \"fenetres\": 1, \"applis\": []}]'\n"}
+                       "nc-session": FAUX_SESSION}
             for nom, code in scripts.items():
                 (b / nom).write_text(code)
                 (b / nom).chmod(0o755)
@@ -265,6 +290,47 @@ class EspacesHorsEcran(unittest.TestCase):
    spot.atlas = false
    verifier(champ.font.pixelSize === 27 && spot.hauteurLigne === 42, "profil non atlas laissé intact")
    Qt.quit() }'''))
+
+    def test_action_sans_prefixe_reste_dans_applis_jusqu_au_choix_manuel(self):
+        self.scenario('''
+  if (etape === 0) { if (!attendre(champ.activeFocus && spot.applisLues, "Applis ou focus absents")) return
+   champ.text = "verrouiller"
+   verifier(spot.espace === "applis" && spot.resultats.length === 0, "la saisie ordinaire quitte Applis")
+   delaiRecherche.restart(); etape++; return }
+  if (etape === 1) { if (!attendre(!delaiRecherche.running, "délai de recherche non écoulé")) return
+   verifier(spot.espace === "applis" && spot.resultats.length === 0, "bascule tardive vers Actions")
+   clavier.keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
+   verifier(spot.espace === "actions" && titres()[0] === "Verrouiller", "l'action manque dans l'onglet Actions")
+   Qt.quit() }''')
+
+    def test_qalc_vide_apres_un_calcul_retourne_dans_applis(self):
+        self.scenario('''
+  if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
+   champ.text = "2+2"; etape++; return }
+  if (etape === 1) { if (!attendre(spot.espace === "actions" && titres()[0] === "= 4", "calcul initial absent")) return
+   bloquer("qalc"); etape++; return }
+  if (etape === 2) { if (!attendre(!commande.running, "blocage qalc")) return
+   champ.text = "9-5 Agenda"
+   verifier(spot.espace === "actions" && spot.calculEnAttente, "pendant la frappe : pas de clignotement")
+   etape++; return }
+  if (etape === 3) { attente++; if (attente < 5) return; attente = 0
+   verifier(spot.espace === "actions" && spot.calculEnAttente && spot.calcul === "", "qalc retenu : Actions conservé")
+   liberer("qalc"); etape++; return }
+  if (etape === 4) { if (!attendre(!spot.calculEnAttente, "qalc n'a pas terminé")) return
+   verifier(spot.calcul === "" && spot.espace === "applis", "réponse vide : retour dans Applis")
+   verifier(JSON.stringify(titres()) === '["9-5 Agenda"]', "appli exacte retrouvée : " + JSON.stringify(titres()))
+   verifier(trouver(spot, "nc-lanceur-onglets").espace === "applis", "onglet Applis actif")
+   Qt.quit() }''')
+
+    def test_nom_du_prototype_n_est_pas_un_programme(self):
+        # « constructor » n'est pas dans le PATH, même dans l'onglet Actions.
+        self.scenario('''
+  if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
+   spot.changerEspace("actions")
+   champ.text = "constructor"; etape++; return }
+  if (etape === 1) { attente++; if (attente < 5) return
+   verifier(spot.espace === "actions" && spot.resultats.length === 0, "constructor : " + JSON.stringify(titres()))
+   Qt.quit() }''')
 
     def test_entree_en_attente_oubliee_hors_de_son_espace(self):
         # Liste d'applis lente : Entrée sur « verrouiller » dans Applis, puis Maj + Tab vers Actions. L'arrivée de la liste
@@ -326,6 +392,27 @@ class EspacesHorsEcran(unittest.TestCase):
    etape++; return }
   if (etape === 9) { if (!attendre(spot.espace === "applis" && titres().indexOf("9-5 Agenda") >= 0, "9-5 après 2+2 : " + spot.espace + " " + JSON.stringify(titres()))) return
    Qt.quit() }''', bloquer=("list",))
+
+    def test_fichiers_relances_apres_une_saisie_changee(self):
+        # Le premier nc-apps files reste retenu jusqu'après le délai de la nouvelle saisie (120 ms dans Recherche.qml) :
+        # sans garde, son ancien résultat s'afficherait ; sans relance à sa fin, le nouveau n'arriverait jamais.
+        appels = self.scenario('''
+  if (etape === 0) { if (!attendre(spot.applisLues && champ.activeFocus, "Applis ou focus absents")) return
+   clavier.keyClick(Qt.Key_Tab); verifier(spot.espace === "fichiers", "Tab : Fichiers")
+   ecrire("ancien"); etape++; return }
+  if (etape === 1) { filesDemarres.reload()
+   if (!attendre(filesDemarres.lance, "premier nc-apps files non démarré : " + spot.q + " / " + spot.espace)) return
+   verifier(titres().indexOf("ancien-resultat.txt") < 0, "ancien résultat avant libération")
+   champ.selectAll(); ecrire("nouveau")
+   verifier(spot.q === "nouveau" && spot.espace === "fichiers", "nouvelle saisie : " + spot.q)
+   delaiRecherche.restart(); etape++; return }
+  if (etape === 2) { if (!attendre(!delaiRecherche.running, "délai de la nouvelle saisie non écoulé")) return
+   verifier(titres().indexOf("ancien-resultat.txt") < 0, "ancien résultat pendant le chevauchement")
+   liberer("files"); etape++; return }
+  if (etape === 3) { if (!attendre(titres().indexOf("nouveau-resultat.txt") >= 0, "nouveaux résultats sans autre frappe : " + JSON.stringify(titres()))) return
+   verifier(spot.resultats.every(x => (x.e || "actions") === "fichiers"), "résultats hors Fichiers")
+   Qt.quit() }''', bloquer=("files",))
+        self.assertEqual([a for a in appels if a.startswith("files ")], ["files ancien", "files nouveau"], appels)
 
     def test_ville_inconnue_reste_une_recherche(self):
         # « time machine » : ville inconnue, pas une demande d'heure ; Fichiers le cherche (revue PR 63, P2). « heure

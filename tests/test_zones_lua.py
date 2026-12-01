@@ -57,6 +57,28 @@ active = f("0xb")
 enregistre.f.layout_msg({ area = area }, "resize 158 0")
 p = calcul({ "0xb", "0xa", "0xc" })
 vaut(p["0xb"], 10, 52, 1106, 938, "resize")
+-- Une découpe imbriquée utilise sa taille arrondie, pas celle du bureau, dans les deux axes.
+area = { x = 10, y = 52, w = 1001, h = 801 }
+for _, cas in ipairs({ { sens = "v", axe = "w", delta = 37, taille = 500 },
+                      { sens = "h", axe = "h", delta = 29, taille = 400 } }) do
+  nc.zones_poser(2, { sens = cas.sens, r = 0.5, a = { f = "0xa" },
+    b = { sens = cas.sens, r = 0.5, a = { f = "0xb" }, b = { f = "0xc" } } })
+  active = f("0xc")
+  local avant = calcul({ "0xa", "0xb", "0xc" })
+  local function redimensionner(delta)
+    enregistre.f.layout_msg({ area = area }, "resize " ..
+      (cas.sens == "v" and (delta .. " 0") or ("0 " .. delta)))
+    return calcul({ "0xa", "0xb", "0xc" })
+  end
+  p = redimensionner(cas.delta)
+  assert(p["0xc"][cas.axe] == avant["0xc"][cas.axe] + cas.delta, "resize imbriqué : " .. cas.sens)
+  assert(p["0xa"][cas.axe] == avant["0xa"][cas.axe], "découpe extérieure inchangée")
+  assert(p["0xb"][cas.axe] + p["0xc"][cas.axe] == cas.taille, "taille imbriquée conservée")
+  p = redimensionner(10000)
+  assert(p["0xc"][cas.axe] == cas.taille * 0.9, "borne supérieure conservée")
+  p = redimensionner(-10000)
+  assert(p["0xc"][cas.axe] == cas.taille * 0.1, "borne inférieure conservée")
+end
 -- Retirer : la disposition habituelle revient, et ce bureau n'a plus de zones
 nc.zones_retirer(2)
 assert(regles[#regles] == "2=dwindle" and nc.zones[2] == nil, "retrait")

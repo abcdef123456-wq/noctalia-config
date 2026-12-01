@@ -13,6 +13,15 @@ namespace NcGestes {
     // Compile au premier appel (contexte EGL courant requis). nullptr si la compilation a échoué.
     SGesteShader* gesteShader();
     bool          gesteShaderFailed();
-    // Libère le programme ; l'appelant rend le contexte EGL courant.
+
+    // Programme des transitions de bureau (u_mode : 1 page, 2 pluie, 3 paravent).
+    struct SBureauShader {
+        SP<CShader> shader;
+        GLint haut = -1, bas = -1, taille = -1, c = -1, echelle = -1, sens = -1, mode = -1, papier = -1, encre = -1;
+    };
+    SBureauShader* bureauShader();
+    bool           bureauShaderFailed();
+
+    // Libère les programmes ; l'appelant rend le contexte EGL courant.
     void destroyShaders();
 }

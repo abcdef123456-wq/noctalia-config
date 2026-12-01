@@ -43,6 +43,13 @@ Dans `docs/superpowers/maquettes/` :
 - `planche-goutte-reelle.webp` : la goutte rendue par le plugin `nc-gestes` sur une vraie fenêtre, avant et après la
   reprise du 2026-11-26, thème clair et sombre, ralenti et vitesse réelle (Hyprland 0.57.2 imbriqué, échelle 1,6,
   vraie île `nc-ile` au-dessus), avec la maquette validée en référence.
+- `planche-gestes-clair.webp`, `planche-gestes-sombre.webp` : les 13 autres gestes du plugin, finis comme la goutte
+  (couleurs de l'île, carte d'émail tant que l'appli n'a rien dessiné), une ligne par geste : ralenti ×0,15 puis
+  vitesse réelle (Hyprland 0.57.2 imbriqué, échelle 1,6).
+- `planche-gestes-feuille-rail.webp` : `feuille` (papier) et `rail` (cyberjaune), passés au plugin le 2026-11-30,
+  clair et sombre, ralenti ×0,15 puis vitesse réelle (Hyprland 0.57.2 imbriqué, échelle 1,6).
+- `planche-gestes-natifs.webp` : les 7 gestes natifs (styles Hyprland de `nc/apparence.lua`), ralentis, chacun un
+  style à lui.
 
 Figma (île, survol, lanceur, atlas) : https://www.figma.com/design/pTRxbS5oOZsgV3x41s7Voz
 
@@ -60,6 +67,11 @@ Figma (île, survol, lanceur, atlas) : https://www.figma.com/design/pTRxbS5oOZsg
   `Super + C`, comme proposé le 24, ou autre chose ?
 - Ordre des lots. Proposition : île Émail + survol, puis lanceur, puis la goutte (plugin), puis les gestes des
   autres thèmes.
-- Plugin : le col hors du cadre de la fenêtre marche (phase 1). Restent les 13 autres gestes, le branchement
-  (`install.sh`, `apparence.lua`, ancre envoyée par `Ile.qml`, réglage) et le repli natif sur les distributions
-  sans en-têtes Hyprland (Debian, Fedora, Nobara).
+- Plugin : les 16 gestes ont la même finition (2026-11-26, `feuille` et `rail` le 2026-11-30). Branchement fait (#62 :
+  `nc-plugin-sync`, `install.sh`, réglage `FENETRES_GESTE`, ancre envoyée par `Ile.qml`) ; sans en-têtes Hyprland
+  (Debian, Fedora, Nobara), gestes natifs.
+- Gestes natifs trop proches à l'œil : réglé le 2026-11-30 (validé par Théo). `feuille` (une feuille tirée d'une pile,
+  coin corné, qui se pose à plat) et `rail` (file entre deux glissières balisées, cogne et s'enclenche) passent au
+  plugin ; `apparition` prend `gnomed` (s'ouvre depuis sa ligne médiane). Sans plugin, leur repli natif est un style
+  qu'aucun des 7 gestes natifs n'a : `slide bottom` à courbe douce pour `feuille`, `popin 55%` à léger dépassement pour
+  `rail`.

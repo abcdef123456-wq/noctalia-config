@@ -165,6 +165,21 @@ Singleton {
         vueNom = nom
         lirePage()
     }
+    // L'île ouverte directement sur une page si elle est affichable (clic sur une activité de la pilule, Ile.qml), sans
+    // bascule : un second clic la laisse ouverte sur cette page. Faux sinon (page coupée ou sans contenu), l'île reste fermée
+    function ouvrirSur(ecran, nom) {
+        if (vues.indexOf(nom) < 0) return false
+        recherche = false
+        vueNom = nom
+        if (ecranOuvert !== ecran) {
+            ecranOuvert = ecran
+            activiteType = ""
+            lire()
+            lireLuminosite(false)
+        }
+        lirePage()
+        return true
+    }
 
     function ouvrirContexte(ecran, nom) {
         if (!vues.includes(nom)) return
@@ -856,9 +871,9 @@ Singleton {
     property var bandes: [0, 0, 0, 0, 0]
     // Économie ou sans effets : l'onde se pose sur une forme calme au lieu de rester figée au milieu d'un mouvement
     Connections { target: Reglages; function onSobreChanged() { if (Reglages.sobre) etat.bandes = [0.3, 0.45, 0.55, 0.45, 0.3] } }
-    // Barres réellement affichées : île ouverte sur la page Musique (la pilule n'a plus d'onde). Écran éteint ou session
-    // verrouillée : jamais.
-    readonly property bool barresAffichees: joue && ecranVu && ecranOuvert !== "" && vueActive === "musique"
+    // Barres réellement affichées : île ouverte sur la page Musique, hors Spotlight (la pilule n'a plus d'onde).
+    // Écran éteint ou session verrouillée : jamais.
+    readonly property bool barresAffichees: joue && ecranVu && ecranOuvert !== "" && !recherche && vueActive === "musique"
     property real dernierSon: 0
     // 30 images/s, sans animation entre deux pas (une animation de 70 ms à chaque pas faisait redessiner l'île à 165 Hz)
     Timer {
@@ -872,9 +887,10 @@ Singleton {
             etat.bandes = b
         }
     }
-    // cava (analyse du son, 30 fois par seconde) : pas en Économie ni sans effets ; l'onde reste alors immobile
+    // cava (analyse du son, 30 fois par seconde) : seulement quand l'onde se voit (page Musique ouverte ; la pilule d'une
+    // ligne n'en a plus), pas en Économie ni sans effets ; l'onde reste alors immobile
     Process {
-        running: etat.joue && etat.ecranVu && !Reglages.sobre
+        running: etat.barresAffichees && !Reglages.sobre
         command: ["sh", "-c", "f=\"${XDG_RUNTIME_DIR:-/tmp}/nc-ile-cava.conf\"; printf '[general]\\nbars = 10\\nframerate = 30\\n[input]\\nmethod = pipewire\\nsource = auto\\n[output]\\nmethod = raw\\nraw_target = /dev/stdout\\ndata_format = ascii\\nascii_max_range = 100\\nbar_delimiter = 59\\nframe_delimiter = 10\\n' > \"$f\"; exec cava -p \"$f\""]
         stdout: SplitParser {
             onRead: data => {

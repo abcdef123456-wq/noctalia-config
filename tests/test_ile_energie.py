@@ -46,7 +46,9 @@ class Source(unittest.TestCase):
         self.assertIn("joue && ecranVu", m.group(1))
         self.assertIn('vueActive === "musique"', m.group(1))
         self.assertIn("running: etat.barresAffichees && etat.maintenant.getTime() - etat.dernierSon > 1500 && !Reglages.sobre", self.etat)
-        self.assertIn("running: etat.joue && etat.ecranVu && !Reglages.sobre", self.etat)
+        # cava seulement quand l'onde se voit (page Musique ouverte), jamais pour une pilule qui n'en a plus
+        self.assertIn("running: etat.barresAffichees && !Reglages.sobre", self.etat)
+        self.assertNotIn("running: etat.joue && etat.ecranVu && !Reglages.sobre", self.etat)
 
     def test_webcams_et_agents(self):
         self.assertRegex(self.etat, r"interval: 5000; repeat: true; running: etat\.ecranVu;")

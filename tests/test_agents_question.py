@@ -405,6 +405,10 @@ class Ile(unittest.TestCase):
             root = Path(d)
             (root / "runtime/nc-claude").mkdir(parents=True, mode=0o700)
             (root / "runtime/nc-claude/etat.json").write_text(json.dumps(etat))
+            # La page des agents est coupée par défaut depuis le 22/11 (Reglages.pagesCoupees) : ces tests la naviguent.
+            # Lue en arrière-plan (FileView) : les scénarios attendent que Reglages l'ait chargée.
+            (root / ".config/nc").mkdir(parents=True)
+            (root / ".config/nc/reglages.conf").write_text("ILE_PAGE_CLAUDE=oui\n")
             for nom in ("Agents", "Reglages", "Claude", "DemandeClaude", "Texte", "Ico", "Defilement", "Couleurs"):
                 shutil.copy2(QML / (nom + ".qml"), root)
             (root / "Etincelle.qml").write_text("import QtQuick\nItem { property real taille: 16; property bool tourne: false; property string agent: \"claude\" }")
@@ -476,7 +480,7 @@ ShellRoot {
     def test_clic_sur_la_pilule_ouvre_la_question(self):
         # Question vieille d'une heure : l'indicateur reste, et le clic sur la pilule l'ouvre (session en tête)
         self.executer(self.etat(), '''
- if (etape === 0) { Reglages.valeurs = ({ ILE_PAGE_CLAUDE: "oui" }); if (Agents.sessions.length === 2) etape++; return }
+ if (etape === 0) { if (Agents.sessions.length === 2 && Reglages.val("ILE_PAGE_CLAUDE", "non") === "oui") etape++; return }
  if (etape === 1) {
   verifier(Agents.attendTerminal && Agents.attend.id === "Q", "indicateur perdu après 15 min")
   verifier(Etat.vues.indexOf("claude") >= 0, "page des agents absente")
@@ -496,9 +500,9 @@ ShellRoot {
     def test_voir_ouvre_l_ile_sur_la_session(self):
         # ipc agent(session) : l'île s'ouvre (basculer), puis Agents.montrer place la session et va sur sa page
         self.executer(self.etat(age_question=10), '''
- if (etape === 0) { if (Agents.sessions.length === 2) etape++; return }
+ if (etape === 0) { if (Agents.sessions.length === 2 && Reglages.val("ILE_PAGE_CLAUDE", "non") === "oui") etape++; return }
  if (etape === 1) {
-  Reglages.valeurs = ({ ILE_PAGE_CLAUDE: "oui" }); Etat.basculer("TEST", true)
+  Etat.basculer("TEST", true)
   verifier(Etat.vueActive === "notifications", "départ : " + Etat.vueActive)
   Agents.montrer("Q"); etape++; return
  }

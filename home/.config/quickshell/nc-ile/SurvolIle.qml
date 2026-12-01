@@ -9,6 +9,7 @@ Item {
     property bool montre: false
     property bool atlas: false
     property bool enBas: false
+    readonly property bool appuiLoupe: clicLoupe.pressed
     signal chercher()
     property int ligne: 30
     property var mouv: ({ actif: false, dureeCourte: 0, courbe: Easing.OutCubic })
@@ -48,6 +49,7 @@ Item {
             color: PetalePanneaux.papier; border.color: PetalePanneaux.filet
         }
         MouseArea {
+            id: clicLoupe
             anchors.fill: parent
             enabled: s.atlas && s.montre
             onClicked: s.chercher()

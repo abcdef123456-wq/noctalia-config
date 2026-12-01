@@ -27,6 +27,7 @@
     "TERMINAL_CURSEUR": "block",
     "FENETRES_CARACTERE": "sec",
     "FENETRES_GESTE": "bloc",
+    "BUREAUX_TRANSITION": "coupure",
     "FENETRES_OMBRE_DECALAGE": "dure",
     "FENETRES_DISPOSITION": "master",
     "FENETRES_COINS_FORME": "carres",

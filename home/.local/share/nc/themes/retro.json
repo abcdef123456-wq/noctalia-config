@@ -31,6 +31,7 @@
     "TERMINAL_CURSEUR": "block",
     "FENETRES_CARACTERE": "aucun",
     "FENETRES_GESTE": "paliers",
+    "BUREAUX_TRANSITION": "saccade",
     "FENETRES_OMBRE_DECALAGE": "dure",
     "FENETRES_DISPOSITION": "master",
     "FENETRES_COINS_FORME": "carres",

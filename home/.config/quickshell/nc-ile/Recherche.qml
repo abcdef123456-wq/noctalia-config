@@ -79,7 +79,7 @@ Item {
     function changerEspace(nom) {
         if (espaces.indexOf(nom) < 0) return
         espace = nom; espaceChoisi = nom; espaceManuel = true; sel = 0; annulerSuppr()
-        attente.restart(); attentePaquets.restart()     // fichiers ou logiciels : cherchés seulement dans leur espace
+        attente.restart(); attentePaquets.restart()
         chercher()
     }
     function espaceSuivant(d) { changerEspace(espaces[(espaces.indexOf(espace) + d + espaces.length) % espaces.length]) }
@@ -95,12 +95,12 @@ Item {
         return Reglages.val("SPOTLIGHT_CALCULS", "oui") !== "non"
                && (Saisies.dateQalc(t, Date.now()) !== "" || /\d/.test(t) && /[-+*/^%()√]|\s(en|to|in)\s|sqrt|sin|cos|log/.test(t))
     }
-    // Préfixe : Actions ; sinon l'espace choisi à la main ; sinon Applis, sauf un calcul déjà passé dans les Actions
-    // (il y reste pendant qu'on le tape : pas d'aller-retour des onglets à chaque touche)
+    // Un préfixe mène aux Actions ; sinon le calcul est le seul à pouvoir déroger à l'espace de départ.
     function routerEspace() {
         if (estPrefixeAction(q)) espace = "actions"
         else if (espaceManuel) espace = espaces.indexOf(espaceChoisi) >= 0 ? espaceChoisi : "applis"
-        else if (!(espace === "actions" && estCalcul(q))) espace = "applis"
+        // un calcul déjà passé dans Actions y reste pendant qu'on le tape (pas d'aller-retour des onglets à chaque touche)
+        else if (!(espace === "actions" && (calculEnAttente || calcul !== ""))) espace = "applis"
     }
     // Liens web ou zones lus après la saisie : le préfixe qu'ils reconnaissent change l'espace
     function rerouter() {
@@ -109,19 +109,9 @@ Item {
         if (espace !== avant) sel = 0
         chercher()
     }
-    // Un calcul : Actions, sauf si une appli commence par la saisie (applisFortes, calculé par chercher() dans tous les
-    // espaces). Pas avant la liste d'applis (une appli peut encore correspondre) : rappelé à son arrivée et à chaque
-    // réponse de qalc, donc pour la saisie finale, qu'elle soit venue des Applis ou d'un calcul déjà en Actions
-    function routerCalcul() {
-        if (!applisLues || espaceManuel || estPrefixeAction(q)) return
-        var voulu = calcul !== "" && !applisFortes ? "actions" : "applis"
-        if (espace === voulu) return
-        espace = voulu; sel = 0
-        chercher()
-    }
 
     // Question à une IA (« ? … ») : réponse, et la commande qu'elle propose
-    property var execs: ({})                 // programmes du PATH (saisie qui commence par une commande)
+    property var execs: Object.create(null)  // programmes du PATH (saisie qui commence par une commande) ; sans prototype : « constructor » n'en est pas un
     property string nomIA: ""
     // L'IA de « ! » et « @ » (usage texte de nc-ia : toujours sans outils, jamais JARVIS) : peut différer de celle de « ? »
     property string nomIATexte: ""
@@ -348,6 +338,7 @@ Item {
     property var usage: ({})
     property var fichiers: []
     property string calcul: ""
+    property bool calculEnAttente: false     // dès la frappe, jusqu'à la réponse de qalc pour cette saisie (même vide)
     // « heure tokyo » : les zones de zone1970.tab (lues au premier « heure … »), puis la réponse de date pour la zone demandée
     property bool zonesVoulues: false
     // Raccourcis web de l'utilisateur (liens-web.conf) : lus une seule fois, à la première ouverture
@@ -453,8 +444,9 @@ Item {
         reponse = ""; questionPosee = ""; plan = null; choixIA = []; erreurIA = ""; modeAgent = false; modeTexte = false
         commandeIA = ""; reponseAide = ""; confirmer = -1
         espaceManuel = false; espaceChoisi = "applis"
-        champ.text = Etat.saisie; Etat.saisie = ""; sel = 0; fichiers = []; calcul = ""; entreeEnAttente = false; retourSession = null
+        champ.text = Etat.saisie; Etat.saisie = ""; sel = 0; fichiers = []; calcul = ""; calculEnAttente = estCalcul(q); entreeEnAttente = false; retourSession = null
         routerEspace()      // saisie inchangée depuis la dernière ouverture : onQChanged ne passe pas
+        attente.restart()
         retourDock = null
         applisLues = false
         lireApplis.running = true
@@ -494,7 +486,7 @@ Item {
     Process {
         id: lireExecs
         command: ["sh", "-c", "IFS=:; for d in $HOME/.local/bin:$HOME/bin:$PATH; do ls -1 \"$d\" 2>/dev/null; done | sort -u"]
-        stdout: StdioCollector { onStreamFinished: { var e = {}; text.split("\n").forEach(x => { if (x) e[x] = true }); r.execs = e } }
+        stdout: StdioCollector { onStreamFinished: { var e = Object.create(null); text.split("\n").forEach(x => { if (x) e[x] = true }); r.execs = e; r.chercher() } }
     }
     Process {
         id: lireIA
@@ -558,7 +550,6 @@ Item {
                 try { r.applis = JSON.parse(text) } catch (e) {}
                 r.applisLues = true
                 r.chercher()
-                r.routerCalcul()
                 // Entrée tapée avant que les applis soient chargées : validée maintenant, sur la liste complète
                 if (r.entreeEnAttente) { r.entreeEnAttente = false; if (r.actif) r.valider(r.sel, false) }
             }
@@ -809,6 +800,8 @@ Item {
                 r.chercher()
             }
         }
+        // Saisie changée pendant la recherche (frappe rapide) : relancée pour la dernière, sinon ses fichiers ne venaient jamais
+        onRunningChanged: if (!running && r.espace === "fichiers" && pour !== r.q) attente.restart()
     }
     FileView {
         id: fichierZones
@@ -861,10 +854,21 @@ Item {
                 var t = text.trim().split("\n").pop().replace(/^"(\d{4}-\d{2}-\d{2})"$/, "$1")      // date de qalc : sans guillemets
                 // Rien d'utile (texte non compris, même chose que la saisie) : pas de ligne de calcul
                 r.calcul = t === "" || t === calculer.pour || /[A-Za-z]·|rem\(|^\(/.test(t) ? "" : t
+                r.calculEnAttente = false
                 r.chercher()
-                r.routerCalcul()
             }
         }
+        // Une ancienne saisie calculée finit après la frappe : ne pas lui attribuer la nouvelle, puis la calculer.
+        // qalc absent, non exécutable ou sans sortie : plus rien n'arrivera pour cette saisie, l'attente est levée (après
+        // la lecture de la sortie, qui la lève elle-même quand elle existe)
+        onRunningChanged: if (!running && r.calculEnAttente) {
+            if (pour !== r.q) attente.restart()
+            else Qt.callLater(r.calculAbandonne)
+        }
+    }
+    // qalc fini ou jamais lancé sans réponse lue pour la saisie actuelle : le calcul n'est plus attendu
+    function calculAbandonne() {
+        if (!calculer.running && calculEnAttente && calculer.pour === q) { calculEnAttente = false; chercher() }
     }
     // Logiciels à installer : « + terme » cherche partout (dépôts, AUR, Flatpak) ; sans préfixe, les dépôts seulement
     function termePaquets() {
@@ -925,12 +929,14 @@ Item {
         interval: 120
         onTriggered: {
             var q = r.q
-            if (r.espace === "fichiers" && q.length >= 3 && !r.estPrefixeAction(q) && r.fichiersActifs) {
+            // Recherche encore en cours : on ne change pas sa requête (ses résultats passeraient pour ceux de la nouvelle
+            // saisie) ; elle relance attente en finissant (onRunningChanged)
+            if (r.espace === "fichiers" && q.length >= 3 && !r.estPrefixeAction(q) && r.fichiersActifs && !lireFichiers.running) {
                 lireFichiers.pour = q
                 lireFichiers.command = [Etat.bin + "nc-apps", "files", q]
                 lireFichiers.running = true
             }
-            if (r.demandeProc) {        // une liste d'arguments, jamais de shell ; la saisie a déjà passé la liste blanche
+            if (r.demandeProc && !lireProc.running) {        // une liste d'arguments, jamais de shell ; la saisie a déjà passé la liste blanche
                 lireProc.pour = q
                 lireProc.command = [Etat.bin + "nc-processus"].concat(r.demandeProc.port ? ["port", String(r.demandeProc.port)] : ["processus", r.demandeProc.nom])
                 lireProc.running = true
@@ -957,10 +963,12 @@ Item {
                 }
             }
             let date = Saisies.dateQalc(q, Date.now())      // « jours jusqu'au 25/12 », « dans 45 jours » : réécrits pour qalc
-            if (r.estCalcul(q)) {
+            if (r.estCalcul(q) && !calculer.running) {
                 calculer.pour = q
                 calculer.command = ["qalc", "-t", date !== "" ? date : q.replace(/\s+en\s+/g, " to ")]      // pas d'option « mix » : inconnue de qalc 5.5 à 5.13
                 calculer.running = true
+                // qalc introuvable : le processus ne démarre pas, aucune réponse ne viendra
+                if (!calculer.running) Qt.callLater(r.calculAbandonne)
             }
         }
     }
@@ -1069,8 +1077,9 @@ Item {
 
     // Saisie changée : une Entrée en attente des applis visait l'ancienne
     onQChanged: { if (modeDiag && q !== diagPour) { modeDiag = false; diag.annuler() }
+                  calcul = ""; calculEnAttente = estCalcul(q)
                   routerEspace()
-                  sel = 0; entreeEnAttente = false; annulerSuppr(); retourSession = null; retourMdp = null; retourSnippet = false; if (!dockOccupe) retourDock = null; fichiers = []; calcul = ""; reponseAide = ""; attente.restart(); attentePaquets.restart(); chercher() }
+                  sel = 0; entreeEnAttente = false; annulerSuppr(); retourSession = null; retourMdp = null; retourSnippet = false; if (!dockOccupe) retourDock = null; fichiers = []; reponseAide = ""; attente.restart(); attentePaquets.restart(); chercher() }
 
     function chercher() {
         var q = r.q, qa = sansAccents(q), out = [], act = espace === "actions"     // act : préfixes et cartes, Actions seulement
@@ -1414,7 +1423,16 @@ Item {
         if (Aide.estQuestion(q)) reponsesAide(q, 3).forEach(e => out.push(itemAide(e, 500 + e.score)))
         // « Que se passe-t-il ? », « ça marche pas »… : le bilan du bureau en tête (même l'IA coupée : nc-diag suffit)
         if (estDiag(q)) out.push(Object.assign({ s: 1000 }, ligneDiag))
-        applisFortes = out.some(x => x.e === "applis" && x.s >= 80)      // pour routerCalcul, quel que soit l'espace
+        // Attendre la liste des applis : un résultat de calcul ne prime pas sur une appli qui commence par la saisie.
+        if (applisLues && !espaceManuel && !estPrefixeAction(q)) {
+            const calculPrioritaire = calcul !== "" && !out.some(x => x.e === "applis" && x.s >= 80)
+            const voulu = calculPrioritaire || (espace === "actions" && calculEnAttente) ? "actions" : "applis"
+            if (espace !== voulu) {
+                espace = voulu; sel = 0
+                if (voulu === "actions") attentePaquets.restart()
+            }
+            act = espace === "actions"
+        }
         out = out.filter(x => (x.e || "actions") === espace)     // jamais deux espaces mêlés
         out.sort((x, y) => y.s - x.s)
         out = out.slice(0, nbResultats)
@@ -1449,12 +1467,12 @@ Item {
             return
         }
         if (act && modePaquets === "auto" && paquetsPour === q && q.length >= 3) {
-            let noms = applis.map(a => (a.id || "").toLowerCase().replace(/\.desktop$/, ""))
-            let aInstaller = paquets.filter(p => !p.installe && p.score >= 85 && noms.indexOf(p.nom.toLowerCase()) < 0).slice(0, 2)
+            const noms = applis.map(a => (a.id || "").toLowerCase().replace(/\.desktop$/, ""))
+            const aInstaller = paquets.filter(p => !p.installe && p.score >= 85 && noms.indexOf(p.nom.toLowerCase()) < 0).slice(0, 2)
             if (aInstaller.length) out = out.slice(0, nbResultats - aInstaller.length).concat(aInstaller.map(p => itemPaquet(p, 0)))
         }
         // Saisie qui commence par un programme (« htop », « ping google.fr ») : la lancer dans le terminal
-        var prog = q.split(/\s+/)[0]
+        const prog = q.split(/\s+/)[0]
         if (act && execs[prog] && !q.startsWith("/")) {
             let commande = q
             out = out.slice(0, out.length && out[0].s >= 90 && q.indexOf(" ") < 0 ? nbResultats - 1 : nbResultats - 2)
@@ -1517,7 +1535,6 @@ Item {
         }
     }
     property bool entreeEnAttente: false
-    property bool applisFortes: false        // une appli ou une fenêtre commence par la saisie (dernier chercher())
     property bool applisLues: false          // la liste d'applis a été lue (vide ou non) ou a échoué : plus d'attente
     // Encore du travail après la fermeture (suivre la fenêtre d'une appli lancée, Entrée en attente) : reste chargée
     // Un enregistrement ou une suppression de session en cours aussi : décharger le Spotlight arrêterait nc-session

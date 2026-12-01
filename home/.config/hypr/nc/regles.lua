@@ -105,9 +105,10 @@ hl.window_rule({
 -- Jeux (Steam, Proton, gamescope) : marqués « jeu » (fréquence variable, affichage direct) ; en mode jeu
 -- (Super + Alt + G), image envoyée sans attendre l'écran (latence minimale). JEUX_PLEIN_ECRAN=oui : ouverts en plein
 -- écran (fullscreen, pas fullscreen_state, qui casse F11) ; à non, la clé n'est pas posée du tout (rien ne change)
+-- Roblox et Studio restent des applis de travail, comme dans automatismes.lua.
 local jeux = {
     name      = "jeux",
-    match     = { class = "^(steam_app_.*|gamescope|.*\\.exe)$" },
+    match     = { class = "^(steam_app_.*|gamescope|.*\\.exe)$", initial_class = "negative:(?i).*roblox.*" },
     content   = "game",
     immediate = true,
 }
