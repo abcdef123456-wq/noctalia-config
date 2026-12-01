@@ -41,7 +41,8 @@ PanelWindow {
     readonly property bool vapeur: PetalePanneaux.vapeur
     readonly property bool tokyo: PetalePanneaux.tokyo
     readonly property bool synthwave: PetalePanneaux.synthwave
-    readonly property bool lanceurTailleFixe: apple || noctalia || vapeur || tokyo || synthwave
+    readonly property bool soleil: PetalePanneaux.soleil
+    readonly property bool lanceurTailleFixe: apple || noctalia || vapeur || tokyo || synthwave || soleil
     readonly property bool atlas: brut || kanagawa || gruvbox || dracula || catppuccin || nord || oled || lanceurTailleFixe
     // Béton franc : une ligne sous la barre, alignée à gauche avec ses cartes et son lanceur.
     property int reserveHauteBrut: 0
@@ -63,7 +64,7 @@ PanelWindow {
     readonly property int margeIle: bandeIle ? 6
         : placeBrut ? reserveHauteBrut + 8 : (Number.parseInt(Reglages.val("ILE_Y", "9")) || 9)
     readonly property real yRepos: !atlas && Couleurs.forme === "encoche" ? 0 : margeIle
-    readonly property real largeurRecherche: Math.min(largeurDisponible, brut ? 338 : kanagawa ? 326 : gruvbox ? 314 : dracula ? 306 : catppuccin ? 348 : nord ? 358 : oled ? 350 : apple ? 380 : noctalia ? 344 : vapeur ? 374 : tokyo ? 356 : synthwave ? 360 : 438)
+    readonly property real largeurRecherche: Math.min(largeurDisponible, brut ? 338 : kanagawa ? 326 : gruvbox ? 314 : dracula ? 306 : catppuccin ? 348 : nord ? 358 : oled ? 350 : apple ? 380 : noctalia ? 344 : vapeur ? 374 : tokyo ? 356 : synthwave ? 360 : soleil ? 334 : 438)
     readonly property real largeurCapsuleMax: Math.min(800, largeurDisponible)
     function hautRepos(h) { return basAtlas ? modelData.height - margeIle - h : yRepos }
     readonly property string variante: {
@@ -112,6 +113,10 @@ PanelWindow {
             const choix = Reglages.val("ILE_SYNTHWAVE_VARIANTE", "horizon-84")
             return choix === "grille-magnetique" || choix === "echo-rose" ? choix : "horizon-84"
         }
+        if (soleil) {
+            const choix = Reglages.val("ILE_SOLEIL_VARIANTE", "papier-millimetre")
+            return choix === "table-solaire" || choix === "heliographe" ? choix : "papier-millimetre"
+        }
         if (neutre) {
             const choix = Reglages.val("ILE_NEUTRE_VARIANTE", "ligne")
             return choix === "cartouche" || choix === "galerie" ? choix : "ligne"
@@ -156,7 +161,7 @@ PanelWindow {
         return choix === "ticket" || choix === "bourgeons" ? choix : "petale"
     }
     readonly property bool ilotsSepares: variante === "bourgeons" || variante === "medaillon" || variante === "colonnes" || variante === "sceau" || variante === "archipel" || variante === "noeuds" || variante === "velours" || variante === "confettis" || variante === "banquise"
-        || variante === "pixels-jumeaux" || variante === "verre-double" || variante === "satellites" || variante === "arcade-flottante" || variante === "panneau-de-ligne" || variante === "echo-rose"
+        || variante === "pixels-jumeaux" || variante === "verre-double" || variante === "satellites" || variante === "arcade-flottante" || variante === "panneau-de-ligne" || variante === "echo-rose" || variante === "heliographe"
     // Garder la même capsule lorsqu'on ouvre ou replie sa carte.
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
         ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique")
@@ -388,7 +393,7 @@ PanelWindow {
         fenetres: adaptee("fenetres", 160), appel: adaptee("appel", 150), terminal: adaptee("terminal", 150), resume: adaptee("resume", 170), concentration: adaptee("concentration", 260)
     })
     readonly property size taille: recherche ? Qt.size(largeurRecherche,
-        Math.min(spot.hauteurVoulue, Math.max(1, modelData.height - margeIle - (synthwave ? margeIle : 5))))
+        Math.min(spot.hauteurVoulue, Math.max(1, modelData.height - margeIle - (synthwave || soleil ? margeIle : 5))))
         : capsule.item ? Qt.size(capsule.item.implicitWidth, capsule.item.implicitHeight)
         : (tailles[Etat.vueActive] || tailles.centre)
     readonly property bool points: Etat.vues.length > 1 && !recherche
@@ -570,6 +575,7 @@ PanelWindow {
             : fen.vapeur && !pointFerme ? Math.min(width / 2, height / 2, 14)
             : fen.tokyo && !pointFerme ? Math.min(width / 2, height / 2, 8)
             : fen.synthwave && !pointFerme ? Math.min(width / 2, height / 2, 8)
+            : fen.soleil && !pointFerme ? Math.min(width / 2, height / 2, 4)
             : fen.fondAtlas || (fen.brut && fen.surfaceThematique) ? 0
             : (PetalePanneaux.angulaire || fen.themePapier) && fen.surfaceThematique ? (fen.banniere ? 4 : 3) : rayonAnime
         property real rayonAnime: fen.surfaceThematique ? (fen.banniere ? 22 : fen.hauteurPilule / 2)
@@ -691,7 +697,7 @@ PanelWindow {
             enabled: !fen.pilCachee && !fen.recherche
             opacity: fen.transitionAtlas ? (fen.oled && fen.recherche ? 0 : 1 - ile.etirementRecherche) : 1
             z: fen.nord && fen.transitionAtlas ? 1 : 0
-            sourceComponent: fen.synthwave ? capsuleSynthwave : fen.tokyo ? capsuleTokyo : fen.vapeur ? capsuleVapeur : fen.noctalia ? capsuleNoctalia : fen.apple ? capsuleApple : fen.oled ? capsuleOled : fen.nord ? capsuleNord : fen.catppuccin ? capsuleCatppuccin : fen.dracula ? capsuleDracula : fen.gruvbox ? capsuleGruvbox
+            sourceComponent: fen.soleil ? capsuleSoleil : fen.synthwave ? capsuleSynthwave : fen.tokyo ? capsuleTokyo : fen.vapeur ? capsuleVapeur : fen.noctalia ? capsuleNoctalia : fen.apple ? capsuleApple : fen.oled ? capsuleOled : fen.nord ? capsuleNord : fen.catppuccin ? capsuleCatppuccin : fen.dracula ? capsuleDracula : fen.gruvbox ? capsuleGruvbox
                 : fen.ligneAtlas || fen.transitionAtlas ? (fen.kanagawa ? piluleKanagawa : capsuleAtlas)
                 : fen.brut ? capsuleBrut : fen.kanagawa ? capsuleKanagawa : fen.neutre ? capsuleNeutre
                 : fen.cyberJaune ? capsuleCyberJaune : fen.foret ? capsuleForet
@@ -936,6 +942,17 @@ PanelWindow {
                 terminal: compact.mode === "terminal"
             }
         }
+        Component {
+            id: capsuleSoleil
+            IleSoleil {
+                variante: fen.variante
+                page: fen.capsuleOuverte ? Etat.vueActive : ""
+                largeurMax: fen.largeurCapsuleMax
+                hauteurRepos: fen.hauteurAtlas
+                agrandie: fen.survolee
+                terminal: compact.mode === "terminal"
+            }
+        }
         SurvolIle {
             id: survolIle
             anchors.fill: parent
@@ -980,7 +997,7 @@ PanelWindow {
                 actif: fen.recherche
                 enabled: fen.recherche
                 atlas: fen.atlas
-                ongletsEnLigne: (fen.catppuccin || fen.nord || fen.oled || fen.apple) && fen.largeurRecherche >= 320
+                ongletsEnLigne: (fen.catppuccin || fen.nord || fen.oled || fen.apple || fen.soleil) && fen.largeurRecherche >= 320
                 scale: fen.synthwave && fen.recherche ? .48 + .52 * fen.fonduSpot
                     : fen.apple && fen.recherche ? .78 + .22 * fen.fonduSpot : 1
                 transform: Translate {
@@ -992,12 +1009,18 @@ PanelWindow {
                         : fen.gruvbox && fen.recherche ? (fen.fonduSpot - 1) * 18 : 0
                 }
                 opacity: fen.vapeur || fen.tokyo || fen.synthwave ? (fen.recherche ? 1 : 0)
+                    : fen.soleil ? (fen.recherche ? Math.max(0, (fen.fonduSpot - .60) / .40) : 0)
                     : fen.apple || fen.noctalia ? (fen.recherche ? fen.fonduSpot : 0)
                     : !(fen.recherche || ile.retourSpot) ? 0 : fen.oled ? ile.contenuSpotOled
                     : ile.etirementRecherche * (fen.dracula || fen.catppuccin || fen.nord ? 1 : fen.fonduSpot)
                 visible: opacity > 0.01
                 // Sortie vers une page, une bannière ou une carte : l'île reste large, le contenu s'efface en 120 ms au lieu de sauter
                 Behavior on opacity { enabled: !fen.lanceurTailleFixe && !Notifs.enPause && !fen.recherche && !ile.retourSpot; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            }
+            Loader {
+                anchors.fill: parent
+                active: fen.soleil && fen.recherche && fen.fonduSpot < 1
+                sourceComponent: TracePlanCoupe { progression: fen.fonduSpot }
             }
             Repeater {
                 model: (fen.dracula || fen.catppuccin) && fen.recherche && fen.fonduSpot < 1 ? 2 : 0
@@ -1104,7 +1127,7 @@ PanelWindow {
                                : (Etat.activiteType === "telechargement-fini" && Etat.dossierTel !== "" ? Etat.ouvrirTelechargements()
                                : (Etat.activiteType === "terminal-fini" && Terminal.fini ? Terminal.aller(Terminal.fini.pid)
                                // Un agent t'attend dans son terminal : sa question, directement
-                               : (Agents.ouvrirAttente(fen.modelData.name) || (fen.vapeur || fen.tokyo || fen.synthwave
+                               : (Agents.ouvrirAttente(fen.modelData.name) || (fen.vapeur || fen.tokyo || fen.synthwave || fen.soleil
                                    ? Etat.ouvrirControle(fen.modelData.name, "accueil") : Etat.basculer(fen.modelData.name, false))))))))))))
         }
 

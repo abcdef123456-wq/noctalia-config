@@ -73,6 +73,8 @@ class ReglageSakura(unittest.TestCase):
                  [["quai-de-nuit", "Quai de nuit"], ["ticket-shinjuku", "Ticket Shinjuku"], ["panneau-de-ligne", "Panneau de ligne"]]),
                 ("synthwave", "ILE_SYNTHWAVE_VARIANTE",
                  [["horizon-84", "Horizon 84"], ["grille-magnetique", "Grille magnétique"], ["echo-rose", "Écho rose"]]),
+                ("solarized-clair", "ILE_SOLEIL_VARIANTE",
+                 [["papier-millimetre", "Papier millimétré"], ["table-solaire", "Table solaire"], ["heliographe", "Héliographe"]]),
             )
             cles = {cle for _, cle, _ in variantes}
             style = conf / "style.conf"
@@ -85,7 +87,7 @@ class ReglageSakura(unittest.TestCase):
                     self.assertEqual(cli("get", cle).strip(), choix[0][0])
                     cli("set", cle, choix[-1][0])
 
-            style.write_text("STYLE=solarized-clair\n")
+            style.write_text("STYLE=brutaliste\n")
             catalogue = {r["cle"] for r in json.loads(cli("catalogue"))}
             self.assertFalse(cles & catalogue)
             liste = cli("liste")

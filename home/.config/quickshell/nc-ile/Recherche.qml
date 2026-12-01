@@ -52,6 +52,7 @@ Item {
     readonly property bool regieVideo: atlas && PetalePanneaux.vapeur
     readonly property bool enseigne: atlas && PetalePanneaux.tokyo
     readonly property bool pointDeFuite: atlas && PetalePanneaux.synthwave
+    readonly property bool planDeCoupe: atlas && PetalePanneaux.soleil
     readonly property QtObject paletteAtlas: PetalePanneaux.paletteLanceur
     property bool ongletsEnLigne: false
     readonly property int hauteurLigne: atlas ? 29 : 42
@@ -1543,10 +1544,10 @@ Item {
 
     // ── Dessin ──
     Rectangle {
-        objectName: r.pointDeFuite ? "nc-spotlight-point-de-fuite" : r.enseigne ? "nc-spotlight-enseigne" : r.regieVideo ? "nc-spotlight-regie-video" : PetalePanneaux.noctalia ? "nc-spotlight-profil-origine" : "nc-spotlight-horizon"
-        visible: r.atlas && (r.pointDeFuite || r.enseigne || r.regieVideo || PetalePanneaux.nord || PetalePanneaux.noctalia)
+        objectName: r.planDeCoupe ? "nc-spotlight-plan-de-coupe" : r.pointDeFuite ? "nc-spotlight-point-de-fuite" : r.enseigne ? "nc-spotlight-enseigne" : r.regieVideo ? "nc-spotlight-regie-video" : PetalePanneaux.noctalia ? "nc-spotlight-profil-origine" : "nc-spotlight-horizon"
+        visible: r.atlas && (r.planDeCoupe || r.pointDeFuite || r.enseigne || r.regieVideo || PetalePanneaux.nord || PetalePanneaux.noctalia)
         anchors.fill: parent
-        radius: Math.min(r.regieVideo ? 14 : PetalePanneaux.noctalia ? 15 : r.pointDeFuite ? 8 : 9, width / 2, height / 2)
+        radius: Math.min(r.planDeCoupe ? 3 : r.regieVideo ? 14 : PetalePanneaux.noctalia ? 15 : r.pointDeFuite ? 8 : 9, width / 2, height / 2)
         color: PetalePanneaux.papier
         border.color: PetalePanneaux.filet
     }
@@ -1595,6 +1596,12 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(42, parent.width); height: 1; color: PetalePanneaux.accent
             }
+        }
+        Rectangle {
+            visible: r.planDeCoupe
+            x: r.marge; anchors.bottom: parent.bottom
+            width: Math.max(0, parent.width - 2 * x); height: 1
+            color: PetalePanneaux.filet
         }
         Rectangle {
             visible: r.atelier

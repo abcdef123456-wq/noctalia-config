@@ -319,6 +319,17 @@ Dans **Réglages → Île → Variante Synthwave**, choisissez :
 L’île se place en bas de l’écran, sauf en mode bande. Un clic sur l’île repliée ouvre le **Centre de contrôle**, y compris pendant une commande longue. **Super + R** et la loupe ouvrent le lanceur **Point de fuite** à la place de l’île, en gardant son ancrage en haut ou en bas.
 Le Centre de contrôle, les Réglages et les autres panneaux gardent leur habillage violet, rose et cyan quelle que soit la variante.
 
+### Soleil (Solarized clair)
+
+Dans **Réglages → Île → Variante Soleil**, choisissez :
+
+- **Papier millimétré** (par défaut) : cadre à repères bleus, graduations et progression musicale segmentée.
+- **Table solaire** : filet bleu à la base, heure et météo alignées, commandes musicales à côté du titre si la largeur le permet.
+- **Héliographe** : deux capsules pour l’heure et les activités, et une carte indépendante en dessous.
+
+Un clic sur l’île repliée ouvre le **Centre de contrôle**. **Super + R** et la loupe ouvrent **Plan de coupe** à la place de l’île : deux repères tracent le cadre avant d’afficher la recherche.
+Le Centre de contrôle, les Réglages et les autres panneaux gardent la palette crème et bleu-gris quelle que soit la variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

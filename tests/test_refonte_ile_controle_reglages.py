@@ -309,7 +309,7 @@ ShellRoot {
             faux_commandes={"nc-ile-memo": "#!/bin/sh\nexit 0\n"})
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
-        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice", "everforest", "cyberjaune", "clair-neutre", "brutaliste", "kanagawa", "gruvbox", "dracula", "catppuccin", "nord", "oled", "apple", "noctalia", "vaporwave", "tokyo", "synthwave"):
+        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice", "everforest", "cyberjaune", "clair-neutre", "brutaliste", "kanagawa", "gruvbox", "dracula", "catppuccin", "nord", "oled", "apple", "noctalia", "vaporwave", "tokyo", "synthwave", "solarized-clair"):
             with self.subTest(theme=theme):
                 self.verifier_palette_panneaux(theme)
 
@@ -338,6 +338,7 @@ ShellRoot {
             "vaporwave": ("ILE_VAPEUR_VARIANTE", "fenetre-vhs", "arcade-flottante"),
             "tokyo": ("ILE_TOKYO_VARIANTE", "quai-de-nuit", "panneau-de-ligne"),
             "synthwave": ("ILE_SYNTHWAVE_VARIANTE", "horizon-84", "echo-rose"),
+            "solarized-clair": ("ILE_SOLEIL_VARIANTE", "papier-millimetre", "heliographe"),
         }[theme]
         self.lancer_qml('''import QtQuick
 import Quickshell
@@ -346,9 +347,9 @@ ShellRoot {
     readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
     readonly property bool penombre: theme === "penombre"
-    readonly property string papier: theme === "synthwave" ? "#241b2f" : theme === "tokyo" ? "#1a1b26" : theme === "vaporwave" ? "#1a1033" : theme === "noctalia" ? "#2a1a22" : theme === "apple" ? "#1c1c1e" : theme === "oled" ? "#000000" : theme === "nord" ? "#2e3440" : theme === "catppuccin" ? "#1e1e2e" : theme === "dracula" ? "#282a36" : theme === "gruvbox" ? "#282828" : theme === "kanagawa" ? "#162f32" : theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#fafbfc" : theme === "cyberjaune" ? "#15150e" : theme === "everforest" ? "#242f2a" : theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
+    readonly property string papier: theme === "solarized-clair" ? "#fdf6e3" : theme === "synthwave" ? "#241b2f" : theme === "tokyo" ? "#1a1b26" : theme === "vaporwave" ? "#1a1033" : theme === "noctalia" ? "#2a1a22" : theme === "apple" ? "#1c1c1e" : theme === "oled" ? "#000000" : theme === "nord" ? "#2e3440" : theme === "catppuccin" ? "#1e1e2e" : theme === "dracula" ? "#282a36" : theme === "gruvbox" ? "#282828" : theme === "kanagawa" ? "#162f32" : theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#fafbfc" : theme === "cyberjaune" ? "#15150e" : theme === "everforest" ? "#242f2a" : theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
         : penombre ? "#2a1917" : theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property string filet: theme === "synthwave" ? "#495495" : theme === "tokyo" ? "#353d57" : theme === "vaporwave" ? "#5a3a9a" : theme === "noctalia" ? "#594956" : theme === "apple" ? "#48484a" : theme === "oled" ? "#424242" : theme === "nord" ? "#505a70" : theme === "catppuccin" ? "#4c4f69" : theme === "dracula" ? "#5a5e77" : theme === "gruvbox" ? "#57514e" : theme === "kanagawa" ? "#6c8076" : theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#c7ced4" : theme === "cyberjaune" ? "#71612b" : theme === "everforest" ? "#506750" : theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
+    readonly property string filet: theme === "solarized-clair" ? "#93a1a1" : theme === "synthwave" ? "#495495" : theme === "tokyo" ? "#353d57" : theme === "vaporwave" ? "#5a3a9a" : theme === "noctalia" ? "#594956" : theme === "apple" ? "#48484a" : theme === "oled" ? "#424242" : theme === "nord" ? "#505a70" : theme === "catppuccin" ? "#4c4f69" : theme === "dracula" ? "#5a5e77" : theme === "gruvbox" ? "#57514e" : theme === "kanagawa" ? "#6c8076" : theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#c7ced4" : theme === "cyberjaune" ? "#71612b" : theme === "everforest" ? "#506750" : theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
         : penombre ? "#755046" : theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {
@@ -439,10 +440,10 @@ ShellRoot {
                 verifier(contenu && verifierTextes(contenu, fond.color) > 0, "tiroir vide : " + section)
                 etape++
                 if (etape - 3 < tiroirs.length) Etat.allerControle(tiroirs[etape - 3])
-                else Reglages.valeurs = { STYLE: "solarized-clair", ILE_SAKURA_VARIANTE: "bourgeons", EFFETS: "aucun" }
+                else Reglages.valeurs = { STYLE: "profil-personnalise", ILE_SAKURA_VARIANTE: "bourgeons", EFFETS: "aucun" }
             } else {
                 verifier(!PetalePanneaux.actif && fond.border.color.toString() !== filet && carte.width < geometrie.width,
-                         "le style des panneaux a débordé sur Solarized clair")
+                         "le style des panneaux a débordé sur un thème personnalisé")
                 Qt.quit()
             }
         }
