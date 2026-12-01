@@ -1,7 +1,7 @@
 // Île survolée (Ile.qml, ILE_SURVOL) : la loupe au bout de la ligne et, pendant une musique, la progression du morceau
 // en dessous. Le survol n'ouvre rien : seul un clic sur la loupe (ou Super + R) ouvre la recherche, depuis l'île.
-// Fondu seulement (durée courte de Mouvement.qml) : la taille de l'île suit déjà ses ressorts, rien n'est recalculé
-// image par image ici.
+// À l'entrée, l'opacité suit l'élargissement de l'île (ses ressorts) : la loupe naît dans la place gagnée, jamais sur la
+// fin du contenu de la pilule (elle tombait sur « déc. » ou sur ⏸ le temps que l'île s'élargisse). En partant, fondu court.
 import QtQuick
 
 Item {
@@ -9,6 +9,7 @@ Item {
     property bool montre: false
     property int ligne: 30
     property var mouv: ({ actif: false, dureeCourte: 0, courbe: Easing.OutCubic })
+    property real largeurRepos: 0      // largeur de la pilule au repos (Compact.largeur)
     readonly property bool musique: Etat.aMusique && Etat.lecteur !== null && Etat.lecteur.length > 0
     // Ce que l'île prend en plus au survol (Ile.qml) : 20 px de chaque côté (le contenu reste centré, la loupe à
     // droite), la ligne de la progression en dessous
@@ -16,7 +17,7 @@ Item {
     readonly property real hauteurEnPlus: musique ? 36 : 0
     // Sur la loupe ? (coordonnées de l'île, comme Compact.surVpn)
     function surLoupe(x, y) {
-        if (!montre) return false
+        if (!montre || opacity < 0.5) return false        // pas encore visible : le clic reste au contenu de la pilule
         var p = s.parent.mapToItem(loupe, x, y)
         return p.x >= -8 && p.x <= loupe.width + 8 && p.y >= -8 && p.y <= loupe.height + 8
     }
@@ -25,9 +26,14 @@ Item {
         return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0")
     }
 
-    opacity: montre ? 1 : 0
+    // Invisible jusqu'à 20 px gagnés (la moitié), entière à 36
+    opacity: montre ? Math.max(0, Math.min(1, (width - largeurRepos - 20) / 16)) : 0
     visible: opacity > 0.01
-    Behavior on opacity { enabled: s.mouv.actif; NumberAnimation { duration: s.mouv.dureeCourte; easing.type: s.mouv.courbe } }
+    Behavior on opacity {
+        id: fondu
+        enabled: s.mouv.actif
+        NumberAnimation { duration: fondu.targetValue > 0 ? 0 : s.mouv.dureeCourte; easing.type: s.mouv.courbe }
+    }
 
     Ico {
         id: loupe

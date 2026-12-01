@@ -81,7 +81,7 @@ class Spotlight(unittest.TestCase):
 
     def test_entree_depuis_une_page_le_contenu_part_de_zero(self):
         """D-A : page -> Spotlight. La page sort en 80 ms, le contenu monte en 170 ms depuis 0 ; calcul image par image."""
-        sortie_page = self.lire_duree(r"duration: fen\.ouverte && !fen\.recherche \? 200 : (\d+);")
+        sortie_page = self.lire_duree(r"duration: fonduPage\.targetValue > 0 \|\| \(fen\.ouverte && !fen\.recherche\) \? 200 : (\d+);")
         self.assertRegex(self.src, r"id: entreeSpot;[^\n]*duration: fen\.mouv\.dureeSpot;")   # 170 ms par défaut (Mouvement)
         entree = 170
         self.assertIn("if (!spotDepuisPilule && !Notifs.enPause && fen.mouv.actif) { fonduSpot = 0; entreeSpot.start() }", self.src)

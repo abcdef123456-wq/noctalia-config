@@ -478,7 +478,7 @@ class Source(unittest.TestCase):
         self.assertIn("readonly property bool grandeVoulue: ouverte || banniere || enCarte || hauteurSurvol > 0", self.ile)
 
     def test_fondu_du_survol_suit_mouvement(self):
-        self.assertIn("Behavior on opacity { enabled: s.mouv.actif; NumberAnimation { duration: s.mouv.dureeCourte", self.survol)
+        self.assertIn("enabled: s.mouv.actif\n        NumberAnimation { duration: fondu.targetValue > 0 ? 0 : s.mouv.dureeCourte", self.survol)
         self.assertIn("mouv: fen.mouv", self.ile)
         # rien d'image par image : ni Timer rapide, ni animation sans fin
         self.assertNotIn("Animation.Infinite", self.survol)
