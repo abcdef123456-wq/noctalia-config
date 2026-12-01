@@ -201,34 +201,34 @@ class ProfileSync(unittest.TestCase):
         """Lance le service avec un flux D-Bus qui reste ouvert sans événement ; le profil se lit dans un fichier."""
         profil = self.home / "profil-voulu"
         profil.write_text("balanced\n")
+        # Chaque faux moniteur note son pid : le nettoyage les ferme pour que le service finisse de lui-même (fin du flux)
         (self.faux / "gdbus").write_text("#!/bin/sh\ncase \"$*\" in *Properties.Get*) echo \"(<'$(cat \"$NC_TEST_FICHIER\")'>,)\" ;;\n"
-                                         "*monitor*) exec sleep 20 ;; esac\nexit 0\n")
+                                         "*monitor*) echo $$ >> \"$NC_TEST_MONITEURS\"; exec sleep 20 ;; esac\nexit 0\n")
         self.journal.write_text("")
         env = dict(HOME=str(self.home), PATH=f"{self.faux}:/usr/bin:/bin", NC_LANGUE="fr", JOURNAL=str(self.journal),
                    XDG_RUNTIME_DIR=str(self.run_dir), XDG_CONFIG_HOME=str(self.home / ".config"),
                    NC_POWER_SUPPLY=str(self.alim), NC_LEDS=str(self.leds), NC_TEST_FICHIER=str(profil),
-                   NC_SYNC_SECOURS=str(secours))
+                   NC_SYNC_SECOURS=str(secours), NC_TEST_MONITEURS=str(self.home / "moniteurs"))
         p = subprocess.Popen(["bash", str(SCRIPT)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              stdin=subprocess.DEVNULL, start_new_session=True)
-        self.addCleanup(self.arreter, p)
+        self.addCleanup(self.arreter, p, self.home / "moniteurs")
         return p, profil
 
-    @staticmethod
-    def arreter(p):
-        """Tout le groupe du service (bash, passage en cours, faux gdbus) : un enfant survivant écrivait encore dans le
-        dossier temporaire pendant son effacement (« Directory not empty »)."""
-        try:
-            os.killpg(p.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        p.wait()
-        fin = time.time() + 5
-        while time.time() < fin:
+    def arreter(self, p, moniteurs):
+        """Ferme les deux faux moniteurs : le flux D-Bus finit, le service sort (« flux D-Bus interrompu ») après son
+        passage en cours, et chaque shell récolte ses enfants. Un enfant encore vivant écrivait dans le dossier
+        temporaire pendant son effacement (« Directory not empty »). SIGKILL au groupe seulement en secours."""
+        for pid in (moniteurs.read_text().split() if moniteurs.exists() else ()):
             try:
-                os.killpg(p.pid, 0)
+                os.kill(int(pid), signal.SIGTERM)
             except ProcessLookupError:
-                return
-            time.sleep(0.05)
+                pass
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+            self.fail("nc-profile-sync ne s'est pas arrêté à la fin de son flux D-Bus")
 
     def passages(self):
         return self.journal.read_text().count("hyprctl monitors")
