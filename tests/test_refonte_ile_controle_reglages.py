@@ -174,6 +174,48 @@ ShellRoot {
 }
 ''', reglages="STYLE=noctalia\n", palette={"fond": "#101820", "sombre": True})
 
+    def test_surface_suit_le_survol_et_la_recherche(self):
+        self.lancer_qml('''import QtQuick
+import QtTest
+import Quickshell
+ShellRoot {
+    Ile {
+        id: fen
+        visible: true
+        modelData: ({ name: "TEST", width: 1200, height: 900 })
+    }
+    TestCase { id: souris; when: false }
+    function verifier(ok, message) {
+        if (!ok) { console.error(message); Qt.exit(2); throw new Error(message) }
+    }
+    Timer {
+        interval: 35; running: true; repeat: true
+        onTriggered: {
+            if (Couleurs.themeActif !== "kanagawa" || Reglages.val("ILE_ANIM_ECRANS", "") !== "TEST:aucun") return
+            stop()
+            const pilule = Etat.pilules["TEST"]
+            const repos = Qt.size(fen.implicitWidth, fen.implicitHeight)
+            verifier(repos.width === 800 && repos.height === 56, "la surface au repos doit rester une bande de 800 × 56")
+            souris.mouseMove(pilule, pilule.width / 2, pilule.height / 2)
+            souris.wait(180)
+            verifier(fen.survolee && !fen.ouverte && !fen.recherche && !Etat.controleOuvert,
+                     "le survol seul doit agrandir l’île sans ouvrir de panneau")
+            verifier(fen.implicitWidth === repos.width, "le survol ne doit pas élargir la surface")
+            Etat.chercher("TEST")
+            verifier(fen.recherche && fen.implicitWidth === fen.modelData.width && fen.implicitHeight === fen.modelData.height,
+                     "le lanceur doit occuper l’écran pour capter les clics à l’extérieur")
+            souris.mouseMove(fen.contentItem, 0, 0)
+            Etat.fermer()
+            souris.wait(250)
+            verifier(fen.implicitWidth === repos.width && fen.implicitHeight === repos.height,
+                     "la surface doit revenir sur sa bande au repos après la fermeture")
+            Qt.quit()
+        }
+    }
+    Timer { interval: 6000; running: true; onTriggered: Qt.exit(3) }
+}
+''', reglages="STYLE=kanagawa\nILE_ANIM_ECRANS=TEST:aucun\nILE_RESUME_REVEIL=non\n")
+
     def test_cartes_notifications_compactes_et_horloge_vers_centre(self):
         self.lancer_qml('''import QtQuick
 import QtTest

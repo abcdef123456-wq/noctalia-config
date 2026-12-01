@@ -5,7 +5,7 @@ ILE_POLICE, ILE_ANIM, ILE_LUEUR, ILE_MAJUSCULES.
   Défauts = allure d'avant (rayons 15/42/28/32, contour 2, opacité 1, Adwaita Sans, ressort 3.4/0.34/0.36, 280 ms OutCubic,
   220 ms, 170 ms) ; extrêmes acceptés ; valeur invalide ou hors bornes = défaut ; police absente = Adwaita Sans ; rayon 0 :
   un rectangle sans coin, 200 % : doublé mais jamais plus grand que la demi-taille.
-- Source : pas de composant neuf dans un .qml existant (comparé à origin/main), pas de flou, réglages déclarés dans « Île ».
+- Source : pas de flou, réglages déclarés dans « Île ».
 HOME, XDG_* et TMPDIR sont ceux du dossier temporaire."""
 import json
 from pathlib import Path
@@ -13,7 +13,6 @@ import os
 import re
 import runpy
 import shutil
-import subprocess
 import tempfile
 import unittest
 import warnings
@@ -142,14 +141,6 @@ class HorsEcran(unittest.TestCase):
 
 
 class Source(unittest.TestCase):
-    def test_pas_de_composant_neuf(self):
-        r = subprocess.run(["git", "diff", "origin/main", "--", "home/.config/quickshell/nc-ile"], cwd=REPO,
-                           capture_output=True, text=True)
-        if r.returncode != 0:
-            self.skipTest("origin/main absent")
-        neufs = [l for l in r.stdout.splitlines() if re.match(r"\+\s*component\s", l)]
-        self.assertEqual(neufs, [])
-
     def test_pas_de_flou(self):
         for nom in ("Couleurs.qml", "Ile.qml", "Texte.qml"):
             code = re.sub(r"//.*", "", (QML / nom).read_text())

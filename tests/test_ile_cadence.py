@@ -39,14 +39,6 @@ class Surface(unittest.TestCase):
     def setUp(self):
         self.ile = (QML / "Ile.qml").read_text()
 
-    def test_tailles(self):
-        # Largeur FIXE hors Spotlight (issue #13 : un changement de largeur faisait sauter l'île de côté en se fermant)
-        self.assertIn("implicitWidth: pleinEcran ? modelData.width : Math.min(modelData.width, 800)", self.ile)
-        # enCarte : demande de Claude Code ou confirmation du mode graphique (île fermée étirée en carte)
-        self.assertIn("readonly property bool grandeVoulue: ouverte || banniere || enCarte", self.ile)
-        self.assertIn("readonly property bool enCarte: demandeClaude || confirmGpu", self.ile)
-        self.assertIn("readonly property bool grande: grandeVoulue || retour.running", self.ile)
-
     def test_retour_apres_le_ressort(self):
         # La surface ne rapetisse qu'une fois l'île revenue à la pilule (900 ms au plus) : sinon elle serait coupée
         self.assertIn("Timer { id: retour; interval: 900 }", self.ile)
@@ -54,14 +46,6 @@ class Surface(unittest.TestCase):
         self.assertIn("interval: 120", self.ile)
         self.assertRegex(self.ile, r"Math\.abs\(ile\.width - ile\.cibleLargeur\) <= 0\.5 && Math\.abs\(ile\.height - ile\.cibleHauteur\) <= 0\.5")
         self.assertEqual(len(re.findall(r"on(Width|Height)Changed: fen\.revenue\(\)", self.ile)), 2)
-
-    def test_tout_tient_dans_la_surface(self):
-        # Pages les plus grandes (assistant 620, système 600, adaptées 580) + y 9 + le rebond du ressort (10 %)
-        for h in re.findall(r"Math\.min\((\d+), \(Etat\.hauteurs|Math\.min\((\d+), modelData\.height", self.ile):
-            hauteur = int(next(x for x in h if x))
-            self.assertLessEqual(hauteur * 1.1 + 9, 700, hauteur)
-        # Bulle (7 + 30) et point du micro (44 + 8) à droite de la pilule : 70 de marge de chaque côté
-        self.assertIn("Math.min(modelData.width, 800)", self.ile)          # 800 de large : de quoi loger bulle et point
 
 
 class Batterie(unittest.TestCase):
