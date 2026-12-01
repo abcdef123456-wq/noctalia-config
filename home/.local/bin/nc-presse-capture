@@ -28,11 +28,18 @@ if [ -n "$veille" ]; then
     *) echo "nc-presse-capture : wl-clipboard 2.3 ou plus requis pour écarter les copies sensibles, historique désactivé" >&2; exit 3 ;;
   esac
   # Empreinte de la sélection déjà là, dans ce type (voir plus bas) : jamais pour une copie marquée sensible (son appel
-  # est écarté par CLIPBOARD_STATE de toute façon). Sélection vide ou sans ce type : empreinte du vide, jamais égale à
-  # celle d'une copie gardée (une copie vide n'est jamais gardée).
+  # est écarté par CLIPBOARD_STATE de toute façon). Sélection vide ou sans ce type : pas d'empreinte. Lecture bornée à
+  # 2 s (timeout tue wl-paste et son cat) : une application figée qui ne livre pas la sélection ne bloque pas la veille.
+  # Délai dépassé : la sélection a bien ce type (sinon wl-paste répond tout de suite), elle est donc le premier appel ;
+  # « inconnue » l'écarte sans lire ses octets.
   initiale=""
-  if ! wl-paste --list-types 2>/dev/null | grep -qx 'x-kde-passwordManagerHint'; then
-    initiale=$(wl-paste --no-newline --type "$type" 2>/dev/null | sha256sum 2>/dev/null | cut -c1-64)
+  if ! timeout -k 1 2 wl-paste --list-types 2>/dev/null | grep -qx 'x-kde-passwordManagerHint'; then
+    r=$( { { timeout -k 1 2 wl-paste --no-newline --type "$type" 2>/dev/null 3>&-; echo "code:$?" >&3; } |
+          sha256sum | cut -c1-64; } 3>&1 )
+    case "$r" in
+      *code:0*) initiale=$(printf '%s\n' "$r" | grep -xE '[0-9a-f]{64}') ;;
+      *code:124*|*code:137*) initiale=inconnue ;;
+    esac
   fi
   export NC_PRESSE_INITIALE="$initiale"
   exec wl-paste --type "$type" --watch "$0" "$genre"
@@ -42,8 +49,10 @@ fi
 # l'historique, ou en a été exclue (dictée, entrée supprimée). Rien dans l'appel ne dit qu'il vient de cet événement, et
 # une veille typée n'est pas appelée pour une sélection sans son type (wl-paste.c v2.3.0 l.287-294) : son premier appel
 # peut être une vraie copie. Le premier appel n'est donc écarté que si ses octets sont ceux que la veille a lus juste
-# avant de lancer wl-paste (NC_PRESSE_INITIALE, empreinte sha256) ; une copie faite entre cette lecture et le départ de
-# wl-paste a d'autres octets et entre. L'île pose NC_PRESSE_VEILLE=1 ; premier appel d'un wl-paste : un fichier par
+# avant de lancer wl-paste (NC_PRESSE_INITIALE, empreinte sha256) : c'est le contenu qui est comparé, pas l'offre.
+# Limite : recopier exactement le même texte ou la même image entre cette lecture et le départ de wl-paste (quelques
+# millisecondes) n'entre pas. Une copie aux octets différents entre. Sélection de départ illisible en 2 s : le premier
+# appel est écarté sans être lu. L'île pose NC_PRESSE_VEILLE=1 ; premier appel d'un wl-paste : un fichier par
 # veille, nc-presse-veille.<pid du wl-paste>, qui contient l'heure de départ de ce wl-paste (champ 22 de
 # /proc/<pid>/stat) ; absent ou autre heure (pid réutilisé) : premier appel.
 # Sans XDG_RUNTIME_DIR, ou /proc illisible : rien n'est gardé.
@@ -90,7 +99,10 @@ fi
 # des copies distinctes faites coup sur coup.
 tmp=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/nc-presse.XXXXXX" 2>/dev/null) || exit 0
 trap 'rm -f "$tmp"' EXIT
-cat > "$tmp" || exit 0
+# Le premier appel quand la sélection de départ n'a pas pu être lue : jamais lu (elle peut ne jamais finir)
+[ -n "$premier" ] && [ "${NC_PRESSE_INITIALE:-}" = inconnue ] && exit 0
+# Lecture bornée (10 s) : une application figée ne bloque pas la veille, qui attend la fin de chaque appel
+timeout -k 1 10 cat > "$tmp" || exit 0
 [ -s "$tmp" ] || exit 0
 if [ -n "$premier" ] && [ -n "${NC_PRESSE_INITIALE:-}" ] &&
    [ "$(sha256sum < "$tmp" 2>/dev/null | cut -c1-64)" = "$NC_PRESSE_INITIALE" ]; then

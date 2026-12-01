@@ -25,7 +25,8 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 1200
 #   CLIPBOARD_STATE=data, ou sensitive si l'offre a x-kde-passwordManagerHint (2.3 seulement, l.103-110 et l.331-335) ;
 #   aucune autre variable (pas de CLIPBOARD_TYPE, l.186-204) ;
 # - --list-types et -t lisent la sélection COURANTE : « puis » simule une copie arrivée pendant l'événement.
-# Offres : fichier JSON, null ou {"types": {type: contenu}, "puis": {type: contenu}, "pause": s} ; « @png » = l'image de test.
+# Offres : fichier JSON, null ou {"types": {type: contenu}, "puis": {type: contenu}, "pause": s} ; « @png » = l'image de test,
+# « @bloque » = une application figée qui ne termine jamais le transfert.
 # Sélection courante au départ (lue par la veille avant de lancer wl-paste) : fichier « courante », la première offre.
 FAUX_WL_PASTE = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys, time
@@ -71,6 +72,8 @@ if watch is None:
     t = choisir(list(o), explicite)
     if t is None:
         sys.exit(1)
+    if o[t] == "@bloque":
+        time.sleep(60); sys.exit(1)
     sys.stdout.buffer.write(octets(o[t])); sys.exit(0)
 for o in json.load(open(os.path.join(etat, "offres"))):
     time.sleep((o or {}).get("pause", float(os.environ.get("FAUX_PAUSE", "0"))))
@@ -85,7 +88,13 @@ for o in json.load(open(os.path.join(etat, "offres"))):
     if t is None:
         continue
     sensible = version.split(".")[:2] >= ["2", "3"] and "x-kde-passwordManagerHint" in o["types"]
-    subprocess.run(watch, input=octets(o["types"][t]), env=dict(env, CLIPBOARD_STATE="sensitive" if sensible else "data"))
+    etat_copie = dict(env, CLIPBOARD_STATE="sensitive" if sensible else "data")
+    if o["types"][t] == "@bloque":
+        # Comme wl-paste : la commande garde le tube ouvert, rien n'y est écrit ; wl-paste attend sa fin (waitpid)
+        p = subprocess.Popen(watch, stdin=subprocess.PIPE, env=etat_copie)
+        p.wait(); p.stdin.close()
+        continue
+    subprocess.run(watch, input=octets(o["types"][t]), env=etat_copie)
 '''
 
 
@@ -119,7 +128,7 @@ class Capture(unittest.TestCase):
         self.assertFalse((self.home / "appels").exists(), "la sélection courante n'est jamais relue")
         return r.stdout.decode("utf-8")
 
-    def veilles(self, offres, version="2.3.0", pause=None, avant=False):
+    def veilles(self, offres, version="2.3.0", pause=None, avant=False, delai=30):
         """Les veilles de l'île, lancées ensemble sur la même suite de copies : leurs lignes, triées. La sélection déjà là
         est la première offre, ou « avant » (une copie arrive alors entre la lecture de la veille et le départ de wl-paste)."""
         (self.home / "offres").write_text(json.dumps(offres))
@@ -130,7 +139,7 @@ class Capture(unittest.TestCase):
         ps = [subprocess.Popen(c, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) for c in commandes_de_l_ile()]
         for p in ps:
             self.addCleanup(lambda p=p: p.poll() is None and p.kill())
-        return sorted(l for p in ps for l in p.communicate(timeout=30)[0].decode("utf-8", "replace").splitlines())
+        return sorted(l for p in ps for l in p.communicate(timeout=delai)[0].decode("utf-8", "replace").splitlines())
 
     def appels(self):
         f = self.home / "appels"
@@ -201,6 +210,17 @@ class Capture(unittest.TestCase):
         """La veille a lu « avant » ; « nouveau » est la sélection quand wl-paste démarre : une vraie copie, elle entre."""
         sortie = self.veilles([{"types": {"text/plain": "nouveau"}, "pause": 1.0}], avant={"text/plain": "avant"})
         self.assertEqual(sortie, ["T:nouveau"])
+
+    def test_application_figee_au_depart_puis_copie_normale(self):
+        """La sélection de départ ne finit jamais son transfert : la veille s'abonne quand même et garde la copie suivante."""
+        sortie = self.veilles([{"types": {"text/plain": "@bloque"}}, {"types": {"text/plain": "copie normale"}, "pause": 0.5}],
+                              delai=12)
+        self.assertEqual(sortie, ["T:copie normale"])
+
+    def test_application_figee_en_cours_puis_copie_normale(self):
+        """Une copie qui ne finit jamais : abandonnée au bout de 10 s, la veille garde la copie suivante."""
+        sortie = self.veilles([None, {"types": {"text/plain": "@bloque"}}, {"types": {"text/plain": "copie normale"}}], delai=25)
+        self.assertEqual(sortie, ["T:copie normale"])
 
     def test_retour_chariot_un_seul_separateur(self):
         self.assertEqual(self.capturer("texte", "a\r\nb\r\nc"), "T:a\x1fb\x1fc\n")
