@@ -129,3 +129,6 @@ le programme GL ne compile pas, rien ne change : l'animation `windowsIn` d'Hyprl
 chaque geste, `nc/apparence.lua` (réglage `FENETRES_GESTE`) garde une animation native proche. Le plugin ne remplace
 l'animation native que pour les fenêtres auxquelles il attache réellement un geste.
 Les transitions de bureau du plugin ont de même un repli natif dans `nc/apparence.lua` (réglage `BUREAUX_TRANSITION`).
+Une version plus ancienne du plugin restée chargée (nc-plugin-sync n'a pas pu la remplacer) refuse un geste qu'elle ne
+connaît pas et rejette toute la commande : `nc.gestes_sync` (`nc/energie.lua`) renvoie alors la même configuration en
+`mode natif`, ce qui garde le repli natif et respecte `enabled 0`.

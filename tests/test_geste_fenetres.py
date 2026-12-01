@@ -43,9 +43,61 @@ def commande_synchro(reg, profil=None, batterie=False, jeu=False):
     return r.stdout
 
 
-# Le geste d'abord, la transition de bureau dans un second appel (un plugin d'avant les transitions refuse « bureau »)
-SYNCHRO = re.compile(r"hyprctl nc-gestes set enabled ([01]) mode ([a-z]+) speed (\d+\.\d\d) >/dev/null 2>&1; "
+# Le geste d'abord, renvoyé en « natif » avec le même enabled si le plugin chargé le refuse (plugin plus ancien), puis la
+# transition de bureau dans un dernier appel (un plugin d'avant les transitions refuse « bureau »)
+SYNCHRO = re.compile(r'r=\$\(hyprctl nc-gestes set enabled ([01]) mode ([a-z]+) speed (\d+\.\d\d) 2>/dev/null\); '
+                     r'test "\$r" = ok \|\| hyprctl nc-gestes set enabled \1 mode natif speed \3 >/dev/null 2>&1; '
                      r"hyprctl nc-gestes set bureau ([a-z]+) >/dev/null 2>&1")
+
+# Faux hyprctl : le « set » de plugins/nc-gestes/src/main.cpp (paires cumulables, une valeur refusée rejette toute la
+# commande), avec les gestes et transitions connus du plugin simulé ; état et appels dans NC_FAUX_ETAT.
+FAUX_HYPRCTL = r'''#!/usr/bin/env python3
+import json, os, sys
+chemin = os.environ["NC_FAUX_ETAT"]
+with open(chemin) as f:
+    etat = json.load(f)
+args = sys.argv[1:]
+etat["appels"].append(" ".join(args))
+gestes = set(os.environ["NC_FAUX_GESTES"].split()) | {"natif"}
+bureaux = set(os.environ["NC_FAUX_BUREAUX"].split()) | {"natif"}
+rep = "ok"
+if args[:2] != ["nc-gestes", "set"] or len(args) < 4 or len(args) % 2:
+    rep = "nc-gestes : usage"
+else:
+    suivant = dict(etat["config"])
+    for k, v in zip(args[2::2], args[3::2]):
+        if k == "enabled" and v in ("0", "1"):
+            suivant["enabled"] = v == "1"
+        elif (k == "mode" and v in gestes) or (k == "bureau" and v in bureaux):
+            suivant[k] = v
+        elif k == "speed" and 0.1 <= float(v) <= 10:
+            suivant["speed"] = float(v)
+        else:
+            rep = f"nc-gestes : valeur refusée {k} {v}"
+            break
+    else:
+        etat["config"] = suivant
+print(rep)
+with open(chemin, "w") as f:
+    json.dump(etat, f)
+'''
+
+
+def plugin_simule(reg, gestes, bureaux=(), **cas):
+    """Lance la commande de nc.gestes_sync contre un faux plugin chargé (goutte actif, comme sous Rose Aube) qui ne
+    connaît que ces gestes et transitions : (config finale, appels « set » reçus)."""
+    commande = commande_synchro(reg, **cas)
+    with tempfile.TemporaryDirectory() as d:
+        Path(d, "hyprctl").write_text(FAUX_HYPRCTL, encoding="utf-8")
+        Path(d, "hyprctl").chmod(0o755)
+        etat = Path(d, "etat.json")
+        etat.write_text(json.dumps({"config": {"enabled": True, "mode": "goutte", "bureau": "natif", "speed": 1.0},
+                                    "appels": []}), encoding="utf-8")
+        env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", NC_FAUX_ETAT=str(etat),
+                   NC_FAUX_GESTES=" ".join(gestes), NC_FAUX_BUREAUX=" ".join(bureaux))
+        subprocess.run(["sh", "-c", commande], env=env, check=True, timeout=30)
+        fin = json.loads(etat.read_text(encoding="utf-8"))
+    return fin["config"], fin["appels"]
 
 
 def synchro(reg, profil=None, batterie=False, jeu=False):
@@ -138,6 +190,24 @@ class Synchro(unittest.TestCase):
                                        ({"FENETRES_CARACTERE": "vif"}, False, "1.33")):
             with self.subTest(reg=reg, batterie=batterie):
                 self.assertEqual(synchro({"FENETRES_GESTE": "maree", **reg}, batterie=batterie), ("1", "maree", vitesse))
+
+    def test_plugin_ancien_refuse_le_geste_repli_natif(self):
+        # nc-gestes 0.2 resté chargé (en-têtes d'un autre Hyprland, compilation ratée) : il ne connaît ni feuille ni
+        # rail et rejette toute la commande. Sans renvoi, il garderait goutte (et son finishAnimation() qui court-
+        # circuite le repli natif) et perdrait même « enabled 0 ».
+        ancien = [g for g in gestes_du_plugin() if g not in ("feuille", "rail")]
+        for geste in ("rail", "feuille"):
+            for reg, enabled in (({}, True), ({"FENETRES_ANIMATIONS": False}, False), ({"FENETRES_CARACTERE": "aucun"}, False)):
+                with self.subTest(geste=geste, reg=reg):
+                    config, _ = plugin_simule({"FENETRES_GESTE": geste, **reg}, ancien)
+                    self.assertEqual((config["mode"], config["enabled"]), ("natif", enabled))
+
+    def test_plugin_a_jour_un_seul_appel(self):
+        for geste in ("rail", "feuille", "goutte"):
+            with self.subTest(geste=geste):
+                config, appels = plugin_simule({"FENETRES_GESTE": geste}, gestes_du_plugin())
+                self.assertEqual((config["mode"], config["enabled"]), (geste, True))
+                self.assertEqual([a for a in appels if " mode " in a], [f"nc-gestes set enabled 1 mode {geste} speed 1.00"])
 
 
 if __name__ == "__main__":
