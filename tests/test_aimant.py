@@ -182,6 +182,17 @@ dire("2e", table.concat(trace, "|"))
         self.assertEqual(sorties[3], "relache\tactif false", "arrêt ; rien à effacer (zone déjà vide), pas de rangement")
         self.assertEqual(sorties[4], "2e\tactif true", "le même objet minuteur est réutilisé")
 
+    def test_meme_bord_sur_un_autre_ecran(self):
+        sorties = lua(self.ECRAN + '''
+MONS[2] = { name = "B", x = 1920, y = 0, width = 1280, height = 720, scale = 1 }
+CURSEUR = { x = 900, y = 500 }; AIMANT.presse(); trace = {}
+CURSEUR = { x = 900, y = 0 }; PAS(); PAS()
+CURSEUR = { x = 2500, y = 0 }; PAS(); PAS()
+dire(table.concat(trace, "|"))
+''')
+        self.assertEqual(sorties, ["exec qs -c nc-ile ipc call ile aimant haut 10 10 1900 1060"
+                                  "|exec qs -c nc-ile ipc call ile aimant haut 1930 10 1260 700"])
+
     def test_relache_efface_l_apercu_si_zone(self):
         sorties = lua(self.ECRAN + '''
 CURSEUR = { x = 900, y = 500 }; WIN = { floating = true, address = "0xab" }
@@ -765,6 +776,15 @@ n = #dispatches; sv(); print("apres", #dispatches - n)
     def test_super_v_remet_une_fenetre_rangee(self):
         l = self.lancer("les-deux", self.SUPER_V)
         self.assertEqual(l, ["sans etat\t1", "rangee\t2\ttrue", "apres\t1"])
+
+    def test_molette_remet_et_oublie_l_etat_avant_super_v(self):
+        script = self.SUPER_V.replace('n = #dispatches; sv(); print("rangee"',
+                                     'n = #dispatches; molette(); print("rangee"')
+        script = '''local molette
+for _, b in ipairs(binds) do if b.k == "SUPER + mouse:274" then molette = b.f end end
+''' + script
+        self.assertEqual(self.lancer("les-deux", script),
+                         ["sans etat\t1", "rangee\t2\ttrue", "apres\t1"])
 
     def test_super_v_au_clavier_reste_le_basculement(self):
         l = self.lancer("clavier", self.SUPER_V)

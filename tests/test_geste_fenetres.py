@@ -21,15 +21,16 @@ STYLE_FENETRE = re.compile(r"^(popin \d{1,3}%|slide( (top|bottom|left|right))?|g
 
 
 def gestes_du_plugin():
-    return re.findall(r'\{"([a-z]+)", (?:GESTE_GOUTTE|\d+), \d+\}', PLUGIN_MAIN.read_text(encoding="utf-8"))
+    tableau = re.search(r"constexpr SGeste GESTES\[\] = \{(.*?)\};", PLUGIN_MAIN.read_text(encoding="utf-8"), re.S).group(1)
+    return re.findall(r'\{"([a-z]+)", (?:GESTE_GOUTTE|\d+), \d+\}', tableau)
 
 
 def gestes_des_themes():
     return {f.stem: json.loads(f.read_text(encoding="utf-8"))["reglages"].get("FENETRES_GESTE") for f in sorted(THEMES.glob("*.json"))}
 
 
-def synchro(reg, profil=None, batterie=False, jeu=False):
-    """(enabled, mode, speed) de la commande hyprctl que nc.gestes_sync lance au chargement de nc/energie.lua."""
+def commande_synchro(reg, profil=None, batterie=False, jeu=False):
+    """La commande hyprctl que nc.gestes_sync lance au chargement de nc/energie.lua."""
     with tempfile.TemporaryDirectory() as run:
         if jeu:
             Path(run, "nc-mode-jeu").touch()
@@ -39,9 +40,20 @@ def synchro(reg, profil=None, batterie=False, jeu=False):
         r = subprocess.run([LUA, "-"], input=code, capture_output=True, text=True, timeout=30,
                            env=dict(os.environ, XDG_RUNTIME_DIR=run))
     assert r.returncode == 0, r.stdout + r.stderr
-    m = re.fullmatch(r"hyprctl nc-gestes set enabled ([01]) mode ([a-z]+) speed (\d+\.\d\d) >/dev/null 2>&1", r.stdout)
-    assert m, r.stdout
-    return m.groups()
+    return r.stdout
+
+
+# Le geste d'abord, la transition de bureau dans un second appel (un plugin d'avant les transitions refuse « bureau »)
+SYNCHRO = re.compile(r"hyprctl nc-gestes set enabled ([01]) mode ([a-z]+) speed (\d+\.\d\d) >/dev/null 2>&1; "
+                     r"hyprctl nc-gestes set bureau ([a-z]+) >/dev/null 2>&1")
+
+
+def synchro(reg, profil=None, batterie=False, jeu=False):
+    """(enabled, mode, speed) de la commande de nc.gestes_sync."""
+    c = commande_synchro(reg, profil, batterie, jeu)
+    m = SYNCHRO.fullmatch(c)
+    assert m, c
+    return m.groups()[:3]
 
 
 class Choix(unittest.TestCase):

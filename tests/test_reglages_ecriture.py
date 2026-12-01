@@ -47,6 +47,14 @@ class Ecriture(unittest.TestCase):
         return subprocess.run([sys.executable, str(NC_REGLAGES), *args], env=self.env, capture_output=True,
                               text=True, timeout=60, cwd=str(self.home))
 
+    def test_survol_ouvrir_et_defaut_oui(self):
+        self.assertEqual(self.nc("get", "ILE_SURVOL").stdout.strip(), "oui")
+        for valeur in ("ouvrir", "non", "oui"):
+            with self.subTest(valeur=valeur):
+                r = self.nc("set", "ILE_SURVOL", valeur)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.nc("get", "ILE_SURVOL").stdout.strip(), valeur)
+
     def cles_simples(self, n):
         """n réglages oui/non, « oui » par défaut, sans groupe d'application (set ne lance rien d'autre)."""
         cles = [r.cle for r in self.mod.REGLAGES if r.genre == "ouinon" and r.defaut == "oui" and not r.groupe]
