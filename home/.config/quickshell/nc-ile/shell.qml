@@ -56,6 +56,7 @@ ShellRoot {
         model: Quickshell.screens
         Ile {
             id: ile
+            lanceurOuvert: racine.codeOuvert
             readonly property bool panneauxRendus: panneaux.pret
             Panneaux {
                 id: panneaux
@@ -68,6 +69,12 @@ ShellRoot {
                 empriseStable: ile.empriseStable
                 reserveIleHaut: racine.panneauxActifs && racine.bandeIle ? 42 : 0
             }
+        }
+    }
+    // Une demande explicite garde la page ouverte ; les changements automatiques de vue restent des aperçus.
+    function retenirIle() {
+        for (const ile of ecransIle.instances) {
+            if (ile.ouverte) ile.ouverteParSurvol = false
         }
     }
     // Barre native : la bande optionnelle reste indépendante. En mode modulaire les réserves sont calculées par écran.
@@ -440,8 +447,8 @@ ShellRoot {
             if (!Etat.recherche) recherche()
         }
         function recherche(): void { Etat.chercher(Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : (Quickshell.screens.length ? Quickshell.screens[0].name : "")) }
-        function suivante(): void { Etat.changerVue(1) }
-        function precedente(): void { Etat.changerVue(-1) }
+        function suivante(): void { racine.retenirIle(); Etat.changerVue(1) }
+        function precedente(): void { racine.retenirIle(); Etat.changerVue(-1) }
         // Mode graphique (nc-reglages → Énergie, nc-gpu-mode) : la carte de confirmation, vers l'autre mode ou vers
         // celui-ci (hybride, dediee) ; rien ne redémarre avant son bouton
         function gpuMode(): void { Etat.fermer(); ModeGraphique.demander("") }
@@ -479,6 +486,7 @@ ShellRoot {
             if (nom === "assistant" && racine.jarvisFenetre) racine.jarvisFenetre.close()
             if (Etat.ecranOuvert !== "" && !Etat.recherche && Etat.vueActive === nom) { Etat.fermer(); return }
             if (Etat.ecranOuvert === "") basculer()
+            racine.retenirIle()
             Etat.aller(nom)
         }
         // Notification d'un agent qui t'attend, cliquée (« Voir », nc-claude) : l'île sur sa question, jamais refermée
@@ -487,6 +495,7 @@ ShellRoot {
         function agent(session: string): string {
             if (!Reglages.pageActive("claude")) return "non"
             if (Etat.ecranOuvert === "") basculer()
+            racine.retenirIle()
             Agents.montrer(session)
             return "oui"
         }

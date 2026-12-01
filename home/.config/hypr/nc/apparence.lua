@@ -162,6 +162,36 @@ hl.config({
 local duree = ({ lente = 1.5, normale = 1, rapide = 0.65 })[nc.reglage("FENETRES_ANIMATIONS_VITESSE", "normale")] or 1
 local bureaux = ({ slidefadevert = "slidefadevert 15%", slidefade = "slidefade 15%", slidevert = "slidevert", slide = "slide",
                    fade = "fade" })[nc.reglage("ANIM_BUREAUX", "slidefadevert")] or "slidefadevert 15%"
+-- Passage de bureau du thème (nc-reglages, BUREAUX_TRANSITION) : styles de workspacesIn (entree) et workspacesOut
+-- (sortie, sinon entree), durées (facteurs de 3,5) et courbe. « auto », absent ou inconnu : ANIM_BUREAUX, comme avant.
+-- Styles de bureau d'Hyprland : slide, slidevert, fade, slidefade N%, slidefadevert N% ; « top|bottom|left|right » après
+-- le nom fixe le côté d'arrivée (sinon il suit le numéro du bureau) ; un pourcentage négatif inverse le sens.
+local transitions = {
+    espaces      = { entree = "slide", courbe = { { 0.32, 0.72 }, { 0, 1 } }, duree = 1.15 },          -- apple : Spaces, posé
+    coupure      = { entree = "slide", courbe = { { 0.6, 0 }, { 1, 1 } }, duree = 0.6 },               -- brutaliste : file, s'arrête net
+    voile        = { entree = "slidefade 20%", courbe = { { 0.25, 0.8 }, { 0.3, 1 } } },                -- catppuccin : un voile glisse
+    fondu        = { entree = "fade", duree = 0.7 },                                                    -- clair-neutre : fondu court
+    rail         = { entree = "slide", courbe = { { 0.15, 0.95 }, { 0.2, 1.04 } }, duree = 0.8 },      -- cyberjaune : s'enclenche
+    crepuscule   = { entree = "slidefadevert -25%", duree = 1.2 },                                      -- dracula : descend de la nuit
+    feuillage    = { entree = "slidefade 35%", courbe = { { 0.2, 0.6 }, { 0.3, 1 } }, duree = 1.2 },   -- everforest
+    volet        = { entree = "slide top", courbe = { { 0.4, 0.1 }, { 0.6, 0.9 } }, duree = 0.9 },     -- gruvbox : tombe d'en haut
+    courant      = { entree = "slide", courbe = { { 0.25, 0.1 }, { 0.25, 1 } }, duree = 1.4 },         -- kanagawa : dans le courant
+    horizon      = { entree = "slidefade bottom 12%", courbe = { { 0.2, 0.6 }, { 0.3, 1 } }, duree = 1.25 }, -- nord : monte de l'horizon
+    houle        = { entree = "slidefadevert 30%", courbe = { { 0.35, 0 }, { 0.25, 1 } }, duree = 1.4 }, -- ocean : lente houle
+    extinction   = { entree = "fade", duree = 1, duree_sortie = 0.45 },                                 -- oled : l'ancien s'éteint d'abord
+    ruissellement = { entree = "slidefade top 30%", duree = 1.1 },                                      -- pluie-verte : coule vers le bas
+    saccade      = { entree = "slide", courbe = { { 0, 0 }, { 1, 1 } }, duree = 0.55 },                -- retro : à vitesse constante
+    rosee        = { entree = "slidefade top 6%", courbe = { { 0.3, 1.25 }, { 0.5, 1 } }, duree = 1.2 }, -- rose-aube : une goutte se pose
+    planche      = { entree = "slidevert", courbe = { { 0.4, 0.1 }, { 0.6, 0.9 } }, duree = 0.9 },     -- solarized-clair
+    vitesse      = { entree = "slidefade 60%", courbe = { { 0.2, 0.9 }, { 0.2, 1.08 } }, duree = 0.75 }, -- synthwave : élan, léger dépassement
+    neon         = { entree = "slide bottom", duree = 0.85 },                                           -- tokyo : sort d'en bas
+    vhs          = { entree = "slidefadevert 60%", courbe = { { 0, 0 }, { 1, 1 } } },                   -- vaporwave : la bande défile
+    -- Transitions du plugin nc-gestes (mêmes noms) : ici seulement leur repli, quand le plugin n'est pas chargé
+    page         = { entree = "slide", sortie = "slidefade 8%", courbe = { { 0.25, 0.1 }, { 0.25, 1 } }, duree = 1.1, plugin = true }, -- papier : feuille posée sur la pile
+    pluie        = { entree = "slide top", sortie = "slidefade bottom 40%", duree = 0.9, plugin = true }, -- matrice : tombe en pluie
+    paravent     = { entree = "slidefade right 25%", courbe = { { 0.2, 0.6 }, { 0.3, 1 } }, duree = 1.1, plugin = true }, -- sakura
+}
+local transition = transitions[nc.reglage("BUREAUX_TRANSITION", "auto")]
 local ouverture = ({ popin = "popin 90%", slide = "slide", gnomed = "gnomed" })[nc.reglage("FENETRES_OUVERTURE", "popin")] or "popin 90%"
 -- Geste d'ouverture du thème (nc-reglages, FENETRES_GESTE) : style de windowsIn et windowsOut, et sa courbe s'il en a
 -- une. « auto », absent ou inconnu : FENETRES_OUVERTURE, comme avant. Styles de fenêtre d'Hyprland : « popin N% »,
@@ -208,8 +238,10 @@ local caracteres = {
 }
 local car = caracteres[nc.reglage("FENETRES_CARACTERE", "auto")] or caracteres.auto
 duree = duree * car.f
--- Pour nc.gestes_sync (nc/energie.lua) : le geste à demander au plugin (false : natif) et le facteur de durée
-nc.geste_ouverture = { plugin = geste ~= nil and geste.plugin == true and nc.reglage("FENETRES_GESTE", "auto"), duree = duree }
+-- Pour nc.gestes_sync (nc/energie.lua) : le geste et la transition de bureau à demander au plugin (false : natif) et
+-- le facteur de durée
+nc.geste_ouverture = { plugin = geste ~= nil and geste.plugin == true and nc.reglage("FENETRES_GESTE", "auto"),
+                       bureau = transition ~= nil and transition.plugin == true and nc.reglage("BUREAUX_TRANSITION", "auto"), duree = duree }
 hl.curve("emphasized",      { type = "bezier", points = car.e })
 hl.curve("emphasizedAccel", { type = "bezier", points = car.a })
 hl.curve("standard",        { type = "bezier", points = car.s })
@@ -219,6 +251,12 @@ local courbe_ouverture = "emphasized"
 if geste and geste.courbe then
     hl.curve("geste", { type = "bezier", points = geste.courbe })
     courbe_ouverture = "geste"
+end
+-- Courbe propre à la transition de bureau du thème : posée seulement pour elle
+local courbe_bureaux = "emphasized"
+if transition and transition.courbe then
+    hl.curve("bureaux", { type = "bezier", points = transition.courbe })
+    courbe_bureaux = "bureaux"
 end
 
 hl.animation({ leaf = "global",           enabled = true, speed = 5 * duree,   bezier = "standard" })
@@ -232,7 +270,14 @@ hl.animation({ leaf = "layersIn",         enabled = true, speed = 3 * duree,   b
 hl.animation({ leaf = "layersOut",        enabled = true, speed = 2 * duree,   bezier = "emphasizedAccel", style = "fade" })
 hl.animation({ leaf = "fadeLayersIn",     enabled = true, speed = 2.5 * duree, bezier = "standard" })
 hl.animation({ leaf = "fadeLayersOut",    enabled = true, speed = 2 * duree,   bezier = "standard" })
-hl.animation({ leaf = "workspaces",       enabled = true, speed = 3.5 * duree, bezier = "emphasized",      style = bureaux })
+if transition then
+    hl.animation({ leaf = "workspacesIn",  enabled = true, speed = 3.5 * duree * (transition.duree or 1), bezier = courbe_bureaux,
+                   style = transition.entree })
+    hl.animation({ leaf = "workspacesOut", enabled = true, speed = 3.5 * duree * (transition.duree_sortie or transition.duree or 1),
+                   bezier = courbe_bureaux, style = transition.sortie or transition.entree })
+else
+    hl.animation({ leaf = "workspaces",   enabled = true, speed = 3.5 * duree, bezier = "emphasized",      style = bureaux })
+end
 -- Bureaux cachés (terminal déroulant, bloc-notes) : descendent du haut de l'écran et y remontent
 hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 3.5 * duree, bezier = "emphasized",      style = "slidevert -100%" })
 hl.animation({ leaf = "zoomFactor",       enabled = true, speed = 5 * duree,   bezier = "standard" })

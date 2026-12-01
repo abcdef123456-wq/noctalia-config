@@ -30,6 +30,7 @@
     "TERMINAL_CURSEUR": "block",
     "FENETRES_CARACTERE": "vif",
     "FENETRES_GESTE": "rideau",
+    "BUREAUX_TRANSITION": "voile",
     "FENETRES_OMBRE_DECALAGE": "auto",
     "FENETRES_DISPOSITION": "dwindle",
     "FENETRES_COINS_FORME": "doux",

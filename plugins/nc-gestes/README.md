@@ -48,6 +48,23 @@ autres gestes ont une petite marge autour du cadre (repères de coupe, battants,
 hauteur que balaient ses lames au-dessus du cadre, la marée l'écume qui part sous le bord bas, la feuille la place
 de la pile et de son ombre, le rail sa course (45 % de la largeur, à gauche).
 
+## Transitions de bureau
+
+Trois thèmes changent aussi de bureau à leur façon, dessinée par le plugin (réglage `BUREAUX_TRANSITION`) :
+
+| Transition | Thème | Durée | Ce qu'on voit |
+|---|---|---:|---|
+| `page` | papier | 760 ms | le coin bas-droit se soulève, la feuille s'enroule et passe à gauche en montrant son dos ; en arrière, la page revient se poser |
+| `pluie` | matrice | 560 ms | l'ancien bureau tombe par colonnes décalées, une traîne de l'accent s'éteint derrière chacune |
+| `paravent` | sakura | 520 ms | l'ancien bureau se replie en accordéon de quatre panneaux, en perspective, puis s'efface |
+
+Au changement de bureau (`workspace.active`), l'ancien bureau reste rendu une image, le nouveau caché ; un élément de
+la passe de rendu (`RENDER_POST_WINDOWS`, après les fenêtres, avant la barre et l'île) en copie l'image. Ensuite le
+nouveau bureau est rendu en direct et l'élément dessine la transition entre les deux images, plein écran. Sans image
+rendue en 250 ms, à la fin, à la mise en veille de l'écran ou au déchargement, tout est rendu à Hyprland. Laissés à
+l'animation native : bureaux spéciaux, écrans en veille ou tournés, bureau déplacé d'un écran à l'autre. Détails et risques :
+`docs/superpowers/specs/2026-11-30-transitions-bureau.md`.
+
 ## Dans la session
 
 Tout est automatique, sans root :
@@ -58,10 +75,10 @@ Tout est automatique, sans root :
   `~/.local/lib/noctalia-config/nc-gestes.so` seulement quand le commit d'Hyprland ou les sources changent
   (`nc-gestes.abi`), puis charge le plugin. Sans session, sans en-têtes, sans compilateur, ou avec les en-têtes
   d'un autre commit qu'Hyprland en cours : il ne fait rien et sort avec 0.
-- `nc.gestes_sync()` (`nc/energie.lua`, à chaque chargement de la config) envoie `set enabled/mode/speed` : le geste
-  du thème, ou `natif` pour un geste natif ou `auto` ; coupé avec les animations (réglage, caractère `aucun`,
-  Économie, « Aucun effet », mode jeu, « Aucune sur batterie » de l'île) ; durée suivant la vitesse des animations
-  et le caractère, un peu plus courte sur batterie en « Douces ».
+- `nc.gestes_sync()` (`nc/energie.lua`, à chaque chargement de la config) envoie `set enabled/mode/speed` puis
+  `set bureau` : le geste et la transition du thème, ou `natif` pour un geste ou une transition native ou `auto` ;
+  coupés avec les animations (réglage, caractère `aucun`, Économie, « Aucun effet », mode jeu, « Aucune sur batterie »
+  de l'île) ; durée suivant la vitesse des animations et le caractère, un peu plus courte sur batterie en « Douces ».
 - L'île (`Ile.qml`) envoie `anchor` (avec la surface de sa pilule et l'accent du thème) quand la pilule au repos ou le
   thème change, jamais pendant un ressort ; `nc-plugin-sync` la redemande après un chargement
   (`qs -c nc-ile ipc call ile gestesAncre`).
@@ -84,8 +101,8 @@ hyprctl plugin load "$PWD/plugins/nc-gestes/nc-gestes.so"
 hyprctl plugin unload "$PWD/plugins/nc-gestes/nc-gestes.so"
 ```
 
-Au déchargement, les gestes sont retirés de toutes les fenêtres, même au milieu d'une animation, et le programme GL est
-libéré.
+Au déchargement, les gestes sont retirés de toutes les fenêtres et les transitions de bureau rendues à Hyprland, même
+au milieu d'une animation, et les programmes GL sont libérés.
 
 ## Commandes
 
@@ -95,6 +112,7 @@ hyprctl nc-gestes anchor <écran> <x> <y> <l> <h> [<#surface> <#accent>]  # pilu
                                                # locale à l'écran) et ses couleurs, dont la goutte est faite
 hyprctl nc-gestes set enabled 0                # ou 1
 hyprctl nc-gestes set mode natif               # un geste du tableau, ou « natif » (aucun)
+hyprctl nc-gestes set bureau page              # une transition de bureau (page, pluie, paravent), ou « natif »
 hyprctl nc-gestes set speed 1.25               # 0.1 à 10 ; divise la durée de base
 ```
 
@@ -110,3 +128,4 @@ Si le plugin n'est pas chargé (pas d'en-têtes, version d'Hyprland différente,
 le programme GL ne compile pas, rien ne change : l'animation `windowsIn` d'Hyprland reste celle du thème. Pour
 chaque geste, `nc/apparence.lua` (réglage `FENETRES_GESTE`) garde une animation native proche. Le plugin ne remplace
 l'animation native que pour les fenêtres auxquelles il attache réellement un geste.
+Les transitions de bureau du plugin ont de même un repli natif dans `nc/apparence.lua` (réglage `BUREAUX_TRANSITION`).

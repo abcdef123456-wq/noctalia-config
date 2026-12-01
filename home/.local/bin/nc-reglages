@@ -561,11 +561,15 @@ REGLAGES = [
       [("texte", L("Couleur du texte", "Text color")), ("accent", L("Couleur d'accent", "Accent color"))]),
     R("ILE_HEURE", "Île", L("Format de l'heure", "Time format"), "choix", "24", "",
       [("24", L("24 h  (14:05)", "24-hour  (14:05)")), ("12", L("12 h  (2:05 PM)", "12-hour  (2:05 PM)"))]),
-    R("ILE_SURVOL", "Île", L("Agrandir au survol", "Grow on hover"), "ouinon", "oui",
-      L("Au survol, l'île s'agrandit un peu : la loupe de la recherche et, pendant une musique, la progression du morceau. "
-        "Elle se replie quand le curseur sort ; le survol seul n'ouvre rien.",
-        "On hover, the island grows a little: the search magnifier and, while music plays, the track progress. "
-        "It folds back when the pointer leaves; hovering alone never opens anything.")),
+    R("ILE_SURVOL", "Île", L("Action au survol", "Hover action"), "choix", "oui",
+      L("Non : rien au survol. Oui : l'île s'agrandit un peu (loupe, progression du morceau) et se replie quand le curseur "
+        "sort ; le survol seul n'ouvre rien. Ouvrir : l'île complète s'ouvre après un court survol et se replie 400 ms après "
+        "la sortie du curseur, sauf après un clic dedans ou l'ouverture de la recherche.",
+        "No: nothing on hover. Yes: the island grows a little (search magnifier, track progress) and folds back when the "
+        "pointer leaves; hovering alone never opens anything. Open: the full island opens after a short hover and folds "
+        "back 400 ms after the pointer leaves, unless you clicked in it or opened the search."),
+      [("non", L("Non", "No")), ("oui", L("Agrandir et montrer la loupe", "Grow and show magnifier")),
+       ("ouvrir", L("Ouvrir l'île complète", "Open the full island"))]),
     R("ILE_LANCEUR_FONDU", "Île", L("Le lanceur sort de la pilule", "Launcher grows out of the pill"), "ouinon", "non",
       L("Super + X (espace de code) : le panneau part exactement de la pilule de l'île, grandit avec un ressort, puis rétrécit vers elle "
         "à la fermeture ; la pilule se cache le temps de l'animation. Ouverture directe avec les animations réduites, pendant un "
@@ -916,6 +920,24 @@ REGLAGES = [
        ("slidefade", L("Glisse sur le côté, en fondu", "Slides sideways, with a fade")),
        ("slidevert", L("Glisse vers le haut", "Slides up")), ("slide", L("Glisse sur le côté", "Slides sideways")),
        ("fade", L("Fondu", "Fade"))], groupe="hypr"),
+    R("BUREAUX_TRANSITION", "Animations", L("Passage de bureau du thème", "Theme workspace transition"), "choix", "auto",
+      L("Chaque thème a le sien. « (plugin) » : dessiné par le plugin nc-gestes, sinon une animation proche. "
+        "Automatique : suit « Passage d'un bureau à l'autre ».",
+        "Each theme has its own. \"(plugin)\": drawn by the nc-gestes plugin, otherwise a close animation. "
+        "Automatic: follows \"Switching workspaces\"."),
+      [("auto", L("Automatique", "Automatic")), ("espaces", L("Glisse et se pose", "Slides and settles")),
+       ("coupure", L("File et s'arrête net", "Runs and stops dead")), ("voile", L("Voile qui glisse", "Sliding veil")),
+       ("fondu", L("Fondu court", "Short fade")), ("rail", L("S'enclenche sur un rail", "Snaps on a rail")),
+       ("crepuscule", L("Descend, en fondu", "Comes down, with a fade")), ("feuillage", L("Feuillage, en fondu", "Foliage, with a fade")),
+       ("volet", L("Volet qui tombe d'en haut", "Shutter from the top")), ("courant", L("Dans le courant, lent", "With the current, slow")),
+       ("horizon", L("Monte de l'horizon", "Rises from the horizon")), ("houle", L("Lente houle", "Slow swell")),
+       ("extinction", L("L'ancien s'éteint, le nouveau s'allume", "Old one goes dark, new one lights up")),
+       ("ruissellement", L("Ruisselle vers le bas", "Runs down")), ("saccade", L("Vitesse constante", "Constant speed")),
+       ("rosee", L("Goutte qui se pose", "Settling drop")), ("planche", L("Planche verticale", "Vertical plate")),
+       ("vitesse", L("Élan, léger dépassement", "Momentum, slight overshoot")), ("neon", L("Sort d'en bas", "Comes up from below")),
+       ("vhs", L("Bande qui défile", "Rolling tape")),
+       ("page", L("Page qui tourne (plugin)", "Page turn (plugin)")), ("pluie", L("Pluie de colonnes (plugin)", "Column rain (plugin)")),
+       ("paravent", L("Paravent qui se replie (plugin)", "Folding screen (plugin)"))], groupe="hypr"),
     R("VUE_BUREAUX", "Animations", L("Vue des fenêtres : changer de bureau", "Window overview: switching desktops"), "choix", "cube",
       L("Dans la vue des fenêtres (Super + A, trois doigts vers le haut) : flèches, deux doigts à l'horizontale, clic sur un "
         "bureau. Le vrai bureau ne change qu'en validant (Entrée, clic sur le bureau ou une fenêtre).",
