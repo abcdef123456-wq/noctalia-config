@@ -199,6 +199,7 @@ Singleton {
         recherche = true
         ecranOuvert = ecran
         activiteType = ""
+        lire()      // une lecture (Ethernet ou Wi-Fi pour les résultats), pas de relevé toutes les 2 s pendant la recherche
     }
 
     // ── Minuteur (activité en direct, décompte dans la pilule) ──
@@ -719,8 +720,10 @@ Singleton {
     // pendant une autre est mise en file (une seule en attente), pas ignorée
     readonly property bool pageSys: ["centre", "systeme", "reseau", "bluetooth"].indexOf(vueActive) >= 0
     function lire() { if (pageSys) lecteurEtat.demander() }
-    Timer { interval: 2000; repeat: true; running: etat.ecranOuvert !== "" && etat.pageSys && etat.ecranVu; onTriggered: { etat.lire(); etat.lirePage() } }
+    // Pas pendant le Spotlight : la page n'est pas affichée ; relue dès qu'il cède la place à la page
+    Timer { interval: 2000; repeat: true; running: etat.ecranOuvert !== "" && etat.pageSys && !etat.recherche && etat.ecranVu; onTriggered: { etat.lire(); etat.lirePage() } }
     onPageSysChanged: if (pageSys && ecranOuvert !== "") lire()
+    onRechercheChanged: if (!recherche && ecranOuvert !== "") lire()     // la page relit déjà sa liste (aller, ouvrirSur)
 
     // Listes des pages Wi-Fi, Bluetooth, et mesures de la page Système
     property var liste: []

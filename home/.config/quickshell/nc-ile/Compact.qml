@@ -382,7 +382,8 @@ Item {
         }
         Texte {
             anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
-            text: Etat.duree(Math.max(0, Math.floor(Etat.maintenant.getTime() / 1000 - Etat.debutVideo)))
+            // Cachée (aucun enregistrement) : figée, sinon elle changeait chaque seconde et redessinait l'île fermée
+            text: video.visible ? Etat.duree(Math.max(0, Math.floor(Etat.maintenant.getTime() / 1000 - Etat.debutVideo))) : ""
         }
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "stop_circle"; taille: 17; color: Couleurs.texteSec }
     }
