@@ -179,6 +179,24 @@ emettre("window.open", { class = "app", initial_title = "t231", floating = true,
 print("ok")''', d)
             self.assertEqual(out, "ok")
 
+    def test_memoire_restaure_fenetre_depassant_gauche_ou_haut(self):
+        for x, y in ((-100, 50), (100, -50), (-100, -50)):
+            with self.subTest(x=x, y=y), tempfile.TemporaryDirectory() as d:
+                out = self.lancer('''
+local w = { class = "app", initial_title = "t", floating = true, address = "0x1",
+    at = { x = %d, y = %d }, size = { x = 500, y = 400 } }
+emettre("window.close", w)
+hl.dsp = { window = {
+    resize = function(p) return { "taille", p.x, p.y, p.window.address } end,
+    move = function(p) return { "position", p.x, p.y, p.window.address } end,
+} }
+hl.dispatch = function(p) print(table.concat(p, "\\t")) end
+emettre("window.open", { class = "app", initial_title = "t", floating = true, address = "0x2" })
+''' % (x, y), d)
+                self.assertEqual(out.splitlines(), [
+                    "taille\t500\t400\t0x2", f"position\t{x}\t{y}\t0x2",
+                ])
+
     def test_fenetres_de_l_ile_reconnues_en_francais_et_en_anglais(self):
         """Titres de l'île (Reglages.t) : chaque règle de fenêtre reconnaît le titre FR et le titre EN, la mémoire des
         fenêtres flottantes les ignore, et nc-session ne les range pas dans une session."""
@@ -233,6 +251,33 @@ for n, p in pairs(couches) do print("L\t" .. n .. "\t" .. p) end
         for fichier in ("Parametres.qml", "ConnexionJarvis.qml", "Jarvis.qml", "ClesIA.qml"):
             for titre in titres[fichier]:
                 self.assertIn(json.dumps(titre, ensure_ascii=False), exclus, titre)
+
+    def test_regle_jeux_exclut_roblox_et_studio(self):
+        harnais = r'''
+hl = { window_rule = function(r)
+    if r.name == "jeux" then
+        print(r.match.class); print(r.match.initial_class or ".*")
+        print(tostring(r.fullscreen)); print(r.content); print(tostring(r.immediate))
+    end
+end, on = function() end, layer_rule = function() end }
+nc = { reglage = function(c, d) if c == "JEUX_PLEIN_ECRAN" then return true end return d end }
+dofile(arg[1])
+'''
+        r = subprocess.run(["lua", "-", str(REPO / "home/.config/hypr/nc/regles.lua")],
+                           input=harnais, text=True, capture_output=True, timeout=5)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        classe, initiale, plein, contenu, immediat = r.stdout.splitlines()
+        for nom, attendu in (("RobloxStudioBeta.exe", False), ("ROBLOXSTUDIOBETA.exe", False),
+                             ("RobloxPlayerBeta.exe", False), ("steam_app_42", True),
+                             ("gamescope", True), ("jeu.exe", True), ("kitty", False)):
+            with self.subTest(classe=nom):
+                accepte = re.fullmatch(classe, nom) is not None
+                if initiale.startswith("negative:"):
+                    accepte = accepte and re.fullmatch(initiale.removeprefix("negative:"), nom) is None
+                else:
+                    accepte = accepte and re.fullmatch(initiale, nom) is not None
+                self.assertEqual(accepte, attendu)
+        self.assertEqual((plein, contenu, immediat), ("true", "game", "true"))
 
 
 if __name__ == "__main__":

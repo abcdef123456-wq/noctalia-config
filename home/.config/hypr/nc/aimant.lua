@@ -165,6 +165,7 @@ local GARDE_FOU = 10          -- secondes : un glisser n'est jamais suivi plus l
 local minuteur                -- un seul objet, créé au premier appui puis réutilisé
 local suivi = false           -- un glisser est en cours
 local derniere                -- dernière zone annoncée à l'île
+local dernier_cadre           -- une même zone peut désigner un autre écran
 local debut, depart = 0, nil
 local avec_super = false     -- le glisser a commencé avec Super maintenu
 local apercu = true           -- le cadre de l'île est demandé pour ce glisser
@@ -191,7 +192,7 @@ end
 local function arreter_minuteur()
     if minuteur then pcall(minuteur.set_enabled, minuteur, false) end
     if derniere ~= nil then prevenir(nil) end
-    derniere = nil
+    derniere, dernier_cadre = nil, nil
 end
 
 -- Super est-il encore tenu ? En cas de doute (API absente ou en erreur), oui
@@ -212,8 +213,10 @@ local function pas()
     if os.time() - debut >= GARDE_FOU then suivi = false; arreter_minuteur(); return end
     if not apercu then return end
     local z, _, cadre = zone_au_curseur()
-    if z ~= derniere then
-        derniere = z
+    -- Le même bord d'un autre écran doit aussi déplacer l'aperçu.
+    if z ~= derniere or (cadre and (not dernier_cadre or cadre.x ~= dernier_cadre.x or cadre.y ~= dernier_cadre.y
+        or cadre.w ~= dernier_cadre.w or cadre.h ~= dernier_cadre.h)) then
+        derniere, dernier_cadre = z, cadre
         prevenir(z, cadre)
     end
 end
@@ -221,6 +224,7 @@ end
 -- Appui sur la combinaison de déplacement : arme le suivi
 function M.presse(super)
     suivi, derniere, debut, avec_super = true, nil, os.time(), super == true
+    dernier_cadre = nil
 
     depart = { xy(hl.get_cursor_pos()) }
     instantane = {}

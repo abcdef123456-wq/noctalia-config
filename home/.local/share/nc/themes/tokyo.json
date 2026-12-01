@@ -30,6 +30,7 @@
     "TERMINAL_CURSEUR": "block",
     "FENETRES_CARACTERE": "vif",
     "FENETRES_GESTE": "debouche",
+    "BUREAUX_TRANSITION": "neon",
     "FENETRES_OMBRE_DECALAGE": "auto",
     "FENETRES_DISPOSITION": "master",
     "FENETRES_MAITRE_ORIENTATION": "droite",
