@@ -4,25 +4,30 @@ import itertools
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import tempfile
+import time
 import unittest
 
 RACINE = Path(__file__).resolve().parents[1]
 SCRIPT = RACINE / "home/.local/bin/nc-presentation"
 
-# Faux qs : café optimiste comme l'île ; le résultat de Noctalia n'est pas transmis.
+# Faux qs : exécute les vrais corps JavaScript du café ; execDetached reste détaché.
 FAUX_QS = '''#!/bin/sh
 echo "$*" >> "$D/journal"
 [ -n "$QS_MUET" ] && exit 1
 [ -f "$D/refus" ] && grep -qFf "$D/refus" <<EOF && exit 1
 $*
 EOF
+if [ "$SUSPENDRE" = "$6${7:+ $7}" ]; then
+  echo oui > "$D/activation-suspendue"
+  read -r _ < "$D/reprise-activation"
+fi
 case "$*" in
   *cafeEtat*) cat "$D/cafe" ;;
   *concentrationEtat*) cat "$D/dnd" ;;
-  *"cafeRegler true"*) echo oui > "$D/cafe"; noctalia msg caffeine-enable >/dev/null 2>&1 || : ;;
-  *"cafeRegler false"*) echo non > "$D/cafe"; noctalia msg caffeine-disable >/dev/null 2>&1 || : ;;
+  *"cafeRegler "*) node "$D/cafe.cjs" "$7" ;;
   *"concentrationRegler true"*) echo oui > "$D/dnd" ;;
   *"concentrationRegler false"*) echo non > "$D/dnd" ;;
 esac
@@ -31,15 +36,54 @@ esac
 FAUX_NOCTALIA = '''#!/bin/sh
 echo "$*" >> "$D/journal-noctalia"
 [ -f "$D/refus-noctalia" ] && grep -qxF "$2" "$D/refus-noctalia" && exit 1
+if [ "$CAFE_DETACHE" = oui ] && [ "$2" = caffeine-enable ] && [ -p "$D/reprise-cafe" ]; then
+  read -r _ < "$D/reprise-cafe"
+fi
 case "$*" in
   "msg caffeine-enable") echo oui > "$D/cafe-reel" ;;
   "msg caffeine-disable") echo non > "$D/cafe-reel" ;;
   *) exit 2 ;;
 esac
+[ "$CAFE_DETACHE" = oui ] && [ "$2" = caffeine-enable ] && echo oui > "$D/cafe-detache-termine"
+exit 0
+'''
+
+# Seules les signatures typées QML sont converties ; les corps exécutés viennent du dépôt.
+CAFE_JAVASCRIPT = r'''
+const fs = require("node:fs"), vm = require("node:vm"), { spawn } = require("node:child_process");
+const dossier = process.env.D, qml = process.env.QML;
+function extraire(fichier, nom) {
+    const source = fs.readFileSync(qml + "/" + fichier, "utf8");
+    const motif = new RegExp("function " + nom + "\\(([^)]*)\\)(?:\\s*:\\s*\\w+)?\\s*\\{([^\\n]*)\\}");
+    const resultat = source.match(motif);
+    if (!resultat) throw new Error("Fonction QML introuvable : " + nom);
+    return "function " + nom + "(" + resultat[1].replace(/:\s*\w+/g, "") + ") {" + resultat[2] + "}";
+}
+const etat = vm.createContext({
+    cafe: fs.readFileSync(dossier + "/cafe", "utf8").trim() === "oui",
+    Quickshell: { execDetached(commande) {
+        const enfant = spawn(commande[0], commande.slice(1), {
+            detached: true, stdio: "ignore", env: { ...process.env, CAFE_DETACHE: "oui" }
+        });
+        fs.appendFileSync(dossier + "/detaches", enfant.pid + "\n");
+        enfant.unref();
+    } }
+});
+vm.runInContext(extraire("Etat.qml", "basculerCafe") + "\n" + extraire("Etat.qml", "cafeRegler"), etat);
+const ipc = vm.createContext({ Etat: etat });
+vm.runInContext(extraire("shell.qml", "cafeRegler"), ipc);
+ipc.cafeRegler(process.argv[2] === "true");
+fs.writeFileSync(dossier + "/cafe", etat.cafe ? "oui\n" : "non\n");
+'''
+
+FAUX_FLOCK = '''#!/bin/sh
+[ "$TEMOIN_VERROU" = oui ] && echo oui > "$D/attente-verrou"
+exec "$VRAI_FLOCK" "$@"
 '''
 
 
-@unittest.skipUnless(shutil.which("bash") and shutil.which("timeout"), "bash et timeout requis")
+@unittest.skipUnless(all(shutil.which(nom) for nom in ("bash", "timeout", "node", "flock")),
+                     "bash, timeout, node et flock requis")
 class Presentation(unittest.TestCase):
     def setUp(self):
         self._t = tempfile.TemporaryDirectory(prefix="ncp-", dir=os.environ.get("TMPDIR"))
@@ -48,7 +92,8 @@ class Presentation(unittest.TestCase):
         (self.d / "bin").mkdir()
         (self.d / "home/.local/bin").mkdir(parents=True)
         (self.d / "run").mkdir()
-        for nom, corps in (("qs", FAUX_QS), ("noctalia", FAUX_NOCTALIA),
+        (self.d / "cafe.cjs").write_text(CAFE_JAVASCRIPT)
+        for nom, corps in (("qs", FAUX_QS), ("noctalia", FAUX_NOCTALIA), ("flock", FAUX_FLOCK),
                            ("notify-send", '#!/bin/sh\necho "$*" >> "$D/notifs"\n')):
             p = self.d / "bin" / nom
             p.write_text(corps)
@@ -63,15 +108,84 @@ class Presentation(unittest.TestCase):
     def lire(self):
         return (self.d / "cafe-reel").read_text().strip(), (self.d / "dnd").read_text().strip()
 
-    def lance(self, *args, muet=False, sans_session=False):
+    def environnement(self, muet=False, sans_session=False, **plus):
         env = {"PATH": f"{self.d}/bin:/usr/bin:/bin", "HOME": str(self.d / "home"), "XDG_CONFIG_HOME": str(self.d / "cfg"),
                "XDG_STATE_HOME": str(self.d / "state"), "XDG_RUNTIME_DIR": str(self.d / "run"), "D": str(self.d),
-               "NC_LANGUE": "fr"}
+               "NC_LANGUE": "fr", "QML": str(RACINE / "home/.config/quickshell/nc-ile"),
+               "VRAI_FLOCK": shutil.which("flock"), **plus}
         if muet:
             env["QS_MUET"] = "1"
         if sans_session:
             del env["XDG_RUNTIME_DIR"]
-        return subprocess.run(["bash", str(SCRIPT), *args], env=env, capture_output=True, text=True, timeout=20)
+        return env
+
+    def lance(self, *args, muet=False, sans_session=False):
+        return subprocess.run(["bash", str(SCRIPT), *args], env=self.environnement(muet, sans_session),
+                              capture_output=True, text=True, timeout=20)
+
+    def demarrer(self, commande, **plus):
+        processus = subprocess.Popen(["bash", str(SCRIPT), commande], env=self.environnement(**plus),
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+
+        def nettoyer():
+            if processus.poll() is None:
+                os.killpg(processus.pid, signal.SIGKILL)
+            processus.communicate(timeout=3)
+
+        self.addCleanup(nettoyer)
+        return processus
+
+    def attendre(self, condition):
+        limite = time.monotonic() + 3
+        while not condition():
+            self.assertLess(time.monotonic(), limite, "Rendez-vous entre processus non atteint")
+            time.sleep(0.01)
+
+    def reprendre(self, nom):
+        descripteur = os.open(self.d / nom, os.O_RDWR | os.O_NONBLOCK)
+        self.addCleanup(os.close, descripteur)
+        os.write(descripteur, b"reprendre\n")
+
+    def test_cafe_detache_ne_rallume_pas_apres_couper(self):
+        self.etats("non", "non")
+        os.mkfifo(self.d / "reprise-cafe")
+        try:
+            self.assertEqual(self.lance("activer").returncode, 0)
+            self.assertEqual(self.lance("couper").returncode, 0)
+        finally:
+            if (self.d / "detaches").exists():
+                self.reprendre("reprise-cafe")
+                self.attendre(lambda: (self.d / "cafe-detache-termine").exists())
+        self.assertEqual(self.lire(), ("non", "non"))
+        self.assertEqual((self.d / "cafe").read_text().strip(), "non")
+        self.assertFalse(self.fichier.exists())
+        self.assertIn("Tout est comme avant", (self.d / "notifs").read_text())
+
+    def test_transitions_concurrentes_et_decision_de_bascule_serialisees(self):
+        for premiere, seconde, suspension in (
+            ("activer", "couper", "concentrationRegler true"),
+            ("activer", "basculer", "concentrationRegler true"),
+            ("basculer", "basculer", "cafeEtat"),
+        ):
+            with self.subTest(premiere=premiere, seconde=seconde, suspension=suspension):
+                self.etats("non", "non")
+                self.fichier.unlink(missing_ok=True)
+                for nom in ("activation-suspendue", "attente-verrou", "reprise-activation"):
+                    (self.d / nom).unlink(missing_ok=True)
+                os.mkfifo(self.d / "reprise-activation")
+                activation = self.demarrer(premiere, SUSPENDRE=suspension)
+                self.attendre(lambda: (self.d / "activation-suspendue").exists())
+                arret = self.demarrer(seconde, TEMOIN_VERROU="oui")
+                # Avec verrou : la seconde invocation le demande ; sans lui : elle finit pendant la pause.
+                self.attendre(lambda: (self.d / "attente-verrou").exists() or arret.poll() is not None)
+                self.reprendre("reprise-activation")
+                for processus in (activation, arret):
+                    _, erreur = processus.communicate(timeout=5)
+                    self.assertEqual(processus.returncode, 0, erreur)
+                self.assertEqual(self.lire(), ("non", "non"))
+                self.assertEqual((self.d / "cafe").read_text().strip(), "non")
+                self.assertFalse(self.fichier.exists())
+                self.assertEqual(self.lance("etat").stdout.strip(), "non")
 
     def test_activer_puis_couper_restaure_les_quatre_combinaisons(self):
         for cafe, dnd in itertools.product(("oui", "non"), repeat=2):

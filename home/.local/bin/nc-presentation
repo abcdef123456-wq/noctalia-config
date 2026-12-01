@@ -15,8 +15,7 @@ FICHIER="$RUN/nc-presentation"
 dire() { notify-send -a "$(t "Mode Présentation" "Presentation Mode")" -i video-display "$@" 2>/dev/null || true; }
 ile() { timeout 2 qs -c nc-ile ipc call ile "$@" 2>/dev/null; }   # île absente ou muette : échec
 
-# L'IPC café est optimiste et lance Noctalia en détaché. Confirmer d'abord la commande réelle,
-# puis synchroniser l'île ; son éventuelle seconde commande est idempotente.
+# Noctalia confirme la commande avant la synchronisation du seul booléen de l'île.
 cafe_regler() {
   local commande=caffeine-disable
   [ "$1" = true ] && commande=caffeine-enable
@@ -90,6 +89,10 @@ couper() {
   fi
   dire "$(t "Mode Présentation désactivé" "Presentation mode off")" "$(t "Tout est comme avant." "Everything is back as before.")"
 }
+
+# Une seule transition à la fois, depuis la décision de bascule jusqu'au dernier IPC et à la sauvegarde.
+exec 9>"$RUN/nc-presentation.verrou" || exit 1
+flock -x 9 || exit 1
 
 case "${1:-basculer}" in
   activer) activer ;;
