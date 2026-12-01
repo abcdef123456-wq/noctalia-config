@@ -139,6 +139,7 @@ PanelWindow {
         entreeSpot.stop(); fonduSpot = 1
         if (recherche) {
             retourRecherche.stop(); spotDepuisPilule = ile.width <= compact.largeur + survolIle.largeurEnPlus + 1
+            ouverteParSurvol = false
             if (!spotDepuisPilule && !Notifs.enPause && fen.mouv.actif) { fonduSpot = 0; entreeSpot.start() }
         } else { retourRecherche.restart(); repos.restart() }
     }
@@ -172,13 +173,20 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "nc-ile"
-    // Recherche : le clavier va tout de suite à l'île ; sinon seulement quand on clique dedans
-    WlrLayershell.keyboardFocus: recherche ? WlrKeyboardFocus.Exclusive : (ouverte ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
+    // Le survol reste sans clavier, même avec follow_mouse=1 ; seules les ouvertures explicites y ont droit.
+    WlrLayershell.keyboardFocus: recherche ? WlrKeyboardFocus.Exclusive : (ouverte && !ouverteParSurvol ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
     readonly property bool recherche: ouverte && Etat.recherche
     // Pilule cachée le temps que le lanceur (Code.qml) sort d'elle : ni survol ni clic ne l'activent (le clic est avalé)
     readonly property bool pilCachee: Etat.lanceurFondu === modelData.name
-    // Survol (nc-reglages → Île → Agrandir au survol) : l'île s'agrandit un peu (loupe, progression du morceau) et se
-    // replie quand le curseur sort. Le survol seul n'ouvre jamais ni les pages ni la recherche
+    // « oui » garde l'agrandissement et la loupe ; « ouvrir » déploie ensuite les pages.
+    property bool lanceurOuvert: false
+    property bool ouverteParSurvol: false
+    readonly property int delaiOuvertureSurvol: 250
+    readonly property int delaiRepliSurvol: 400
+    readonly property bool peutOuvrirAuSurvol: Reglages.val("ILE_SURVOL", "oui") === "ouvrir"
+        && Etat.ecranOuvert === "" && !Etat.recherche && !pilCachee && !banniere && !enCarte
+        && !lanceurOuvert && Etat.lanceurFondu === ""
+    onPeutOuvrirAuSurvolChanged: if (!peutOuvrirAuSurvol && !ouverte) attenteSurvol.stop()
     property bool survolTenu: false
     readonly property bool survolee: survolTenu && !ouverte && !banniere && !enCarte && !pilCachee
     readonly property real hauteurSurvol: survolee ? survolIle.hauteurEnPlus : 0
@@ -196,11 +204,18 @@ PanelWindow {
     }
     mask: Region { item: fen.recherche ? fondClic : ile; Region { item: bulle } }
 
+    // L'aperçu au survol reste passif : démarrer un grab Hyprland prend aussi le clavier.
+    readonly property bool priseVoulue: ouverte && !ouverteParSurvol
+    onPriseVoulueChanged: {
+        prise.stop()
+        prise.prete = false
+        if (priseVoulue) prise.restart()
+    }
     // Clic hors de l'île : elle se referme. Activé un instant après l'ouverture : en recherche, l'île prend le clavier
     // en même temps, et Hyprland annulait la prise aussitôt (l'île se refermait seule)
     HyprlandFocusGrab {
         windows: [fen]
-        active: fen.ouverte && prise.prete
+        active: fen.priseVoulue && prise.prete
         onCleared: Etat.fermer()
     }
     Timer {
@@ -208,6 +223,12 @@ PanelWindow {
         property bool prete: false
         interval: 120
         onTriggered: prete = true
+    }
+    // Aperçu au survol : sans clavier ni prise, il se replie 400 ms après la sortie du pointeur (attenteSurvol) ;
+    // clic extérieur et Échap le ferment après un clic dedans, qui le rend explicite
+    onOuverteChanged: {
+        attenteSurvol.stop()
+        if (!ouverte) ouverteParSurvol = false
     }
     // Dernier appui gauche sur la pilule ou sa bulle (ms ; position par rapport au milieu de la surface, centrée en haut
     // de l'écran : stable quand elle s'élargit pour le lanceur) : le second clic d'un double-clic, au même endroit, tombe
@@ -221,7 +242,6 @@ PanelWindow {
         return e.button === Qt.LeftButton && Date.now() - appuiT < Qt.styleHints.mouseDoubleClickInterval
                && Math.abs(p.x - appuiP.x) <= d && Math.abs(p.y - appuiP.y) <= d
     }
-    onOuverteChanged: { prise.prete = false; if (ouverte) prise.restart() }
 
     // Taille de chaque page
     function adaptee(nom, mini) { return Qt.size(432, Math.max(mini, Math.min(580, (Etat.hauteurs[nom] || mini) + 32))) }
@@ -403,16 +423,41 @@ PanelWindow {
         Component.onCompleted: Etat.enregistrerPilule(fen.modelData.name, ile)
         Component.onDestruction: Etat.oublierPilule(fen.modelData.name, ile)
 
-        // Survol : après 120 ms sur l'île (juste passer dessus vers la barre ne l'agrandit pas) ; repliée dès la sortie
+        // Un seul délai pour l'agrandissement, puis l'ouverture, ou le repli après sortie.
         HoverHandler {
             id: survol
-            enabled: Reglages.val("ILE_SURVOL", "oui") !== "non" && !fen.pilCachee
-            onHoveredChanged: if (hovered) attenteSurvol.restart(); else { attenteSurvol.stop(); fen.survolTenu = false }
+            enabled: (Reglages.val("ILE_SURVOL", "oui") !== "non" && !fen.pilCachee) || fen.ouverteParSurvol
+            onHoveredChanged: {
+                attenteSurvol.stop()
+                if (!hovered) fen.survolTenu = false
+                if (fen.ouverte) {
+                    if (!hovered && fen.ouverteParSurvol && !fen.recherche) attenteSurvol.restart()
+                } else if (hovered && !appuiPilule.pressed) attenteSurvol.restart()
+            }
         }
         Timer {
             id: attenteSurvol
-            interval: 120
-            onTriggered: fen.survolTenu = survol.hovered
+            interval: fen.ouverte ? fen.delaiRepliSurvol : (fen.survolTenu ? fen.delaiOuvertureSurvol : 120)
+            onTriggered: {
+                if (fen.ouverte) {
+                    if (fen.ouverteParSurvol && !survol.hovered && !fen.recherche) Etat.fermer()
+                } else if (survol.hovered && !appuiPilule.pressed) {
+                    if (!fen.survolTenu) {
+                        fen.survolTenu = true
+                        if (fen.peutOuvrirAuSurvol) restart()
+                    } else if (fen.peutOuvrirAuSurvol) {
+                        fen.ouverteParSurvol = true
+                        Etat.basculer(fen.modelData.name, false)
+                        if (!fen.ouverte) fen.ouverteParSurvol = false
+                    }
+                }
+            }
+        }
+        // Observation passive : les contrôles des pages gardent leurs clics et leurs gestes tactiles.
+        PointHandler {
+            acceptedButtons: Qt.AllButtons
+            enabled: fen.ouverteParSurvol
+            onActiveChanged: if (active) { fen.ouverteParSurvol = false; attenteSurvol.stop() }
         }
         Behavior on color { enabled: !Notifs.enPause && fen.mouv.actif; ColorAnimation { duration: fen.mouv.duree } }
         clip: true
@@ -569,9 +614,17 @@ PanelWindow {
         Connections { target: fen; function onBanniereChanged() { if (!fen.banniere) garderBanniere.restart() } }
 
         MouseArea {
+            id: appuiPilule
             anchors.fill: parent
             enabled: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onPressedChanged: {
+                attenteSurvol.stop()
+                // onClicked doit finir avant de décider si le survol peut reprendre (relâchement ou annulation).
+                if (!pressed) Qt.callLater(() => {
+                    if (!pressed && !fen.ouverte && survol.hovered) attenteSurvol.restart()
+                })
+            }
             onPressed: e => fen.noterAppui(this, e)
             onClicked: e => e.button === Qt.RightButton ? Etat.lecturePause()
                             // Loupe de l'île survolée : la recherche part de l'île, au même endroit que Super + R
