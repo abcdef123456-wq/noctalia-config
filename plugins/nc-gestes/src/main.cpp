@@ -1,4 +1,4 @@
-// nc-gestes : gestes d'ouverture de fenêtres de noctalia-config (la goutte de Rose Aube et 13 autres gestes de thème)
+// nc-gestes : gestes d'ouverture de fenêtres de noctalia-config (la goutte de Rose Aube et 15 autres gestes de thème)
 // et transitions de bureau de thème (la page de Papier, la pluie de Matrice, le paravent de Sakura).
 
 #include "Bureau.hpp"
@@ -42,7 +42,8 @@ namespace {
     constexpr SGeste GESTES[] = {
         {"goutte", GESTE_GOUTTE, 680}, {"paravent", 2, 360}, {"coupe", 3, 320},    {"horizon", 4, 340},  {"maree", 5, 380},
         {"eventail", 6, 360},          {"rideau", 7, 320},   {"cathodique", 8, 300}, {"fuite", 9, 360},  {"vantaux", 10, 320},
-        {"balayage", 11, 280},         {"averse", 12, 300},  {"paliers", 13, 290},  {"contour", 14, 300},
+        {"balayage", 11, 280},         {"averse", 12, 300},  {"paliers", 13, 290},  {"contour", 14, 300},  {"feuille", 15, 420},
+        {"rail", 16, 380},
     };
 
     const SGeste* gesteNomme(std::string_view nom) {
