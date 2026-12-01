@@ -1288,10 +1288,29 @@ elif sys.argv[1] == "clear":
     def test_note_par_l_entree_standard_dossier_notes_et_nom_pris(self):
         self.associer()
         texte = "Idée : acheter du café, éteindre le four !\nDeuxième ligne — été.\n"
-        # Les deux notes doivent tomber dans la même minute (le nom porte l'heure) : jamais à cheval sur un changement
-        if time.localtime().tm_sec >= 45:
-            time.sleep(61 - time.localtime().tm_sec)
-        r = self.nc_entree(texte.encode(), "note", code=0)
+        # Horloges des deux processus de part et d'autre d'une minute ; seul l'instant du nom reste identique.
+        instant = int(time.time() // 60) * 60 + 30
+        lanceur = """
+import importlib.machinery, importlib.util, sys
+from unittest import mock
+chemin, horloge, instant = sys.argv[1:]
+chargeur = importlib.machinery.SourceFileLoader("nc_cloud_note", chemin)
+module = importlib.util.module_from_spec(importlib.util.spec_from_loader("nc_cloud_note", chargeur))
+chargeur.exec_module(module)
+nom_de_note = module.nom_de_note
+module.nom_de_note = lambda texte, quand: nom_de_note(texte, float(instant))
+with mock.patch.object(module.time, "time", return_value=float(horloge)):
+    sys.exit(module.main(["--json", "note"]))
+"""
+        def envoyer_note(horloge):
+            r = subprocess.run([sys.executable, "-c", lanceur, str(NC_CLOUD), str(horloge), str(instant)],
+                               capture_output=True, timeout=60, env=self.env(), input=texte.encode())
+            r.stdout, r.stderr = r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+            self.sorties.append(r.stdout + r.stderr)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            return [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
+
+        lignes = envoyer_note(instant + 29)
         notes = [e for e in self.faux.entries.values() if e["kind"] == "directory" and e["name"] == "Notes"]
         self.assertEqual(len(notes), 1)
         self.assertEqual(notes[0]["parent"], "root")
@@ -1301,10 +1320,10 @@ elif sys.argv[1] == "clear":
         self.assertRegex(nom, r"^Idée acheter du café éteindre le four \d{4}-\d{2}-\d{2} \d{2}h\d{2}\.txt$")
         self.assertEqual(fichiers[0]["parent"], notes[0]["id"])
         self.assertEqual(self.faux.contenus[fichiers[0]["id"]], texte.encode())
-        self.assertEqual(r.lignes[-1]["evenement"], "note")
+        self.assertEqual(lignes[-1]["evenement"], "note")
         self.assertEqual(list((self.home / ".local/state/nc-cloud/notes").rglob("*")), [])       # rien ne reste en local
         # Même texte, même minute : le dossier Notes est réutilisé, le nom prend un suffixe, rien n'est écrasé
-        self.nc_entree(texte.encode(), "note", code=0)
+        envoyer_note(instant + 30)
         self.assertEqual(len([e for e in self.faux.entries.values() if e["kind"] == "directory" and e["name"] == "Notes"]), 1)
         noms = sorted(e["name"] for e in self.faux.entries.values() if e["kind"] == "file")
         self.assertEqual(len(noms), 2)
