@@ -308,6 +308,17 @@ Dans **Réglages → Île → Variante Tokyo Night**, choisissez :
 Un clic sur l’île repliée ouvre le **Centre de contrôle**, y compris pendant une commande longue. Les boutons Musique et Notifications ouvrent leurs cartes. **Super + R** et la loupe ouvrent le lanceur **Enseigne de ruelle**, qui arrive par le bord droit sans changer de taille.
 Le Centre de contrôle, les Réglages et les autres panneaux gardent leur habillage indigo, bleu et mauve quelle que soit la variante.
 
+### Synthwave
+
+Dans **Réglages → Île → Variante Synthwave**, choisissez :
+
+- **Horizon 84** (par défaut) : un trapèze, un soleil strié et une progression musicale continue.
+- **Grille magnétique** : un cadre cyan à angles droits, des repères roses et une progression par segments.
+- **Écho rose** : deux capsules séparées pour l’heure et les activités. Les cartes s’ouvrent au-dessus de l’île ; les commandes musicales restent à côté du titre si la largeur le permet.
+
+L’île se place en bas de l’écran, sauf en mode bande. Un clic sur l’île repliée ouvre le **Centre de contrôle**, y compris pendant une commande longue. **Super + R** et la loupe ouvrent le lanceur **Point de fuite** à la place de l’île, en gardant son ancrage en haut ou en bas.
+Le Centre de contrôle, les Réglages et les autres panneaux gardent leur habillage violet, rose et cyan quelle que soit la variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont

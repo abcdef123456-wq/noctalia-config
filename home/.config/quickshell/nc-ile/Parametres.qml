@@ -41,7 +41,7 @@ FloatingWindow {
         : PetalePanneaux.dracula ? "ILE_DRACULA_VARIANTE" : PetalePanneaux.catppuccin ? "ILE_CATPPUCCIN_VARIANTE"
         : PetalePanneaux.nord ? "ILE_NORD_VARIANTE" : PetalePanneaux.oled ? "ILE_OLED_VARIANTE"
         : PetalePanneaux.apple ? "ILE_APPLE_VARIANTE" : PetalePanneaux.noctalia ? "ILE_NOCTALIA_VARIANTE" : PetalePanneaux.vapeur ? "ILE_VAPEUR_VARIANTE"
-        : PetalePanneaux.tokyo ? "ILE_TOKYO_VARIANTE" : ""
+        : PetalePanneaux.tokyo ? "ILE_TOKYO_VARIANTE" : PetalePanneaux.synthwave ? "ILE_SYNTHWAVE_VARIANTE" : ""
 
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     property var catalogueBrut: []
@@ -53,7 +53,8 @@ FloatingWindow {
             && r.cle !== "ILE_MATRICE_VARIANTE" && r.cle !== "ILE_FORET_VARIANTE" && r.cle !== "ILE_CYBERJAUNE_VARIANTE"
             && r.cle !== "ILE_NEUTRE_VARIANTE" && r.cle !== "ILE_KANAGAWA_VARIANTE" && r.cle !== "ILE_GRUVBOX_VARIANTE"
             && r.cle !== "ILE_DRACULA_VARIANTE" && r.cle !== "ILE_CATPPUCCIN_VARIANTE" && r.cle !== "ILE_NORD_VARIANTE" && r.cle !== "ILE_OLED_VARIANTE"
-            && r.cle !== "ILE_APPLE_VARIANTE" && r.cle !== "ILE_NOCTALIA_VARIANTE" && r.cle !== "ILE_VAPEUR_VARIANTE" && r.cle !== "ILE_TOKYO_VARIANTE"))
+            && r.cle !== "ILE_APPLE_VARIANTE" && r.cle !== "ILE_NOCTALIA_VARIANTE" && r.cle !== "ILE_VAPEUR_VARIANTE" && r.cle !== "ILE_TOKYO_VARIANTE"
+            && r.cle !== "ILE_SYNTHWAVE_VARIANTE"))
     // `section` est un identifiant stable de la fenêtre, jamais un libellé traduit.
     property string domaine: ""
     property string section: ""
@@ -578,7 +579,7 @@ FloatingWindow {
         // Surface verre / thème (floutée par Hyprland quand FENETRES_FLOU=oui)
         Rectangle {
             anchors.fill: parent
-            radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : PetalePanneaux.apple ? 20 : PetalePanneaux.noctalia ? 18 : PetalePanneaux.vapeur ? 14 : PetalePanneaux.tokyo ? 9 : 0
+            radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : PetalePanneaux.apple ? 20 : PetalePanneaux.noctalia ? 18 : PetalePanneaux.vapeur ? 14 : PetalePanneaux.tokyo ? 9 : PetalePanneaux.synthwave ? 12 : 0
             color: PetalePanneaux.actif ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
             border.width: PetalePanneaux.actif ? 1 : 0
             border.color: PetalePanneaux.filet
@@ -597,7 +598,7 @@ FloatingWindow {
                     width: 40; height: 40; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.nord || PetalePanneaux.oled ? 7 : 12
                     anchors.verticalCenter: parent.verticalCenter
                     color: PetalePanneaux.rose
-                    Ico { anchors.centerIn: parent; nom: PetalePanneaux.tokyo ? "linear_scale" : PetalePanneaux.vapeur ? "change_history" : PetalePanneaux.oled ? "view_sidebar" : PetalePanneaux.nord ? "ac_unit" : PetalePanneaux.catppuccin ? "cloud" : PetalePanneaux.dracula ? "dark_mode" : "settings"; taille: 20; color: PetalePanneaux.accent }
+                    Ico { anchors.centerIn: parent; nom: PetalePanneaux.synthwave ? "wb_twilight" : PetalePanneaux.tokyo ? "linear_scale" : PetalePanneaux.vapeur ? "change_history" : PetalePanneaux.oled ? "view_sidebar" : PetalePanneaux.nord ? "ac_unit" : PetalePanneaux.catppuccin ? "cloud" : PetalePanneaux.dracula ? "dark_mode" : "settings"; taille: 20; color: PetalePanneaux.accent }
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
@@ -642,6 +643,19 @@ FloatingWindow {
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                     width: 7; height: width; radius: width / 2
                     color: PetalePanneaux.papier; border.color: PetalePanneaux.sarcelle
+                }
+            }
+            Row {
+                visible: PetalePanneaux.synthwave
+                anchors.left: parent.left; anchors.leftMargin: 20; anchors.bottom: parent.bottom
+                spacing: 3
+                Repeater {
+                    model: PetalePanneaux.synthwave ? 8 : 0
+                    Rectangle {
+                        required property int index
+                        width: 7; height: 2; color: index < 3 ? PetalePanneaux.accent : PetalePanneaux.sarcelle
+                        opacity: index < 3 ? 1 : .55
+                    }
                 }
             }
         }

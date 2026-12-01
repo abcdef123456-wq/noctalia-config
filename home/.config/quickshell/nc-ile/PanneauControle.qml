@@ -30,7 +30,7 @@ PanelWindow {
     readonly property bool wifiActif: filaire ? s.filaire === "1" : Etat.valeur("wifi", s.wifi) === "on"
     readonly property bool btActif: Etat.valeur("bluetooth", s.bluetooth) === "on"
     readonly property bool cloudDispo: CloudEtat.actif && CloudEtat.associe
-    readonly property bool estBrut: !PetalePanneaux.penombre && !PetalePanneaux.kanagawa && !PetalePanneaux.gruvbox && !PetalePanneaux.noctalia && !PetalePanneaux.vapeur && !PetalePanneaux.tokyo && (Couleurs.styleBrut || Couleurs.styleTerminal)
+    readonly property bool estBrut: !PetalePanneaux.penombre && !PetalePanneaux.kanagawa && !PetalePanneaux.gruvbox && !PetalePanneaux.noctalia && !PetalePanneaux.vapeur && !PetalePanneaux.tokyo && !PetalePanneaux.synthwave && (Couleurs.styleBrut || Couleurs.styleTerminal)
     readonly property bool estEditorial: Couleurs.styleEditorial
     readonly property bool estNeon: Couleurs.styleNeon
     readonly property bool estApple: Couleurs.styleApple
@@ -224,9 +224,10 @@ PanelWindow {
                 : PetalePanneaux.noctalia ? Math.min(18, width / 2, height / 2)
                 : PetalePanneaux.vapeur ? Math.min(14, width / 2, height / 2)
                 : PetalePanneaux.tokyo ? Math.min(9, width / 2, height / 2)
+                : PetalePanneaux.synthwave ? Math.min(12, width / 2, height / 2)
                 : fen.petale ? Math.min(24, width / 2, height / 2) : Couleurs.rayon(Couleurs.rayonPanneau, width, height)
             color: fen.petale ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
-            border.width: PetalePanneaux.brut || PetalePanneaux.penombre || PetalePanneaux.dracula || PetalePanneaux.catppuccin || PetalePanneaux.nord || PetalePanneaux.oled || PetalePanneaux.apple || PetalePanneaux.noctalia || PetalePanneaux.vapeur || PetalePanneaux.tokyo ? 1
+            border.width: PetalePanneaux.brut || PetalePanneaux.penombre || PetalePanneaux.dracula || PetalePanneaux.catppuccin || PetalePanneaux.nord || PetalePanneaux.oled || PetalePanneaux.apple || PetalePanneaux.noctalia || PetalePanneaux.vapeur || PetalePanneaux.tokyo || PetalePanneaux.synthwave ? 1
                 : (fen.estBrut || fen.estEditorial || !Couleurs.aContour) ? Couleurs.epaisseurBordureCarte : 1
             border.color: !PetalePanneaux.angulaire && fen.estBrut ? Couleurs.accent : fen.filet
             clip: true
@@ -252,6 +253,18 @@ PanelWindow {
                     x: parent.width + 3; width: 12; height: 2; color: PetalePanneaux.sarcelle
                 }
             }
+            Rectangle {
+                visible: PetalePanneaux.synthwave
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 1; width: Math.min(132, parent.width / 2); height: 2
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: PetalePanneaux.sarcelle }
+                    GradientStop { position: .5; color: PetalePanneaux.accent }
+                    GradientStop { position: 1; color: PetalePanneaux.sarcelle }
+                }
+            }
+
 
             // Finition supérieure par archétype (reflet verre Apple/Noctalia, ligne néon, sceau éditorial)
             Rectangle {
@@ -266,7 +279,7 @@ PanelWindow {
 
             // Repères d'angle CRT / Terminal
             Repeater {
-                model: Couleurs.styleTerminal && !PetalePanneaux.penombre && !PetalePanneaux.kanagawa && !PetalePanneaux.gruvbox && !PetalePanneaux.noctalia && !PetalePanneaux.vapeur && !PetalePanneaux.tokyo ? 4 : 0
+                model: Couleurs.styleTerminal && !PetalePanneaux.penombre && !PetalePanneaux.kanagawa && !PetalePanneaux.gruvbox && !PetalePanneaux.noctalia && !PetalePanneaux.vapeur && !PetalePanneaux.tokyo && !PetalePanneaux.synthwave ? 4 : 0
                 Item {
                     required property int index
                     readonly property bool droite: index % 2 === 1
@@ -342,7 +355,7 @@ PanelWindow {
                             font.weight: fen.petale ? Font.Medium : Font.Bold
                             font.letterSpacing: fen.estBrut && !PetalePanneaux.brut ? 1.0 : -0.2
                             color: PetalePanneaux.angulaire ? PetalePanneaux.accent
-                                 : Couleurs.styleTerminal && !PetalePanneaux.vapeur && !PetalePanneaux.tokyo && !PetalePanneaux.penombre && !PetalePanneaux.kanagawa ? Couleurs.accent : fen.texte
+                                 : Couleurs.styleTerminal && !PetalePanneaux.vapeur && !PetalePanneaux.tokyo && !PetalePanneaux.synthwave && !PetalePanneaux.penombre && !PetalePanneaux.kanagawa ? Couleurs.accent : fen.texte
                         }
                         Texte {
                             width: parent.width
