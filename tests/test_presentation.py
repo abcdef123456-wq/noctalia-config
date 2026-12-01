@@ -1,5 +1,5 @@
-"""Mode Présentation : café confirmé par Noctalia, synchronisation de l'île et restauration réessayable.
-Faux qs, noctalia et notify-send ; aucune commande de la session réelle."""
+"""Mode Présentation : inhibition indépendante du Café, concentration et restauration réessayable.
+Faux qs, noctalia, systemd-inhibit et notify-send ; aucune commande de la session réelle."""
 import itertools
 import os
 from pathlib import Path
@@ -81,9 +81,26 @@ FAUX_FLOCK = '''#!/bin/sh
 exec "$VRAI_FLOCK" "$@"
 '''
 
+FAUX_INHIBITEUR = '''#!/bin/sh
+echo "$*" >> "$D/journal-inhibition"
+echo "$$" >> "$D/inhibiteurs"
+[ -f "$D/refus-inhibition" ] && exit 1
+if [ -p "$D/reprise-inhibition" ]; then
+  echo oui > "$D/inhibition-suspendue"
+  read -r _ < "$D/reprise-inhibition"
+fi
+while [ "${1#--}" != "$1" ]; do shift; done
+touch "$D/inhibition-active"
+"$@" &
+enfant=$!
+trap 'kill "$enfant" 2>/dev/null; wait "$enfant" 2>/dev/null; rm -f "$D/inhibition-active"; exit 0' TERM INT
+wait "$enfant"
+rm -f "$D/inhibition-active"
+'''
 
-@unittest.skipUnless(all(shutil.which(nom) for nom in ("bash", "timeout", "node", "flock")),
-                     "bash, timeout, node et flock requis")
+
+@unittest.skipUnless(all(shutil.which(nom) for nom in ("bash", "timeout", "node", "flock", "setsid")),
+                     "bash, timeout, node, flock et setsid requis")
 class Presentation(unittest.TestCase):
     def setUp(self):
         self._t = tempfile.TemporaryDirectory(prefix="ncp-", dir=os.environ.get("TMPDIR"))
@@ -94,11 +111,22 @@ class Presentation(unittest.TestCase):
         (self.d / "run").mkdir()
         (self.d / "cafe.cjs").write_text(CAFE_JAVASCRIPT)
         for nom, corps in (("qs", FAUX_QS), ("noctalia", FAUX_NOCTALIA), ("flock", FAUX_FLOCK),
+                           ("systemd-inhibit", FAUX_INHIBITEUR),
                            ("notify-send", '#!/bin/sh\necho "$*" >> "$D/notifs"\n')):
             p = self.d / "bin" / nom
             p.write_text(corps)
             p.chmod(0o755)
         self.fichier = self.d / "run/nc-presentation"
+        self.addCleanup(self.nettoyer_inhibiteurs)
+
+    def nettoyer_inhibiteurs(self):
+        journal = self.d / "inhibiteurs"
+        if journal.exists():
+            for pid in journal.read_text().splitlines():
+                try:
+                    os.killpg(int(pid), signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
 
     def etats(self, cafe, dnd):
         (self.d / "cafe").write_text(cafe + "\n")
@@ -165,7 +193,7 @@ class Presentation(unittest.TestCase):
         for premiere, seconde, suspension in (
             ("activer", "couper", "concentrationRegler true"),
             ("activer", "basculer", "concentrationRegler true"),
-            ("basculer", "basculer", "cafeEtat"),
+            ("basculer", "basculer", "concentrationEtat"),
         ):
             with self.subTest(premiere=premiere, seconde=seconde, suspension=suspension):
                 self.etats("non", "non")
@@ -192,12 +220,14 @@ class Presentation(unittest.TestCase):
             with self.subTest(cafe=cafe, dnd=dnd):
                 self.etats(cafe, dnd)
                 self.assertEqual(self.lance("activer").returncode, 0)
-                self.assertEqual(self.lire(), ("oui", "oui"))
+                self.assertEqual(self.lire(), (cafe, "oui"))
+                self.assertTrue((self.d / "inhibition-active").exists())
                 self.assertEqual(self.lance("etat").stdout.strip(), "oui")
                 self.assertEqual(self.lance("couper").returncode, 0)
                 self.assertEqual(self.lire(), (cafe, dnd))
                 self.assertFalse(self.fichier.exists())
                 self.assertEqual(self.lance("etat").stdout.strip(), "non")
+                self.assertFalse((self.d / "inhibition-active").exists())
 
     def test_double_activation_garde_l_etat_d_avant(self):
         self.etats("non", "oui")
@@ -240,7 +270,8 @@ class Presentation(unittest.TestCase):
     def test_basculer(self):
         self.etats("non", "non")
         self.lance("basculer")
-        self.assertEqual(self.lire(), ("oui", "oui"))
+        self.assertEqual(self.lire(), ("non", "oui"))
+        self.assertTrue((self.d / "inhibition-active").exists())
         self.lance("basculer")
         self.assertEqual(self.lire(), ("non", "non"))
 
@@ -256,19 +287,17 @@ class Presentation(unittest.TestCase):
     def test_echecs_ipc_conservent_l_etat_necessaire(self):
         self.etats("non", "non")
         refus = self.d / "refus"
-        for commande in ("cafeRegler true", "concentrationRegler true"):
-            with self.subTest(commande=commande):
-                refus.write_text(commande)
-                r = self.lance("activer")
-                self.assertEqual(r.returncode, 1)
-                self.assertIn("échouée", r.stderr)
-                self.assertEqual(self.lire(), ("non", "non"))
-                self.assertFalse(self.fichier.exists())
-                self.assertNotIn("Mode Présentation activé", (self.d / "notifs").read_text())
-                (self.d / "notifs").unlink()
+        refus.write_text("concentrationRegler true")
+        r = self.lance("activer")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("échouée", r.stderr)
+        self.assertEqual(self.lire(), ("non", "non"))
+        self.assertFalse(self.fichier.exists())
+        self.assertNotIn("Mode Présentation activé", (self.d / "notifs").read_text())
+        (self.d / "notifs").unlink()
         refus.unlink()
         self.assertEqual(self.lance("activer").returncode, 0)
-        refus.write_text("cafeRegler false")
+        refus.write_text("concentrationRegler false")
         r = self.lance("couper")
         self.assertEqual(r.returncode, 1)
         self.assertTrue(self.fichier.exists())
@@ -281,10 +310,10 @@ class Presentation(unittest.TestCase):
 
     def activation_et_retour_arriere_refuses(self):
         self.etats("non", "non")
-        (self.d / "refus").write_text("concentrationRegler true\ncafeRegler false\n")
-        (self.d / "refus-noctalia").write_text("caffeine-disable\n")
+        (self.d / "refus").write_text("concentrationRegler true\nconcentrationRegler false\n")
         self.assertEqual(self.lance("activer").returncode, 1)
-        self.assertEqual(self.lire(), ("oui", "non"))
+        self.assertEqual(self.lire(), ("non", "non"))
+        self.assertFalse((self.d / "inhibition-active").exists())
         self.assertTrue(self.fichier.exists())
 
     def test_double_echec_ne_declare_pas_le_mode_actif(self):
@@ -294,38 +323,81 @@ class Presentation(unittest.TestCase):
     def test_nouvelle_activation_apres_double_echec_refait_ipc(self):
         self.activation_et_retour_arriere_refuses()
         (self.d / "refus").unlink()
-        (self.d / "refus-noctalia").unlink()
         (self.d / "journal").write_text("")
         self.assertEqual(self.lance("activer").returncode, 0)
         self.assertIn("concentrationRegler true", (self.d / "journal").read_text())
-        self.assertEqual(self.lire(), ("oui", "oui"))
+        self.assertEqual(self.lire(), ("non", "oui"))
         self.assertEqual(self.lance("etat").stdout.strip(), "oui")
         self.assertEqual(self.lance("couper").returncode, 0)
         self.assertEqual(self.lire(), ("non", "non"))
         self.assertFalse(self.fichier.exists())
 
-    def test_noctalia_refuse_la_desactivation_malgre_ipc_reussi(self):
+    def test_inhibiteur_refuse_l_activation(self):
         self.etats("non", "non")
+        (self.d / "refus-inhibition").touch()
+        resultat = self.lance("activer")
+        self.assertEqual(resultat.returncode, 1, resultat.stderr)
+        self.assertEqual(self.lire(), ("non", "non"))
+        self.assertFalse(self.fichier.exists())
+        self.assertFalse((self.d / "inhibition-active").exists())
+        self.assertNotIn("Mode Présentation activé", (self.d / "notifs").read_text())
+
+    def test_activation_attend_l_acquisition_de_l_inhibition(self):
+        self.etats("non", "non")
+        os.mkfifo(self.d / "reprise-inhibition")
+        activation = self.demarrer("activer")
+        self.attendre(lambda: (self.d / "inhibition-suspendue").exists())
+        self.assertFalse((self.d / "notifs").exists())
+        self.assertEqual((self.d / "dnd").read_text().strip(), "non")
+        self.reprendre("reprise-inhibition")
+        _, erreur = activation.communicate(timeout=5)
+        self.assertEqual(activation.returncode, 0, erreur)
+        self.assertEqual(self.lance("etat").stdout.strip(), "oui")
+        self.assertEqual(self.lance("couper").returncode, 0)
+        self.assertFalse((self.d / "inhibition-active").exists())
+
+    def test_cafe_divergent_reste_inchange_apres_activer_puis_couper(self):
+        for cafe_ile, cafe_reel in (("oui", "non"), ("non", "oui")):
+            with self.subTest(ile=cafe_ile, noctalia=cafe_reel):
+                self.etats(cafe_ile, "non")
+                (self.d / "cafe-reel").write_text(cafe_reel + "\n")
+                self.assertEqual(self.lance("activer").returncode, 0)
+                self.assertEqual(self.lance("couper").returncode, 0)
+                self.assertEqual(self.lire(), (cafe_reel, "non"))
+                self.assertEqual((self.d / "cafe").read_text().strip(), cafe_ile)
+                self.assertFalse(self.fichier.exists())
+                self.assertFalse((self.d / "inhibition-active").exists())
+                self.assertFalse((self.d / "journal-noctalia").exists())
+
+    def test_changement_du_cafe_utilisateur_pendant_la_presentation_conserve(self):
+        self.etats("oui", "non")
         self.assertEqual(self.lance("activer").returncode, 0)
-        (self.d / "notifs").write_text("")
-        refus = self.d / "refus-noctalia"
-        refus.write_text("caffeine-disable\n")
-        self.assertEqual(self.lance("couper").returncode, 1)
-        self.assertEqual(self.lire(), ("oui", "non"))
-        self.assertTrue(self.fichier.exists())
-        self.assertNotIn("Tout est comme avant", (self.d / "notifs").read_text())
-        refus.unlink()
+        (self.d / "cafe-reel").write_text("non\n")
         self.assertEqual(self.lance("couper").returncode, 0)
         self.assertEqual(self.lire(), ("non", "non"))
-        self.assertFalse(self.fichier.exists())
+        self.assertEqual((self.d / "cafe").read_text().strip(), "oui")
 
-    def test_noctalia_refuse_l_activation_malgre_ipc_reussi(self):
+    def test_ancienne_sauvegarde_ne_restaure_pas_le_cache_cafe(self):
+        self.etats("oui", "oui")
+        (self.d / "cafe-reel").write_text("non\n")
+        for sauvegarde in ("oui non\n", "oui non actif\n"):
+            with self.subTest(sauvegarde=sauvegarde):
+                self.fichier.write_text(sauvegarde)
+                self.assertEqual(self.lance("couper").returncode, 0)
+                self.assertEqual(self.lire(), ("non", "non"))
+                self.assertFalse(self.fichier.exists())
+
+    def test_pid_reutilise_ne_tue_pas_un_autre_processus(self):
         self.etats("non", "non")
-        (self.d / "refus-noctalia").write_text("caffeine-enable\n")
-        self.assertEqual(self.lance("activer").returncode, 1)
-        self.assertEqual(self.lire(), ("non", "non"))
+        processus = subprocess.Popen(["sleep", "20"])
+        self.addCleanup(processus.wait)
+        self.addCleanup(processus.terminate)
+        # Le PID existe, mais l'heure ne correspond pas à celle sauvegardée.
+        self.fichier.write_text(f"{processus.pid}:0 non actif\n")
+        self.assertEqual(self.lance("etat").stdout.strip(), "non")
+        self.assertEqual(self.lance("couper").returncode, 0)
+        self.assertIsNone(processus.poll())
         self.assertFalse(self.fichier.exists())
-        self.assertNotIn("Mode Présentation activé", (self.d / "notifs").read_text())
 
     def test_erreur_restauration_critique_si_concentration_reste_active(self):
         self.etats("non", "non")
