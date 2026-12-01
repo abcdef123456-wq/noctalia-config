@@ -216,6 +216,64 @@ ShellRoot {
 }
 ''', reglages="STYLE=kanagawa\nILE_ANIM_ECRANS=TEST:aucun\nILE_RESUME_REVEIL=non\n")
 
+    def test_lanceurs_atlas_reprennent_le_format_et_la_palette_du_theme(self):
+        self.lancer_qml('''import QtQuick
+import QtTest
+import Quickshell
+ShellRoot {
+    readonly property var formats: [
+        ["sakura", 330, 20, "#fff8f5"], ["rose-aube", 320, 18, "#fffaf3"],
+        ["retro", 358, 3, "#0a0f0a"], ["pluie-verte", 375, 2, "#04100d"],
+        ["penombre", 365, 5, "#2a1917"], ["papier", 365, 5, "#f5efe0"],
+        ["ocean", 418, 24, "#06192e"], ["matrice", 308, 9, "#050b07"],
+        ["everforest", 354, 19, "#242f2a"], ["cyberjaune", 348, 6, "#15150e"],
+        ["clair-neutre", 384, 14, "#fafbfc"],
+    ]
+    Ile {
+        id: fen
+        visible: true
+        modelData: ({ name: "TEST", width: 800, height: 680 })
+    }
+    TestCase { id: test; when: false }
+    function trouver(item, nom) {
+        if (item.objectName === nom && item.visible) return item
+        for (const enfant of item.children) {
+            const trouve = trouver(enfant, nom)
+            if (trouve) return trouve
+        }
+        return null
+    }
+    function verifier(ok, message) {
+        if (!ok) { console.error(message); Qt.exit(2); throw new Error(message) }
+    }
+    Timer {
+        interval: 35; running: true; repeat: true
+        onTriggered: {
+            if (Reglages.val("ILE_ANIM_ECRANS", "") !== "TEST:aucun") return
+            stop()
+            const fond = Etat.pilules["TEST"]
+            for (const [style, largeur, rayon, couleur] of formats) {
+                Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: style })
+                test.wait(35)
+                const y = fond.yEcran, centre = fond.xEcran + fond.width / 2
+                Etat.chercher("TEST")
+                test.wait(35)
+                const champ = trouver(fen.contentItem, "nc-spotlight-champ")
+                verifier(champ?.font.pixelSize === 17, style + " : champ de recherche générique")
+                verifier(fond.width === largeur && fond.radius === rayon && fond.color.toString() === couleur,
+                         style + " : dimensions ou palette du panneau incorrectes")
+                verifier(Math.abs(fond.xEcran + fond.width / 2 - centre) <= 1 && fond.yEcran === y,
+                         style + " : le panneau n'est pas à la place de l'île")
+                Etat.fermer()
+            }
+            Qt.quit()
+        }
+    }
+    Timer { interval: 5000; running: true; onTriggered: Qt.exit(3) }
+}
+''', reglages="ILE_ANIM_ECRANS=TEST:aucun\nILE_RESUME_REVEIL=non\n",
+            faux_commandes={"nc-apps": "#!/bin/sh\nprintf '[]\\n'\n"})
+
     def test_cartes_notifications_compactes_et_horloge_vers_centre(self):
         self.lancer_qml('''import QtQuick
 import QtTest

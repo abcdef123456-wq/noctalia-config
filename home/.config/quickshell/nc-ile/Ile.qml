@@ -44,6 +44,24 @@ PanelWindow {
     readonly property bool soleil: PetalePanneaux.soleil
     readonly property bool lanceurTailleFixe: apple || noctalia || vapeur || tokyo || synthwave || soleil
     readonly property bool atlas: brut || kanagawa || gruvbox || dracula || catppuccin || nord || oled || lanceurTailleFixe
+    // Formats du lanceur de l'atlas (largeur × rayon), indépendants des variantes de l'île au repos.
+    readonly property size formatLanceurAtlas: {
+        switch (Couleurs.themeActif) {
+            case "sakura": return Qt.size(330, 20)
+            case "rose-aube": return Qt.size(320, 18)
+            case "retro": return Qt.size(358, 3)
+            case "pluie-verte": return Qt.size(375, 2)
+            case "penombre":    // même format que Papier, avec sa propre palette
+            case "papier": return Qt.size(365, 5)
+            case "ocean": return Qt.size(418, 24)
+            case "matrice": return Qt.size(308, 9)
+            case "everforest": return Qt.size(354, 19)
+            case "cyberjaune": return Qt.size(348, 6)
+            case "clair-neutre": return Qt.size(384, 14)
+            default: return Qt.size(0, 0)
+        }
+    }
+    readonly property bool lanceurAtlas: atlas || formatLanceurAtlas.width > 0
     // Béton franc : une ligne sous la barre, alignée à gauche avec ses cartes et son lanceur.
     property int reserveHauteBrut: 0
     readonly property bool bandeIle: Reglages.val("ILE_BANDE", "non") === "oui"
@@ -60,11 +78,12 @@ PanelWindow {
         && Couleurs.forme !== "point" && compact.mode === "terminal"
     readonly property bool transitionAtlas: atlas && !lanceurTailleFixe && spotDepuisPilule && Couleurs.forme !== "point"
         && (recherche || ile.retourSpot)
-    readonly property bool fondAtlas: ligneAtlas || terminalAtlas || transitionAtlas || (atlas && recherche)
+    readonly property bool fondAtlas: ligneAtlas || terminalAtlas || transitionAtlas || (lanceurAtlas && recherche)
     readonly property int margeIle: bandeIle ? 6
         : placeBrut ? reserveHauteBrut + 8 : (Number.parseInt(Reglages.val("ILE_Y", "9")) || 9)
     readonly property real yRepos: !atlas && Couleurs.forme === "encoche" ? 0 : margeIle
-    readonly property real largeurRecherche: Math.min(largeurDisponible, brut ? 338 : kanagawa ? 326 : gruvbox ? 314 : dracula ? 306 : catppuccin ? 348 : nord ? 358 : oled ? 350 : apple ? 380 : noctalia ? 344 : vapeur ? 374 : tokyo ? 356 : synthwave ? 360 : soleil ? 334 : 438)
+    readonly property real largeurRecherche: Math.min(largeurDisponible, formatLanceurAtlas.width
+        || (brut ? 338 : kanagawa ? 326 : gruvbox ? 314 : dracula ? 306 : catppuccin ? 348 : nord ? 358 : oled ? 350 : apple ? 380 : noctalia ? 344 : vapeur ? 374 : tokyo ? 356 : synthwave ? 360 : soleil ? 334 : 438))
     readonly property real largeurCapsuleMax: Math.min(800, largeurDisponible)
     function hautRepos(h) { return basAtlas ? modelData.height - margeIle - h : yRepos }
     readonly property string variante: {
@@ -637,6 +656,7 @@ PanelWindow {
             : fen.tokyo && !pointFerme ? Math.min(width / 2, height / 2, 8)
             : fen.synthwave && !pointFerme ? Math.min(width / 2, height / 2, 8)
             : fen.soleil && !pointFerme ? Math.min(width / 2, height / 2, 4)
+            : fen.recherche && fen.formatLanceurAtlas.width > 0 ? Math.min(width / 2, height / 2, fen.formatLanceurAtlas.height)
             : fen.fondAtlas || (fen.brut && fen.surfaceThematique) ? 0
             : (PetalePanneaux.angulaire || fen.themePapier) && fen.surfaceThematique ? (fen.banniere ? 4 : 3) : rayonAnime
         property real rayonAnime: fen.surfaceThematique ? (fen.banniere ? 22 : fen.hauteurPilule / 2)
@@ -758,7 +778,7 @@ PanelWindow {
         // mesure : l'île n'est jamais une forme vide pendant qu'elle s'étire (un « carré noir » quand la pilule partait en
         // 90 ms et le lanceur n'apparaissait qu'au-delà de sa taille). Suit le ressort image par image : rien de plus lent.
         // Géométrie pure, aussi à la fermeture : la pilule et le lanceur suivent la largeur dans les deux sens
-        readonly property real etirementRecherche: (fen.atlas || fen.largeurRecherche < 400)
+        readonly property real etirementRecherche: (fen.lanceurAtlas || fen.largeurRecherche < 400)
             ? Math.max(0, Math.min(1, (width - fen.largeurRecherche * .65) / Math.max(1, fen.largeurRecherche * .35)))
             : Math.max(0, Math.min(1, (width - 260) / 140))
         // Retour du Spotlight vers la pilule (pas vers une page : alors l'île reste ouverte)
@@ -1089,7 +1109,7 @@ PanelWindow {
             sourceComponent: Recherche {
                 actif: fen.recherche
                 enabled: fen.recherche
-                atlas: fen.atlas
+                atlas: fen.lanceurAtlas
                 ongletsEnLigne: (fen.catppuccin || fen.nord || fen.oled || fen.apple || fen.soleil) && fen.largeurRecherche >= 320
                 scale: fen.synthwave && fen.recherche ? .48 + .52 * fen.fonduSpot
                     : fen.apple && fen.recherche ? .78 + .22 * fen.fonduSpot : 1
