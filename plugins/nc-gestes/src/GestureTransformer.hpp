@@ -15,11 +15,14 @@ namespace NcGestes {
     inline constexpr int GESTE_MAREE    = 5;
     // Éventail : ses lames pivotent autour du milieu du bord bas et montent au-dessus du cadre.
     inline constexpr int GESTE_EVENTAIL = 6;
+    // Feuille : soulevée, décalée et tournée, avec son ombre de papier. Rail : part de la gauche, à 45 % de sa largeur.
+    inline constexpr int GESTE_FEUILLE = 15;
+    inline constexpr int GESTE_RAIL    = 16;
 
     // Couleurs de l'île (Émail) : surface de la pilule puis accent, en RVB 0..1. Absentes : teinte par défaut du shader.
     using Couleurs = std::optional<std::array<float, 6>>;
 
-    // Geste d'ouverture d'une fenêtre, rendu sur sa vraie texture (u_mode du shader : 1 goutte, 2..14 les autres).
+    // Geste d'ouverture d'une fenêtre, rendu sur sa vraie texture (u_mode du shader : 1 goutte, 2..16 les autres).
     // Purement visuel : la fenêtre est déjà posée, focalisable et à sa géométrie finale.
     class CGestureTransformer : public Render::IWindowTransformer {
       public:
