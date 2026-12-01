@@ -50,6 +50,7 @@ Item {
     readonly property bool salon: atlas && PetalePanneaux.catppuccin
     readonly property bool aluminium: atlas && PetalePanneaux.apple
     readonly property bool regieVideo: atlas && PetalePanneaux.vapeur
+    readonly property bool enseigne: atlas && PetalePanneaux.tokyo
     readonly property QtObject paletteAtlas: PetalePanneaux.paletteLanceur
     property bool ongletsEnLigne: false
     readonly property int hauteurLigne: atlas ? 29 : 42
@@ -1541,8 +1542,8 @@ Item {
 
     // ── Dessin ──
     Rectangle {
-        objectName: r.regieVideo ? "nc-spotlight-regie-video" : PetalePanneaux.noctalia ? "nc-spotlight-profil-origine" : "nc-spotlight-horizon"
-        visible: r.atlas && (r.regieVideo || PetalePanneaux.nord || PetalePanneaux.noctalia)
+        objectName: r.enseigne ? "nc-spotlight-enseigne" : r.regieVideo ? "nc-spotlight-regie-video" : PetalePanneaux.noctalia ? "nc-spotlight-profil-origine" : "nc-spotlight-horizon"
+        visible: r.atlas && (r.enseigne || r.regieVideo || PetalePanneaux.nord || PetalePanneaux.noctalia)
         anchors.fill: parent
         radius: Math.min(r.regieVideo ? 14 : PetalePanneaux.noctalia ? 15 : 9, width / 2, height / 2)
         color: PetalePanneaux.papier
@@ -1577,6 +1578,13 @@ Item {
             x: r.marge; y: 1
             width: Math.max(0, parent.width - 2 * x)
             opacity: .65
+        }
+        Rectangle {
+            visible: r.enseigne
+            x: r.marge; anchors.bottom: parent.bottom
+            width: Math.max(0, parent.width - 2 * x); height: 1
+            color: PetalePanneaux.filet
+            Rectangle { width: Math.min(46, parent.width); height: 1; color: PetalePanneaux.accent }
         }
         Rectangle {
             visible: r.atelier

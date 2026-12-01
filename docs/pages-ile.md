@@ -297,6 +297,17 @@ Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le 
 Un clic sur l’île repliée ouvre le Centre de contrôle, même pendant une commande longue. Les boutons Musique et Notifications gardent leur accès direct ; **Super + R** et la loupe ouvrent le lanceur.
 Le Centre de contrôle, les Réglages et les autres panneaux gardent le violet, le rose et le cyan quelle que soit la variante.
 
+### Tokyo Night
+
+Dans **Réglages → Île → Variante Tokyo Night**, choisissez :
+
+- **Quai de nuit** (par défaut) : un toit à degrés et une ligne de quai. La progression musicale est marquée d’un point.
+- **Ticket Shinjuku** : des encoches de billet et des séparateurs pointillés. Les commandes musicales restent à côté du titre si la largeur le permet.
+- **Panneau de ligne** : un bloc pour l’heure, un autre pour les activités et une carte détachée. La progression musicale est représentée par des segments.
+
+Un clic sur l’île repliée ouvre le **Centre de contrôle**, y compris pendant une commande longue. Les boutons Musique et Notifications ouvrent leurs cartes. **Super + R** et la loupe ouvrent le lanceur **Enseigne de ruelle**, qui arrive par le bord droit sans changer de taille.
+Le Centre de contrôle, les Réglages et les autres panneaux gardent leur habillage indigo, bleu et mauve quelle que soit la variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont
