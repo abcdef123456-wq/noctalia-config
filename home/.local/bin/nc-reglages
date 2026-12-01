@@ -583,6 +583,10 @@ REGLAGES = [
       L("Choisir l’allure de l’île pour le thème Noctalia Config.", "Choose the island’s appearance for the Noctalia Config theme."),
       [("halo-adaptatif", L("Halo adaptatif", "Adaptive halo")), ("prisme-adaptatif", L("Prisme adaptatif", "Adaptive prism")),
        ("satellites", "Satellites")]),
+    R("ILE_VAPEUR_VARIANTE", "Île", L("Variante Vapeur", "Vaporwave variant"), "choix", "fenetre-vhs",
+      L("Choisir l’allure de l’île pour le thème Vapeur.", "Choose the island’s appearance for the Vaporwave theme."),
+      [("fenetre-vhs", L("Fenêtre VHS", "VHS window")), ("prisme-pastel", L("Prisme pastel", "Pastel prism")),
+       ("arcade-flottante", L("Arcade flottante", "Floating arcade"))]),
     R("ILE_CONTOUR", "Île", L("Contour quand elle est ouverte", "Outline when open"), "choix", "degrade",
       L("La teinte de l'accent, adoucie et légèrement nuancée : sobre même sur un fond d'écran très coloré.",
         "The accent tint, softened and slightly shaded: subtle even on a very colorful wallpaper."),
@@ -2085,6 +2089,7 @@ MATERIEL = {
     "ILE_OLED_VARIANTE": "ile",
     "ILE_APPLE_VARIANTE": "ile",
     "ILE_NOCTALIA_VARIANTE": "ile",
+    "ILE_VAPEUR_VARIANTE": "ile",
     # Réglages que seule l'île Quickshell lit (le plugin Noctalia nc/ile n'en lit aucun) : cachés sans elle
     **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
@@ -3111,7 +3116,8 @@ def reglages_visibles(vals, tous_themes=False):
                  "ILE_NEUTRE_VARIANTE": "clair-neutre", "ILE_KANAGAWA_VARIANTE": "kanagawa",
                  "ILE_GRUVBOX_VARIANTE": "gruvbox", "ILE_DRACULA_VARIANTE": "dracula",
                  "ILE_CATPPUCCIN_VARIANTE": "catppuccin", "ILE_NORD_VARIANTE": "nord",
-                 "ILE_OLED_VARIANTE": "oled", "ILE_APPLE_VARIANTE": "apple", "ILE_NOCTALIA_VARIANTE": "noctalia"}
+                 "ILE_OLED_VARIANTE": "oled", "ILE_APPLE_VARIANTE": "apple", "ILE_NOCTALIA_VARIANTE": "noctalia",
+                 "ILE_VAPEUR_VARIANTE": "vaporwave"}
     return [r for r in VISIBLES if r.cle not in variantes or variantes[r.cle] == theme]
 
 

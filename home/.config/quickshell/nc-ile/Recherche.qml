@@ -49,6 +49,7 @@ Item {
     readonly property bool cour: atlas && PetalePanneaux.dracula
     readonly property bool salon: atlas && PetalePanneaux.catppuccin
     readonly property bool aluminium: atlas && PetalePanneaux.apple
+    readonly property bool regieVideo: atlas && PetalePanneaux.vapeur
     readonly property QtObject paletteAtlas: PetalePanneaux.paletteLanceur
     property bool ongletsEnLigne: false
     readonly property int hauteurLigne: atlas ? 29 : 42
@@ -1540,10 +1541,10 @@ Item {
 
     // ── Dessin ──
     Rectangle {
-        objectName: PetalePanneaux.noctalia ? "nc-spotlight-profil-origine" : "nc-spotlight-horizon"
-        visible: r.atlas && (PetalePanneaux.nord || PetalePanneaux.noctalia)
+        objectName: r.regieVideo ? "nc-spotlight-regie-video" : PetalePanneaux.noctalia ? "nc-spotlight-profil-origine" : "nc-spotlight-horizon"
+        visible: r.atlas && (r.regieVideo || PetalePanneaux.nord || PetalePanneaux.noctalia)
         anchors.fill: parent
-        radius: Math.min(PetalePanneaux.noctalia ? 15 : 9, width / 2, height / 2)
+        radius: Math.min(r.regieVideo ? 14 : PetalePanneaux.noctalia ? 15 : 9, width / 2, height / 2)
         color: PetalePanneaux.papier
         border.color: PetalePanneaux.filet
     }
@@ -1570,6 +1571,13 @@ Item {
     Item {
         id: barre
         width: parent.width; height: r.atlas ? 40 : 64
+        Rectangle {
+            height: 2; gradient: PetalePanneaux.filetVideo
+            visible: r.regieVideo
+            x: r.marge; y: 1
+            width: Math.max(0, parent.width - 2 * x)
+            opacity: .65
+        }
         Rectangle {
             visible: r.atelier
             anchors.top: parent.top; anchors.topMargin: 2
@@ -1749,7 +1757,7 @@ Item {
     Column {
         id: liste
         anchors.top: zoneReponse.visible ? zoneReponse.bottom : onglets.bottom; anchors.topMargin: r.espaceResultats
-        x: r.marge + (r.chenal ? 8 : 0); width: Math.max(0, parent.width - x - r.marge); spacing: r.atlas ? 1 : 2
+        x: r.marge + (r.chenal ? 8 : 0); width: Math.max(0, parent.width - x - r.marge - (apercuVideo.active ? apercuVideo.width + 6 : 0)); spacing: r.atlas ? 1 : 2
         Repeater {
             model: r.resultats
             LanceurLigne {
@@ -1762,6 +1770,47 @@ Item {
                 onValider: nouveau => r.valider(index, nouveau)
                 onClicDroit: r.actionDock(index)
                 onSupprimer: r.demanderSuppr(index)
+            }
+        }
+    }
+    Loader {
+        id: apercuVideo
+        active: r.regieVideo && r.width >= 340 && r.espace === "applis" && r.resultats.length > 0
+        readonly property var selection: active ? r.resultats[r.sel] : null
+        anchors.top: liste.top; anchors.right: parent.right; anchors.rightMargin: r.marge
+        width: active ? Math.floor(r.width * .35) : 0
+        height: Math.min(liste.height, 94)
+        sourceComponent: Rectangle {
+            objectName: "nc-spotlight-apercu-video"
+            radius: 8
+            border.color: r.paletteAtlas.filet
+            color: PetalePanneaux.fondDoux
+            Accessible.ignored: true
+            Column {
+                width: parent.width - 16
+                anchors.centerIn: parent
+                spacing: 3
+                Ico {
+                    visible: apercuVideo.height >= 76
+                    nom: apercuVideo.selection?.glyphe || "apps"
+                    taille: 18; color: PetalePanneaux.sarcelle
+                }
+                Texte {
+                    objectName: "nc-spotlight-apercu-titre"
+                    width: parent.width
+                    text: apercuVideo.selection?.titre ?? ""
+                    textFormat: Text.PlainText
+                    font.family: PetalePanneaux.titre; font.weight: Font.DemiBold; font.pixelSize: 13
+                    color: r.paletteAtlas.encre
+                }
+                Texte {
+                    visible: apercuVideo.height >= 54 && text !== ""
+                    width: parent.width
+                    text: apercuVideo.selection?.sous ?? ""
+                    textFormat: Text.PlainText
+                    font.family: PetalePanneaux.corps; font.pixelSize: 10
+                    color: r.paletteAtlas.secondaire
+                }
             }
         }
     }

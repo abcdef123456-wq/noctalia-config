@@ -40,7 +40,7 @@ FloatingWindow {
         : PetalePanneaux.kanagawa ? "ILE_KANAGAWA_VARIANTE" : PetalePanneaux.gruvbox ? "ILE_GRUVBOX_VARIANTE"
         : PetalePanneaux.dracula ? "ILE_DRACULA_VARIANTE" : PetalePanneaux.catppuccin ? "ILE_CATPPUCCIN_VARIANTE"
         : PetalePanneaux.nord ? "ILE_NORD_VARIANTE" : PetalePanneaux.oled ? "ILE_OLED_VARIANTE"
-        : PetalePanneaux.apple ? "ILE_APPLE_VARIANTE" : PetalePanneaux.noctalia ? "ILE_NOCTALIA_VARIANTE" : ""
+        : PetalePanneaux.apple ? "ILE_APPLE_VARIANTE" : PetalePanneaux.noctalia ? "ILE_NOCTALIA_VARIANTE" : PetalePanneaux.vapeur ? "ILE_VAPEUR_VARIANTE" : ""
 
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
     property var catalogueBrut: []
@@ -52,7 +52,7 @@ FloatingWindow {
             && r.cle !== "ILE_MATRICE_VARIANTE" && r.cle !== "ILE_FORET_VARIANTE" && r.cle !== "ILE_CYBERJAUNE_VARIANTE"
             && r.cle !== "ILE_NEUTRE_VARIANTE" && r.cle !== "ILE_KANAGAWA_VARIANTE" && r.cle !== "ILE_GRUVBOX_VARIANTE"
             && r.cle !== "ILE_DRACULA_VARIANTE" && r.cle !== "ILE_CATPPUCCIN_VARIANTE" && r.cle !== "ILE_NORD_VARIANTE" && r.cle !== "ILE_OLED_VARIANTE"
-            && r.cle !== "ILE_APPLE_VARIANTE" && r.cle !== "ILE_NOCTALIA_VARIANTE"))
+            && r.cle !== "ILE_APPLE_VARIANTE" && r.cle !== "ILE_NOCTALIA_VARIANTE" && r.cle !== "ILE_VAPEUR_VARIANTE"))
     // `section` est un identifiant stable de la fenêtre, jamais un libellé traduit.
     property string domaine: ""
     property string section: ""
@@ -577,7 +577,7 @@ FloatingWindow {
         // Surface verre / thème (floutée par Hyprland quand FENETRES_FLOU=oui)
         Rectangle {
             anchors.fill: parent
-            radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : PetalePanneaux.apple ? 20 : PetalePanneaux.noctalia ? 18 : 0
+            radius: PetalePanneaux.kanagawa ? PetalePanneaux.rayonChenal : PetalePanneaux.apple ? 20 : PetalePanneaux.noctalia ? 18 : PetalePanneaux.vapeur ? 14 : 0
             color: PetalePanneaux.actif ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, Couleurs.opacitePanneau)
             border.width: PetalePanneaux.actif ? 1 : 0
             border.color: PetalePanneaux.filet
@@ -596,7 +596,7 @@ FloatingWindow {
                     width: 40; height: 40; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.nord || PetalePanneaux.oled ? 7 : 12
                     anchors.verticalCenter: parent.verticalCenter
                     color: PetalePanneaux.rose
-                    Ico { anchors.centerIn: parent; nom: PetalePanneaux.oled ? "view_sidebar" : PetalePanneaux.nord ? "ac_unit" : PetalePanneaux.catppuccin ? "cloud" : PetalePanneaux.dracula ? "dark_mode" : "settings"; taille: 20; color: PetalePanneaux.accent }
+                    Ico { anchors.centerIn: parent; nom: PetalePanneaux.vapeur ? "change_history" : PetalePanneaux.oled ? "view_sidebar" : PetalePanneaux.nord ? "ac_unit" : PetalePanneaux.catppuccin ? "cloud" : PetalePanneaux.dracula ? "dark_mode" : "settings"; taille: 20; color: PetalePanneaux.accent }
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
@@ -623,6 +623,14 @@ FloatingWindow {
                 anchors.left: parent.left; anchors.leftMargin: 20
                 anchors.bottom: parent.bottom
                 width: 40; height: 2; color: PetalePanneaux.ambre
+            }
+            Rectangle {
+                height: 2; gradient: PetalePanneaux.filetVideo
+                visible: PetalePanneaux.vapeur
+                anchors.left: parent.left; anchors.leftMargin: 20
+                anchors.bottom: parent.bottom
+                width: 72
+                opacity: .8
             }
         }
 

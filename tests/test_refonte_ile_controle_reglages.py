@@ -309,7 +309,7 @@ ShellRoot {
             faux_commandes={"nc-ile-memo": "#!/bin/sh\nexit 0\n"})
 
     def test_panneaux_petale_independants_de_la_variante_ile(self):
-        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice", "everforest", "cyberjaune", "clair-neutre", "brutaliste", "kanagawa", "gruvbox", "dracula", "catppuccin", "nord", "oled", "apple", "noctalia"):
+        for theme in ("sakura", "rose-aube", "retro", "pluie-verte", "penombre", "papier", "ocean", "matrice", "everforest", "cyberjaune", "clair-neutre", "brutaliste", "kanagawa", "gruvbox", "dracula", "catppuccin", "nord", "oled", "apple", "noctalia", "vaporwave"):
             with self.subTest(theme=theme):
                 self.verifier_palette_panneaux(theme)
 
@@ -335,6 +335,7 @@ ShellRoot {
             "oled": ("ILE_OLED_VARIANTE", "obturateur", "pixels-jumeaux"),
             "apple": ("ILE_APPLE_VARIANTE", "verre-continu", "verre-double"),
             "noctalia": ("ILE_NOCTALIA_VARIANTE", "halo-adaptatif", "satellites"),
+            "vaporwave": ("ILE_VAPEUR_VARIANTE", "fenetre-vhs", "arcade-flottante"),
         }[theme]
         self.lancer_qml('''import QtQuick
 import Quickshell
@@ -343,9 +344,9 @@ ShellRoot {
     readonly property bool retro: theme === "retro"
     readonly property bool roseAube: theme === "rose-aube"
     readonly property bool penombre: theme === "penombre"
-    readonly property string papier: theme === "noctalia" ? "#2a1a22" : theme === "apple" ? "#1c1c1e" : theme === "oled" ? "#000000" : theme === "nord" ? "#2e3440" : theme === "catppuccin" ? "#1e1e2e" : theme === "dracula" ? "#282a36" : theme === "gruvbox" ? "#282828" : theme === "kanagawa" ? "#162f32" : theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#fafbfc" : theme === "cyberjaune" ? "#15150e" : theme === "everforest" ? "#242f2a" : theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
+    readonly property string papier: theme === "vaporwave" ? "#1a1033" : theme === "noctalia" ? "#2a1a22" : theme === "apple" ? "#1c1c1e" : theme === "oled" ? "#000000" : theme === "nord" ? "#2e3440" : theme === "catppuccin" ? "#1e1e2e" : theme === "dracula" ? "#282a36" : theme === "gruvbox" ? "#282828" : theme === "kanagawa" ? "#162f32" : theme === "brutaliste" ? "#282922" : theme === "clair-neutre" ? "#fafbfc" : theme === "cyberjaune" ? "#15150e" : theme === "everforest" ? "#242f2a" : theme === "matrice" ? "#050b07" : theme === "ocean" ? "#06192e" : theme === "papier" ? "#f5efe0"
         : penombre ? "#2a1917" : theme === "pluie-verte" ? "#04100d" : retro ? "#0a0f0a" : roseAube ? "#fffaf3" : "#fff8f5"
-    readonly property string filet: theme === "noctalia" ? "#594956" : theme === "apple" ? "#48484a" : theme === "oled" ? "#424242" : theme === "nord" ? "#505a70" : theme === "catppuccin" ? "#4c4f69" : theme === "dracula" ? "#5a5e77" : theme === "gruvbox" ? "#57514e" : theme === "kanagawa" ? "#6c8076" : theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#c7ced4" : theme === "cyberjaune" ? "#71612b" : theme === "everforest" ? "#506750" : theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
+    readonly property string filet: theme === "vaporwave" ? "#5a3a9a" : theme === "noctalia" ? "#594956" : theme === "apple" ? "#48484a" : theme === "oled" ? "#424242" : theme === "nord" ? "#505a70" : theme === "catppuccin" ? "#4c4f69" : theme === "dracula" ? "#5a5e77" : theme === "gruvbox" ? "#57514e" : theme === "kanagawa" ? "#6c8076" : theme === "brutaliste" ? "#88834e" : theme === "clair-neutre" ? "#c7ced4" : theme === "cyberjaune" ? "#71612b" : theme === "everforest" ? "#506750" : theme === "matrice" ? "#1e5c31" : theme === "ocean" ? "#235784" : theme === "papier" ? "#c9bfa5"
         : penombre ? "#755046" : theme === "pluie-verte" ? "#17463a" : retro ? "#1f5f2f" : roseAube ? "#dfdad9" : "#ebcad2"
     PanneauControle { id: ctrl; visible: true; implicitWidth: 900; implicitHeight: 650 }
     function trouver(item, nom) {

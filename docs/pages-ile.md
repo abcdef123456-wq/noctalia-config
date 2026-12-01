@@ -285,6 +285,18 @@ Dans **Réglages → Île → Variante Noctalia Config**, choisissez :
 Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur **Profil d’origine** apparaît par un fondu court, sans déplacement.
 Le Centre de contrôle, les Réglages et les autres panneaux suivent les couleurs du fond d’écran sans changer de forme avec la variante.
 
+### Vapeur (Vaporwave)
+
+Dans **Réglages → Île → Variante Vapeur**, choisissez :
+
+- **Fenêtre VHS** (par défaut) : un écran aux bords décalés, souligné de petits traits vidéo. Dans Musique, les commandes passent à côté du titre si la largeur le permet.
+- **Prisme pastel** : un trapèze aux chants irisés, avec une grande pochette carrée et des commandes sous la progression.
+- **Arcade flottante** : deux capsules séparent l’heure des activités. Les cartes s’ouvrent en dessous sans déplacer l’heure.
+
+Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur **Régie vidéo** se déploie à partir d’une ligne, sans flash. Il affiche un aperçu de l’appli sélectionnée si la largeur le permet.
+Un clic sur l’île repliée ouvre le Centre de contrôle, même pendant une commande longue. Les boutons Musique et Notifications gardent leur accès direct ; **Super + R** et la loupe ouvrent le lanceur.
+Le Centre de contrôle, les Réglages et les autres panneaux gardent le violet, le rose et le cyan quelle que soit la variante.
+
 ### Autres pages
 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont
