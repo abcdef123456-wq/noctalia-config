@@ -187,7 +187,10 @@ if not os.environ.get("NC_TEST_ISOLE"):
         for _f, _v in _fichiers.items():
             (_sys / _d / _f).write_text(_v + "\n")
     os.environ.setdefault("NC_SYSFS", str(_sys))
-    for _cle in ("NC_LANGUE", "LC_ALL", "LC_MESSAGES", "LANGUAGE"):
+    # Dossiers d'agents (nc-bac, DEPLACEMENTS) posés par Claude Code, Codex ou omp quand ils lancent les tests : hors du
+    # faux HOME d'un test, ils rendent les protections de nc-assistant incalculables (tout fichier « protégé »)
+    for _cle in ("NC_LANGUE", "LC_ALL", "LC_MESSAGES", "LANGUAGE", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR",
+                 "PI_CONFIG_DIR"):
         os.environ.pop(_cle, None)
     os.environ["LANG"] = "C.UTF-8"
     # Fedora coupe *.debug dans son qtlogging.ini : console.log, donc le « FINI » des tests hors écran, ne sortait plus
