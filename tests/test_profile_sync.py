@@ -201,9 +201,11 @@ class ProfileSync(unittest.TestCase):
         """Lance le service avec un flux D-Bus qui reste ouvert sans événement ; le profil se lit dans un fichier."""
         profil = self.home / "profil-voulu"
         profil.write_text("balanced\n")
-        # Chaque faux moniteur note son pid : le nettoyage les ferme pour que le service finisse de lui-même (fin du flux)
+        # Chaque faux moniteur note son pid : le nettoyage les ferme pour que le service finisse de lui-même (fin du flux).
+        # Un moniteur lancé après la demande d'arrêt (marqueur « arret », vu après avoir publié son pid) sort tout seul.
         (self.faux / "gdbus").write_text("#!/bin/sh\ncase \"$*\" in *Properties.Get*) echo \"(<'$(cat \"$NC_TEST_FICHIER\")'>,)\" ;;\n"
-                                         "*monitor*) echo $$ >> \"$NC_TEST_MONITEURS\"; exec sleep 20 ;; esac\nexit 0\n")
+                                         "*monitor*) echo $$ >> \"$NC_TEST_MONITEURS\"; [ -e \"$NC_TEST_MONITEURS.arret\" ] && exit 0\n"
+                                         "  exec sleep 20 ;; esac\nexit 0\n")
         self.journal.write_text("")
         env = dict(HOME=str(self.home), PATH=f"{self.faux}:/usr/bin:/bin", NC_LANGUE="fr", JOURNAL=str(self.journal),
                    XDG_RUNTIME_DIR=str(self.run_dir), XDG_CONFIG_HOME=str(self.home / ".config"),
@@ -218,6 +220,8 @@ class ProfileSync(unittest.TestCase):
         """Ferme les deux faux moniteurs : le flux D-Bus finit, le service sort (« flux D-Bus interrompu ») après son
         passage en cours, et chaque shell récolte ses enfants. Un enfant encore vivant écrivait dans le dossier
         temporaire pendant son effacement (« Directory not empty »). SIGKILL au groupe seulement en secours."""
+        # Marqueur d'abord, liste ensuite : un moniteur est soit dans la liste (fermé ici), soit voit le marqueur
+        moniteurs.with_suffix(".arret").touch()
         for pid in (moniteurs.read_text().split() if moniteurs.exists() else ()):
             try:
                 os.kill(int(pid), signal.SIGTERM)
