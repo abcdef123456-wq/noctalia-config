@@ -9,6 +9,7 @@ rien pendant un partage d'écran.
 HOME et XDG_* isolés, sans Wayland."""
 from pathlib import Path
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -26,6 +27,12 @@ ETAT = (QML / "Etat.qml").read_text()
 def bloc():
     i = ETAT.index("    // ── Téléchargements du navigateur")
     j = ETAT.index("    function octets(n) {")
+    return ETAT[i:j]
+
+
+def activites():
+    i = ETAT.index('    property string activiteType: ""')
+    j = ETAT.index("    // ── Onde sonore")
     return ETAT[i:j]
 
 
@@ -62,12 +69,12 @@ class Source(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "Node.js requis pour exécuter le JavaScript sans qs")
 class Fins(unittest.TestCase):
-    def lancer(self, fichiers, operations):
+    def lancer(self, fichiers, operations, ancien=False):
         # Exécuter les vrais gestionnaires ; seul l'hôte Process est remplacé, avec une sortie différée.
         b = bloc()
         commande = b.split("command: ", 1)[1].split("\n        stdout:", 1)[0]
         releve = b.split("onStreamFinished: {", 1)[1].split("\n            }", 1)[0]
-        fonctions = b.split("        function verifier(", 1)[1].split("        // 8 s", 1)[0]
+        fonctions = b.split("        function verifier(", 1)[1].split("\n        onExited", 1)[0]
         sortie = b.split("onExited: code => ", 1)[1].split("\n    }", 1)[0]
         with tempfile.TemporaryDirectory(prefix="nc-fins-") as d:
             root = Path(d)
@@ -75,12 +82,17 @@ class Fins(unittest.TestCase):
                 (root / nom).write_text("contenu")
             xdg = root / "xdg-user-dir"
             xdg.write_text('#!/bin/sh\nprintf "%s\\n" "$HOME"\n')
+            if ancien:
+                # Antidater AVANT le renommage : Chromium conserve cette date lors d'une confirmation tardive.
+                for nom in fichiers:
+                    os.utime(root / nom, (1, 1))
             xdg.chmod(0o755)
-            script = """
+            script = r"""
                 const fs = require("fs"), vm = require("vm"), cp = require("child_process");
                 const dossier = process.argv[1], notifications = [], attentes = [];
                 const etat = { tailles: {}, sansNom: "Téléchargement", telechargeFini: "",
-                    activite() { notifications.push(this.telechargeFini) } };
+                    finsTel: [], pret: true, ecranOuvert: "", activiteType: "",
+                    activite(t) { this.activiteType = t; notifications.push(this.telechargeFini) } };
                 const contexte = vm.createContext({
                     etat, nom: "", file: [], command: [], running: false,
                     Reglages: { val: () => "oui" }, Partage: { silence: false },
@@ -91,6 +103,8 @@ class Fins(unittest.TestCase):
                 contexte.verifFin = { verifier: contexte.verifier };
                 const quitter = vm.runInContext("(code) => " + SORTIE, contexte);
                 const commande = vm.runInContext(COMMANDE, contexte);
+                const annonce = ANNONCE.match(/function annoncerFinTel\(\) \{([\s\S]*?)\n    \}/);
+                if (annonce) etat.annoncerFinTel = vm.runInContext("(function() { with (etat) {" + annonce[1] + "} })", contexte);
                 function relever() {
                     contexte.text = cp.execFileSync(commande[0], commande.slice(1), {
                         encoding: "utf8", env: {...process.env, HOME: dossier, PATH: dossier + ":" + process.env.PATH}
@@ -115,10 +129,15 @@ class Fins(unittest.TestCase):
                 }
                 relever();
                 terminer();
+                while (etat.finsTel.length) {
+                    etat.finsTel.shift();
+                    etat.activiteType = "";
+                    etat.annoncerFinTel();
+                }
                 console.log(JSON.stringify(notifications));
             """
             donnees = {"FONCTIONS": "function verifier(" + fonctions, "SORTIE": sortie,
-                       "COMMANDE": commande, "RELEVE": releve, "OPERATIONS": operations}
+                       "COMMANDE": commande, "RELEVE": releve, "OPERATIONS": operations, "ANNONCE": b}
             declarations = "\n".join(f"const {k} = {json.dumps(v)};" for k, v in donnees.items())
             p = subprocess.run(["node", "-e", declarations + script, d],
                                capture_output=True, text=True, timeout=5)
@@ -135,6 +154,11 @@ class Fins(unittest.TestCase):
             ["Unconfirmed 1.crdownload", "Unconfirmed 2.crdownload", "Unconfirmed 3.crdownload", "ancien.pdf"],
             [("Unconfirmed 1.crdownload", "rapport.pdf"), ("Unconfirmed 2.crdownload", "image.png"),
              ("Unconfirmed 3.crdownload", None)]), ["rapport.pdf", "image.png"])
+
+    def test_chromium_renomme_apres_une_derniere_ecriture_ancienne(self):
+        self.assertEqual(self.lancer(
+            ["Unconfirmed 7.crdownload", "ancien.pdf"],
+            [("Unconfirmed 7.crdownload", "confirmation.pdf")], ancien=True), ["confirmation.pdf"])
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
@@ -162,11 +186,11 @@ class HorsEcran(unittest.TestCase):
                     Scope {
                         id: etat
                         property bool ecranVu: %s
-                        property string activiteType: ""
+                        property string ecranOuvert: ""
                         property int nbActivites: 0
-                        property int dureeActivite: 0
-                        function activite(t, duree) { activiteType = t; nbActivites++; dureeActivite = duree }
-                    ''' % ("true" if ecran else "false")) + bloc() + textwrap.dedent('''\
+                        readonly property int dureeActivite: finActivite.interval
+                        Connections { target: etat; function onActiviteTypeChanged() { if (etat.activiteType !== "") etat.nbActivites++ } }
+                    ''' % ("true" if ecran else "false")) + bloc() + activites() + textwrap.dedent('''\
                     }
                     ''') + H.OUTILS + textwrap.dedent(corps) + "\n}\n")
             code, sortie = H.lancer(root, delai=40)
@@ -254,6 +278,110 @@ class HorsEcran(unittest.TestCase):
                     verifier(etat.telechargeFini === "doc.pdf", "fin vue par le relevé : " + etat.telechargeFini)
                     console.log("FINI"); Qt.exit(0) } }
         ''', inotify="exit 4")
+
+
+@unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
+class Affichage(unittest.TestCase):
+    def test_deux_fins_restent_visibles_et_envoyables_chacune_huit_secondes(self):
+        # Vrais relevé, vérifications, activités, Timer et bloc visuel ; seul le service cloud est remplacé.
+        compact = (QML / "Compact.qml").read_text()
+        fondu = compact[compact.index("    component Fondu:"):compact.index("    Fondu {")]
+        debut = compact.index("    Fondu {\n        id: telechargementFini")
+        affichage = compact[debut:compact.index("    // Pause des yeux", debut)]
+        debut = compact.index("    function surEnvoiTelechargement(")
+        clic = compact[debut:compact.index("    // Sur l'indicateur Cloud", debut)]
+        ile = (QML / "Ile.qml").read_text()
+        action = re.search(r"compact\.surEnvoiTelechargement\(e\.x, e\.y\) \? \((.*?)\)\n", ile).group(1)
+        with tempfile.TemporaryDirectory(prefix="nc-annonces-") as d:
+            etat = ("pragma Singleton\nimport QtQuick\nimport Quickshell\nimport Quickshell.Io\n"
+                    "import Quickshell.Services.UPower\nSingleton {\nid: etat\n"
+                    "property bool ecranVu: true\nproperty string ecranOuvert: \"\"\n" + bloc() + activites() + "}\n")
+            cloud = """pragma Singleton
+import QtQuick
+QtObject {
+    property var recus: []
+    function telechargementEnvoyable(d, n) { return d.charAt(0) === "/" && (n === "a.pdf" || n === "b.pdf") }
+    function recevoirTelechargement(d, n) { recus = recus.concat([d + "/" + n]); return true }
+    function ouvrirPanneau() { return true }
+}
+"""
+            root = H.preparer(d, ("Couleurs", "Texte", "Ico"), extra={
+                "Etat.qml": etat, "CloudEtat.qml": cloud,
+                "Partage.qml": "pragma Singleton\nimport QtQuick\nQtObject { property bool silence: false }"
+            }, singletons=("CloudEtat", "Partage"))
+            dossier = root / "home/Telechargements"
+            dossier.mkdir()
+            for nom in ("a.pdf.part", "b.pdf.part"):
+                (dossier / nom).write_text("contenu")
+            H.faux(root, "xdg-user-dir", 'echo "%s"' % dossier)
+            H.faux(root, "inotifywait",
+                   'sleep 1; mv "{0}/a.pdf.part" "{0}/a.pdf"; mv "{0}/b.pdf.part" "{0}/b.pdf"; '
+                   'echo a.pdf.part; echo b.pdf.part; exec sleep 25'.format(dossier))
+            (root / "shell.qml").write_text(H.ENTETE + "import QtTest\nShellRoot {\n"
+                + H.OUTILS + """
+    property var vus: []
+    property string courant: ""
+    property double depuis: 0
+    Component.onCompleted: Etat.pret = true
+    TestCase { id: souris; name: "Annonces"; when: false }
+    Window {
+        id: fen; width: 650; height: 80; visible: true
+        Item {
+            id: c; anchors.fill: parent
+            readonly property string mode: Etat.activiteType
+""" + fondu + affichage + clic + """
+            MouseArea {
+                id: zone; anchors.fill: parent
+                onClicked: e => { if (c.surEnvoiTelechargement(e.x, e.y)) { """ + action + """ } }
+            }
+        }
+    }
+    function nomVisible(item) {
+        if (item.visible && item.text !== undefined && /^(a|b)[.]pdf$/.test(item.text)) return item.text
+        for (var i = 0; i < item.children.length; i++) {
+            var n = nomVisible(item.children[i]); if (n !== "") return n
+        }
+        return ""
+    }
+    Timer {
+        interval: 50; running: true; repeat: true
+        onTriggered: {
+            var nom = c.mode === "telechargement-fini" ? nomVisible(c) : ""
+            if (nom === courant) return
+            if (courant !== "") verifier(Date.now() - depuis >= 7800, courant + " remplacé trop tôt")
+            courant = nom
+            if (nom === "") {
+                verifier(vus.length === 2, "deux fichiers lisibles, vus : " + JSON.stringify(vus))
+                verifier(CloudEtat.recus.length === 2, "chaque fichier accessible au cloud")
+                console.log("FINI"); Qt.exit(0); return
+            }
+            verifier(vus.indexOf(nom) < 0, "une seule annonce par fichier")
+            vus = vus.concat([nom]); depuis = Date.now()
+            cliquer.restart()
+        }
+    }
+    Timer {
+        id: cliquer; interval: 250
+        onTriggered: {
+            var bouton = trouver(c, "nc-cloud-envoyer-telechargement")
+            verifier(bouton && bouton.visible, "bouton cloud visible pour " + courant)
+            var p = bouton.mapToItem(zone, bouton.width / 2, bouton.height / 2)
+            verifier(c.surEnvoiTelechargement(p.x, p.y), "bouton accessible pour " + courant)
+            souris.mouseClick(zone, p.x, p.y)
+            verifier(CloudEtat.recus[CloudEtat.recus.length - 1] === Etat.dossierTel + "/" + courant, "clic sur le fichier affiché")
+            console.log("SURFACE : " + courant + ", bouton cloud cliqué")
+        }
+    }
+    Timer { interval: 20000; running: true; onTriggered: { console.error("ECHEC : délai des annonces"); Qt.exit(3) } }
+}
+""")
+            code, sortie = H.lancer(root, delai=25)
+            self.assertEqual(code, 0, sortie)
+            for erreur in H.ERREURS:
+                self.assertNotIn(erreur, sortie, sortie)
+            for nom in ("a.pdf", "b.pdf"):
+                self.assertIn("SURFACE : " + nom + ", bouton cloud cliqué", sortie)
+            self.assertIn("FINI", sortie, sortie)
 
 
 if __name__ == "__main__":

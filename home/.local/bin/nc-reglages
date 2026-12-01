@@ -3033,7 +3033,7 @@ def valeur_sure(vals, cle):
     """(valeur, invalide) : une valeur écrite à la main qui n'a pas de sens (HZ_ECO=abc) est ignorée, le défaut reste."""
     v = valeur(vals, cle)
     r = PAR_CLE[cle]
-    if cle in vals and r.genre in ("ouinon", "hz", "entier"):
+    if r.genre == "entier" or (cle in vals and r.genre in ("ouinon", "hz")):
         # Même validation qu'à la saisie : un décimal n'est pas un entier valide.
         try:
             r.valider(v)
@@ -3041,7 +3041,13 @@ def valeur_sure(vals, cle):
         except ValueError:
             ok = False
         if not ok:
-            base = style_vals().get(cle, r.defaut) if cle != "STYLE" else r.defaut
+            base = style_vals().get(cle, r.defaut) if cle in vals and cle != "STYLE" else r.defaut
+            if r.genre == "entier":
+                # Même repli que Reglages.qml : le style doit lui aussi contenir un entier valide.
+                try:
+                    r.valider(base)
+                except ValueError:
+                    base = r.defaut
             return base, True
     return v, False
 

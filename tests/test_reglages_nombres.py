@@ -6,6 +6,7 @@ Les faux pkill, systemctl, hyprctl et noctalia sont seuls dans le PATH (tests/_i
 import importlib.machinery
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import shutil
@@ -15,6 +16,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import warnings
+
+from tests import _ile_hors_ecran, _isolation
 
 REPO = Path(__file__).resolve().parents[1]
 NC_REGLAGES = REPO / "home/.local/bin/nc-reglages"
@@ -172,6 +175,120 @@ class Sauvegarde(Base):
         toml = (self.home / ".config/noctalia/zy-reglages.toml").read_text()
         self.assertIn("capsule_opacity = 0.82", toml)
         self.assertIn("icon_size = 72", toml)
+
+
+@unittest.skipUnless(shutil.which("qs") and shutil.which("dbus-run-session"), "Quickshell et dbus-run-session requis")
+class EntiersIle(unittest.TestCase):
+    cles = ("ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_ANIM_VITESSE", "ILE_BANNIERE_DUREE",
+            "SPOTLIGHT_RESULTATS", "BATTERIE_ALERTE", "CHALEUR_ALERTE", "VUE_DUREE", "FENETRES_ARRONDI",
+            "FONDS_JOUR_DE", "FONDS_NUIT_DE", "BAT_RAPPEL_SEUIL", "CODE_NVIM_PART")
+
+    def executer(self, valeurs, style, attendus):
+        """Vrais FileView de Reglages et vrai Notifs.montrer ; seul l'intervalle du Timer est rendu lisible."""
+        with tempfile.TemporaryDirectory(prefix="nc-entiers-ile-") as d:
+            root = Path(d)
+            notifs = (_ile_hors_ecran.QML / "Notifs.qml").read_text()
+            notifs = notifs.replace("    id: n\n", "    id: n\n    readonly property int intervalleBanniere: fin.interval\n", 1)
+            _ile_hors_ecran.preparer(root, (), extra={
+                "Reglages.qml": (_ile_hors_ecran.QML / "Reglages.qml").read_text(),
+                "Notifs.qml": notifs,
+                "Memo.qml": 'pragma Singleton\nimport QtQuick\nQtObject { function lire(nom, retour) { retour(null) } }',
+                "Partage.qml": '''pragma Singleton
+import QtQuick
+QtObject {
+    readonly property bool retient: false
+    signal termine(int nombre)
+    signal termineAuto(int nombre, string raison)
+    signal courteFinie(var notif)
+}''',
+            }, singletons=("Notifs", "Memo", "Partage"))
+            shutil.copy2(_ile_hors_ecran.QML / "NotifsEcheance.js", root)
+            dossier = root / "home/.config/nc"
+            dossier.mkdir(parents=True)
+            for nom, donnees in (("reglages", {"LANGUE": "fr", **valeurs}),
+                                 ("style", {"ILE_STYLE": "terminal", **style})):
+                (dossier / (nom + ".conf")).write_text("".join(f"{cle}={v}\n" for cle, v in donnees.items()))
+            (root / "shell.qml").write_text('''import QtQuick
+import Quickshell
+ShellRoot {
+    property var attendus: ''' + json.dumps(attendus) + '''
+    function verifier(ok, message) {
+        if (!ok) { console.error("ECHEC: " + message); Qt.exit(2); throw new Error(message) }
+    }
+    Timer {
+        interval: 20; running: true; repeat: true
+        onTriggered: {
+            if (Reglages.valeurs.LANGUE !== "fr" || Reglages.style.ILE_STYLE !== "terminal" || !Notifs.pret) return
+            Notifs.montrer({ id: "raphael", synthetique: true })
+            verifier(Notifs.banniere !== null, "bannière absente")
+            const duree = Number(attendus.ILE_BANNIERE_DUREE) * 1000
+            verifier(Notifs.intervalleBanniere === duree, "Notifs.montrer : " + Notifs.intervalleBanniere + " ms au lieu de " + duree)
+            for (const cle in attendus) {
+                const v = Reglages.val(cle, "absent")
+                verifier(v === attendus[cle], cle + " : " + v + " au lieu de " + attendus[cle])
+            }
+            console.log("ENTIERS ILE OK")
+            Qt.quit()
+        }
+    }
+    Timer { interval: 3000; running: true; onTriggered: Qt.exit(9) }
+}''')
+            resultat = _isolation.executer_sans_orphelin(
+                ["dbus-run-session", "--", "qs", "--no-color", "-p", str(root / "shell.qml")], 8,
+                env=_ile_hors_ecran.environnement(root))
+            sortie = resultat.stdout + resultat.stderr
+            self.assertEqual(resultat.returncode, 0, sortie)
+            for erreur in _ile_hors_ecran.ERREURS:
+                self.assertNotIn(erreur, sortie)
+            self.assertIn("ENTIERS ILE OK", sortie)
+            nc = charger(root / "home")
+            with patch.object(nc, "style_vals", return_value=style):
+                for cle, attendu in attendus.items():
+                    if cle in self.cles:
+                        self.assertEqual(nc.valeur_sure(valeurs, cle)[0], attendu, "CLI et île : " + cle)
+
+    def catalogue(self, home):
+        nc = charger(home)
+        return {cle: nc.PAR_CLE[cle] for cle in self.cles}
+
+    def fraction(self, cle, reglage):
+        return "7.5" if cle == "SPOTLIGHT_RESULTATS" else str(float(reglage.defaut) + 0.5)
+
+    def test_entiers_manuels_invalides_dans_la_banniere(self):
+        with tempfile.TemporaryDirectory(prefix="nc-catalogue-") as home:
+            catalogue = self.catalogue(home)
+            defauts = {cle: r.defaut for cle, r in catalogue.items()}
+            for cas in ("fraction", "trop_bas", "trop_haut", "suffixe", "exposant", "trop_long"):
+                with self.subTest(cas=cas):
+                    valeurs = {cle: {"fraction": self.fraction(cle, r), "trop_bas": str(r.mini - 1),
+                                     "trop_haut": str(r.maxi + 1), "suffixe": r.defaut + "s",
+                                     "exposant": r.defaut + "e0", "trop_long": "000000" + r.defaut}[cas]
+                               for cle, r in catalogue.items()}
+                    valeurs["ANIMATIONS_VITESSE"] = "1.6"
+                    self.executer(valeurs, {}, {**defauts, "ANIMATIONS_VITESSE": "1.6"})
+
+    def test_entiers_invalides_replient_sur_le_style(self):
+        with tempfile.TemporaryDirectory(prefix="nc-catalogue-") as home:
+            catalogue = self.catalogue(home)
+            valeurs = {cle: self.fraction(cle, r) for cle, r in catalogue.items()}
+            style = {cle: str(r.mini) for cle, r in catalogue.items()}
+            style["ANIMATIONS_VITESSE"] = "0.8"
+            self.executer(valeurs, style, style)
+            # Un entier valide reste prioritaire sur le style, y compris zéro et les deux bornes du catalogue.
+            for borne in ("mini", "maxi"):
+                valides = {cle: str(getattr(r, borne)) for cle, r in catalogue.items()}
+                self.executer(valides, style, {**valides, "ANIMATIONS_VITESSE": "0.8"})
+
+    def test_style_entier_invalide_replie_sur_le_catalogue(self):
+        with tempfile.TemporaryDirectory(prefix="nc-catalogue-") as home:
+            catalogue = self.catalogue(home)
+            defauts = {cle: r.defaut for cle, r in catalogue.items()}
+            for cas in ("fraction", "hors_bornes"):
+                with self.subTest(cas=cas):
+                    style = {cle: self.fraction(cle, r) if cas == "fraction" else str(r.maxi + 1)
+                             for cle, r in catalogue.items()}
+                    style["ANIMATIONS_VITESSE"] = "1.6"
+                    self.executer({}, style, {**defauts, "ANIMATIONS_VITESSE": "1.6"})
 
 
 if __name__ == "__main__":

@@ -315,6 +315,17 @@ Singleton {
     // ── Téléchargements du navigateur (fichiers .part de Firefox, .crdownload des Chrome) : taille, vitesse, fin ──
     property var telechargements: []          // { nom, taille, vitesse } (octets, octets/s)
     property string telechargeFini: ""
+    property var finsTel: []
+    // Garder la tête jusqu'à la fin de son affichage ; une autre activité peut l'interrompre, pas la perdre.
+    function annoncerFinTel() {
+        if (!pret || ecranOuvert !== "" || activiteType !== "" || !finsTel.length) return
+        if (Partage.silence || Reglages.val("ILE_TELECHARGEMENTS", "oui") === "non") { finsTel = []; return }
+        telechargeFini = finsTel[0]
+        activite("telechargement-fini", CloudEtat.telechargementEnvoyable(dossierTel, telechargeFini) ? 8000 : 4500)
+    }
+    onPretChanged: annoncerFinTel()
+    onEcranOuvertChanged: if (ecranOuvert === "") Qt.callLater(annoncerFinTel)
+    onActiviteTypeChanged: if (activiteType === "") Qt.callLater(annoncerFinTel)
     property string dossierTel: ""            // le dossier Téléchargements (vu par le relevé) : un clic sur « téléchargé » l'ouvre
     property var tailles: ({})
     readonly property string sansNom: Reglages.t("Téléchargement", "Download")    // fichier Chrome pas encore nommé
@@ -322,9 +333,9 @@ Singleton {
     Process {
         id: lecteurTel
         command: ["sh", "-c", "d=$(xdg-user-dir DOWNLOAD 2>/dev/null); [ -d \"$d\" ] || d=$HOME/Downloads; "
-                  // fichiers temporaires, plus ceux modifiés depuis 2 min (le renommage final d'un « Unconfirmed N ») :
-                  // jamais tout le dossier toutes les 6 s
-                  + "find \"$d\" -maxdepth 1 -type f \\( -name '*.part' -o -name '*.crdownload' -o -name '*.tmp' -o -mmin -2 \\) "
+                  // Le ctime suit le renommage final d'un « Unconfirmed N », même si sa dernière écriture est ancienne :
+                  // jamais tout le dossier toutes les 6 s.
+                  + "find \"$d\" -maxdepth 1 -type f \\( -name '*.part' -o -name '*.crdownload' -o -name '*.tmp' -o -cmin -2 \\) "
                   + "-printf '%s\\t%i\\t%f\\n' 2>/dev/null; echo \"#$d\""]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -367,9 +378,9 @@ Singleton {
             command = ["test", "-s", f.dossier + "/" + f.nom]
             running = true
         }
-        // 8 s au lieu de 4,5 quand « Envoyer au cloud » est proposé : le temps de cliquer
-        onExited: code => { if (code === 0 && Reglages.val("ILE_TELECHARGEMENTS", "oui") !== "non" && !Partage.silence) { etat.telechargeFini = nom
-                            etat.activite("telechargement-fini", CloudEtat.telechargementEnvoyable(etat.dossierTel, nom) ? 8000 : 4500) }
+        // La vérification suivante n'attend pas l'affichage : seules les annonces restent en file.
+        onExited: code => { if (code === 0 && Reglages.val("ILE_TELECHARGEMENTS", "oui") !== "non" && !Partage.silence) {
+                            etat.finsTel.push(nom); etat.annoncerFinTel() }
                             nom = ""; Qt.callLater(suivante) }
     }
     // Fin d'un téléchargement vue par inotify (inotifywait, du paquet inotify-tools, s'il est installé) : le dossier Téléchargements
@@ -810,7 +821,10 @@ Singleton {
     property string activiteType: ""
     property bool pret: false
     Timer { interval: 2000; running: true; onTriggered: etat.pret = true }   // pas de réaction au démarrage
-    Timer { id: finActivite; onTriggered: etat.activiteType = "" }
+    Timer { id: finActivite; onTriggered: {
+        if (etat.activiteType === "telechargement-fini") etat.finsTel.shift()
+        etat.activiteType = ""
+    } }
     function activite(t, duree) {
         if (!pret || ecranOuvert !== "") return
         activiteType = t
