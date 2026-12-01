@@ -183,7 +183,7 @@ class EntiersIle(unittest.TestCase):
             "SPOTLIGHT_RESULTATS", "BATTERIE_ALERTE", "CHALEUR_ALERTE", "VUE_DUREE", "FENETRES_ARRONDI",
             "FONDS_JOUR_DE", "FONDS_NUIT_DE", "BAT_RAPPEL_SEUIL", "CODE_NVIM_PART")
 
-    def executer(self, valeurs, style, attendus):
+    def executer(self, valeurs, style, attendus, verifier_cli=False):
         """Vrais FileView de Reglages et vrai Notifs.montrer ; seul l'intervalle du Timer est rendu lisible."""
         with tempfile.TemporaryDirectory(prefix="nc-entiers-ile-") as d:
             root = Path(d)
@@ -244,8 +244,15 @@ ShellRoot {
             nc = charger(root / "home")
             with patch.object(nc, "style_vals", return_value=style):
                 for cle, attendu in attendus.items():
-                    if cle in self.cles:
+                    if cle in self.cles and not verifier_cli:
                         self.assertEqual(nc.valeur_sure(valeurs, cle)[0], attendu, "CLI et île : " + cle)
+            if verifier_cli:
+                for cle, attendu in attendus.items():
+                    resultat_cli = subprocess.run(
+                        [str(NC_REGLAGES), "get", cle], env=_ile_hors_ecran.environnement(root),
+                        cwd=root, capture_output=True, text=True, timeout=10)
+                    self.assertEqual(resultat_cli.returncode, 0, resultat_cli.stderr)
+                    self.assertEqual(resultat_cli.stdout.strip(), attendu, "nc-reglages get : " + cle)
 
     def catalogue(self, home):
         nc = charger(home)
@@ -289,6 +296,15 @@ ShellRoot {
                              for cle, r in catalogue.items()}
                     style["ANIMATIONS_VITESSE"] = "1.6"
                     self.executer({}, style, {**defauts, "ANIMATIONS_VITESSE": "1.6"})
+
+    def test_chiffres_unicode_replient_comme_la_banniere_et_le_cli(self):
+        cle = "ILE_BANNIERE_DUREE"
+        with tempfile.TemporaryDirectory(prefix="nc-catalogue-") as home:
+            defaut = self.catalogue(home)[cle].defaut
+            self.assertNotIn(defaut, ("5", "3"))
+            for style, attendu in (("3", "3"), ("٥", defaut)):
+                with self.subTest(style=style):
+                    self.executer({cle: "٥"}, {cle: style}, {cle: attendu}, verifier_cli=True)
 
 
 if __name__ == "__main__":

@@ -343,7 +343,7 @@ class R:
                                    "1 to 4 font names separated by commas (letters, digits, spaces, hyphens)"))
             raise ValueError(T("valeurs possibles : ", "possible values: ") + ", ".join(vals))
         if self.genre == "entier":
-            if not re.fullmatch(r"-?\d{1,5}", v) or not self.mini <= int(v) <= self.maxi:
+            if not re.fullmatch(r"-?[0-9]{1,5}", v) or not self.mini <= int(v) <= self.maxi:
                 raise ValueError(T(f"un nombre de {self.mini} à {self.maxi}", f"a number from {self.mini} to {self.maxi}"))
             return str(int(v))
         if self.genre == "hz":

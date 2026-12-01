@@ -27,8 +27,25 @@ Singleton {
     property var pilules: ({})
     property string lanceurFondu: ""
     property var lanceurProprio: null
-    function enregistrerPilule(nom, pilule) { pilules[nom] = pilule }
-    function oublierPilule(nom, pilule) { if (pilules[nom] === pilule) delete pilules[nom] }
+    function enregistrerPilule(nom, pilule) { pilules = Object.assign({}, pilules, { [nom]: pilule }) }
+    function oublierPilule(nom, pilule) {
+        if (pilules[nom] !== pilule) return
+        const copie = Object.assign({}, pilules)
+        delete copie[nom]
+        pilules = copie
+    }
+    readonly property bool piluleTelVisible: {
+        if (!ecranVu) return false
+        for (let nom in pilules) if (pilules[nom].compactVisible) return true
+        return false
+    }
+    onPiluleTelVisibleChanged: {
+        if (!piluleTelVisible && activiteType === "telechargement-fini") {
+            finActivite.stop()
+            activiteType = ""
+        }
+        if (piluleTelVisible) Qt.callLater(annoncerFinTel)
+    }
     // Emprises de surfaces externes issues de la pilule (JarvisChat, Code) par écran : lues par Ile.qml pour empriseLive
     property var emprisesExternes: ({})
     function definirEmpriseExterne(nom, rect) {
@@ -318,7 +335,7 @@ Singleton {
     property var finsTel: []
     // Garder la tête jusqu'à la fin de son affichage ; une autre activité peut l'interrompre, pas la perdre.
     function annoncerFinTel() {
-        if (!pret || ecranOuvert !== "" || activiteType !== "" || !finsTel.length) return
+        if (!pret || ecranOuvert !== "" || activiteType !== "" || !piluleTelVisible || !finsTel.length) return
         if (Partage.silence || Reglages.val("ILE_TELECHARGEMENTS", "oui") === "non") { finsTel = []; return }
         telechargeFini = finsTel[0]
         activite("telechargement-fini", CloudEtat.telechargementEnvoyable(dossierTel, telechargeFini) ? 8000 : 4500)
@@ -330,15 +347,19 @@ Singleton {
     property var tailles: ({})
     readonly property string sansNom: Reglages.t("Téléchargement", "Download")    // fichier Chrome pas encore nommé
     readonly property bool telecharge: telechargements.length > 0 && Reglages.val("ILE_TELECHARGEMENTS", "oui") !== "non"
+    onEcranVuChanged: if (!ecranVu) { lecteurTel.reprise = true; lecteurTel.elargi = false }
     Process {
         id: lecteurTel
+        property bool reprise: false
+        property bool elargi: false
         command: ["sh", "-c", "d=$(xdg-user-dir DOWNLOAD 2>/dev/null); [ -d \"$d\" ] || d=$HOME/Downloads; "
                   // Le ctime suit le renommage final d'un « Unconfirmed N », même si sa dernière écriture est ancienne :
                   // jamais tout le dossier toutes les 6 s.
-                  + "find \"$d\" -maxdepth 1 -type f \\( -name '*.part' -o -name '*.crdownload' -o -name '*.tmp' -o -cmin -2 \\) "
+                  + "find \"$d\" -maxdepth 1 -type f " + (lecteurTel.elargi ? "" : "\\( -name '*.part' -o -name '*.crdownload' -o -name '*.tmp' -o -cmin -2 \\) ")
                   + "-printf '%s\\t%i\\t%f\\n' 2>/dev/null; echo \"#$d\""]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!etat.ecranVu) return
                 var l = [], vu = {}, finaux = {}, dossier = ""
                 text.split("\n").forEach(x => {
                     if (x.startsWith("#")) { dossier = x.slice(1); return }
@@ -350,6 +371,17 @@ Singleton {
                     vu[p[2]] = { taille: taille, nom: nom, inode: p[1] }
                     l.push({ nom: nom, taille: taille, vitesse: avant !== undefined ? Math.max(0, (taille - avant.taille) / 2) : 0 })
                 })
+                // Après une interruption seulement, chercher une fois l'inode anonyme hors de la fenêtre courte,
+                // avant de perdre son suivi ; une annulation n'élargit jamais les relevés suivants.
+                if (lecteurTel.reprise) {
+                    lecteurTel.reprise = false
+                    for (let k in etat.tailles) if (!vu[k] && etat.tailles[k].nom === etat.sansNom && !finaux[etat.tailles[k].inode]) {
+                        lecteurTel.elargi = true
+                        relectureTel.restart()
+                        return
+                    }
+                }
+                lecteurTel.elargi = false
                 // Un fichier temporaire disparu : téléchargement fini (si le vrai fichier est là, pas annulé)
                 for (let k in etat.tailles) if (!vu[k]) {
                     // L'inode suit le renommage Chromium sans confondre deux fichiers de même taille.

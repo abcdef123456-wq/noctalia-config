@@ -91,10 +91,10 @@ class Fins(unittest.TestCase):
                 const fs = require("fs"), vm = require("vm"), cp = require("child_process");
                 const dossier = process.argv[1], notifications = [], attentes = [];
                 const etat = { tailles: {}, sansNom: "Téléchargement", telechargeFini: "",
-                    finsTel: [], pret: true, ecranOuvert: "", activiteType: "",
+                    finsTel: [], pret: true, ecranVu: true, piluleTelVisible: true, ecranOuvert: "", activiteType: "",
                     activite(t) { this.activiteType = t; notifications.push(this.telechargeFini) } };
                 const contexte = vm.createContext({
-                    etat, nom: "", file: [], command: [], running: false,
+                    etat, lecteurTel: { reprise: false, elargi: false }, nom: "", file: [], command: [], running: false,
                     Reglages: { val: () => "oui" }, Partage: { silence: false },
                     CloudEtat: { telechargementEnvoyable: () => false },
                     Qt: { callLater: f => attentes.push(f) }
@@ -109,7 +109,7 @@ class Fins(unittest.TestCase):
                     contexte.text = cp.execFileSync(commande[0], commande.slice(1), {
                         encoding: "utf8", env: {...process.env, HOME: dossier, PATH: dossier + ":" + process.env.PATH}
                     });
-                    vm.runInContext(RELEVE, contexte);
+                    vm.runInContext("(function() {" + RELEVE + "})()", contexte);
                 }
                 function terminer() {
                     while (contexte.running || attentes.length) {
@@ -163,7 +163,7 @@ class Fins(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class HorsEcran(unittest.TestCase):
-    def lancer(self, corps, inotify="", reglage=None, silence=False, ecran=True, fichiers=("doc.pdf.part",), cloud=False):
+    def lancer(self, corps, inotify="", reglage=None, silence=False, ecran=True, fichiers=("doc.pdf.part",), cloud=False, recherche=None):
         with tempfile.TemporaryDirectory(prefix="nc-tele-") as d:
             # Faux CloudEtat : « Envoyer au cloud » proposé ou non (le vrai est testé dans test_cloud_qml)
             faux_cloud = ("pragma Singleton\nimport QtQuick\nQtObject { function telechargementEnvoyable(d, n) { return %s && d.charAt(0) === \"/\" "
@@ -179,6 +179,8 @@ class HorsEcran(unittest.TestCase):
                 (root / "Reglages.qml").write_text((root / "Reglages.qml").read_text().replace("property var valeurs: ({})", "property var valeurs: " + reglage))
             H.faux(root, "xdg-user-dir", 'echo "%s"' % dl)
             H.faux(root, "xdg-open")
+            if recherche is not None:
+                H.faux(root, "find", recherche)
             if inotify is not None:
                 H.faux(root, "inotifywait", inotify.replace("DL", str(dl)) if inotify else "exec sleep 8")
             (root / "shell.qml").write_text(H.ENTETE + "import Quickshell.Io\nimport Quickshell.Services.UPower\n" + textwrap.dedent('''\
@@ -187,6 +189,7 @@ class HorsEcran(unittest.TestCase):
                         id: etat
                         property bool ecranVu: %s
                         property string ecranOuvert: ""
+                        property bool piluleTelVisible: true
                         property int nbActivites: 0
                         readonly property int dureeActivite: finActivite.interval
                         Connections { target: etat; function onActiviteTypeChanged() { if (etat.activiteType !== "") etat.nbActivites++ } }
@@ -279,6 +282,64 @@ class HorsEcran(unittest.TestCase):
                     console.log("FINI"); Qt.exit(0) } }
         ''', inotify="exit 4")
 
+    def test_reprise_retrouve_inode_ancien_sans_elargir_en_continu_ni_confondre_annulation(self):
+        # Aucun final ne passe la fenêtre courte : simuler deux minutes écoulées sans attendre ni changer le mtime.
+        recherche = 'for a do\n  [ "$a" != "-2" ] || a=-0\n  set -- "$@" "$a"\n  shift\ndone\nexec %s "$@"' % shutil.which("find")
+        j = self.lancer('''
+            property int etape: 0
+            Process {
+                id: mutation
+                property bool continu: false
+                command: ["sh", "-c", continu
+                    ? 'mv "$HOME/Telechargements/Unconfirmed 9.crdownload" "$HOME/Telechargements/continu.pdf"'
+                    : 'mv "$HOME/Telechargements/Unconfirmed 7.crdownload" "$HOME/Telechargements/confirmation.pdf"; rm "$HOME/Telechargements/Unconfirmed 8.crdownload"']
+                onExited: code => {
+                    verifier(code === 0, "renommage ou annulation effectué")
+                    if (continu) relectureTel.restart()
+                    else reprise.start()
+                }
+            }
+            Timer {
+                id: reprise; interval: 200
+                onTriggered: {
+                    verifier(!etat.ecranVu && !etat.surveillance, "surveillance réellement suspendue")
+                    verifier(Object.keys(etat.tailles).length === 3, "suivi conservé pendant l'interruption")
+                    etat.ecranVu = true
+                }
+            }
+            Timer {
+                interval: 50; running: true; repeat: true; property int tours: 0
+                onTriggered: {
+                    verifier(++tours < 160, "reprise et relevés terminés")
+                    if (etape === 0 && etat.telechargements.length === 3 && etat.surveillance) {
+                        verifier(etat.tailles["Unconfirmed 7.crdownload"].inode !== "", "inode réellement suivi avant la pause")
+                        etat.ecranVu = false
+                        etape = -1
+                    } else if (etape === -1 && !etat.surveillance) {
+                        etape = 1; mutation.running = true
+                    } else if (etape === 1 && etat.telechargeFini === "confirmation.pdf" && etat.telechargements.length === 1) {
+                        verifier(etat.tailles["Unconfirmed 9.crdownload"] !== undefined, "seul le temporaire restant est suivi")
+                        mutation.continu = true
+                        etape = 2; mutation.running = true
+                    } else if (etape === 2 && etat.telechargements.length === 0) {
+                        etape = 3; fin.start()
+                    }
+                }
+            }
+            Timer {
+                id: fin; interval: 500
+                onTriggered: {
+                    verifier(etat.nbActivites === 1 && JSON.stringify(etat.finsTel) === '["confirmation.pdf"]',
+                             "seul l'inode retrouvé est annoncé, ni annulation ni ancien fichier homonyme en taille")
+                    console.log("FINI"); Qt.exit(0)
+                }
+            }
+        ''', fichiers=("Unconfirmed 7.crdownload", "Unconfirmed 8.crdownload", "Unconfirmed 9.crdownload", "ancien.pdf"),
+            recherche=recherche)
+        recherches = [ligne for ligne in j.splitlines() if ligne.startswith("find ")]
+        self.assertGreaterEqual(sum("-cmin -2" in ligne for ligne in recherches), 3, j)
+        self.assertEqual(sum("-cmin" not in ligne for ligne in recherches), 1, j)
+
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class Affichage(unittest.TestCase):
@@ -295,7 +356,7 @@ class Affichage(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nc-annonces-") as d:
             etat = ("pragma Singleton\nimport QtQuick\nimport Quickshell\nimport Quickshell.Io\n"
                     "import Quickshell.Services.UPower\nSingleton {\nid: etat\n"
-                    "property bool ecranVu: true\nproperty string ecranOuvert: \"\"\n" + bloc() + activites() + "}\n")
+                    "property bool ecranVu: true\nproperty bool piluleTelVisible: true\nproperty string ecranOuvert: \"\"\n" + bloc() + activites() + "}\n")
             cloud = """pragma Singleton
 import QtQuick
 QtObject {
