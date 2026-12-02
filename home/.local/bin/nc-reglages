@@ -490,25 +490,115 @@ _FREQ_AIDE = L("Fréquence de l'écran du portable dans ce profil.", "Refresh ra
 _JAMAIS = L("Jamais", "Never")
 
 REGLAGES = [
-    # Défaut « non » : JARVIS, Agents IA, Santé, Jeu, Appel, Terminal, Fenêtres, Minuteur (même liste dans Reglages.qml)
+    # Par défaut sur l'île : Notifications et Musique.
+    # Les réglages rapides et outils détaillés vivent désormais dans le panneau Centre de contrôle (Super + C),
+    # et restent activables ici sur l'île à la demande (même liste dans Reglages.qml).
     *[R("ILE_PAGE_" + cle.upper(), "Pages de l’île", L(fr, en), "ouinon",
-        "non" if cle in ("assistant", "claude", "sante", "jeu", "appel", "terminal", "fenetres", "minuteur") else "oui",
-        L("Afficher cette page dans l’île. Les fonctions et les notifications restent disponibles. Toutes désactivées : seule la pilule reste, avec le Spotlight.",
-          "Show this island page. Features and notifications remain available. All disabled: keep only the pill and Spotlight."))
+        "oui" if cle in ("musique", "notifications") else "non",
+        L("Afficher cette page dans l’île. Les réglages rapides restent disponibles dans le Centre de contrôle (Super + C). Toutes désactivées : seule la pilule reste, avec le Spotlight.",
+          "Show this island page. Quick settings remain available in the Control Center (Super + C). All disabled: keep only the pill and Spotlight."))
       for cle, fr, en in (
-          ("musique", "Musique", "Music"), ("claude", "Agents IA", "AI agents"),
-          ("minuteur", "Minuteur", "Timer"), ("charge", "Batterie", "Battery"), ("jeu", "Jeu", "Gaming"),
-          ("centre", "Centre de contrôle", "Control center"), ("assistant", "JARVIS", "JARVIS"),
-          ("notifications", "Notifications", "Notifications"), ("son", "Son", "Sound"),
+          ("musique", "Musique", "Music"), ("notifications", "Notifications", "Notifications"),
+          ("centre", "Centre de contrôle", "Control center"), ("son", "Son", "Sound"),
           ("reseau", "Réseau", "Network"), ("bluetooth", "Bluetooth", "Bluetooth"),
-          ("systeme", "Système", "System"), ("sante", "Santé", "Health"), ("calendrier", "Calendrier", "Calendar"),
-          ("meteo", "Météo", "Weather"), ("presse", "Presse-papiers", "Clipboard"), ("fenetres", "Fenêtres", "Windows"),
+          ("charge", "Batterie", "Battery"), ("systeme", "Système", "System"), ("sante", "Santé", "Health"),
+          ("calendrier", "Calendrier", "Calendar"), ("meteo", "Météo", "Weather"),
+          ("presse", "Presse-papiers", "Clipboard"), ("fenetres", "Fenêtres", "Windows"),
+          ("minuteur", "Minuteur", "Timer"),
+          ("claude", "Agents IA", "AI agents"), ("assistant", "JARVIS", "JARVIS"),
           ("appel", "Appel", "Call"), ("terminal", "Terminal", "Terminal"))],
-    # Île
     R("ILE_STYLE", "Île", L("Couleurs", "Colors"), "choix", "terminal",
       L("Couleurs du terminal : l'île suit le fond d'écran, comme kitty et les bordures des fenêtres.",
         "Terminal colors: the island follows the wallpaper, like kitty and the window borders."),
       [("terminal", L("Couleurs du terminal", "Terminal colors")), ("noir", L("Noire, façon iPhone", "Black, iPhone-style"))]),
+    R("ILE_SAKURA_VARIANTE", "Île", L("Variante Sakura", "Sakura variant"), "choix", "petale",
+      L("Choisir l’allure de l’île pour le thème Sakura.", "Choose the island’s appearance for the Sakura theme."),
+      [("petale", L("Pétale", "Petal")), ("ticket", L("Ticket de thé", "Tea ticket")),
+       ("bourgeons", L("Deux bourgeons", "Two buds"))]),
+    R("ILE_ROSE_AUBE_VARIANTE", "Île", L("Variante Rose Aube", "Dawn Rose variant"), "choix", "arche",
+      L("Choisir l’allure de l’île pour le thème Rose Aube.", "Choose the island’s appearance for the Dawn Rose theme."),
+      [("arche", L("Arche d’aube", "Dawn arch")), ("carnet", L("Carnet du matin", "Morning notebook")),
+       ("medaillon", L("Médaillon d’aube", "Dawn medallion"))]),
+    R("ILE_RETRO_VARIANTE", "Île", L("Variante Rétro terminal", "Retro terminal variant"), "choix", "tube",
+      L("Choisir l’allure de l’île pour le thème Rétro terminal.", "Choose the island’s appearance for the Retro terminal theme."),
+      [("tube", L("Tube cathodique", "Cathode-ray tube")), ("dos", L("Invite DOS", "DOS prompt")),
+       ("vumetre", L("Vu-mètre", "VU meter"))]),
+    R("ILE_PLUIE_VERTE_VARIANTE", "Île", L("Variante Pluie verte", "Green Rain variant"), "choix", "averse",
+      L("Choisir l’allure de l’île pour le thème Pluie verte.", "Choose the island’s appearance for the Green Rain theme."),
+      [("averse", L("Averse", "Downpour")), ("journal", L("Journal défilant", "Scrolling log")),
+       ("colonnes", L("Colonnes", "Columns"))]),
+    R("ILE_PENOMBRE_VARIANTE", "Île", L("Variante Pénombre de papier", "Paper Twilight variant"), "choix", "grue",
+      L("Choisir l’allure de l’île pour le thème Pénombre de papier.", "Choose the island’s appearance for the Paper Twilight theme."),
+      [("grue", L("Grue de veille", "Night watch crane")), ("pli", L("Papier plié", "Folded paper")),
+       ("sceau", L("Sceau de cire", "Wax seal"))]),
+    R("ILE_PAPIER_VARIANTE", "Île", L("Variante Papier", "Paper variant"), "choix", "feuillet",
+      L("Choisir l’allure de l’île pour le thème Papier.", "Choose the island’s appearance for the Paper theme."),
+      [("feuillet", L("Feuillet plié", "Folded sheet")), ("epreuve", L("Épreuve", "Proof sheet")),
+       ("fiche", L("Fiche bibliothèque", "Library card"))]),
+    R("ILE_OCEAN_VARIANTE", "Île", L("Variante Océan", "Ocean variant"), "choix", "maree",
+      L("Choisir l’allure de l’île pour le thème Océan.", "Choose the island’s appearance for the Ocean theme."),
+      [("maree", L("Marée", "Tide")), ("sonar", L("Sonar", "Sonar")),
+       ("archipel", L("Archipel", "Archipelago"))]),
+    R("ILE_MATRICE_VARIANTE", "Île", L("Variante Matrice", "Matrix variant"), "choix", "trame",
+      L("Choisir l’allure de l’île pour le thème Matrice.", "Choose the island’s appearance for the Matrix theme."),
+      [("trame", L("Trame de points", "Dot grid")), ("console", L("Console tty", "TTY console")),
+       ("noeuds", L("Nœuds", "Nodes"))]),
+    R("ILE_FORET_VARIANTE", "Île", L("Variante Forêt", "Forest variant"), "choix", "canopee",
+      L("Choisir l’allure de l’île pour le thème Forêt.", "Choose the island’s appearance for the Forest theme."),
+      [("canopee", L("Canopée", "Canopy")), ("sentier", L("Sentier", "Trail")),
+       ("clairiere", L("Clairière", "Clearing"))]),
+    R("ILE_CYBERJAUNE_VARIANTE", "Île", L("Variante Cyber jaune", "Cyber Yellow variant"), "choix", "signal",
+      L("Choisir l’allure de l’île pour le thème Cyber jaune.", "Choose the island’s appearance for the Cyber Yellow theme."),
+      [("signal", "Signal"), ("balise", L("Balise", "Beacon")), ("circuit", "Circuit")]),
+    R("ILE_NEUTRE_VARIANTE", "Île", L("Variante Neutre", "Neutral variant"), "choix", "ligne",
+      L("Choisir l’allure de l’île pour le thème Neutre.", "Choose the island’s appearance for the Neutral theme."),
+      [("ligne", L("Ligne", "Line")), ("cartouche", L("Cartouche", "Inset")), ("galerie", L("Galerie", "Gallery"))]),
+    R("ILE_KANAGAWA_VARIANTE", "Île", L("Variante Kanagawa", "Kanagawa variant"), "choix", "estampe",
+      L("Choisir l’allure de l’île pour le thème Kanagawa.", "Choose the island’s appearance for the Kanagawa theme."),
+      [("estampe", L("Estampe", "Woodblock print")), ("cartouche", L("Cartouche d’encre", "Ink cartouche")),
+       ("ecume", L("Écume", "Sea foam"))]),
+    R("ILE_GRUVBOX_VARIANTE", "Île", L("Variante Gruvbox", "Gruvbox variant"), "choix", "cassette",
+      L("Choisir l’allure de l’île pour le thème Gruvbox.", "Choose the island’s appearance for the Gruvbox theme."),
+      [("cassette", "Cassette"), ("cadran", L("Cadran ambre", "Amber dial")),
+       ("kraft", L("Étiquette kraft", "Kraft label"))]),
+    R("ILE_DRACULA_VARIANTE", "Île", L("Variante Dracula", "Dracula variant"), "choix", "penombre",
+      L("Choisir l’allure de l’île pour le thème Dracula.", "Choose the island’s appearance for the Dracula theme."),
+      [("penombre", L("Pénombre", "Twilight")), ("sceau-nocturne", L("Sceau nocturne", "Night seal")),
+       ("velours", L("Velours fendu", "Split velvet"))]),
+    R("ILE_CATPPUCCIN_VARIANTE", "Île", L("Variante Catppuccin", "Catppuccin variant"), "choix", "mousse",
+      L("Choisir l’allure de l’île pour le thème Catppuccin.", "Choose the island’s appearance for the Catppuccin theme."),
+      [("mousse", "Mousse"), ("macaron", "Macaron"), ("confettis", L("Confettis", "Confetti"))]),
+    R("ILE_NORD_VARIANTE", "Île", L("Variante Nord", "Nord variant"), "choix", "glacier",
+      L("Choisir l’allure de l’île pour le thème Nord.", "Choose the island’s appearance for the Nord theme."),
+      [("glacier", "Glacier"), ("isobare", L("Isobare", "Isobar")), ("banquise", L("Banquise", "Pack ice"))]),
+    R("ILE_OLED_VARIANTE", "Île", L("Variante Noir pur", "Pure black variant"), "choix", "obturateur",
+      L("Choisir l’allure de l’île pour le thème Noir pur.", "Choose the island’s appearance for the Pure black theme."),
+      [("obturateur", L("Obturateur", "Shutter")), ("noir-sur-noir", L("Noir sur noir", "Black on black")),
+       ("pixels-jumeaux", L("Pixels jumeaux", "Twin pixels"))]),
+    R("ILE_APPLE_VARIANTE", "Île", L("Variante Apple", "Apple variant"), "choix", "verre-continu",
+      L("Choisir l’allure de l’île pour le thème Apple.", "Choose the island’s appearance for the Apple theme."),
+      [("verre-continu", L("Verre continu", "Continuous glass")), ("encoche", L("Encoche", "Notch")),
+       ("verre-double", L("Verre double", "Double glass"))]),
+    R("ILE_NOCTALIA_VARIANTE", "Île", L("Variante Noctalia Config", "Noctalia Config variant"), "choix", "halo-adaptatif",
+      L("Choisir l’allure de l’île pour le thème Noctalia Config.", "Choose the island’s appearance for the Noctalia Config theme."),
+      [("halo-adaptatif", L("Halo adaptatif", "Adaptive halo")), ("prisme-adaptatif", L("Prisme adaptatif", "Adaptive prism")),
+       ("satellites", "Satellites")]),
+    R("ILE_VAPEUR_VARIANTE", "Île", L("Variante Vapeur", "Vaporwave variant"), "choix", "fenetre-vhs",
+      L("Choisir l’allure de l’île pour le thème Vapeur.", "Choose the island’s appearance for the Vaporwave theme."),
+      [("fenetre-vhs", L("Fenêtre VHS", "VHS window")), ("prisme-pastel", L("Prisme pastel", "Pastel prism")),
+       ("arcade-flottante", L("Arcade flottante", "Floating arcade"))]),
+    R("ILE_TOKYO_VARIANTE", "Île", L("Variante Tokyo Night", "Tokyo Night variant"), "choix", "quai-de-nuit",
+      L("Choisir l’allure de l’île pour le thème Tokyo Night.", "Choose the island’s appearance for the Tokyo Night theme."),
+      [("quai-de-nuit", L("Quai de nuit", "Night platform")), ("ticket-shinjuku", L("Ticket Shinjuku", "Shinjuku ticket")),
+       ("panneau-de-ligne", L("Panneau de ligne", "Line display"))]),
+    R("ILE_SYNTHWAVE_VARIANTE", "Île", L("Variante Synthwave", "Synthwave variant"), "choix", "horizon-84",
+      L("Choisir l’allure de l’île pour le thème Synthwave.", "Choose the island’s appearance for the Synthwave theme."),
+      [("horizon-84", "Horizon 84"), ("grille-magnetique", L("Grille magnétique", "Magnetic grid")),
+       ("echo-rose", L("Écho rose", "Pink echo"))]),
+    R("ILE_SOLEIL_VARIANTE", "Île", L("Variante Soleil", "Solarized Light variant"), "choix", "papier-millimetre",
+      L("Choisir l’allure de l’île pour le thème Soleil (Solarized clair).", "Choose the island’s appearance for the Solarized Light theme."),
+      [("papier-millimetre", L("Papier millimétré", "Graph paper")), ("table-solaire", L("Table solaire", "Solar table")),
+       ("heliographe", L("Héliographe", "Heliograph"))]),
     R("ILE_CONTOUR", "Île", L("Contour quand elle est ouverte", "Outline when open"), "choix", "degrade",
       L("La teinte de l'accent, adoucie et légèrement nuancée : sobre même sur un fond d'écran très coloré.",
         "The accent tint, softened and slightly shaded: subtle even on a very colorful wallpaper."),
@@ -2016,12 +2106,34 @@ MATERIEL = {
     "BAT_RELEVES": "batterie", "BAT_CLAVIER": "clavier-batterie", "BAT_RAPPEL_80": "batterie", "BAT_RAPPEL_SEUIL": "batterie",
     "VERROU_MUSIQUE": "verrou",
     "PAVE_PENDANT_FRAPPE": "pave", "PAVE_CLIC_MILIEU": "pave", "PARTAGE_DISCRET": "ile", "NPD_AUTO": "ile",
-    "ILE_RESUME_REVEIL": "ile", "GARMIN_RESUME_MATIN": "ile", "ILE_CONCENTRATION": "ile",
+    "ILE_RESUME_REVEIL": "ile", "GARMIN_RESUME_MATIN": "ile", "ILE_CONCENTRATION": "ile", "ILE_SAKURA_VARIANTE": "ile",
+    "ILE_ROSE_AUBE_VARIANTE": "ile",
+    "ILE_RETRO_VARIANTE": "ile",
+    "ILE_PLUIE_VERTE_VARIANTE": "ile",
+    "ILE_PENOMBRE_VARIANTE": "ile",
+    "ILE_PAPIER_VARIANTE": "ile",
+    "ILE_OCEAN_VARIANTE": "ile",
+    "ILE_MATRICE_VARIANTE": "ile",
+    "ILE_FORET_VARIANTE": "ile",
+    "ILE_CYBERJAUNE_VARIANTE": "ile",
+    "ILE_NEUTRE_VARIANTE": "ile",
+    "ILE_KANAGAWA_VARIANTE": "ile",
+    "ILE_GRUVBOX_VARIANTE": "ile",
+    "ILE_DRACULA_VARIANTE": "ile",
+    "ILE_CATPPUCCIN_VARIANTE": "ile",
+    "ILE_NORD_VARIANTE": "ile",
+    "ILE_OLED_VARIANTE": "ile",
+    "ILE_APPLE_VARIANTE": "ile",
+    "ILE_NOCTALIA_VARIANTE": "ile",
+    "ILE_VAPEUR_VARIANTE": "ile",
+    "ILE_TOKYO_VARIANTE": "ile",
+    "ILE_SYNTHWAVE_VARIANTE": "ile",
+    "ILE_SOLEIL_VARIANTE": "ile",
     # Réglages que seule l'île Quickshell lit (le plugin Noctalia nc/ile n'en lit aucun) : cachés sans elle
     **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
                           "BARRE_REACTION", "BARRE_CONTENU")},
-    **{"ILE_PAGE_" + x.upper(): "ile" for x in ("musique", "claude", "minuteur", "charge", "jeu", "centre", "assistant", "notifications", "son",
+    **{"ILE_PAGE_" + x.upper(): "ile" for x in ("musique", "claude", "minuteur", "charge", "centre", "assistant", "notifications", "son",
                                                "reseau", "bluetooth", "systeme", "sante", "calendrier", "meteo", "presse", "fenetres", "appel", "terminal")},
     # Idem pour les réglages que seule la fenêtre de l'île lit (Spotlight, vue des fenêtres, Google, Ne pas déranger la
     # nuit, Pomodoro, ville de la météo, images en Économie) : vérifiés en comparant avec les clés lues par nc-ile
@@ -3029,6 +3141,24 @@ def valeur(vals, cle):
         return vals[cle]
     st = style_vals()
     return st[cle] if cle in st and cle != "STYLE" else PAR_CLE[cle].defaut
+
+
+def reglages_visibles(vals, tous_themes=False):
+    if tous_themes:
+        return VISIBLES
+    theme = style_vals().get("STYLE", vals.get("STYLE", PAR_CLE["STYLE"].defaut))
+    variantes = {"ILE_SAKURA_VARIANTE": "sakura", "ILE_ROSE_AUBE_VARIANTE": "rose-aube",
+                 "ILE_RETRO_VARIANTE": "retro", "ILE_PLUIE_VERTE_VARIANTE": "pluie-verte",
+                 "ILE_PENOMBRE_VARIANTE": "penombre", "ILE_PAPIER_VARIANTE": "papier",
+                 "ILE_OCEAN_VARIANTE": "ocean", "ILE_MATRICE_VARIANTE": "matrice",
+                 "ILE_FORET_VARIANTE": "everforest", "ILE_CYBERJAUNE_VARIANTE": "cyberjaune",
+                 "ILE_NEUTRE_VARIANTE": "clair-neutre", "ILE_KANAGAWA_VARIANTE": "kanagawa",
+                 "ILE_GRUVBOX_VARIANTE": "gruvbox", "ILE_DRACULA_VARIANTE": "dracula",
+                 "ILE_CATPPUCCIN_VARIANTE": "catppuccin", "ILE_NORD_VARIANTE": "nord",
+                 "ILE_OLED_VARIANTE": "oled", "ILE_APPLE_VARIANTE": "apple", "ILE_NOCTALIA_VARIANTE": "noctalia",
+                 "ILE_VAPEUR_VARIANTE": "vaporwave", "ILE_TOKYO_VARIANTE": "tokyo", "ILE_SYNTHWAVE_VARIANTE": "synthwave",
+                 "ILE_SOLEIL_VARIANTE": "solarized-clair"}
+    return [r for r in VISIBLES if r.cle not in variantes or variantes[r.cle] == theme]
 
 
 def valeur_sure(vals, cle):
@@ -4376,7 +4506,7 @@ class Ecran:
                     self.lignes_n = [{"genre": "titre", "nom": T("Historique introuvable (dépôt de la config absent)",
                                                                  "History not found (config repository missing)")}]
             return self.lignes_n
-        lignes = [r for r in VISIBLES if r.section == SECTIONS[self.sec]]
+        lignes = [r for r in reglages_visibles(self.vals) if r.section == SECTIONS[self.sec]]
         if SECTIONS[self.sec] == "Énergie":
             lignes = lignes_gpu() + lignes                 # le mode graphique en tête (rien sans objet)
         if SECTIONS[self.sec] == "Fenêtres":
@@ -4447,13 +4577,14 @@ class Ecran:
         place = h - 6
         debut = 0 if len(SECTIONS) <= place else min(max(0, self.sec - place + 2), len(SECTIONS) - place)
         self.debut_sec = debut                     # pour le clic (liste défilée)
+        reglages = reglages_visibles(self.vals)
         for i, s in enumerate(SECTIONS):
             y = 2 + i - debut
             if y < 2:
                 continue
             if y >= h - 4:
                 break
-            n = len(rc.read_conf()) if (s == "Raccourcis" and rc) else sum(1 for r in VISIBLES if r.section == s and r.cle in self.vals)
+            n = len(rc.read_conf()) if (s == "Raccourcis" and rc) else sum(1 for r in reglages if r.section == s and r.cle in self.vals)
             if i == self.sec:
                 attr = (curses.A_REVERSE | self.ACC | curses.A_BOLD) if self.focus == "sections" else (curses.A_BOLD | self.ACC)
                 e.addstr(y, 1, couper(f" {nom_section(s)}", lg - 3).ljust(lg - 3), attr)
@@ -5352,10 +5483,10 @@ def activer_plugin(vals, nom):
         raise OSError(T("noctalia a refusé d'activer le plugin", "noctalia refused to enable the plugin"))
 
 
-def catalogue(vals):
+def catalogue(vals, tous_themes=False):
     """Les réglages visibles, leur valeur et tout ce qui permet de les présenter : pour la fenêtre graphique."""
     res = []
-    for r in VISIBLES:
+    for r in reglages_visibles(vals, tous_themes):
         v = valeur_sure(vals, r.cle)[0]
         res.append(dict(cle=r.cle, section=r.section, sectionNom=nom_section(r.section), nom=r.nom, genre=r.genre,
                         defaut=r.defaut, aide=r.aide, choix=[[a, b] for a, b in r.choix()] if r.genre in ("ouinon", "choix", "hz") else [],
@@ -5406,7 +5537,7 @@ def catalogue(vals):
         i = next((k for k, x in enumerate(res) if x["section"] == a["section"]), len(res))
         res.insert(i, a)
     # Fonds d'écran : juste après le dossier des fonds, « Créer les dossiers jour et nuit » (mkdir -p de « jour » et « nuit » dans ce
-    # dossier, qui doit exister, puis ouverture dans le gestionnaire de fichiers ; rien d'autre). Le message s'affiche en bas.
+    # dossier, qui doit exister, puis ouverture dans le gestionnaire de fichiers ; le résultat figure dans le dialogue.
     k = next((k for k, x in enumerate(res) if x["cle"] == "FONDS_DOSSIER"), None)
     if k is not None:
         res.insert(k + 1, dict(cle="action:fonds-jour-nuit-dossiers", section="Fonds d'écran", sectionNom=nom_section("Fonds d'écran"),
@@ -5529,7 +5660,7 @@ def catalogue(vals):
 
 def catalogue_cloud():
     """Cloud JARVIS : l'association lue sur ce PC (aucun appel réseau à la lecture du catalogue), puis les actions de
-    nc-cloud, argv fixes ; leur dernière ligne s'affiche en bas de la fenêtre, puis le catalogue est relu."""
+    nc-cloud, argv fixes ; leur résultat est affiché dans un dialogue et le catalogue est relu."""
     sec = "Cloud JARVIS"
     base = dict(section=sec, sectionNom=nom_section(sec), defaut="", choix=[], mini=0, maxi=0, pas=1, unite="", zero="",
                 valeur="", modifie=False, groupe="")
@@ -6258,8 +6389,8 @@ def cli(a):
             print()
         return
     if a[0] in ("catalogue", "catalog"):
-        # Tout ce que la fenêtre graphique des réglages (île, Parametres.qml) a besoin de savoir, en JSON
-        print(json.dumps(catalogue(vals), ensure_ascii=False))
+        # La fenêtre graphique filtre les réglages de thème en direct, sans relire le catalogue.
+        print(json.dumps(catalogue(vals, tous_themes=a[1:] == ["--fenetre"]), ensure_ascii=False))
         return
     if a[0] in ("raccourci", "shortcut") and len(a) == 2:
         # Fenêtre graphique : un changement de raccourci, en JSON (jamais passé à un shell)
@@ -6293,7 +6424,7 @@ def cli(a):
         sys.exit(mode_graphique_cli())
     if a[0] in ("liste", "list", "ls", "settings"):
         sec = None
-        for r in VISIBLES:
+        for r in reglages_visibles(vals):
             if r.section != sec:
                 print(f"\n  {nom_section(r.section)}")
                 sec = r.section

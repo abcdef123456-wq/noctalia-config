@@ -3,15 +3,16 @@
 
   outils/rendu-ile.py --sortie DOSSIER [--reglages FICHIER.conf] [--palette palette-ile.json] ETAT...
 
-ETAT : fermee (pilule fermée), musique (pilule avec une musique factice), survol (la même, survolée : loupe et progression),
-volume (la même, le volume qui remplace un instant son contenu), page (la page Système ouverte),
-recherche (Spotlight avec un texte tapé), agent (pilule d'un agent factice au travail). Un PNG par état : DOSSIER/ETAT.png.
+ETAT : fermee (pilule au repos), musique (lecteur factice dans la pilule), survol (pilule agrandie sans ouvrir de page),
+volume (affichage temporaire du volume), notifications (page Notifications ouverte), lecteur (page Musique ouverte),
+page (Système), recherche (Spotlight),
+themes (carrousel), epinglee (image épinglée), agent (pilule d'un agent factice). Un PNG par état : DOSSIER/ETAT.png.
 --polices : dossier de polices lu en plus, en lecture seule (défaut : $XDG_DATA_HOME/fonts ou ~/.local/share/fonts).
 --echelle N : 1 (défaut), 2 ou 3 ; l'image est N fois plus grande, dessinée à cette taille (pas agrandie après coup).
 Le système est factice (Processeur, 8 cœurs, 16 Go, 45 °C, disque 40 %, batterie 80 %, ni Wi-Fi ni météo ni musique réels) :
 les images ne montrent rien de la machine. Les faux scripts vivent dans le HOME temporaire, jamais dans le dépôt.
 --reglages / --palette : un reglages.conf (lignes CLE=valeur) et un palette-ile.json posés dans le HOME factice, là où
-l'île les lit : l'outil ne connaît aucune clé, il simule un thème tel quel.
+l'île les lit. Si l'état demandé est une page, le pilote active cette page le temps du rendu.
 
 Comment : une COPIE de nc-ile dans un dossier temporaire court (HOME, XDG_* et TMPDIR dedans, aucun bus D-Bus), la fenêtre
 layer-shell devient une fenêtre ordinaire, un petit pilote ajouté à la copie ouvre l'état voulu, attend que les ressorts se
@@ -31,8 +32,8 @@ import json
 
 DEPOT = Path(__file__).resolve().parents[1]
 QML = DEPOT / "home/.config/quickshell/nc-ile"
-ETATS = ("fermee", "musique", "survol", "volume", "page", "recherche", "themes", "epinglee", "agent")
-MUSIQUE = {"musique", "survol", "volume"}    # états avec le faux lecteur
+ETATS = ("fermee", "musique", "survol", "volume", "notifications", "lecteur", "page", "recherche", "themes", "epinglee", "agent")
+MUSIQUE = {"musique", "survol", "volume", "lecteur"}    # états avec le faux lecteur
 ATTENTE = 3000                     # ms laissées aux ressorts (ouverture, fondus) avant la capture
 LIMITE = 40                        # s : au-delà, qs est arrêté
 PROPRIETES_COUCHE = re.compile(r"^\s*(exclusionMode|WlrLayershell\.\w+|mask|aboveWindows|screen|focusable|exclusiveZone)\s*:")
@@ -46,12 +47,17 @@ FAUX_LECTEUR = """readonly property var lecteurs: [fauxLecteur]
         property string identity: "Musique"
         property string desktopEntry: ""
         property string dbusName: "faux"
+        property int uniqueId: 1
         property bool isPlaying: true
         property real position: 83
         property real length: 244
+        property bool positionSupported: true
+        property bool lengthSupported: true
         property bool canSeek: true
         property bool canRaise: false
         property bool canTogglePlaying: true
+        property bool canGoPrevious: true
+        property bool canGoNext: true
         function togglePlaying() {}
         function raise() {}
         function previous() {}
@@ -65,7 +71,9 @@ ACTIONS = {
     "musique": "",
     "survol": "vs.instances[0].survolTenu = true",
     "volume": 'Etat.pret = true; Etat.activite("volume", 60000)',
-    "page": 'Etat.basculer(nom, true); Etat.aller("systeme")',
+    "notifications": 'ouvrirPage(nom, "notifications")',
+    "lecteur": 'ouvrirPage(nom, "musique")',
+    "page": 'ouvrirPage(nom, "systeme")',
     "recherche": 'Etat.saisie = "fir"; Etat.chercher(nom)',
     "themes": "racine.themesOuvert = true",
     "epinglee": 'racine.epingler(racine.epingleDossier + "/EssaiEpi10.png")',
@@ -79,6 +87,15 @@ FENETRES = {"themes": "chargeurThemes.item", "epinglee": "chargeurEpingle.item"}
 # Le carrousel est une fenêtre entière, avec des fonds JPEG opaques : Qt le sort en RGB, sans que ça compte
 SANS_ALPHA = {"themes", "epinglee"}
 PILOTE = """
+    function ouvrirPage(ecran, page) {
+        if (!Reglages.pageActive(page)) {
+            var valeurs = Object.assign({}, Reglages.valeurs)
+            valeurs["ILE_PAGE_" + page.toUpperCase()] = "oui"
+            Reglages.valeurs = valeurs
+        }
+        Etat.basculer(ecran, true)
+        Etat.aller(page)
+    }
     Timer {
         interval: 1500; running: true
         onTriggered: {
@@ -166,7 +183,7 @@ def preparer(root, etat, reglages, palette):
                 # « cible » : le contenu de la fenêtre (contour et lueur y sont dessinés derrière l'île), « ilot » : l'île.
                 # Seulement ici : les autres fenêtres (tiroir JARVIS, barres) n'ont ni « racine » Item ni « ile ».
                 t = t.replace("id: fen\n", "id: fen\n    readonly property Item cible: racine\n    readonly property Item ilot: ile\n", 1)
-                t = t.replace("    Item {\n        id: fondClic", "    Item {\n    id: racine\n    anchors.fill: parent\n    Item {\n        id: fondClic", 1)
+                t = t.replace("    Item {\n        id: fondClic", '    Item {\n    id: racine\n    anchors.fill: parent\n    Rectangle { width: 1; height: 1; color: "#80000080" }\n    Item {\n        id: fondClic', 1)
                 t = t.replace("rayonTheme: Couleurs.rayon(fen.ouverte", "rayonTheme: 0.01 + Couleurs.rayon(fen.ouverte", 1)    # un rayon nul fait sortir Qt software en RGB, sans alpha
                 t = t.rstrip()
                 t = t[:t.rindex("}")] + "}\n}\n"
@@ -295,11 +312,12 @@ def recadrer(png, cadre, forcer_alpha=False):
     forcer_alpha : si Qt a écrit du RGB (le transparent est devenu noir), rend du RGBA : opaque dans le cadre de l'île, transparent autour."""
     x, y, ew, eh, pw, ph = cadre
     w, h, bpp, lignes = lire_png(png)
-    if forcer_alpha and bpp == 3:
-        lignes = [b"".join(l[i:i + 3] + (b"\xff" if x <= i // 3 < x + ew and y <= j < y + eh else b"\0") for i in range(0, w * 3, 3))
-                  for j, l in enumerate(lignes)]
-        bpp = 4
     e = w / pw if pw else 1
+    if forcer_alpha and bpp == 3:
+        gauche, haut, droite, bas = (round(v * e) for v in (x, y, x + ew, y + eh))
+        lignes = [b"".join(l[i:i + 3] + (b"\xff" if gauche <= i // 3 < droite and haut <= j < bas else b"\0")
+                           for i in range(0, w * 3, 3)) for j, l in enumerate(lignes)]
+        bpp = 4
     x0, y0 = int(round((x - MARGE) * e)), int(round((y - MARGE) * e))
     lw, lh = int(round((ew + 2 * MARGE) * e)), int(round((eh + 2 * MARGE) * e))
     noir = bytes(bpp) * lw

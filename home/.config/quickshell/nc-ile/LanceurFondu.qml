@@ -40,8 +40,8 @@ QtObject {
     }
 
     function capturerPilule(it) {
-        w0 = it.width; h0 = it.height; r0 = it.radius; y0 = it.y; couleur0 = it.color
-        x0 = Math.round((largeurEcran - w0) / 2)
+        w0 = it.width; h0 = it.height; r0 = it.radius; couleur0 = it.color
+        x0 = it.xEcran; y0 = it.yEcran
     }
 
     // Vrai si l'animation part ou s'inverse ; faux = ouverture classique
