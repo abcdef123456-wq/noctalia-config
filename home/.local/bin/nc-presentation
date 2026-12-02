@@ -74,7 +74,7 @@ activer() {
   if ! inhibition_active "$inhibition"; then
     rm -f "$PRET"
     # Le témoin n'est écrit qu'après l'acquisition logind. Ne pas transmettre le verrou flock.
-    setsid systemd-inhibit --what=idle:sleep --who=nc-presentation --mode=block \
+    setsid systemd-inhibit --what=idle --who=nc-presentation --mode=block \
       --why="Mode Présentation" sh -c 'printf "%s\n" pret > "$1" && exec sleep infinity' sh "$PRET" \
       9>&- </dev/null >/dev/null 2>&1 &
     pid=$!
@@ -114,11 +114,21 @@ restaurer() {
 
 couper() {
   [ -e "$FICHIER" ] || return 0
+  local inhibition dnd phase message
+  read -r inhibition dnd phase < "$FICHIER" || return 1
   if ! restaurer; then
     restauration_echouee
     return 1
   fi
-  dire "$(t "Mode Présentation désactivé" "Presentation mode off")" "$(t "Tout est comme avant." "Everything is back as before.")"
+  case "$inhibition" in
+    oui|non)
+      # L'ancien script touchait au Café : son état sauvegardé ne prouve plus le choix utilisateur.
+      message="$(t "Vérifie manuellement le Café : cette présentation a commencé avant la mise à jour. La concentration est rétablie, le Café n'a pas été modifié." "Check Caffeine manually: this presentation started before the update. Do Not Disturb was restored, Caffeine was left unchanged.")"
+      echo "$message" >&2
+      dire -u critical "$(t "Café à vérifier" "Check Caffeine")" "$message"
+      ;;
+    *) dire "$(t "Mode Présentation désactivé" "Presentation mode off")" "$(t "Tout est comme avant." "Everything is back as before.")" ;;
+  esac
 }
 
 # Une seule transition à la fois, depuis la décision de bascule jusqu'au dernier IPC et à la sauvegarde.

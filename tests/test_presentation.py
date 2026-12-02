@@ -332,6 +332,17 @@ class Presentation(unittest.TestCase):
         self.assertEqual(self.lire(), ("non", "non"))
         self.assertFalse(self.fichier.exists())
 
+    def test_inhibition_limitee_a_l_inactivite_preserve_la_veille_volontaire(self):
+        self.etats("non", "non")
+        self.assertEqual(self.lance("activer").returncode, 0)
+        commande = (self.d / "journal-inhibition").read_text().split()
+        inhibitions = next(arg.split("=", 1)[1] for arg in commande if arg.startswith("--what="))
+        self.assertEqual(inhibitions.split(":"), ["idle"],
+                         "La présentation ne doit pas bloquer la veille volontaire")
+        self.assertIn("--mode=block", commande)
+        self.assertTrue((self.d / "inhibition-active").exists())
+        self.assertEqual(self.lance("couper").returncode, 0)
+
     def test_inhibiteur_refuse_l_activation(self):
         self.etats("non", "non")
         (self.d / "refus-inhibition").touch()
@@ -386,6 +397,26 @@ class Presentation(unittest.TestCase):
                 self.assertEqual(self.lance("couper").returncode, 0)
                 self.assertEqual(self.lire(), ("non", "non"))
                 self.assertFalse(self.fichier.exists())
+
+    def test_premier_arret_apres_mise_a_jour_signale_le_cafe_a_verifier(self):
+        for sauvegarde in ("non non\n", "non non actif\n", "non non restauration\n", "oui oui\n"):
+            with self.subTest(sauvegarde=sauvegarde):
+                # L'ancien script a allumé le Café et la concentration avant la mise à jour.
+                self.etats("oui", "oui")
+                self.fichier.write_text(sauvegarde)
+                (self.d / "notifs").write_text("")
+                resultat = self.lance("couper")
+                self.assertEqual(resultat.returncode, 0, resultat.stderr)
+                self.assertIn("Vérifie manuellement le Café", resultat.stderr)
+                notifications = (self.d / "notifs").read_text()
+                self.assertIn("-u critical", notifications)
+                self.assertIn("Vérifie manuellement le Café", notifications)
+                self.assertNotIn("Tout est comme avant", notifications)
+                self.assertEqual(self.lire(), ("oui", sauvegarde.split()[1]))
+                self.assertEqual((self.d / "cafe").read_text().strip(), "oui")
+                self.assertFalse((self.d / "journal-noctalia").exists())
+                self.assertFalse(self.fichier.exists())
+                self.assertEqual(self.lance("etat").stdout.strip(), "non")
 
     def test_pid_reutilise_ne_tue_pas_un_autre_processus(self):
         self.etats("non", "non")
