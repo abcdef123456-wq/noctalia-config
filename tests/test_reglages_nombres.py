@@ -219,7 +219,7 @@ ShellRoot {
         interval: 20; running: true; repeat: true
         onTriggered: {
             if (Reglages.valeurs.LANGUE !== "fr" || Reglages.style.ILE_STYLE !== "terminal" || !Notifs.pret) return
-            Notifs.montrer({ id: "raphael", synthetique: true })
+            Notifs.montrer({ id: "essai", synthetique: true })
             verifier(Notifs.banniere !== null, "bannière absente")
             const duree = Number(attendus.ILE_BANNIERE_DUREE) * 1000
             verifier(Notifs.intervalleBanniere === duree, "Notifs.montrer : " + Notifs.intervalleBanniere + " ms au lieu de " + duree)

@@ -31,7 +31,7 @@ class AnnonceMasquee(unittest.TestCase):
             H.faux(racine, "xdg-user-dir", 'echo "%s"' % dossier)
             H.faux(racine, "inotifywait", 'sleep 1; mv "{0}/doc.pdf.part" "{0}/doc.pdf"; '
                    'echo doc.pdf.part; exec sleep 25'.format(dossier))
-            (racine / "home/.config/nc/reglages.conf").write_text("LANGUE=fr\nCLOUD_JARVIS=oui\n")
+            (racine / "home/.config/nc/reglages.conf").write_text("LANGUE=fr\nCLOUD_JARVIS=oui\nSTYLE=noctalia\n")
             appareil = racine / "state/nc-cloud"
             appareil.mkdir()
             (appareil / "appareil.json").write_text("{}")
@@ -90,12 +90,17 @@ class AnnonceMasquee(unittest.TestCase):
                 etape = -1
                 fenetre.cible.grabToImage(function(image) {
                     captureCarte = image.saveToFile(Quickshell.env("NCR_CARTE"))
-                    arreterSession(); etape = 2
+                    arreterSession(); depuis = Date.now(); etape = 2
                 })
             } else if (etape === 2 || etape === 4) {
-                if (!texteVisible(fenetre.ilot, "doc.pdf")) return
+                var nom = texteVisible(fenetre.ilot, "doc.pdf")
                 var boutonCloud = trouver(compact, "nc-cloud-envoyer-telechargement")
-                if (!boutonCloud || !lisible(boutonCloud)) return
+                if (!nom || !boutonCloud || !lisible(boutonCloud)) {
+                    verifier(Date.now() - depuis < 2500,
+                             "la capsule du thème doit céder la place à l’annonce après la carte (capsule : "
+                             + fenetre.capsuleActive + ", tête : " + Etat.finsTel[0] + ")")
+                    return
+                }
                 verifier(compact.mode === "telechargement-fini", "annonce réapparue dans le vrai Compact")
                 var point = boutonCloud.mapToItem(fenetre.ilot, boutonCloud.width / 2, boutonCloud.height / 2)
                 verifier(point.x >= 0 && point.x < fenetre.ilot.width && point.y >= 0 && point.y < fenetre.ilot.height,
@@ -114,7 +119,7 @@ class AnnonceMasquee(unittest.TestCase):
                 if (Date.now() - depuis < 300) return
                 verifier(compact.opacity === 0 && Etat.activiteType !== "telechargement-fini", "une carte interrompt aussi une annonce commencée")
                 verifier(Etat.finsTel.length === 1, "une interruption ne retire pas la tête")
-                arreterSession(); etape = 4
+                arreterSession(); depuis = Date.now(); etape = 4
             } else if (etape === 5) {
                 if (Etat.activiteType === "telechargement-fini") return
                 verifier(Date.now() - depuis >= 7700, "huit secondes rendues après interruption")

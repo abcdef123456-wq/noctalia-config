@@ -86,7 +86,7 @@ Singleton {
     }
     readonly property bool piluleTelVisible: {
         if (!ecranVu) return false
-        for (let nom in pilules) if (pilules[nom].compactVisible) return true
+        for (let nom in pilules) if (pilules[nom].peutAnnoncerTel) return true
         return false
     }
     onPiluleTelVisibleChanged: {
