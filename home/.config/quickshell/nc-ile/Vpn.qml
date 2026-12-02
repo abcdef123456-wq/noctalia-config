@@ -13,8 +13,7 @@
 // la fenêtre n'est créée qu'ouverte (shell.qml, LazyLoader) ; les débits (VpnDebit.qml) ne sont relevés que fenêtre ouverte et
 // écran allumé. Échap ferme. Noms en texte brut (Texte.qml) ; pendant un partage d'écran (Partage.qml) les noms, pays, serveurs,
 // interfaces et IP sont masqués ou remplacés par « Tunnel N ».
-// Verre : fenêtre transparente, flou de Hyprland derrière, fond de la palette à 62 % (92 % sans flou) ; bordure et coins : ceux de
-// Hyprland seulement.
+// Pétale : fond papier opaque ; autres thèmes : verre à 62 % (92 % sans flou). Hyprland dessine seul la bordure et les coins.
 import QtQuick
 import Quickshell
 
@@ -56,8 +55,9 @@ FloatingWindow {
         // ferait des coins doubles, comme dans les autres FloatingWindow (Parametres.qml, Jarvis.qml…), qui n'en ont pas
         Rectangle {
             id: fondVerre
+            objectName: "nc-vpn-fond"
             anchors.fill: parent
-            color: Qt.alpha(Couleurs.fond, vpn.verre ? 0.62 : 0.92)
+            color: PetalePanneaux.actif ? PetalePanneaux.papier : Qt.alpha(Couleurs.fond, vpn.verre ? 0.62 : 0.92)
         }
 
         // Le focus clavier de départ (quand le champ de recherche ne l'a pas)
@@ -92,6 +92,8 @@ FloatingWindow {
                 objectName: "nc-vpn-indisponible"
                 visible: VpnEtat.lu && !VpnEtat.disponible
                 width: parent.width; wrapMode: Text.Wrap; secondaire: true
+                color: PetalePanneaux.actif ? PetalePanneaux.ambre : Couleurs.texteSec
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                 text: Reglages.t("NetworkManager ne répond pas : les VPN ne peuvent pas être pilotés d'ici.",
                                  "NetworkManager is not responding: VPNs can't be controlled from here.")
             }
@@ -112,9 +114,10 @@ FloatingWindow {
             // Le détail du kill switch : limites toujours visibles, confirmation avant d'activer
             Rectangle {
                 visible: vpn.ksDetail && VpnEtat.disponible && !VpnEtat.masque
-                width: parent.width; height: protections.height + 28; radius: Couleurs.rayon(18, width, height)
-                color: Qt.alpha(Couleurs.carte, 0.5)
-                border.width: 1; border.color: Qt.alpha(Couleurs.texte, 0.08)
+                width: parent.width; height: protections.height + 28
+                radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(18, width, height)
+                color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.carte, 0.5)
+                border.width: 1; border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.08)
                 VpnProtections {
                     id: protections
                     objectName: "nc-vpn-protections"
@@ -145,7 +148,9 @@ FloatingWindow {
             Texte {
                 objectName: "nc-vpn-erreur"
                 visible: VpnEtat.erreur !== ""
-                width: parent.width; wrapMode: Text.Wrap; color: Couleurs.orange; font.pixelSize: 12
+                width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 12
+                color: PetalePanneaux.actif ? PetalePanneaux.ambre : Couleurs.orange
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                 text: VpnEtat.erreur
             }
 

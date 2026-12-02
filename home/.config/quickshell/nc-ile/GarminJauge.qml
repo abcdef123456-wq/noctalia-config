@@ -8,7 +8,7 @@ Item {
     property string texte: ""
     property string sousTexte: ""
     property string objetSousTexte: ""
-    readonly property color couleurPiste: Qt.alpha(Couleurs.texte, 0.12)
+    readonly property color couleurPiste: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.12)
     width: 84; height: 84
     property int peintures: 0
     property int demandes: 0
@@ -42,7 +42,9 @@ Item {
         width: Math.max(0, parent.width - 16)
         Texte {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
-            text: j.texte; color: text === "—" ? Couleurs.texteSec : j.couleur
+            text: j.texte
+            color: text === "—" ? (PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec) : j.couleur
+            font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
             font.pixelSize: j.width < 74 || text.length > 5 ? 13 : 16
             font.weight: Font.Bold; font.features: { "tnum": 1 }
         }
@@ -50,6 +52,8 @@ Item {
             objectName: j.objetSousTexte
             visible: j.sousTexte !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: j.sousTexte; font.pixelSize: 9; secondaire: true
+            color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+            font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
         }
     }
 }
