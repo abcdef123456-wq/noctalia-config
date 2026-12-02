@@ -76,6 +76,8 @@ Item {
         visible: !l.carteEtat && l.liste.length === 0
         anchors.left: parent.left; anchors.right: parent.right
         wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 12
+        color: PetalePanneaux.actif ? (l.paysIndispo ? PetalePanneaux.ambre : PetalePanneaux.secondaire) : Couleurs.texteSec
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
         text: l.paysIndispo ? Reglages.t("Liste des pays indisponible (délai dépassé).", "Country list unavailable (timed out).")
               : l.recherche.trim() !== "" ? Reglages.t("Aucun résultat pour cette recherche.", "No result for this search.")
               : (l.filtre === "perso" || VpnEtat.connexions.length === 0 ? Reglages.t("Aucun profil. Importe un fichier .ovpn ou .conf (« Importer un profil »).", "No profile. Import an .ovpn or .conf file (\"Import a profile\").")
@@ -86,12 +88,17 @@ Item {
         objectName: "nc-vpn-reessayer"
         visible: l.paysIndispo
         anchors.top: vide.bottom; anchors.topMargin: 8
-        width: libelleReessayer.implicitWidth + 32; height: 32; radius: Couleurs.rayon(16, width, height)
-        color: zoneReessayer.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
-        opacity: VpnEtat.cible === "" ? 1 : 0.6
+        width: libelleReessayer.implicitWidth + 32; height: 32; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+        color: PetalePanneaux.actif ? (zoneReessayer.containsMouse ? PetalePanneaux.fondDoux : PetalePanneaux.rose)
+             : zoneReessayer.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
+        border.width: PetalePanneaux.actif ? 1 : 0
+        border.color: PetalePanneaux.filet
+        opacity: VpnEtat.cible === "" || PetalePanneaux.actif ? 1 : 0.6
         Accessible.role: Accessible.Button
         Accessible.name: libelleReessayer.text
-        Texte { id: libelleReessayer; anchors.centerIn: parent; text: Reglages.t("Réessayer", "Retry"); font.pixelSize: 12; font.weight: Font.DemiBold }
+        Texte { id: libelleReessayer; anchors.centerIn: parent; text: Reglages.t("Réessayer", "Retry"); font.pixelSize: 12; font.weight: Font.DemiBold
+                color: PetalePanneaux.actif ? (zoneReessayer.enabled ? PetalePanneaux.accent : PetalePanneaux.secondaire) : Couleurs.texte
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
         MouseArea { id: zoneReessayer; anchors.fill: parent; hoverEnabled: true; enabled: VpnEtat.cible === ""; onClicked: VpnEtat.verifierProton(true) }
     }
     Flickable {

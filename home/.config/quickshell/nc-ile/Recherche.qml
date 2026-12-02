@@ -1,9 +1,9 @@
-// Lanceur de l'île (Super + R) : la pilule s'étire en un lanceur de 438 px ; en tapant, quelques résultats compacts
-// s'ajoutent dessous. ↑ ↓ pour choisir, Entrée pour lancer, Échap pour refermer.
+// Lanceur de l'île (Super + R) : la pilule s'étire et les résultats s'ajoutent sous la saisie.
+// ↑ ↓ pour choisir, Entrée pour lancer, Échap pour refermer.
 // Trois espaces stricts, jamais mêlés : Applis (applis, fenêtres ouvertes, dock), Fichiers (nc-apps files, lancé
 // seulement dans cet espace), Actions (tout le reste : préfixes, calculs, pages, réglages, IA…). Tab / Maj + Tab ou un
-// clic changent d'espace ; ← → aussi quand la saisie est vide (ou avec Ctrl). Un préfixe tapé mène aux Actions ;
-// sans choix manuel, une saisie sans résultat dans Applis s'y replie si une action correspond.
+// clic changent d'espace ; ← → aussi quand la saisie est vide (ou avec Ctrl). Un préfixe tapé mène aux Actions, un
+// calcul aussi quand aucune appli ne correspond vraiment (sauf espace choisi à la main).
 // Appli déjà ouverte : Entrée en ouvre une nouvelle fenêtre, Ctrl + Entrée amène sur celle qui est ouverte (inversé avec
 // SPOTLIGHT_ENTREE=aller dans nc-reglages).
 // On trouve : fenêtres ouvertes, applications (les plus utilisées d'abord), actions (verrouiller, mode jeu…), pages
@@ -43,10 +43,28 @@ import "Saisies.js" as Saisies
 Item {
     id: r
     property bool actif: false
-    readonly property int hauteurLigne: 42
-    // Saisie 64 + onglets 31 ; liste (8 au-dessus, 11 dessous, 2 entre les lignes) ; pied 41
-    readonly property int hauteurVoulue: 95 + (zoneReponse.visible ? zoneReponse.height + 10 : 0)
-                                         + (resultats.length > 0 ? 8 + resultats.length * (hauteurLigne + 2) - 2 + 11 : 0) + pied.height
+    property bool atlas: false
+    readonly property bool chenal: atlas && PetalePanneaux.kanagawa
+    readonly property bool atelier: atlas && PetalePanneaux.gruvbox
+    readonly property bool cour: atlas && PetalePanneaux.dracula
+    readonly property bool salon: atlas && PetalePanneaux.catppuccin
+    readonly property bool aluminium: atlas && PetalePanneaux.apple
+    readonly property bool regieVideo: atlas && PetalePanneaux.vapeur
+    readonly property bool enseigne: atlas && PetalePanneaux.tokyo
+    readonly property bool pointDeFuite: atlas && PetalePanneaux.synthwave
+    readonly property bool planDeCoupe: atlas && PetalePanneaux.soleil
+    readonly property QtObject paletteAtlas: PetalePanneaux.paletteLanceur
+    property bool ongletsEnLigne: false
+    readonly property int hauteurLigne: atlas ? 29 : 42
+    readonly property int marge: cour || salon || aluminium ? Math.min(17, width / 10) : atlas ? 10 : 18
+    readonly property int espaceResultats: atlas ? 4 : 8
+    readonly property int espaceReponse: atlas ? 6 : 10
+    readonly property int hauteurVoulue: barre.height + (ongletsEnLigne ? 0 : onglets.height)
+                                         + (zoneReponse.visible ? zoneReponse.height + espaceReponse : 0)
+                                         + (resultats.length > 0 ? espaceResultats + resultats.length * hauteurLigne
+                                           + (resultats.length - 1) * liste.spacing + (atlas ? 5 : 11) : 0) + pied.height
+    readonly property string invite: !atlas ? "" : PetalePanneaux.retro || PetalePanneaux.pluieVerte ? ">"
+        : atelier || PetalePanneaux.themePapier || PetalePanneaux.matrice ? "/" : ""
 
     // Les espaces (Fichiers seulement avec SPOTLIGHT_FICHIERS) ; espaceManuel : choisi au clavier ou à la souris,
     // espaceChoisi : lequel (retrouvé dès qu'un préfixe passager, « note » de « notebook », est dépassé)
@@ -77,7 +95,7 @@ Item {
         return Reglages.val("SPOTLIGHT_CALCULS", "oui") !== "non"
                && (Saisies.dateQalc(t, Date.now()) !== "" || /\d/.test(t) && /[-+*/^%()√]|\s(en|to|in)\s|sqrt|sin|cos|log/.test(t))
     }
-    // Préfixe : Actions ; sinon l'espace choisi à la main ou Applis. chercher() décide du repli selon les résultats.
+    // Un préfixe mène aux Actions ; sinon le calcul est le seul à pouvoir déroger à l'espace de départ.
     function routerEspace() {
         if (estPrefixeAction(q)) espace = "actions"
         else if (espaceManuel) espace = espaces.indexOf(espaceChoisi) >= 0 ? espaceChoisi : "applis"
@@ -858,9 +876,6 @@ Item {
         if (q.startsWith("+")) return q.slice(1).trim()
         return modePaquets === "auto" && q.length >= 3 && !/^(>|\?|!|@|;|g |yt |w |\/|sessions? |(rappels?|reminders?|notes?|mdp|password)(\s|$))/i.test(q) ? q : ""
     }
-    // Sans résultat Applis, les dépôts peuvent fournir à eux seuls le candidat qui déclenche le repli.
-    readonly property bool repliPaquetsPermis: espace === "applis" && !espaceManuel && applisLues && resultats.length === 0
-    onRepliPaquetsPermisChanged: if (repliPaquetsPermis && termePaquets() !== "") attentePaquets.restart()
     Process {
         id: chercheurPaquets
         property string pour: ""
@@ -881,7 +896,7 @@ Item {
         interval: 320
         onTriggered: {
             var t = r.termePaquets()
-            if ((r.espace !== "actions" && !r.repliPaquetsPermis) || t.length < 2 || chercheurPaquets.running || t === r.paquetsPour) return
+            if (r.espace !== "actions" || t.length < 2 || chercheurPaquets.running || t === r.paquetsPour) return
             chercheurPaquets.pour = t
             chercheurPaquets.command = [Etat.bin + "nc-logiciels", "chercher", t].concat(r.q.startsWith("+") ? ["--max", "12"] : ["--rapide", "--max", "6"])
             chercheurPaquets.running = true
@@ -1408,21 +1423,10 @@ Item {
         if (Aide.estQuestion(q)) reponsesAide(q, 3).forEach(e => out.push(itemAide(e, 500 + e.score)))
         // « Que se passe-t-il ? », « ça marche pas »… : le bilan du bureau en tête (même l'IA coupée : nc-diag suffit)
         if (estDiag(q)) out.push(Object.assign({ s: 1000 }, ligneDiag))
-        // Le repli ne remplace jamais un choix manuel ni un préfixe. Attendre les applis évite une bascule prématurée.
-        // Calcul, pages, sessions, actions, logiciels et commande : les mêmes candidats que dans Actions.
-        var prog = q.split(/\s+/)[0]
-        var aInstaller = []
-        if (modePaquets === "auto" && paquetsPour === q && q.length >= 3) {
-            let noms = applis.map(a => (a.id || "").toLowerCase().replace(/\.desktop$/, ""))
-            aInstaller = paquets.filter(p => !p.installe && p.score >= 85 && noms.indexOf(p.nom.toLowerCase()) < 0).slice(0, 2)
-        }
-        if (applisLues && !espaceManuel && !estPrefixeAction(q) && (espace === "applis" || espace === "actions")) {
-            // Un calcul ne reste dans Applis que si une appli commence vraiment par la saisie (score ≥ 80), comme avant
-            let aDesApplis = out.some(x => x.e === "applis" && (calcul === "" || x.s >= 80))
-            let aDesActions = out.some(x => !x.e) || retourSession !== null || aInstaller.length > 0 || (execs[prog] && !q.startsWith("/"))
-            let voulu = !aDesApplis && aDesActions ? "actions" : "applis"
-            // Calcul déjà dans Actions, qalc pas encore revenu : on y reste pendant la frappe (pas de clignotement des onglets)
-            if (voulu === "applis" && espace === "actions" && calculEnAttente) voulu = "actions"
+        // Attendre la liste des applis : un résultat de calcul ne prime pas sur une appli qui commence par la saisie.
+        if (applisLues && !espaceManuel && !estPrefixeAction(q)) {
+            const calculPrioritaire = calcul !== "" && !out.some(x => x.e === "applis" && x.s >= 80)
+            const voulu = calculPrioritaire || (espace === "actions" && calculEnAttente) ? "actions" : "applis"
             if (espace !== voulu) {
                 espace = voulu; sel = 0
                 if (voulu === "actions") attentePaquets.restart()
@@ -1462,9 +1466,13 @@ Item {
             if (sel >= resultats.length) sel = Math.max(0, resultats.length - 1)
             return
         }
-        if (act && aInstaller.length)
-            out = out.slice(0, nbResultats - aInstaller.length).concat(aInstaller.map(p => itemPaquet(p, 0)))
+        if (act && modePaquets === "auto" && paquetsPour === q && q.length >= 3) {
+            const noms = applis.map(a => (a.id || "").toLowerCase().replace(/\.desktop$/, ""))
+            const aInstaller = paquets.filter(p => !p.installe && p.score >= 85 && noms.indexOf(p.nom.toLowerCase()) < 0).slice(0, 2)
+            if (aInstaller.length) out = out.slice(0, nbResultats - aInstaller.length).concat(aInstaller.map(p => itemPaquet(p, 0)))
+        }
         // Saisie qui commence par un programme (« htop », « ping google.fr ») : la lancer dans le terminal
+        const prog = q.split(/\s+/)[0]
         if (act && execs[prog] && !q.startsWith("/")) {
             let commande = q
             out = out.slice(0, out.length && out[0].s >= 90 && q.indexOf(" ") < 0 ? nbResultats - 1 : nbResultats - 2)
@@ -1552,6 +1560,26 @@ Item {
     }
 
     // ── Dessin ──
+    Rectangle {
+        objectName: r.planDeCoupe ? "nc-spotlight-plan-de-coupe" : r.pointDeFuite ? "nc-spotlight-point-de-fuite" : r.enseigne ? "nc-spotlight-enseigne" : r.regieVideo ? "nc-spotlight-regie-video" : PetalePanneaux.noctalia ? "nc-spotlight-profil-origine" : "nc-spotlight-horizon"
+        visible: r.atlas && (r.planDeCoupe || r.pointDeFuite || r.enseigne || r.regieVideo || PetalePanneaux.nord || PetalePanneaux.noctalia)
+        anchors.fill: parent
+        radius: Math.min(r.planDeCoupe ? 3 : r.regieVideo ? 14 : PetalePanneaux.noctalia ? 15 : r.pointDeFuite ? 8 : 9, width / 2, height / 2)
+        color: PetalePanneaux.papier
+        border.color: PetalePanneaux.filet
+    }
+    Rectangle {
+        objectName: "nc-spotlight-aluminium"
+        visible: r.aluminium
+        anchors.fill: parent
+        radius: Math.min(17, width / 2, height / 2)
+        color: r.paletteAtlas.papier
+        border.color: r.paletteAtlas.filet
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#edf1fa" }
+            GradientStop { position: .45; color: r.paletteAtlas.papier }
+        }
+    }
     // Un clic sur une zone sans rien dedans (loupe, marges) garde le Spotlight ouvert et rend le focus au champ
     MouseArea {
         objectName: "nc-spotlight-fond"
@@ -1559,18 +1587,71 @@ Item {
         acceptedButtons: Qt.AllButtons
         onClicked: champ.forceActiveFocus()
     }
-    // Saisie : loupe, texte de 27 px, touche Échap (cliquable)
+    // Les modèles éditoriaux et les consoles de l'atlas ouvrent la saisie comme une ligne de texte.
     Item {
         id: barre
-        width: parent.width; height: 64
-        Ico { id: loupe; x: 20; anchors.verticalCenter: parent.verticalCenter; nom: "search"; taille: 20; color: Couleurs.texteSec }
+        width: parent.width; height: r.atlas ? 40 : 64
+        Rectangle {
+            height: 2; gradient: PetalePanneaux.filetVideo
+            visible: r.regieVideo
+            x: r.marge; y: 1
+            width: Math.max(0, parent.width - 2 * x)
+            opacity: .65
+        }
+        Rectangle {
+            visible: r.enseigne
+            x: r.marge; anchors.bottom: parent.bottom
+            width: Math.max(0, parent.width - 2 * x); height: 1
+            color: PetalePanneaux.filet
+            Rectangle { width: Math.min(46, parent.width); height: 1; color: PetalePanneaux.accent }
+        }
+        Rectangle {
+            visible: r.pointDeFuite
+            anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
+            width: Math.max(0, parent.width - 2 * r.marge); height: 1; color: PetalePanneaux.filet
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(42, parent.width); height: 1; color: PetalePanneaux.accent
+            }
+        }
+        Rectangle {
+            visible: r.planDeCoupe
+            x: r.marge; anchors.bottom: parent.bottom
+            width: Math.max(0, parent.width - 2 * x); height: 1
+            color: PetalePanneaux.filet
+        }
+        Rectangle {
+            visible: r.atelier
+            anchors.top: parent.top; anchors.topMargin: 2
+            x: r.marge; width: 30; height: 2; color: PetalePanneaux.ambre
+        }
+        Rectangle {
+            visible: r.cour
+            anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: 6
+            width: 36; height: 1; color: PetalePanneaux.filet
+        }
+        Item {
+            id: loupe
+            x: r.marge + 2; width: r.atlas ? 15 : 20; height: width
+            anchors.verticalCenter: parent.verticalCenter
+            Ico { anchors.centerIn: parent; visible: r.invite === ""; nom: "search"; taille: loupe.width
+                  color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec }
+            Texte { anchors.centerIn: parent; visible: r.invite !== ""; text: r.invite
+                    color: r.atlas ? r.paletteAtlas.accent : Couleurs.texteSec
+                    font.family: r.atlas ? PetalePanneaux.titre : Couleurs.police; font.pixelSize: 15 }
+        }
         TextInput {
             id: champ
             objectName: "nc-spotlight-champ"
-            anchors.left: loupe.right; anchors.leftMargin: 18; anchors.right: echapTouche.left; anchors.rightMargin: 12
+            anchors.left: loupe.right; anchors.leftMargin: r.atlas ? 5 : 18
+            anchors.right: r.ongletsEnLigne ? parent.right : echapTouche.left
+            anchors.rightMargin: r.ongletsEnLigne ? onglets.width + r.marge : r.atlas ? 8 : 12
             anchors.verticalCenter: parent.verticalCenter
-            color: Couleurs.texte; selectionColor: Couleurs.accent; selectedTextColor: Couleurs.surAccent
-            font.family: Couleurs.police; font.pixelSize: 27; font.weight: Font.Medium
+            color: r.atlas ? r.paletteAtlas.encre : Couleurs.texte
+            selectionColor: r.atlas ? r.paletteAtlas.rose : Couleurs.accent
+            selectedTextColor: r.atlas ? r.paletteAtlas.encre : Couleurs.surAccent
+            font.family: r.atlas ? PetalePanneaux.titre : Couleurs.police
+            font.pixelSize: r.atlas ? 17 : 27; font.weight: Font.Medium
             clip: true
             cursorVisible: activeFocus
             Keys.onPressed: e => r.toucheDock(e)       // Alt + P : épingler au dock (ou retirer)
@@ -1588,27 +1669,45 @@ Item {
             Texte {
                 visible: champ.text === ""
                 anchors.verticalCenter: parent.verticalCenter
-                text: Reglages.t("Rechercher", "Search"); secondaire: true; font.pixelSize: 27
+                text: Reglages.t("Rechercher", "Search"); secondaire: true
+                color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec
+                font.family: champ.font.family; font.pixelSize: champ.font.pixelSize
             }
         }
         Rectangle {
             id: echapTouche
             objectName: "nc-lanceur-echap"
-            anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
-            width: 49; height: 21; radius: Couleurs.rayon(5, width, height)
-            color: Qt.alpha(Couleurs.voile, 0.06); border.width: 1; border.color: Qt.alpha(Couleurs.voile, 0.22)
-            Texte { anchors.centerIn: parent; text: Reglages.t("Échap", "Esc"); font.pixelSize: 11; secondaire: true }
+            visible: !r.ongletsEnLigne
+            anchors.right: parent.right; anchors.rightMargin: r.marge; anchors.verticalCenter: parent.verticalCenter
+            width: r.atlas ? 40 : 49; height: r.atlas ? 18 : 21
+            radius: r.aluminium ? 6 : r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 3) : Couleurs.rayon(5, width, height)
+            color: r.atlas ? "transparent" : Qt.alpha(Couleurs.voile, 0.06)
+            border.width: 1; border.color: r.atlas ? r.paletteAtlas.filet : Qt.alpha(Couleurs.voile, 0.22)
+            Texte { anchors.centerIn: parent; text: Reglages.t("Échap", "Esc")
+                    font.pixelSize: r.atlas ? 10 : 11; secondaire: true
+                    font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
+                    color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec }
             MouseArea { anchors.fill: parent; onClicked: r.echap() }
         }
     }
     LanceurOnglets {
         id: onglets
         objectName: "nc-lanceur-onglets"
-        anchors.top: barre.bottom
-        width: parent.width
+        anchors.top: r.ongletsEnLigne ? barre.top : barre.bottom
+        anchors.topMargin: r.ongletsEnLigne ? barre.height - height : 0
+        x: r.ongletsEnLigne ? parent.width - width - r.marge : 0
+        width: r.ongletsEnLigne ? 164 : parent.width
+        atlas: r.atlas
+        marge: r.ongletsEnLigne ? 0 : r.marge
         espace: r.espace
         espaces: r.espaces
         onChoisir: nom => { r.changerEspace(nom); champ.forceActiveFocus() }
+    }
+    Rectangle {
+        visible: r.ongletsEnLigne
+        anchors.bottom: onglets.bottom
+        x: r.marge; width: Math.max(0, r.width - 2 * r.marge); height: 1
+        color: r.paletteAtlas.filet; z: -1
     }
 
     // Réponse de l'IA (« ? … »), ou le résumé du bilan (« Que se passe-t-il ? » : celui de nc-diag, puis celui de l'IA)
@@ -1621,8 +1720,10 @@ Item {
         readonly property bool attend: !enDiag && r.reflechit && r.reponse === ""
         // Plan de rangement en zones (« me montrer le plan d'abord ») : une mini-carte de l'écran plutôt qu'une liste
         readonly property var zones: !enDiag && r.plan && r.plan.actions ? r.plan.actions.filter(a => a.outil === "fenetre_zone" && a.args) : []
-        anchors.top: onglets.bottom; anchors.topMargin: 10
-        x: 18; width: parent.width - 36; radius: Couleurs.rayon(16, width, height); color: Couleurs.gris2
+        anchors.top: onglets.bottom; anchors.topMargin: r.espaceReponse
+        x: r.marge; width: parent.width - 2 * x
+        radius: r.aluminium ? 11 : r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 6) : Couleurs.rayon(16, width, height)
+        color: r.atlas ? r.paletteAtlas.rose : Couleurs.gris2
         height: Math.min(12 + enTete.height + (texteReponse.visible ? 6 + texteReponse.implicitHeight : 0)
                          + (miniCarte.visible ? 10 + miniCarte.height : 0) + 14, 420)
         clip: true
@@ -1638,9 +1739,13 @@ Item {
             Ico {
                 objectName: "nc-spotlight-bilan"
                 visible: zoneReponse.enDiag && !diag.iaEnCours
-                anchors.verticalCenter: parent.verticalCenter; nom: "monitor_heart"; taille: 16; color: Couleurs.accent
+                anchors.verticalCenter: parent.verticalCenter; nom: "monitor_heart"; taille: 16
+                color: r.atlas ? r.paletteAtlas.accent : Couleurs.accent
             }
             Texte { anchors.verticalCenter: parent.verticalCenter; secondaire: true; font.pixelSize: 12
+                    width: r.atlas ? zoneReponse.width - 2 * enTete.x - 16 - enTete.spacing : implicitWidth
+                    font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
+                    color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec
                     text: r.reponseAide !== "" ? Reglages.t("Aide de la config · ", "Config help · ") + r.titreAide
                         : zoneReponse.enDiag ? (diag.iaEnCours ? (r.nomIA || Reglages.t("L'IA", "The AI")) + Reglages.t(" regarde le bilan…  ·  Échap l'arrête", " is reading the check…  ·  Esc stops it")
                                                 : diag.source === "ia" ? Reglages.t("Bilan · expliqué par ", "Check · explained by ") + diag.ia : Reglages.t("Bilan", "Check"))
@@ -1653,7 +1758,8 @@ Item {
             // Filtré quel que soit le format : text et textFormat sont deux liaisons, Qt peut lire l'un avec l'ancien état de l'autre
             text: AssistantEtat.sansReseau(r.reponseAide !== "" ? r.reponseAide : zoneReponse.enDiag ? diag.resume : AssistantEtat.formater(r.reponse))
             visible: !zoneReponse.attend || r.reponseAide !== ""
-            color: Couleurs.texte; font.family: Couleurs.police; font.pixelSize: 14; wrapMode: Text.Wrap
+            color: r.atlas ? r.paletteAtlas.encre : Couleurs.texte
+            font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police; font.pixelSize: 14; wrapMode: Text.Wrap
             textFormat: r.reponseAide !== "" || zoneReponse.enDiag ? Text.PlainText : Text.MarkdownText
         }
         // Mini-carte : l'écran aux proportions 16:10, chaque zone en carte arrondie avec le nom de son appli
@@ -1663,7 +1769,8 @@ Item {
             visible: zoneReponse.zones.length > 0 && !zoneReponse.attend && r.reponseAide === ""
             anchors.top: texteReponse.bottom; anchors.topMargin: 10
             x: 14; width: Math.min(parent.width - 28, 300); height: Math.round(width * 10 / 16)
-            radius: Couleurs.rayon(12, width, height); color: Qt.alpha(Couleurs.fond, 0.6)
+            radius: r.atlas ? zoneReponse.radius : Couleurs.rayon(12, width, height)
+            color: r.atlas ? r.paletteAtlas.papier : Qt.alpha(Couleurs.fond, 0.6)
             Repeater {
                 model: zoneReponse.zones
                 Rectangle {
@@ -1674,12 +1781,14 @@ Item {
                     y: miniCarte.height * Number(modelData.args.y) / 100 + e
                     width: Math.max(4, miniCarte.width * Number(modelData.args.largeur) / 100 - 2 * e)
                     height: Math.max(4, miniCarte.height * Number(modelData.args.hauteur) / 100 - 2 * e)
-                    radius: Math.min(9, Math.min(width, height) / 3)
-                    color: index % 2 ? Couleurs.carteSurvol : Couleurs.carte
-                    border.width: modelData.fait ? 1.5 : 0; border.color: Couleurs.accent
+                    radius: r.atlas ? zoneReponse.radius : Math.min(9, Math.min(width, height) / 3)
+                    color: r.atlas ? r.paletteAtlas.rose : index % 2 ? Couleurs.carteSurvol : Couleurs.carte
+                    border.width: modelData.fait ? 1.5 : 0; border.color: r.atlas ? r.paletteAtlas.accent : Couleurs.accent
                     Texte {
                         anchors.centerIn: parent; width: parent.width - 8; horizontalAlignment: Text.AlignHCenter
                         text: String(modelData.libelle || "").split(" :")[0]; font.pixelSize: 11; secondaire: true
+                        font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
+                        color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec
                     }
                 }
             }
@@ -1689,12 +1798,14 @@ Item {
     // Résultats : un seul espace à la fois
     Column {
         id: liste
-        anchors.top: zoneReponse.visible ? zoneReponse.bottom : onglets.bottom; anchors.topMargin: 8
-        x: 18; width: parent.width - 36; spacing: 2
+        anchors.top: zoneReponse.visible ? zoneReponse.bottom : onglets.bottom; anchors.topMargin: r.espaceResultats
+        x: r.marge + (r.chenal ? 8 : 0); width: Math.max(0, parent.width - x - r.marge - (apercuVideo.active ? apercuVideo.width + 6 : 0)); spacing: r.atlas ? 1 : 2
         Repeater {
             model: r.resultats
             LanceurLigne {
                 width: liste.width; height: r.hauteurLigne
+                atlas: r.atlas
+                numerote: atlas && r.espace === "applis" && (r.atelier || PetalePanneaux.themePapier || PetalePanneaux.matrice)
                 choisi: index === r.sel
                 confirme: index === r.confirmer
                 onSurvol: p => r.survol(index, p)
@@ -1704,5 +1815,58 @@ Item {
             }
         }
     }
-    LanceurPied { id: pied; y: r.hauteurVoulue - height; width: parent.width; total: r.resultats.length }
+    Loader {
+        id: apercuVideo
+        active: r.regieVideo && r.width >= 340 && r.espace === "applis" && r.resultats.length > 0
+        readonly property var selection: active ? r.resultats[r.sel] : null
+        anchors.top: liste.top; anchors.right: parent.right; anchors.rightMargin: r.marge
+        width: active ? Math.floor(r.width * .35) : 0
+        height: Math.min(liste.height, 94)
+        sourceComponent: Rectangle {
+            objectName: "nc-spotlight-apercu-video"
+            radius: 8
+            border.color: r.paletteAtlas.filet
+            color: PetalePanneaux.fondDoux
+            Accessible.ignored: true
+            Column {
+                width: parent.width - 16
+                anchors.centerIn: parent
+                spacing: 3
+                Ico {
+                    visible: apercuVideo.height >= 76
+                    nom: apercuVideo.selection?.glyphe || "apps"
+                    taille: 18; color: PetalePanneaux.sarcelle
+                }
+                Texte {
+                    objectName: "nc-spotlight-apercu-titre"
+                    width: parent.width
+                    text: apercuVideo.selection?.titre ?? ""
+                    textFormat: Text.PlainText
+                    font.family: PetalePanneaux.titre; font.weight: Font.DemiBold; font.pixelSize: 13
+                    color: r.paletteAtlas.encre
+                }
+                Texte {
+                    visible: apercuVideo.height >= 54 && text !== ""
+                    width: parent.width
+                    text: apercuVideo.selection?.sous ?? ""
+                    textFormat: Text.PlainText
+                    font.family: PetalePanneaux.corps; font.pixelSize: 10
+                    color: r.paletteAtlas.secondaire
+                }
+            }
+        }
+    }
+    Rectangle {
+        visible: r.chenal && liste.height > 0
+        anchors.top: liste.top
+        anchors.right: liste.left; anchors.rightMargin: 5
+        width: 1; height: liste.height
+        color: PetalePanneaux.filet
+    }
+    LanceurPied {
+        id: pied
+        y: r.hauteurVoulue - height; width: parent.width; total: r.resultats.length
+        atlas: r.atlas
+        marge: r.marge
+    }
 }

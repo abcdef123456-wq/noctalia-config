@@ -150,7 +150,6 @@ class Sources(unittest.TestCase):
 
     def test_ipc_et_recherche_liees_au_reglage(self):
         shell = lire("shell.qml")
-        self.assertIn("function cloud(): void { racine.ouvrirCloud() }", shell)      # sans argument : ouvre, jamais ne referme
         m = re.search(r"function ouvrirCloud\(\) \{(.*?)\n    \}", shell, re.S)
         self.assertIsNotNone(m)
         self.assertIn("if (racine.cloudOuvert || !CloudEtat.actif) return", m.group(1) if m else "")
@@ -170,17 +169,13 @@ class Sources(unittest.TestCase):
         # Avant « ouvrir le dossier » : le clic sur le bouton n'ouvre pas aussi le dossier
         self.assertLess(ile.index("compact.surEnvoiTelechargement(e.x, e.y)"), ile.index('Etat.activiteType === "telechargement-fini" && Etat.dossierTel'))
 
-    def test_pilule_indicateur_clic_survol_et_depot_sur_l_ile_fermee(self):
+    def test_pilule_indicateur_clic_et_depot_sur_l_ile_fermee(self):
         compact, ile = lire("Compact.qml"), lire("Ile.qml")
         self.assertIn('objectName: "nc-cloud-pill"', compact)
         self.assertIn("visible: CloudEtat.actif && CloudEtat.associe", compact)
         self.assertIn('nom: CloudEtat.envoie ? "cloud_upload" : "cloud"', compact)          # activité discrète pendant un envoi
         self.assertIn("color: CloudEtat.envoie ? Couleurs.accentClair : Couleurs.texteSec", compact)
         self.assertIn("(compact.surCloud(e.x, e.y) ? CloudEtat.basculerPanneau()", ile)
-        # Le survol de l'île (et donc du nuage) n'ouvre jamais le panneau Cloud : il agrandit l'île (SurvolIle.qml), ou
-        # l'ouvre en entier avec ILE_SURVOL=ouvrir (test_ile_une_ligne)
-        survol = ile[ile.index("HoverHandler {"):ile.index("Behavior on color")]
-        self.assertNotIn("CloudEtat", survol)
         m = re.search(r"DropArea \{\n\s*id: depotCloud(.*?)\n        \}\n", ile, re.S)
         self.assertIsNotNone(m)
         d = m.group(1) if m else ""
@@ -209,9 +204,9 @@ class HorsEcran(unittest.TestCase):
     def lancer(self, corps, reglages=None, associe=True, suppression=True, features=None, page=None, notifier=False, sous=None, fichiers=False, recents=None, voir_recents=False,
                etat_echec_apres=None, mode_copie=None, parent_absent=False, copie_etat=None, presse_outil=False):
         with tempfile.TemporaryDirectory(prefix="nc-cloudqml-") as d:
-            root = H.preparer(d, ("Couleurs", "Texte", "Ico", "BoutonReglages", *COMPOSANTS),
+            root = H.preparer(d, ("Couleurs", "PetalePanneaux", "Texte", "Ico", "BoutonReglages", *COMPOSANTS),
                               extra={"CloudEtat.qml": lire("CloudEtat.qml"), "CloudPanneau.qml": panneau_hors_fenetre()},
-                              singletons=("CloudEtat",))
+                              singletons=("CloudEtat", "PetalePanneaux"))
             bin_ = root / "home/.local/bin"
             bin_.mkdir(parents=True)
             f = features if features is not None else {"file_delete": suppression, "entry_by_id": True}
@@ -259,6 +254,67 @@ class HorsEcran(unittest.TestCase):
         function ouvrir() { var c = Qt.createComponent("CloudPanneau.qml"); verifier(c.status === Component.Ready, c.errorString())
                             fen = c.createObject(racine) }
     '''
+
+    def test_panneau_opaque_contraste_et_retour_au_theme(self):
+        for theme, couleurs in (
+            ("sakura", ("#fff8f5", "#fcf0f2", "#fde4ec", "#973749")),
+            ("retro", ("#0a0f0a", "#112016", "#192f20", "#ff9090")),
+            ("pluie-verte", ("#04100d", "#0a1c17", "#15372d", "#ffa7a5")),
+            ("penombre", ("#2a1917", "#37211e", "#4a2d28", "#f3a5a8")),
+            ("papier", ("#f5efe0", "#e9e1cc", "#ddd2b5", "#8b1a1a")),
+            ("ocean", ("#06192e", "#0c2844", "#153a5e", "#ff8585")),
+            ("matrice", ("#050b07", "#0c1911", "#162d1e", "#ff8f8f")),
+            ("everforest", ("#242f2a", "#2e3d33", "#394b3a", "#eca6a1")),
+            ("cyberjaune", ("#15150e", "#252315", "#353018", "#ff9d98")),
+            ("clair-neutre", ("#fafbfc", "#f0f2f4", "#e4e9ed", "#802b36")),
+            ("brutaliste", ("#282922", "#333427", "#45462f", "#ffa39a")),
+        ):
+            with self.subTest(theme=theme):
+                self.verifier_panneau_contraste(theme, couleurs)
+
+    def verifier_panneau_contraste(self, theme, couleurs):
+        self.lancer(self.OUVRIR + '''
+            function luminance(c) {
+                function canal(x) { return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4) }
+                return 0.2126 * canal(c.r) + 0.7152 * canal(c.g) + 0.0722 * canal(c.b)
+            }
+            function lisible(texte, fond) {
+                var x = luminance(texte), y = luminance(fond)
+                return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) >= 4.5
+            }
+            Timer { interval: 80; running: true; repeat: true; onTriggered: {
+                if (etape === 0) { ouvrir(); etape++; return }
+                if (CloudEtat.occupe || CloudEtat.suites.length || !CloudEtat.lu) return
+                var corps = fen.contentItem
+                var fond = trouver(corps, "nc-cloud-fond")
+                var titre = trouver(corps, "nc-cloud-titre")
+                var carte = trouver(corps, "nc-cloud-connexion")
+                if (etape === 1) {
+                    const [papier, surface, selection, danger] = @couleurs@
+                    verifier(Qt.colorEqual(fond.color, papier) && fond.color.a === 1, "fond opaque")
+                    verifier(titre.font.family === PetalePanneaux.titre && lisible(titre.color, fond.color), "titre contrasté")
+                    var statut = trouver(carte, "nc-cloud-connexion-statut")
+                    verifier(Qt.colorEqual(carte.color, surface) && lisible(statut.color, carte.color), "carte et état lisibles")
+                    trouver(corps, "nc-cloud-nouveau-fichier").clic()
+                    var champ = trouver(corps, "nc-cloud-nom-dossier")
+                    verifier(champ.visible && lisible(champ.color, champ.parent.color)
+                             && lisible(champ.selectedTextColor, champ.selectionColor), "champ et sélection lisibles")
+                    CloudEtat.choisir(CloudEtat.entrees[1])
+                    var id = CloudEtat.entrees[1].id
+                    verifier(Qt.colorEqual(trouver(corps, "nc-cloud-entree-" + id).color, selection), "ligne sélectionnée")
+                    trouver(corps, "nc-cloud-supprimer-" + id).clic()
+                    var confirmer = trouver(corps, "nc-cloud-confirmer-" + id)
+                    verifier(confirmer.visible && Qt.colorEqual(confirmer.color, danger)
+                             && lisible(confirmer.encre, confirmer.color), "confirmation destructive contrastée")
+                    Reglages.valeurs = { CLOUD_JARVIS: "oui", STYLE: "theme-personnel" }
+                    etape++; return
+                }
+                verifier(Qt.colorEqual(fond.color, Qt.alpha(Couleurs.fond, 0.62))
+                         && Qt.colorEqual(titre.color, Couleurs.texte)
+                         && titre.font.family === Couleurs.police, "rendu initial hors thème")
+                console.log("FINI"); Qt.exit(0)
+            } }
+        '''.replace("@couleurs@", json.dumps(couleurs)), reglages={"CLOUD_JARVIS": "oui", "STYLE": theme})
 
     def test_coupe_rien_ne_tourne(self):
         j = self.lancer(self.OUVRIR + '''

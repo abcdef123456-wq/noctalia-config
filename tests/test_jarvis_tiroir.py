@@ -80,6 +80,8 @@ class LanceurFonduBidirectionnel(unittest.TestCase):
     Item {
         id: pilule
         x: 700; y: 9; width: 200; height: 30
+        readonly property real xEcran: x
+        readonly property real yEcran: y
         property real radius: 15
         property color color: "#101820"
         property bool auRepos: true
@@ -190,9 +192,9 @@ class JarvisChatTiroir(unittest.TestCase):
             (root / "qml/Agents.qml").write_text(
                 'pragma Singleton\nimport QtQuick\nQtObject { property var ias: ({ assistant: { couleur: "#10b981" } }) }\n'
             )
-            singletons = {"Etat", "Reglages", "Agents", "Partage", "Mouvement", "Couleurs", "AssistantEtat"}
+            singletons = {"Etat", "Reglages", "Agents", "Partage", "Mouvement", "Couleurs", "AssistantEtat", "PetalePanneaux"}
             noms = [
-                "Etat", "Reglages", "Agents", "Partage", "Mouvement", "Couleurs", "AssistantEtat",
+                "Etat", "Reglages", "Agents", "Partage", "Mouvement", "Couleurs", "AssistantEtat", "PetalePanneaux",
                 "LanceurFondu", "JarvisChat", "JarvisBouton", "JarvisChamp", "JarvisResultat",
                 "Assistant", "AssistantReglages", "AssistantCommande",
                 "AssistantOrbe", "AssistantPieces", "Texte", "Ico", "BoutonReglages", "Etincelle", "Pas",
@@ -241,6 +243,8 @@ ShellRoot {
     Item {
         id: pilule1
         x: 700; y: 9; width: 200; height: 30
+        readonly property real xEcran: x
+        readonly property real yEcran: y
         property real radius: 15
         property color color: "#101820"
         property bool auRepos: true
@@ -248,6 +252,8 @@ ShellRoot {
     Item {
         id: pilule2
         x: 700; y: 9; width: 200; height: 30
+        readonly property real xEcran: x
+        readonly property real yEcran: y
         property real radius: 15
         property color color: "#101820"
         property bool auRepos: true

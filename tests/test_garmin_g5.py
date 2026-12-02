@@ -124,10 +124,10 @@ class Tableau(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nc-garmin-g5-") as d:
             lire = lambda n: (QML / n).read_text()
             composants = ("GarminTableau", "GarminCarte", "GarminBouton", "GarminSommeil", "GarminCourbe", "GarminJauge", "GarminEtat")
-            root = H.preparer(d, ("Couleurs", "Texte", "Ico"), extra={
+            root = H.preparer(d, ("Couleurs", "Texte", "Ico", "PetalePanneaux"), extra={
                 **{n + ".qml": lire(n + ".qml") for n in composants},
                 "Partage.qml": "pragma Singleton\nimport QtQuick\nQtObject { property bool silence: false }\n"},
-                singletons=("GarminEtat", "Partage"))
+                singletons=("GarminEtat", "Partage", "PetalePanneaux"))
             (root / "etat.json").write_text(json.dumps(etat))
             bin_ = root / "home/.local/bin"
             bin_.mkdir(parents=True)

@@ -37,6 +37,8 @@ SHELL = """
         id: pilule
         objectName: "pilule"
         x: 700; y: 9; width: 200; height: 30
+        readonly property real xEcran: x
+        readonly property real yEcran: y
         property real radius: 15
         property color color: "#101820"
         property bool auRepos: true

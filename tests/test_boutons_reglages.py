@@ -77,7 +77,8 @@ class Source(unittest.TestCase):
 class HorsEcran(unittest.TestCase):
     def lancer(self, corps):
         with tempfile.TemporaryDirectory(prefix="nc-bouton-") as d:
-            root = H.preparer(d, ("BoutonReglages", "ReglagesIle", "Texte", "Ico", "Couleurs"))
+            root = H.preparer(d, ("BoutonReglages", "ReglagesIle", "Texte", "Ico", "Couleurs", "PetalePanneaux"),
+                              singletons=("PetalePanneaux",))
             faux = root / "home/.local/bin"
             faux.mkdir(parents=True)
             f = faux / "nc-reglages"
