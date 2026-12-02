@@ -60,6 +60,8 @@ ShellRoot {
             id: ile
             reserveHauteBrut: placeBrut ? racine.reservesPourEcran(modelData).haut : 0
             lanceurOuvert: racine.codeOuvert
+            limiteBarreGauche: panneaux.limiteGaucheLibre
+            limiteBarreDroite: panneaux.limiteDroiteLibre
             readonly property bool panneauxRendus: panneaux.pret
             Panneaux {
                 id: panneaux

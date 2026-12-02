@@ -28,6 +28,28 @@ Scope {
         const tailles = barresFlottantes.map((_, i) => flottantes.objectAt(i)?.tailles)
         return Disposition.placerBarres(barresFlottantes, tailles, ecran.width, ecran.height, obstacleRepos)
     }
+    readonly property real limiteGaucheLibre: {
+        let bord = 0
+        for (let i = 0; i < barresFlottantes.length; ++i) {
+            if ((barresFlottantes[i].position ?? "top") !== "top") continue
+            const liste = placesFlottantes[i]?.start || []
+            for (const p of liste) {
+                if (p && !p.occulteRepos) bord = Math.max(bord, p.x + p.width)
+            }
+        }
+        return bord
+    }
+    readonly property real limiteDroiteLibre: {
+        let bord = ecran ? ecran.width : 0
+        for (let i = 0; i < barresFlottantes.length; ++i) {
+            if ((barresFlottantes[i].position ?? "top") !== "top") continue
+            const liste = placesFlottantes[i]?.end || []
+            for (const p of liste) {
+                if (p && !p.occulteRepos) bord = Math.min(bord, p.x)
+            }
+        }
+        return bord
+    }
     readonly property bool pret: {
         flottantes.revision; continues.revision
         for (let i = 0; i < flottantes.count; ++i)

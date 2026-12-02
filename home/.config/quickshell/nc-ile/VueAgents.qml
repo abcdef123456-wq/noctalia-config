@@ -22,6 +22,7 @@ Item {
     }
 
     readonly property bool etendue: PetalePanneaux.actif
+    readonly property bool animer: !Reglages.sobre && !Notifs.enPause
     readonly property color papier: etendue ? PetalePanneaux.papier : Couleurs.fond
     readonly property color fondDoux: etendue ? PetalePanneaux.fondDoux : Couleurs.carte
     readonly property color filet: etendue ? PetalePanneaux.filet : Couleurs.bordureSubtile
@@ -193,6 +194,7 @@ Item {
                 color: boutonFermer.contientPointeur ? Qt.lighter(vue.fondDoux, 1.08) : vue.fondDoux
                 border.width: 1
                 border.color: vue.filet
+                Behavior on color { enabled: vue.animer; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
             }
             contentItem: Text {
                 text: "×"
@@ -280,6 +282,8 @@ Item {
                         color: ligne.fondLigne
                         border.width: ligne.selectionnee ? 1 : 0
                         border.color: ligne.attente ? vue.ambre : vue.filet
+                        Behavior on color { enabled: vue.animer; ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                        Behavior on border.color { enabled: vue.animer; ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
                     }
 
                     contentItem: Item {
@@ -386,6 +390,8 @@ Item {
         color: vue.fondDoux
         border.width: attente ? 1 : 0
         border.color: vue.ambre
+        Behavior on height { enabled: vue.animer; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on border.color { enabled: vue.animer; ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
         Column {
             id: detailCol
@@ -553,6 +559,8 @@ Item {
                         color: boutonTerminal.contientPointeur ? Qt.lighter(vue.papier, 1.12) : vue.papier
                         border.width: 1
                         border.color: detailCarte.attente ? vue.ambre : vue.filet
+                        Behavior on color { enabled: vue.animer; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                        Behavior on border.color { enabled: vue.animer; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
                     contentItem: Row {
                         id: contenuTerm

@@ -125,7 +125,7 @@ def lancer_qml(root, scenario):
     fichier.write_text(H.ENTETE + "import QtTest\nShellRoot {" + H.OUTILS + scenario, encoding="utf-8")
     env = outil["environnement"](root, root / "unused.png")
     env["XDG_CONFIG_HOME"] = str(config)
-    return subprocess.run(["qs", "--no-color", "-p", str(fichier)], env=env, text=True, capture_output=True, timeout=25)
+    return subprocess.run(["qs", "--no-color", "-p", str(fichier)], env=env, text=True, capture_output=True, timeout=35)
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
@@ -327,7 +327,7 @@ SCENARIO = r'''
             case "verifier-bas-nord": {
                 const banquise = trouver(ile1.contentItem, "nc-nord-banquise")
                 const p = pastilleVisible(ile1)
-                if (!banquise || !p || p.mapToItem(ile1.contentItem, 0, 0).y < 500) return
+                if (!banquise || !p || p.opacity < 0.99 || p.scale < 0.99 || p.mapToItem(ile1.contentItem, 0, 0).y < 600) return
                 if (!verifier(ile1.bordPourPanneauAgents() === "bottom", "Nord en bas doit produire bord 'bottom'")) return
                 souris.mouseClick(p, p.width / 2, p.height / 2)
                 etape = "verifier-bande-brut"
@@ -387,6 +387,32 @@ SCENARIO = r'''
                 const fond = pan ? trouver(pan.contentItem, "nc-agents-fond") : null
                 if (!fond) return
                 if (verifierContrastes(fond, fond.color) <= 0) return
+                Reglages.style = { STYLE: "sakura" }
+                Reglages.valeurs = { STYLE: "sakura", ILE_SAKURA_VARIANTE: "petale" }
+                Appel.debut = Date.now() - 206000
+                Appel.enCours = true
+                ile1.limiteBarreGauche = 95
+                ile1.limiteBarreDroite = 640
+                etape = "sakura-appel-collision"
+                break
+            }
+            case "sakura-appel-collision": {
+                if (Couleurs.themeActif !== "sakura") return
+                const compact = trouver(ile1.contentItem, "nc-ile-fond-compact")
+                const sat = trouver(ile1.contentItem, "nc-agents-pastille-satellite")
+                const pilAppel = trouver(ile1.contentItem, "nc-appel-pill")
+                if (!compact || !sat || !sat.visible || !pilAppel || pilAppel.opacity < 0.99 || ile1.empriseEnMouvement
+                    || Math.abs(sat.x - (compact.x - sat.width - 8)) > 2) return
+                if (!verifier(compact.color.toString() === "#fff8f5" && ile1.piluleThematique && ile1.surfaceThematique,
+                    "Sakura appel doit suivre le thème clair (#fff8f5, obtenu " + compact.color + ")")) return
+                if (verifierContrastes(pilAppel, compact.color) <= 0) return
+                if (!verifier(sat.aGauche && sat.x + sat.width < compact.x,
+                    "La pastille agents doit basculer à gauche de la pilule (sat.x=" + sat.x + ", w=" + sat.width + ", compact.x=" + compact.x + ")")) return
+                if (!verifier(ile1.empriseLive.x + ile1.empriseLive.width < 632,
+                    "L'emprise déborde encore sur le bloc barre droit : " + (ile1.empriseLive.x + ile1.empriseLive.width))) return
+                Appel.enCours = false
+                ile1.limiteBarreGauche = 0
+                ile1.limiteBarreDroite = 0
                 // Disparition de la dernière session -> fermeture automatique du panneau et disparition de la pastille
                 Agents.donnees = { sessions: {}, demandes: {} }
                 etape = "fin-vide"
@@ -400,7 +426,7 @@ SCENARIO = r'''
             }
         }
     }
-    Timer { interval: 22000; running: true; onTriggered: verifier(false, "Agents bloqués : " + test.etape) }
+    Timer { interval: 30000; running: true; onTriggered: verifier(false, "Agents bloqués : " + test.etape) }
 }
 '''
 

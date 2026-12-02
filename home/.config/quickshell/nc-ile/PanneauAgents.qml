@@ -15,6 +15,38 @@ PanelWindow {
     property int droiteReserve: 0
     signal fermer(bool rendreFocus)
 
+    readonly property var mouv: Mouvement.pourEcran(fen.screen ? fen.screen.name : "")
+    readonly property bool animer: !Reglages.sobre && !Notifs.enPause && mouv.actif
+    property real ouverture: animer ? 0 : 1
+    property bool fermetureEnCours: false
+    property bool rendreFocusFermer: false
+
+    Behavior on ouverture {
+        enabled: fen.animer
+        NumberAnimation { duration: Math.max(140, Math.min(200, fen.mouv.duree)); easing.type: Easing.OutCubic }
+    }
+
+    Timer {
+        id: timerFermeture
+        interval: Math.max(110, Math.min(160, Math.round(fen.mouv.duree * 0.72)))
+        onTriggered: {
+            fen.fermetureEnCours = false
+            fen.fermer(fen.rendreFocusFermer)
+        }
+    }
+
+    function demanderFermeture(rendreFocus) {
+        if (fermetureEnCours) return
+        if (!animer) {
+            fermer(rendreFocus)
+            return
+        }
+        fermetureEnCours = true
+        rendreFocusFermer = rendreFocus
+        ouverture = 0
+        timerFermeture.restart()
+    }
+
     readonly property bool etendue: PetalePanneaux.actif
     readonly property color papier: etendue ? PetalePanneaux.papier : Couleurs.fond
     readonly property color filet: etendue ? PetalePanneaux.filet : Couleurs.bordureSubtile
@@ -33,13 +65,17 @@ PanelWindow {
         objectName: "nc-agents-exterieur"
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
-        onClicked: fen.fermer(false)
+        onClicked: fen.demanderFermeture(false)
     }
 
     Item {
         id: panneau
         objectName: "nc-agents-panneau"
         focus: true
+        opacity: fen.ouverture
+        scale: 0.96 + 0.04 * fen.ouverture
+        transformOrigin: fen.bord === "bottom" ? Item.Bottom : Item.Top
+        transform: Translate { y: (1 - fen.ouverture) * (fen.bord === "bottom" ? 8 : -8) }
 
         readonly property real margeG: Math.max(8, fen.gaucheReserve + 8)
         readonly property real margeD: Math.max(8, fen.droiteReserve + 8)
@@ -63,9 +99,15 @@ PanelWindow {
         width: Math.round(largeurCible)
         height: Math.round(hauteurCible)
 
-        Component.onCompleted: panneau.forceActiveFocus()
+        Behavior on y { enabled: fen.animer && fen.ouverture >= 0.99; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+        Behavior on height { enabled: fen.animer && fen.ouverture >= 0.99; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+
+        Component.onCompleted: {
+            panneau.forceActiveFocus()
+            fen.ouverture = 1
+        }
         Keys.onEscapePressed: event => {
-            fen.fermer(true)
+            fen.demanderFermeture(true)
             event.accepted = true
         }
         Keys.onUpPressed: event => {
@@ -106,8 +148,8 @@ PanelWindow {
                 anchors.fill: parent
                 dansPanneau: true
                 largeurContenu: fond.width
-                onFermerDemande: fen.fermer(true)
-                onOuvrirTerminalDemande: fen.fermer(false)
+                onFermerDemande: fen.demanderFermeture(true)
+                onOuvrirTerminalDemande: fen.demanderFermeture(false)
             }
         }
     }

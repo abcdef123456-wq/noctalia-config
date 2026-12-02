@@ -64,6 +64,8 @@ PanelWindow {
     readonly property bool lanceurAtlas: atlas || formatLanceurAtlas.width > 0
     // Béton franc : une ligne sous la barre, alignée à gauche avec ses cartes et son lanceur.
     property int reserveHauteBrut: 0
+    property real limiteBarreGauche: 0
+    property real limiteBarreDroite: 0
     readonly property bool bandeIle: Reglages.val("ILE_BANDE", "non") === "oui"
     readonly property bool placeBrut: brut && !bandeIle
     readonly property bool basAtlas: (nord || synthwave) && !bandeIle
@@ -191,14 +193,15 @@ PanelWindow {
            && (compact.mode === "repos" || compact.mode === "musique" || (compact.mode === "terminal" && !brut && !noctalia)))
     readonly property bool capsuleOuverte: ouverte && capsuleActive
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumePetale
-    readonly property bool surfaceThematique: volumeThematique || (PetalePanneaux.actif && banniere)
+    readonly property bool piluleThematique: !ouverte && !banniere && !enCarte && !capsuleActive && compact.thematique
+    readonly property bool surfaceThematique: volumeThematique || piluleThematique || (PetalePanneaux.actif && banniere)
     readonly property int hauteurAtlas: Math.min(ligne, brut || kanagawa ? 28 : 32)
     readonly property int hauteurPilule: terminalAtlas ? hauteurAtlas
         : ligneAtlas ? (capsule.item?.hauteurRepos ?? ligne)
         : (themePapier || ocean || foret || cyberJaune || neutre || atlas) && capsuleActive ? (capsule.item?.hauteurRepos ?? 34)
-        : capsuleActive || volumeThematique ? 30 : ligne
+        : capsuleActive || volumeThematique || piluleThematique ? 30 : ligne
     readonly property real largeurRepos: capsule.item?.largeurRepos
-        ?? ((PetalePanneaux.angulaire || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord || oled || lanceurTailleFixe) && volumeThematique ? Math.min(compact.largeur, modelData.width) : compact.largeur)
+        ?? ((PetalePanneaux.angulaire || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord || oled || lanceurTailleFixe) && (volumeThematique || piluleThematique) ? Math.min(compact.largeur, modelData.width) : compact.largeur)
 
     function basculerContexte(nom) {
         if (ouverte && Etat.vueActive === nom) { Etat.fermer(); return }
@@ -221,12 +224,15 @@ PanelWindow {
     readonly property rect obstaclePanneaux: {
         if (pilCachee && ile.opacity <= 0) return Qt.rect(0, 0, 0, 0)
         const largeur = Math.max(ile.width, ile.cibleLargeur)
-        const gauche = gaucheIle(largeur)
+        let gauche = gaucheIle(largeur)
         const annexe = pointPrive.montre || pointPrive.visible ? (bulle.montre || bulle.visible ? 52 : 17)
                         : bulle.montre || bulle.visible ? 37 : 0
         const contour = 5
         let droite = gauche + largeur + annexe
-        if (pastilleAgentsSatellite.visible) droite = Math.max(droite, origineX + pastilleAgentsSatellite.x + pastilleAgentsSatellite.width)
+        if (pastilleAgentsSatellite.visible) {
+            gauche = Math.min(gauche, origineX + pastilleAgentsSatellite.x)
+            droite = Math.max(droite, origineX + pastilleAgentsSatellite.x + pastilleAgentsSatellite.width)
+        }
         if (bulle.visible) droite = Math.max(droite, origineX + bulle.x + bulle.width)
         if (pointPrive.visible) droite = Math.max(droite, origineX + pointPrive.x + pointPrive.width)
         const x = Math.floor(gauche - contour)
@@ -246,9 +252,12 @@ PanelWindow {
         let ix = 0, iy = 0, ir = 0, ib = 0
         if (pilVisible) {
             const contour = 5
-            const gauche = ile.xEcran
+            let gauche = ile.xEcran
             let droite = gauche + ile.width
-            if (pastilleAgentsSatellite.visible) droite = Math.max(droite, origineX + pastilleAgentsSatellite.x + pastilleAgentsSatellite.width)
+            if (pastilleAgentsSatellite.visible) {
+                gauche = Math.min(gauche, origineX + pastilleAgentsSatellite.x)
+                droite = Math.max(droite, origineX + pastilleAgentsSatellite.x + pastilleAgentsSatellite.width)
+            }
             if (bulle.visible) droite = Math.max(droite, origineX + bulle.x + bulle.width)
             if (pointPrive.visible) droite = Math.max(droite, origineX + pointPrive.x + pointPrive.width)
             ix = gauche - contour
@@ -566,7 +575,7 @@ PanelWindow {
         id: pointPrive
         readonly property bool montre: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee && (Etat.microActif || Etat.cameraActive)
                                        && !retour.running && !retourRecherche.running      // pas avant que l'île ait fini de rétrécir
-        x: ile.x + ile.width + (pastilleAgentsSatellite.montre ? pastilleAgentsSatellite.width + 8 : 0) + (bulle.montre ? 44 : 9)
+        x: ile.x + ile.width + (pastilleAgentsSatellite.montre && !pastilleAgentsSatellite.aGauche ? pastilleAgentsSatellite.width + 8 : 0) + (bulle.montre ? 44 : 9)
         y: ile.y + (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2
         width: 8; height: 8; radius: 4
         color: Etat.cameraActive ? Couleurs.vert : Couleurs.orange
@@ -584,18 +593,28 @@ PanelWindow {
         readonly property bool montre: !!(Agents.aActivite ?? false)
             && !fen.banniere && !fen.enCarte && !fen.pilCachee && !fen.recherche
             && !(fen.capsuleActive && (capsule.item?.badgeAgentsIntegre ?? false))
-        readonly property real placeDroite: Math.max(0, fen.width - (ile.x + ile.width + 14))
-        compacte: Couleurs.forme === "point" || placeDroite < 96 || fen.modelData.width < 260
+        readonly property real bordDroitBarre: !fen.basAtlas && fen.limiteBarreDroite > 0 ? fen.limiteBarreDroite - 14 : (fen.origineX + fen.width - 6)
+        readonly property real bordGaucheBarre: !fen.basAtlas && fen.limiteBarreGauche > 0 ? fen.limiteBarreGauche + 14 : (fen.origineX + 6)
+        readonly property real espaceDroite: Math.max(0, Math.min(fen.origineX + fen.width - 6, bordDroitBarre) - (ile.xEcran + ile.width + 8))
+        readonly property real espaceGauche: Math.max(0, (ile.xEcran - 8) - Math.max(fen.origineX + 6, bordGaucheBarre))
+        readonly property bool aGauche: !fen.placeBrut && espaceDroite < 120 && espaceGauche > espaceDroite
+        readonly property real placeActive: aGauche ? espaceGauche : espaceDroite
+        compacte: Couleurs.forme === "point" || placeActive < 96 || fen.modelData.width < 260
         hauteur: Math.max(24, Math.min(34, fen.hauteurPilule))
         actif: !!(Agents.panneauOuvert ?? false) && Agents.panneauEcran === fen.modelData.name
-        x: Math.max(4, Math.min(fen.width - width - 6, ile.x + ile.width + (montre ? 8 : -width)))
+        x: aGauche
+            ? Math.max(4, Math.min(fen.width - width - 6, ile.x - (montre ? width + 8 : 0)))
+            : Math.max(4, Math.min(fen.width - width - 6, ile.x + ile.width + (montre ? 8 : -width)))
         y: Math.max(0, ile.y + (ile.pointFerme ? (ile.height - height) / 2 : (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2))
         opacity: montre ? 1 : 0
+        scale: montre ? 1 : 0.92
         visible: opacity > 0.01
         enabled: montre
         onActiver: source => fen.basculerPanneauAgents(source)
         Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: fen.mouv.courbe } }
+        Behavior on scale { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: Easing.OutCubic } }
         Behavior on x { enabled: !Notifs.enPause && fen.mouv.actif; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
+        Behavior on y { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: Easing.OutCubic } }
     }
 
     // Bulle de la seconde activité (minuteur pendant la musique), comme l'île scindée de l'iPhone
@@ -608,10 +627,12 @@ PanelWindow {
         readonly property bool montre: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee && Etat.aMusique && !Appel.enCours
                                        && (minuteur || Terminal.enCours) && Etat.activiteType === ""
                                        && !retour.running && !retourRecherche.running
-        x: ile.x + ile.width + (pastilleAgentsSatellite.montre ? pastilleAgentsSatellite.width + 8 : 0) + (montre ? 7 : -30)
+        x: ile.x + ile.width + (pastilleAgentsSatellite.montre && !pastilleAgentsSatellite.aGauche ? pastilleAgentsSatellite.width + 8 : 0) + (montre ? 7 : -30)
         y: ile.y + (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2
         width: 30; height: 30; radius: 15
-        color: Couleurs.fond
+        color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.fond
+        border.width: PetalePanneaux.actif ? 1 : 0
+        border.color: PetalePanneaux.filet
         opacity: montre ? 1 : 0
         visible: opacity > 0.01
         Behavior on x { enabled: !Notifs.enPause && fen.mouv.actif; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
@@ -623,11 +644,11 @@ PanelWindow {
             onFChanged: requestPaint()
             onPaint: {
                 var c = getContext("2d"); c.reset(); c.lineWidth = 2.5; c.lineCap = "round"
-                c.strokeStyle = String(Couleurs.orange); c.beginPath(); c.arc(15, 15, 11, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * f); c.stroke()
+                c.strokeStyle = String(PetalePanneaux.actif ? PetalePanneaux.ambre : Couleurs.orange); c.beginPath(); c.arc(15, 15, 11, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * f); c.stroke()
             }
         }
-        Ico { anchors.centerIn: parent; nom: "timer"; taille: 13; color: Couleurs.orange; visible: bulle.minuteur }
-        Ico { anchors.centerIn: parent; nom: "terminal"; taille: 14; color: Couleurs.accentClair; visible: bulle.terminal }
+        Ico { anchors.centerIn: parent; nom: "timer"; taille: 13; color: PetalePanneaux.actif ? PetalePanneaux.ambre : Couleurs.orange; visible: bulle.minuteur }
+        Ico { anchors.centerIn: parent; nom: "terminal"; taille: 14; color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accentClair; visible: bulle.terminal }
         // Sa page si elle est affichée, sinon le lanceur (comme un clic sur la pilule, fen.clicPilule). Coupée dès que la
         // bulle part ; son appui est noté pour que le second clic d'un double-clic ne ferme pas le lanceur (fondClic).
         MouseArea { anchors.fill: parent; enabled: bulle.montre

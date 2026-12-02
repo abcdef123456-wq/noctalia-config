@@ -114,7 +114,8 @@ PILOTE = """
         id: grab; interval: %(attente)d
         onTriggered: %(fenetre)s.cible.grabToImage(function(r) {
             var i = %(fenetre)s.ilot || %(fenetre)s.cible      // thèmes, image épinglée : pas d'île, le contenu entier
-            var iw = i.width
+            var ix = i.x
+            var ir = i.x + i.width
             var sat = null
             if (i.parent) {
                 for (var idx = 0; idx < i.parent.children.length; idx++) {
@@ -122,8 +123,11 @@ PILOTE = """
                     if (ch && ch.objectName === "nc-agents-pastille-satellite" && ch.visible) { sat = ch; break }
                 }
             }
-            if (sat) iw = Math.max(iw, sat.x + sat.width - i.x)
-            console.log("CADRE " + JSON.stringify([i.x, i.y, iw, i.height, i.parent.width, i.parent.height]))
+            if (sat) {
+                ix = Math.min(ix, sat.x)
+                ir = Math.max(ir, sat.x + sat.width)
+            }
+            console.log("CADRE " + JSON.stringify([ix, i.y, ir - ix, i.height, i.parent.width, i.parent.height]))
             console.log("RENDU " + (r.saveToFile(Quickshell.env("NCR_PNG")) ? "ok" : "echec"))
             Qt.quit()
         })

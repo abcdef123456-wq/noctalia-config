@@ -18,6 +18,7 @@ ControleAction {
     readonly property int nbAutres: Number(Agents.nbAutres ?? 0)
 
     readonly property bool etendue: PetalePanneaux.actif
+    readonly property bool animer: !Reglages.sobre && !Notifs.enPause
     readonly property color papier: etendue ? PetalePanneaux.papier : Couleurs.fond
     readonly property color fondDoux: etendue ? PetalePanneaux.fondDoux : Couleurs.carte
     readonly property color filet: etendue ? PetalePanneaux.filet : Couleurs.bordureSubtile
@@ -37,6 +38,9 @@ ControleAction {
     width: implicitWidth
     height: implicitHeight
     padding: 0
+    scale: pressed ? 0.96 : (contientPointeur ? 1.02 : 1.0)
+    Behavior on scale { enabled: pastille.animer; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    Behavior on width { enabled: pastille.animer && pastille.satellite; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
     Accessible.role: Accessible.Button
     Accessible.name: (principale ? principale.marque + " — " : "") + libelleEtat
@@ -52,6 +56,8 @@ ControleAction {
             color: pastille.papier
             border.width: 1
             border.color: pastille.attente ? pastille.ambre : pastille.filet
+            Behavior on color { enabled: pastille.animer; ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            Behavior on border.color { enabled: pastille.animer; ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
         }
         Rectangle {
             anchors.fill: parent
@@ -60,6 +66,8 @@ ControleAction {
             color: pastille.contientPointeur ? Qt.lighter(pastille.fondPastille, 1.08) : pastille.fondPastille
             border.width: pastille.attente || pastille.actif ? 1 : 0
             border.color: pastille.attente ? pastille.ambre : pastille.filet
+            Behavior on color { enabled: pastille.animer; ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            Behavior on border.color { enabled: pastille.animer; ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
         }
     }
 
