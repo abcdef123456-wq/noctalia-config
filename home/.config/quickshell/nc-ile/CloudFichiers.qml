@@ -25,6 +25,7 @@ CloudCarte {
         id: enteteFichiers
         width: parent.width; spacing: 6
         Texte {
+            font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
             width: Math.max(120, parent.width - commandes.implicitWidth - parent.spacing)
             height: 30; verticalAlignment: Text.AlignVCenter
             text: Reglages.t("Mes fichiers", "My files"); font.pixelSize: 17; font.weight: Font.DemiBold
@@ -46,7 +47,7 @@ CloudCarte {
     }
     Rectangle {
         width: parent.width; height: nav.implicitHeight + 8
-        color: Qt.alpha(Couleurs.texte, 0.05); radius: Couleurs.rayon(12, width, height)
+        color: PetalePanneaux.actif ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.texte, 0.05); radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(12, width, height)
         Flow {
             id: nav
             x: 4; y: 4; width: parent.width - 8; spacing: 6
@@ -54,7 +55,8 @@ CloudCarte {
                 objectName: "nc-cloud-parent"
                 enabled: !CloudEtat.occupe && CloudEtat.chemin.length > 1
                 icone: "arrow_upward"; width: 36
-                border.width: cibleParent.containsDrag ? 2 : 0; border.color: Couleurs.accent
+                border.width: cibleParent.containsDrag || (PetalePanneaux.actif && activeFocus) ? 2 : PetalePanneaux.actif ? 1 : 0
+                border.color: PetalePanneaux.actif ? (cibleParent.containsDrag || activeFocus ? PetalePanneaux.accent : PetalePanneaux.filet) : Couleurs.accent
                 onClic: CloudEtat.remonter(CloudEtat.chemin.length - 2)
                 Accessible.name: Reglages.t("Dossier parent", "Parent folder")
                 DropArea {
@@ -87,18 +89,23 @@ CloudCarte {
         width: parent.width; spacing: 6
         Rectangle {
             width: Math.min(220, parent.width - 6); height: 30
-            radius: Couleurs.rayon(15, width, height); color: Couleurs.gris2
-            border.width: 1; border.color: nomNouveau.activeFocus ? Couleurs.accent : "transparent"
+            radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(15, width, height); color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.gris2
+            border.width: 1; border.color: PetalePanneaux.actif ? (nomNouveau.activeFocus ? PetalePanneaux.accent : PetalePanneaux.filet) : nomNouveau.activeFocus ? Couleurs.accent : "transparent"
             TextInput {
                 id: nomNouveau
                 objectName: "nc-cloud-nom-dossier"
                 anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
                 verticalAlignment: TextInput.AlignVCenter; clip: true; selectByMouse: true; maximumLength: 120
-                color: Couleurs.texte; selectionColor: Couleurs.accent; font.pixelSize: 12
+                color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte; selectionColor: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent; font.pixelSize: 12
+                Binding {
+                    when: PetalePanneaux.actif
+                    nomNouveau.font.family: PetalePanneaux.corps
+                    nomNouveau.selectedTextColor: PetalePanneaux.papier
+                }
                 Accessible.name: fichiers.creation === "dossier" ? Reglages.t("Nom du dossier", "Folder name") : Reglages.t("Nom du fichier", "File name")
                 onAccepted: if (creer.enabled) creer.clic()
                 Keys.onEscapePressed: { fichiers.creation = ""; text = "" }
-                Texte { anchors.verticalCenter: parent.verticalCenter; visible: nomNouveau.text === "" && !nomNouveau.activeFocus
+                Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec; anchors.verticalCenter: parent.verticalCenter; visible: nomNouveau.text === "" && !nomNouveau.activeFocus
                         text: nomNouveau.Accessible.name; secondaire: true; font.pixelSize: 12 }
             }
         }
@@ -118,8 +125,8 @@ CloudCarte {
         objectName: "nc-cloud-vide"
         visible: CloudEtat.lu && CloudEtat.entrees.length === 0
         width: parent.width; spacing: 6
-        Ico { anchors.horizontalCenter: parent.horizontalCenter; nom: "folder_open"; taille: 32; color: Couleurs.texteSec }
-        Texte { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: Reglages.t("Dossier vide.", "Empty folder."); secondaire: true }
+        Ico { anchors.horizontalCenter: parent.horizontalCenter; nom: "folder_open"; taille: 32; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec }
+        Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: Reglages.t("Dossier vide.", "Empty folder."); secondaire: true }
     }
     Flickable {
         id: liste
@@ -127,7 +134,12 @@ CloudCarte {
         visible: CloudEtat.entrees.length > 0
         contentWidth: width; contentHeight: lignes.implicitHeight
         clip: true; boundsBehavior: Flickable.StopAtBounds; flickableDirection: Flickable.VerticalFlick
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+        ScrollBar.vertical: ScrollBar {
+            id: barreDefilement
+            policy: ScrollBar.AsNeeded
+            Binding { when: PetalePanneaux.actif; barreDefilement.palette.mid: PetalePanneaux.secondaire }
+            Binding { when: PetalePanneaux.actif; barreDefilement.palette.dark: PetalePanneaux.accent }
+        }
         Column {
             id: lignes
             width: parent.width - (liste.contentHeight > liste.height ? 12 : 0); spacing: 4
@@ -139,10 +151,12 @@ CloudCarte {
                     readonly property bool fichier: modelData.kind === "file"
                     readonly property bool choisie: CloudEtat.selection === modelData.id && !CloudEtat.deplacement
                     objectName: "nc-cloud-entree-" + modelData.id
-                    width: parent.width; height: 48; radius: Couleurs.rayon(12, width, height)
-                    color: choisie || activeFocus ? Qt.alpha(Couleurs.accent, 0.18)
+                    width: parent.width; height: 48; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(12, width, height)
+                    color: PetalePanneaux.actif ? (choisie || activeFocus || cibleLigne.containsDrag ? PetalePanneaux.rose
+                                                  : zoneLigne.containsMouse ? PetalePanneaux.papier : "transparent")
+                           : choisie || activeFocus ? Qt.alpha(Couleurs.accent, 0.18)
                            : zoneLigne.containsMouse ? Qt.alpha(Couleurs.accent, 0.10) : "transparent"
-                    border.width: cibleLigne.containsDrag ? 2 : (choisie ? 1 : 0); border.color: Couleurs.accent
+                    border.width: cibleLigne.containsDrag ? 2 : (choisie || (PetalePanneaux.actif && activeFocus) ? 1 : 0); border.color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent
                     activeFocusOnTab: true
                     onActiveFocusChanged: if (activeFocus) {
                         const haut = mapToItem(liste.contentItem, 0, 0).y
@@ -191,20 +205,20 @@ CloudCarte {
                     }
                     Rectangle {
                         x: 6; anchors.verticalCenter: parent.verticalCenter
-                        width: 34; height: 34; radius: Couleurs.rayon(10, width, height)
-                        color: Qt.alpha(ligne.fichier ? Couleurs.texte : Couleurs.accent, 0.08)
+                        width: 34; height: 34; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(10, width, height)
+                        color: PetalePanneaux.actif ? (ligne.fichier ? PetalePanneaux.papier : PetalePanneaux.rose) : Qt.alpha(ligne.fichier ? Couleurs.texte : Couleurs.accent, 0.08)
                         Ico { anchors.centerIn: parent; taille: 20
-                              nom: ligne.fichier ? "description" : "folder"; color: ligne.fichier ? Couleurs.texteSec : Couleurs.accent }
+                              nom: ligne.fichier ? "description" : "folder"; color: PetalePanneaux.actif ? (ligne.fichier ? PetalePanneaux.secondaire : PetalePanneaux.accent) : ligne.fichier ? Couleurs.texteSec : Couleurs.accent }
                     }
                     Column {
                         x: 50; width: parent.width - x - 26; anchors.verticalCenter: parent.verticalCenter; spacing: 3
-                        Texte { objectName: "nc-cloud-nom-" + ligne.modelData.id; width: parent.width
+                        Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte; objectName: "nc-cloud-nom-" + ligne.modelData.id; width: parent.width
                                 text: ligne.modelData.name; elide: Text.ElideMiddle; font.weight: Font.DemiBold }
-                        Texte { text: ligne.fichier ? fichiers.taille(ligne.modelData.size) : Reglages.t("Ouvrir le dossier", "Open folder")
+                        Texte { font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec; text: ligne.fichier ? fichiers.taille(ligne.modelData.size) : Reglages.t("Ouvrir le dossier", "Open folder")
                                 secondaire: true; font.pixelSize: 11 }
                     }
                     Ico { visible: !ligne.fichier; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
-                          nom: "chevron_right"; taille: 20; color: Couleurs.texteSec }
+                          nom: "chevron_right"; taille: 20; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec }
                 }
             }
         }
@@ -216,6 +230,7 @@ CloudCarte {
         onClic: CloudEtat.lister(true)
     }
     Texte {
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
         visible: CloudEtat.peutDeplacer && CloudEtat.entrees.length > 0
         width: parent.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 11
         text: Reglages.t("Glisse un fichier ou un dossier vers un dossier ou la flèche ↑ pour le déplacer.",

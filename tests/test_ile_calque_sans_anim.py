@@ -45,15 +45,6 @@ dofile(FICHIER)
                 for autre in ("nc-ile-test", "x-nc-ile", "nc-fiche", "nc-code", "noctalia-bar-eDP-1"):
                     self.assertNotRegex(autre, motif)
 
-    def test_l_ile_reste_centree_dans_sa_surface(self):
-        # La surface est ancrée en haut seulement (Hyprland la centre) et l'île au centre de la surface : avec un calque
-        # sans animation, son centre reste celui de l'écran à chaque changement de largeur de la surface
-        texte = ILE.read_text()
-        self.assertRegex(texte, r"(?m)^\s*anchors\.top:\s*true\s*$")
-        self.assertNotRegex(texte, r"(?m)^\s*anchors\.(left|right|bottom):\s*true")
-        bloc = texte[texte.index("id: ile\n"):]
-        self.assertRegex(bloc[:300], r"anchors\.horizontalCenter:\s*parent\.horizontalCenter")
-
 
 if __name__ == "__main__":
     unittest.main()

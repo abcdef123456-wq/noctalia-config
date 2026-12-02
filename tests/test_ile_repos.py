@@ -1,4 +1,4 @@
-"""L'île ne travaille pas pour rien quand on ne la regarde pas (mesuré sur le PC de Théo, 01/12) :
+"""L'île ne travaille pas pour rien quand on ne la regarde pas :
 - fermée et au repos, elle ne se redessine pas : la durée d'enregistrement vidéo, cachée, changeait chaque seconde et
   faisait rendre une image par seconde à l'île (plus la recomposition de Hyprland), toute la journée ;
 - pendant le Spotlight, la page du centre n'est pas affichée : nc-ile-etat (≈ 120 ms de processeur par lecture) n'est
@@ -35,8 +35,8 @@ class Repos(unittest.TestCase):
         self.t = Path(tempfile.mkdtemp(prefix="nct-repos-"))
         self.addCleanup(shutil.rmtree, str(self.t), True)
 
-    def rendre(self, m, etat):
-        png, journal = m.rendre(etat, str(self.t), None, None)
+    def rendre(self, m, etat, reglages=None):
+        png, journal = m.rendre(etat, str(self.t), reglages, None)
         self.assertIsNotNone(png, journal[-1500:])
         return journal
 
@@ -58,24 +58,31 @@ class Repos(unittest.TestCase):
 
     def test_spotlight_sans_releve_du_centre(self):
         m = charger_rendu()
-        # Le faux nc-ile-etat note chacun de ses appels ; « MARQUE » : le Spotlight cède la place au centre
+        # La refonte coupe l'ancienne page Centre par défaut. On l'active pour vérifier ses relevés.
+        reglages = self.t / "reglages.conf"
+        reglages.write_text("ILE_PAGE_CENTRE=oui\n")
+        # Le faux nc-ile-etat note ses appels. On lit le journal avant de quitter le Spotlight, puis après.
         m.FAUX["nc-ile-etat"] = m.FAUX["nc-ile-etat"].replace("#!/bin/sh\n", '#!/bin/sh\necho "$1" >> "$HOME/appels"\n', 1)
-        appels = 'Quickshell.env("HOME") + "/appels"'
-        m.ACTIONS["recherche"] = (m.ACTIONS["recherche"] + "; " + plus_tard(
-            4500, 'Quickshell.execDetached(["sh", "-c", "echo MARQUE >> \\"$0\\"", %s]); Etat.aller("centre")' % appels)
-            + "; " + plus_tard(5800, 'var f = Qt.createQmlObject("import Quickshell.Io; FileView { blockLoading: true }", racine);'
-                               ' f.path = %s; console.log("APPELS " + JSON.stringify(f.text()))' % appels))
+        mesurer = ('var f = Qt.createQmlObject("import Quickshell.Io; FileView { blockLoading: true }", racine);'
+                   ' f.path = Quickshell.env("HOME") + "/appels"; console.log("%s " + JSON.stringify(f.text()));')
+        m.ACTIONS["recherche"] = ('Etat.vueNom = "centre"; ' + m.ACTIONS["recherche"] + "; "
+                                 + plus_tard(4500, mesurer % "AVANT" + ' Etat.aller("centre")') + "; "
+                                 + plus_tard(5800, mesurer % "APRES"))
         m.ATTENTE = 6000
-        j = self.rendre(m, "recherche")
-        trouve = re.search(r"APPELS (\".*?\")\n", j)
-        self.assertIsNotNone(trouve, j[-1500:])
-        lignes = json.loads(trouve.group(1)).split()
-        self.assertIn("MARQUE", lignes, lignes)
-        avant, apres = lignes[:lignes.index("MARQUE")], lignes[lignes.index("MARQUE") + 1:]
+        j = self.rendre(m, "recherche", reglages)
+
+        def appels(marque):
+            trouve = re.search(rf'{marque} (".*?")\n', j)
+            if trouve is None:
+                self.fail(j[-1500:])
+            return json.loads(trouve.group(1)).split()
+
         # 4,5 s de Spotlight : une lecture à l'ouverture, pas une toutes les 2 s
+        avant = appels("AVANT")
         self.assertEqual(avant.count("sans-media"), 1, avant)
-        # De retour sur le centre : relu tout de suite (sans attendre le relevé suivant)
-        self.assertGreaterEqual(apres.count("sans-media"), 1, apres)
+        # De retour sur le centre : une nouvelle lecture, sans attendre le relevé suivant
+        apres = appels("APRES")
+        self.assertEqual(apres.count("sans-media"), 2, apres)
 
 
 if __name__ == "__main__":

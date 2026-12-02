@@ -8,7 +8,7 @@
 #   nc-ile-etat bt       appareils Bluetooth : bt=adresse<TAB>nom<TAB>connecté<TAB>icône<TAB>associé
 #   nc-ile-etat son      sorties / entrées :  sortie=id<TAB>nom<TAB>défaut   entree=id<TAB>nom<TAB>défaut
 #   nc-ile-etat systeme  processeur, mémoire, température, disque, allumage, santé de la batterie, écrans
-#   nc-ile-etat jeu      page Mode jeu : processeur (charge, température), carte graphique (nom, charge, température,
+#   nc-ile-etat jeu      diagnostic en terminal : processeur (charge, température), GPU (nom, charge, température,
 #                        watts) ; une carte NVIDIA en veille n'est pas réveillée pour ça (gpu=veille)
 #   nc-ile-etat sante    page Santé : charge et programme le plus gourmand, températures (processeur, carte graphique,
 #                        SSD, mémoire, Wi-Fi), ventilateurs, profil du firmware (voir sante() plus bas)

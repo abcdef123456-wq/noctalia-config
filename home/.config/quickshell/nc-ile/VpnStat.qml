@@ -6,8 +6,11 @@ Column {
     id: s
     property string titre: ""
     property string valeur: ""
-    property color couleurValeur: Couleurs.texte
+    property color couleurValeur: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
     spacing: 2
-    Texte { text: s.titre; secondaire: true; font.pixelSize: 11 }
-    Texte { objectName: "nc-vpn-stat-valeur"; text: s.valeur; color: s.couleurValeur; font.pixelSize: 14; font.weight: Font.DemiBold }
+    Texte { text: s.titre; secondaire: true; font.pixelSize: 11
+            color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+            font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
+    Texte { objectName: "nc-vpn-stat-valeur"; text: s.valeur; color: s.couleurValeur; font.pixelSize: 14; font.weight: Font.DemiBold
+            font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
 }
