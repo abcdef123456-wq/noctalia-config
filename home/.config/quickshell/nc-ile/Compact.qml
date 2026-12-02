@@ -74,11 +74,6 @@ Item {
         Behavior on opacity { enabled: !Reglages.sobre && !Notifs.enPause; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
     }
 
-    component Libelle: Texte {
-        color: secondaire ? c.encreSec : c.encre
-        font.family: c.police
-    }
-
     Fondu {
         id: jarvis
         objectName: "nc-jarvis-pill"
@@ -95,8 +90,8 @@ Item {
                     && !Reglages.sobre
             }
         }
-        Libelle {
-            anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
+        Texte {
+            anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; color: c.encre; font.family: c.police
             text: AssistantEtat.enCours ? Reglages.t("JARVIS réfléchit…", "JARVIS is thinking…")
                 : Reglages.t("JARVIS a répondu", "JARVIS replied")
         }
@@ -114,7 +109,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter; spacing: 4
             visible: VpnEtat.indicateur
             Ico { objectName: "nc-vpn-pill-glyphe"; anchors.verticalCenter: parent.verticalCenter; nom: "shield_lock"; taille: 15; color: c.vert }
-            Libelle { objectName: "nc-vpn-pill-texte"; anchors.verticalCenter: parent.verticalCenter; text: VpnEtat.libelle; secondaire: true
+            Texte { objectName: "nc-vpn-pill-texte"; anchors.verticalCenter: parent.verticalCenter; text: VpnEtat.libelle; secondaire: true
+                    color: c.encreSec; font.family: c.police
                     font.pixelSize: 12; elide: Text.ElideRight; width: Math.min(implicitWidth, 150) }
             Accessible.role: Accessible.StaticText; Accessible.name: VpnEtat.libelle
         }
@@ -136,20 +132,20 @@ Item {
             anchors.verticalCenter: parent.verticalCenter; spacing: 4
             visible: Modes.pastille
             Ico { anchors.verticalCenter: parent.verticalCenter; nom: Modes.actifIcone; taille: 15; color: c.accentClair }
-            Libelle { anchors.verticalCenter: parent.verticalCenter; visible: Modes.nomVisible !== ""; text: Modes.nomVisible; secondaire: true
-                    font.pixelSize: 12; width: Math.min(implicitWidth, 90) }
+            Texte { anchors.verticalCenter: parent.verticalCenter; visible: Modes.nomVisible !== ""; text: Modes.nomVisible; secondaire: true
+                    color: c.encreSec; font.family: c.police; font.pixelSize: 12; width: Math.min(implicitWidth, 90) }
             Accessible.role: Accessible.StaticText
             Accessible.name: Reglages.t("Mode Concentration actif", "Focus mode on")
         }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.dateCourte; secondaire: true
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold; color: c.encre; font.family: c.police }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.dateCourte; secondaire: true; color: c.encreSec; font.family: c.police
                 visible: Reglages.val("ILE_DATE", "oui") !== "non" }       // nc-reglages
         // Météo (nc-reglages, ILE_METEO)
         Row {
             anchors.verticalCenter: parent.verticalCenter; spacing: 3
             visible: Etat.meteoPilule
             Ico { anchors.verticalCenter: parent.verticalCenter; nom: Etat.meteo.icone || "cloud"; taille: 15; color: c.encreSec }
-            Libelle { anchors.verticalCenter: parent.verticalCenter; text: (Etat.meteo.temp !== undefined ? Etat.meteo.temp : "") + "°"; secondaire: true }
+            Texte { anchors.verticalCenter: parent.verticalCenter; text: (Etat.meteo.temp !== undefined ? Etat.meteo.temp : "") + "°"; secondaire: true; color: c.encreSec; font.family: c.police }
         }
         // Point discret de notifications non lues (l'essentiel sans bruit)
         Rectangle {
@@ -196,8 +192,8 @@ Item {
                 color: Couleurs.themeActif === "dracula" ? Couleurs.accentClair : c.encre
             }
         }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.titre; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 130) }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.artiste; secondaire: true; width: Math.min(implicitWidth, 80); visible: Etat.artiste !== "" }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.titre; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 130); color: c.encre; font.family: c.police }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.artiste; secondaire: true; width: Math.min(implicitWidth, 80); visible: Etat.artiste !== ""; color: c.encreSec; font.family: c.police }
         Ico {
             id: boutonLecture
             anchors.verticalCenter: parent.verticalCenter; nom: Etat.joue ? "pause" : "play_arrow"; taille: 17; color: c.encre
@@ -211,15 +207,15 @@ Item {
         id: minuteur
         montre: c.mode === "minuteur"
         readonly property color teinte: Etat.pomodoro ? (Etat.pomoPause ? c.vert : c.danger) : c.ambre
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold; color: c.encre; font.family: c.police }
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: Etat.pomodoro ? (Etat.pomoPause ? "coffee" : "psychology") : "timer"; taille: 17; color: minuteur.teinte }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.duree(Etat.minuteurReste); font.weight: Font.DemiBold; color: minuteur.teinte; font.features: { "tnum": 1 } }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.duree(Etat.minuteurReste); font.weight: Font.DemiBold; color: minuteur.teinte; font.family: c.police; font.features: { "tnum": 1 } }
     }
     Fondu {
         id: fini
         montre: c.mode === "minuteur-fini"
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "alarm"; taille: 18; color: c.ambre }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Minuteur terminé", "Timer Done"); font.weight: Font.DemiBold }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Minuteur terminé", "Timer Done"); font.weight: Font.DemiBold; color: c.encre; font.family: c.police }
     }
 
     // ── Volume / luminosité ──
@@ -311,7 +307,7 @@ Item {
                 border.width: 1; border.color: PetalePanneaux.ambre
             }
         }
-        Libelle {
+        Texte {
             anchors.verticalCenter: parent.verticalCenter; text: Math.round(jauge.valeur * 100) + Reglages.t(" %", "%")
             font.weight: Font.DemiBold; width: 42; horizontalAlignment: Text.AlignRight
             font.family: jauge.editorial ? PetalePanneaux.titre : jauge.segmentsActifs || jauge.cire || jauge.oceanique || jauge.sousBois || jauge.neutre || jauge.chenal || jauge.nocturne ? PetalePanneaux.corps : c.police
@@ -329,8 +325,8 @@ Item {
             Image { anchors.fill: parent; source: Etat.pochette !== "" ? Etat.pochette : Etat.iconeLecteur; sourceSize: Qt.size(44, 44); fillMode: Image.PreserveAspectCrop
                     asynchronous: Etat.pochette !== "" }   // icônes du thème : jamais hors du fil principal (plantage de Qt)
         }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.titre; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 200) }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.artiste; secondaire: true; width: Math.min(implicitWidth, 140); visible: Etat.artiste !== "" }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.titre; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 200); color: c.encre; font.family: c.police }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.artiste; secondaire: true; width: Math.min(implicitWidth, 140); visible: Etat.artiste !== ""; color: c.encreSec; font.family: c.police }
     }
 
     // ── Chargeur ──
@@ -338,10 +334,10 @@ Item {
         id: charge
         montre: c.mode === "charge"
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: Etat.branche ? "bolt" : "battery_full"; taille: 18; color: Etat.branche ? c.vert : c.encre }
-        Libelle {
+        Texte {
             anchors.verticalCenter: parent.verticalCenter
             text: (Etat.branche ? Reglages.t("En charge · ", "Charging · ") : Reglages.t("Sur batterie · ", "On battery · ")) + Etat.pourcent + Reglages.t(" %", "%")
-            font.weight: Font.DemiBold; color: Etat.branche ? c.vert : c.encre
+            font.weight: Font.DemiBold; color: Etat.branche ? c.vert : c.encre; font.family: c.police
         }
     }
 
@@ -355,8 +351,8 @@ Item {
             taille: 18
             color: Etat.profil === PowerProfile.PowerSaver ? c.vert : (Etat.profil === PowerProfile.Performance ? c.ambre : c.encre)
         }
-        Libelle {
-            anchors.verticalCenter: parent.verticalCenter
+        Texte {
+            anchors.verticalCenter: parent.verticalCenter; color: c.encre; font.family: c.police
             text: Etat.profil === PowerProfile.PowerSaver ? Reglages.t("Économie", "Power saver") : (Etat.profil === PowerProfile.Performance ? "Performance" : Reglages.t("Équilibré", "Balanced"))
             font.weight: Font.DemiBold
         }
@@ -371,8 +367,8 @@ Item {
             nom: Etat.cameraActive ? "videocam" : "mic"; taille: 18
             color: Etat.cameraActive ? c.vert : c.ambre
         }
-        Libelle {
-            anchors.verticalCenter: parent.verticalCenter
+        Texte {
+            anchors.verticalCenter: parent.verticalCenter; color: c.encre; font.family: c.police
             text: Etat.cameraActive ? Etat.nomJoli(Etat.appliCamera) + Reglages.t(" utilise la caméra", " is using the camera")
                                      : Etat.nomJoli(Etat.appliMicro) + Reglages.t(" utilise le micro", " is using the microphone")
             font.weight: Font.DemiBold
@@ -384,7 +380,7 @@ Item {
         id: casque
         montre: c.mode === "casque"
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "headphones"; taille: 18; color: c.accent }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.casqueNom; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 220) }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.casqueNom; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 220); color: c.encre; font.family: c.police }
         Row {
             anchors.verticalCenter: parent.verticalCenter; spacing: 3
             visible: Etat.casqueBatterie !== ""
@@ -392,7 +388,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter; taille: 16; color: c.vert
                 nom: parseInt(Etat.casqueBatterie) > 60 ? "battery_full" : (parseInt(Etat.casqueBatterie) > 25 ? "battery_4_bar" : "battery_1_bar")
             }
-            Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.casqueBatterie + Reglages.t(" %", "%"); secondaire: true }
+            Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.casqueBatterie + Reglages.t(" %", "%"); secondaire: true; color: c.encreSec; font.family: c.police }
         }
     }
 
@@ -402,37 +398,37 @@ Item {
         readonly property var s: Agents.principale
         readonly property bool terminal: Agents.attendTerminal
         montre: c.mode === "claude"
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold; color: c.encre; font.family: c.police }
         Etincelle { anchors.verticalCenter: parent.verticalCenter; taille: 16; tourne: !claude.terminal; visible: claude.montre || opacity > 0
                     agent: Agents.agent(claude.terminal ? Agents.attend : claude.s)
                     couleur: c.thematique ? c.encre : (Agents.ias[agent] || Agents.ias.claude).couleur }
-        Libelle {
+        Texte {
             anchors.verticalCenter: parent.verticalCenter
             text: claude.terminal ? Agents.nom(Agents.attend) + Reglages.t(" t'attend dans le terminal", " is waiting in the terminal")
                                   : (claude.s ? (claude.s.etape || Reglages.t("Travaille…", "Working…")) : "")
-            font.weight: Font.DemiBold; color: claude.terminal ? c.ambre : c.encre
+            font.weight: Font.DemiBold; color: claude.terminal ? c.ambre : c.encre; font.family: c.police
             width: Math.min(implicitWidth, 200)
         }
-        Libelle {
+        Texte {
             anchors.verticalCenter: parent.verticalCenter
             visible: !claude.terminal && claude.s !== null && (claude.s.ajouts || 0) + (claude.s.retraits || 0) > 0
-            text: claude.s ? "+" + (claude.s.ajouts || 0) : ""; color: c.vert; font.pixelSize: 12
+            text: claude.s ? "+" + (claude.s.ajouts || 0) : ""; color: c.vert; font.family: c.police; font.pixelSize: 12
         }
-        Libelle {
+        Texte {
             anchors.verticalCenter: parent.verticalCenter
             visible: !claude.terminal && claude.s !== null && (claude.s.retraits || 0) > 0
-            text: claude.s ? "−" + (claude.s.retraits || 0) : ""; color: c.danger; font.pixelSize: 12
+            text: claude.s ? "−" + (claude.s.retraits || 0) : ""; color: c.danger; font.family: c.police; font.pixelSize: 12
         }
     }
     Fondu {
         id: claudeFini
         montre: c.mode === "claude-fini"
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold; color: c.encre; font.family: c.police }
         Etincelle { anchors.verticalCenter: parent.verticalCenter; taille: 16; agent: Agents.dernierFiniAgent
                     couleur: c.thematique ? c.encre : (Agents.ias[agent] || Agents.ias.claude).couleur }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
+        Texte { anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; color: c.encre; font.family: c.police
                 text: Agents.ias[Agents.dernierFiniAgent].nom + Reglages.t(" a terminé", " is done") }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Agents.dernierFini; secondaire: true; width: Math.min(implicitWidth, 160) }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Agents.dernierFini; secondaire: true; width: Math.min(implicitWidth, 160); color: c.encreSec; font.family: c.police }
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "check_circle"; taille: 17; color: c.vert }
     }
 
@@ -457,12 +453,12 @@ Item {
                       onRunningChanged: if (!running) flecheTelechargement.y = 0 }
             }
         }
-        Libelle {
-            anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 190)
+        Texte {
+            anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 190); color: c.encre; font.family: c.police
             text: telechargement.t ? (Partage.silence ? Etat.sansNom : telechargement.t.nom) : ""
         }
-        Libelle {
-            anchors.verticalCenter: parent.verticalCenter; secondaire: true; font.features: { "tnum": 1 }
+        Texte {
+            anchors.verticalCenter: parent.verticalCenter; secondaire: true; color: c.encreSec; font.family: c.police; font.features: { "tnum": 1 }
             text: telechargement.t ? Etat.octets(telechargement.t.taille) + (telechargement.t.vitesse > 0 ? " · " + Etat.octets(telechargement.t.vitesse) + "/s" : "")
                   + (Etat.telechargements.length > 1 ? "  +" + (Etat.telechargements.length - 1) : "") : ""
         }
@@ -471,8 +467,8 @@ Item {
         id: telechargementFini
         montre: c.mode === "telechargement-fini"
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "download_done"; taille: 17; color: c.vert }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.telechargeFini; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 200) }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("téléchargé", "downloaded"); secondaire: true }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.telechargeFini; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 200); color: c.encre; font.family: c.police }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("téléchargé", "downloaded"); secondaire: true; color: c.encreSec; font.family: c.police }
         // Cloud JARVIS actif et associé : « Envoyer au cloud » ; le clic ouvre le panneau avec ce fichier (Ile.qml)
         Ico {
             id: envoiTelechargement
@@ -490,8 +486,8 @@ Item {
         objectName: "nc-pause-yeux-pill"
         montre: c.mode === "pause-yeux"
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "visibility"; taille: 17; color: c.accent }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Regarde au loin", "Look far away"); font.weight: Font.DemiBold }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("20 s, à 6 m", "20 s, 20 ft away"); secondaire: true }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Regarde au loin", "Look far away"); font.weight: Font.DemiBold; color: c.encre; font.family: c.police }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("20 s, à 6 m", "20 s, 20 ft away"); secondaire: true; color: c.encreSec; font.family: c.police }
     }
     Fondu {
         id: video
@@ -506,8 +502,8 @@ Item {
                   onTriggered: pointVideo.opacity = 0.675 + 0.325 * Math.cos(2 * Math.PI * t / 1.4)
                   onRunningChanged: if (!running) pointVideo.opacity = 1 }
         }
-        Libelle {
-            anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+        Texte {
+            anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; color: c.encre; font.family: c.police; font.features: { "tnum": 1 }
             text: Etat.duree(Math.max(0, Math.floor(Etat.maintenant.getTime() / 1000 - Etat.debutVideo)))
         }
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "stop_circle"; taille: 17; color: c.encreSec }
@@ -523,7 +519,7 @@ Item {
         Accessible.role: Accessible.StaticText
         Accessible.name: Reglages.t("Partage", "Sharing") + " · " + Etat.heure
         Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: c.accentClair }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold; color: c.encre; font.family: c.police; font.features: { "tnum": 1 } }
     }
 
     // ── Surchauffe du processeur (Chaleur.qml, une fois par épisode) : « Processeur à 98 °C » ──
@@ -532,8 +528,8 @@ Item {
         objectName: "nc-chaleur-pill"
         montre: c.mode === "chaleur"
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "device_thermostat"; taille: 18; color: c.danger }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Chaleur.titre(); font.weight: Font.DemiBold; color: c.danger }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("voir Santé", "see Health"); secondaire: true }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Chaleur.titre(); font.weight: Font.DemiBold; color: c.danger; font.family: c.police }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("voir Santé", "see Health"); secondaire: true; color: c.encreSec; font.family: c.police }
     }
 
     // ── Appel en cours (Appel.qml) : icône de l'appli, durée, niveau du micro ; micro coupé : micro barré orange ──
@@ -546,7 +542,7 @@ Item {
             Image { anchors.fill: parent; source: Appel.icone; sourceSize: Qt.size(40, 40); visible: Appel.icone !== "" }
             Ico { anchors.centerIn: parent; nom: "call"; taille: 17; color: c.vert; visible: Appel.icone === "" }
         }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Appel.dureeTexte; font.weight: Font.DemiBold; color: c.vert; font.features: { "tnum": 1 } }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Appel.dureeTexte; font.weight: Font.DemiBold; color: c.vert; font.family: c.police; font.features: { "tnum": 1 } }
         // Niveau du micro : quatre barres (NiveauMicro.qml, 30 images/s pendant l'appel seulement)
         Row {
             visible: !Appel.muet; spacing: 2
@@ -563,22 +559,22 @@ Item {
             }
         }
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "mic_off"; taille: 17; color: c.ambre; visible: Appel.muet }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Micro coupé", "Muted"); font.weight: Font.DemiBold; color: c.ambre; visible: Appel.muet }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Micro coupé", "Muted"); font.weight: Font.DemiBold; color: c.ambre; font.family: c.police; visible: Appel.muet }
     }
     // Appel qui commence micro coupé : on parle, personne n'entend
     Fondu {
         id: appelMuet
         montre: c.mode === "appel-muet"
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "mic_off"; taille: 18; color: c.ambre }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Micro coupé", "Microphone muted"); font.weight: Font.DemiBold; color: c.ambre }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Appel.appli + Reglages.t(" ne t'entend pas", " can't hear you"); secondaire: true; width: Math.min(implicitWidth, 200) }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Micro coupé", "Microphone muted"); font.weight: Font.DemiBold; color: c.ambre; font.family: c.police }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Appel.appli + Reglages.t(" ne t'entend pas", " can't hear you"); secondaire: true; width: Math.min(implicitWidth, 200); color: c.encreSec; font.family: c.police }
     }
     Fondu {
         id: appelFini
         montre: c.mode === "appel-fini"
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "call_end"; taille: 18; color: c.danger }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Appel terminé", "Call ended"); font.weight: Font.DemiBold }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Appel.derniereAppli + " · " + Etat.duree(Appel.derniereDuree); secondaire: true; width: Math.min(implicitWidth, 200); font.features: { "tnum": 1 } }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Appel terminé", "Call ended"); font.weight: Font.DemiBold; color: c.encre; font.family: c.police }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Appel.derniereAppli + " · " + Etat.duree(Appel.derniereDuree); secondaire: true; width: Math.min(implicitWidth, 200); color: c.encreSec; font.family: c.police; font.features: { "tnum": 1 } }
     }
 
     // ── Commande longue dans le terminal (Terminal.qml) : la commande et sa durée ; finie : coche verte ou croix rouge ──
@@ -586,30 +582,30 @@ Item {
         id: terminal
         objectName: "nc-terminal-pill"
         montre: c.mode === "terminal"
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold
-                color: c.terminalAtlas ? PetalePanneaux.encre : c.encre }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold
+                color: c.terminalAtlas ? PetalePanneaux.encre : c.encre; font.family: c.police }
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "terminal"; taille: c.terminalAtlas ? 15 : 17
               color: c.terminalAtlas ? PetalePanneaux.accent : c.accentClair }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Terminal.commandeAffichee; font.family: "monospace"
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Terminal.commandeAffichee; font.family: "monospace"
                 color: c.terminalAtlas ? PetalePanneaux.encre : c.encre
                 width: Math.min(implicitWidth, 170) }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Terminal.dureeTexte; font.weight: Font.DemiBold
-                color: c.terminalAtlas ? PetalePanneaux.secondaire : c.encreSec; font.features: { "tnum": 1 } }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Terminal.dureeTexte; font.weight: Font.DemiBold
+                color: c.terminalAtlas ? PetalePanneaux.secondaire : c.encreSec; font.family: c.police; font.features: { "tnum": 1 } }
     }
     Fondu {
         id: terminalFini
         montre: c.mode === "terminal-fini"
         readonly property bool ok: Terminal.fini !== null && Terminal.fini.code === 0
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: terminalFini.ok ? "check_circle" : "error"; taille: 17; color: terminalFini.ok ? c.vert : c.danger }
-        Libelle {
-            anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold
+        Texte {
+            anchors.verticalCenter: parent.verticalCenter; font.weight: Font.DemiBold; color: c.encre; font.family: c.police
             text: terminalFini.ok ? Reglages.t("Terminée", "Done") : Reglages.t("Échec (code " + (Terminal.fini ? Terminal.fini.code : 0) + ")", "Failed (exit " + (Terminal.fini ? Terminal.fini.code : 0) + ")")
         }
-        Libelle {
-            anchors.verticalCenter: parent.verticalCenter; secondaire: true; font.family: "monospace"; width: Math.min(implicitWidth, 170)
+        Texte {
+            anchors.verticalCenter: parent.verticalCenter; secondaire: true; color: c.encreSec; font.family: "monospace"; width: Math.min(implicitWidth, 170)
             text: Terminal.finiAffichee
         }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; secondaire: true; font.features: { "tnum": 1 }; text: Terminal.fini ? Etat.duree(Terminal.fini.duree) : "" }
+        Texte { anchors.verticalCenter: parent.verticalCenter; secondaire: true; color: c.encreSec; font.family: c.police; font.features: { "tnum": 1 }; text: Terminal.fini ? Etat.duree(Terminal.fini.duree) : "" }
     }
 
     // ── Résumé au réveil (Resume.qml) : soleil ou lune, puis météo, rendez-vous et mises à jour en court ──
@@ -618,8 +614,8 @@ Item {
         objectName: "nc-resume-pill"
         montre: c.mode === "resume"
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: Resume.soir ? "bedtime" : "wb_sunny"; taille: 18; color: Resume.soir ? c.accentClair : c.ambre }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Resume.salut; font.weight: Font.DemiBold }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Resume.court; secondaire: true; width: Math.min(implicitWidth, 260); font.features: { "tnum": 1 } }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Resume.salut; font.weight: Font.DemiBold; color: c.encre; font.family: c.police }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Resume.court; secondaire: true; width: Math.min(implicitWidth, 260); color: c.encreSec; font.family: c.police; font.features: { "tnum": 1 } }
     }
 
     // ── Mode jeu ──
@@ -627,6 +623,6 @@ Item {
         id: jeu
         montre: c.mode === "jeu"
         Ico { anchors.verticalCenter: parent.verticalCenter; nom: "sports_esports"; taille: 19; color: Etat.jeu ? c.ambre : c.encreSec }
-        Libelle { anchors.verticalCenter: parent.verticalCenter; text: Etat.jeu ? Reglages.t("Mode jeu", "Game Mode") : Reglages.t("Mode jeu désactivé", "Game Mode Off"); font.weight: Font.DemiBold }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.jeu ? Reglages.t("Mode jeu", "Game Mode") : Reglages.t("Mode jeu désactivé", "Game Mode Off"); font.weight: Font.DemiBold; color: c.encre; font.family: c.police }
     }
 }

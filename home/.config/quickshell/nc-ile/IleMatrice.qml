@@ -15,7 +15,8 @@ CapsuleIle {
     readonly property bool montreNotifs: !Partage.silence && (page === "notifications"
         || (Notifs.liste.length > 0 && Etat.vues.includes("notifications")))
     readonly property bool montreAgents: ile.montreAgentsIntegre && page === ""
-    readonly property bool aContexte: montreMusique || montreNotifs || montreAgents
+    readonly property bool montreAppel: ile.montreAppelIntegre && page === ""
+    readonly property bool aContexte: montreMusique || montreNotifs || montreAppel || montreAgents
     badgeAgentsIntegre: pastilleAgents.visible
     ancreAgents: pastilleAgents
     readonly property int nonLues: montreNotifs ? Notifs.nonLues : 0
@@ -31,10 +32,10 @@ CapsuleIle {
     readonly property int ecartIlots: etroite ? 4 : 7
     readonly property int ecartActivite: etroite ? 4 : 10
     readonly property int nombreActions: Number(VpnEtat.indicateur) + Number(montreMusique) + Number(montreNotifs)
-    readonly property int totalActions: nombreActions + Number(montreAgents)
+    readonly property int totalActions: nombreActions + Number(montreAppel) + Number(montreAgents)
     readonly property int actionsSatellite: Number(montreMusique) + Number(montreNotifs)
-    readonly property int totalSatellite: actionsSatellite + Number(montreAgents)
-    readonly property real largeurAgents: montreAgents ? pastilleAgents.implicitWidth : 0
+    readonly property int totalSatellite: actionsSatellite + Number(montreAppel) + Number(montreAgents)
+    readonly property real largeurAgents: (montreAppel ? pastilleAppel.implicitWidth : 0) + (montreAgents ? pastilleAgents.implicitWidth : 0)
     readonly property real largeurCompte: montreNotifs && compte !== "" && largeurMax >= 150 ? mesureCompte.advanceWidth + 3 : 0
 
     readonly property real largeurReperes: reperes.implicitWidth + (noeuds && VpnEtat.indicateur ? 4 + touche : 0)
@@ -350,6 +351,15 @@ CapsuleIle {
                 symbole: "shield_lock"; teinte: PetalePanneaux.boisRose
                 text: Reglages.t("VPN connecté · Ouvrir les tunnels", "VPN connected · Manage tunnels")
                 onClicked: VpnEtat.demanderPanneau()
+            }
+            PastilleAppel {
+                id: pastilleAppel
+                anchors.verticalCenter: parent.verticalCenter
+                visible: ile.montreAppel
+                variante: ile.variante
+                compacte: ile.largeurMax < 300 || ile.montreAgents
+                hauteur: Math.min(22, ile.touche)
+                onActiver: ile.ouvrirAppel()
             }
             PastilleAgents {
                 id: pastilleAgents

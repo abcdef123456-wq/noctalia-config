@@ -327,7 +327,7 @@ SCENARIO = r'''
             case "verifier-bas-nord": {
                 const banquise = trouver(ile1.contentItem, "nc-nord-banquise")
                 const p = pastilleVisible(ile1)
-                if (!banquise || !p || p.opacity < 0.99 || p.scale < 0.99 || p.mapToItem(ile1.contentItem, 0, 0).y < 600) return
+                if (!banquise || !p || ile1.empriseEnMouvement || p.opacity < 0.99 || p.scale < 0.99 || p.mapToItem(ile1.contentItem, 0, 0).y < 600) return
                 if (!verifier(ile1.bordPourPanneauAgents() === "bottom", "Nord en bas doit produire bord 'bottom'")) return
                 souris.mouseClick(p, p.width / 2, p.height / 2)
                 etape = "verifier-bande-brut"
@@ -392,24 +392,36 @@ SCENARIO = r'''
                 Appel.debut = Date.now() - 206000
                 Appel.enCours = true
                 ile1.limiteBarreGauche = 95
-                ile1.limiteBarreDroite = 640
+                ile1.limiteBarreDroite = 720
                 etape = "sakura-appel-collision"
                 break
             }
             case "sakura-appel-collision": {
                 if (Couleurs.themeActif !== "sakura") return
+                const capsuleSakura = trouver(ile1.contentItem, "nc-sakura")
+                const pastilleAppel = trouver(ile1.contentItem, "nc-appel-pastille")
+                const pastilleAgents = trouver(ile1.contentItem, "nc-agents-pastille")
+                if (!capsuleSakura || !capsuleSakura.visible || !pastilleAppel || !pastilleAppel.visible || !pastilleAgents || !pastilleAgents.visible) return
+                if (!verifier(ile1.capsuleActive, "Sakura en appel doit conserver la capsule thématique")) return
+                if (verifierContrastes(pastilleAppel, capsuleSakura.papier) <= 0) return
+                Etat.activite("appel-muet", 5000)
+                etape = "sakura-toast-gauche"
+                break
+            }
+            case "sakura-toast-gauche": {
                 const compact = trouver(ile1.contentItem, "nc-ile-fond-compact")
                 const sat = trouver(ile1.contentItem, "nc-agents-pastille-satellite")
-                const pilAppel = trouver(ile1.contentItem, "nc-appel-pill")
-                if (!compact || !sat || !sat.visible || !pilAppel || pilAppel.opacity < 0.99 || ile1.empriseEnMouvement
+                if (!compact || ile1.capsuleActive || !sat || !sat.visible || ile1.empriseEnMouvement
                     || Math.abs(sat.x - (compact.x - sat.width - 8)) > 2) return
                 if (!verifier(compact.color.toString() === "#fff8f5" && ile1.piluleThematique && ile1.surfaceThematique,
-                    "Sakura appel doit suivre le thème clair (#fff8f5, obtenu " + compact.color + ")")) return
-                if (verifierContrastes(pilAppel, compact.color) <= 0) return
+                    "Sakura toast doit suivre le thème clair (#fff8f5, obtenu " + compact.color + ")")) return
+                if (verifierContrastes(compact, compact.color) <= 0) return
                 if (!verifier(sat.aGauche && sat.x + sat.width < compact.x,
-                    "La pastille agents doit basculer à gauche de la pilule (sat.x=" + sat.x + ", w=" + sat.width + ", compact.x=" + compact.x + ")")) return
-                if (!verifier(ile1.empriseLive.x + ile1.empriseLive.width < 632,
-                    "L'emprise déborde encore sur le bloc barre droit : " + (ile1.empriseLive.x + ile1.empriseLive.width))) return
+                    "La pastille agents doit apparaître directement à gauche (sat.x=" + sat.x + ", w=" + sat.width + ", compact.x=" + compact.x + ")")) return
+                if (!verifier(ile1.empriseLive.x + ile1.empriseLive.width < 712
+                    && ile1.empriseLive.x <= ile1.origineX + sat.x,
+                    "L'emprise déborde encore à droite : " + (ile1.empriseLive.x + ile1.empriseLive.width))) return
+                Etat.activiteType = ""
                 Appel.enCours = false
                 ile1.limiteBarreGauche = 0
                 ile1.limiteBarreDroite = 0

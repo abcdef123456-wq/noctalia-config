@@ -12,7 +12,7 @@ CapsuleIle {
     readonly property bool musique: Etat.aMusique && Etat.vues.includes("musique")
     readonly property bool notification: Notifs.liste.length > 0 && !Partage.silence && Etat.vues.includes("notifications")
     readonly property bool cloud: CloudEtat.actif && CloudEtat.associe
-    readonly property bool activites: musique || notification || VpnEtat.indicateur || cloud || Modes.pastille || ile.montreAgentsIntegre
+    readonly property bool activites: musique || notification || VpnEtat.indicateur || cloud || Modes.pastille || ile.montreAppelIntegre || ile.montreAgentsIntegre
 
     readonly property color papier: PetalePanneaux.papier
     readonly property color fondDoux: PetalePanneaux.fondDoux
@@ -290,6 +290,15 @@ CapsuleIle {
                     Accessible.name: Reglages.t("Mode Concentration actif", "Focus mode on")
                 }
 
+                PastilleAppel {
+                    id: pastilleAppel
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: ile.montreAppelIntegre
+                    variante: ile.variante
+                    compacte: ile.largeurMax < 300 || ile.montreAgentsIntegre
+                    hauteur: Math.max(20, ile.hauteurRepos - (ile.doubleFilet ? 10 : 6))
+                    onActiver: ile.ouvrirAppel()
+                }
                 PastilleAgents {
                     id: pastilleAgents
                     anchors.verticalCenter: parent.verticalCenter

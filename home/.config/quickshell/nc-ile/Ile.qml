@@ -190,7 +190,7 @@ PanelWindow {
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
         ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique")
         : !banniere && !enCarte && Couleurs.forme !== "point"
-           && (compact.mode === "repos" || compact.mode === "musique" || (compact.mode === "terminal" && !brut && !noctalia)))
+           && (compact.mode === "repos" || compact.mode === "musique" || compact.mode === "appel" || (compact.mode === "terminal" && !brut && !noctalia)))
     readonly property bool capsuleOuverte: ouverte && capsuleActive
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumePetale
     readonly property bool piluleThematique: !ouverte && !banniere && !enCarte && !capsuleActive && compact.thematique
@@ -597,13 +597,13 @@ PanelWindow {
         readonly property real bordGaucheBarre: !fen.basAtlas && fen.limiteBarreGauche > 0 ? fen.limiteBarreGauche + 14 : (fen.origineX + 6)
         readonly property real espaceDroite: Math.max(0, Math.min(fen.origineX + fen.width - 6, bordDroitBarre) - (ile.xEcran + ile.width + 8))
         readonly property real espaceGauche: Math.max(0, (ile.xEcran - 8) - Math.max(fen.origineX + 6, bordGaucheBarre))
-        readonly property bool aGauche: !fen.placeBrut && espaceDroite < 120 && espaceGauche > espaceDroite
+        readonly property bool aGauche: !fen.placeBrut && (espaceGauche >= 96 || espaceGauche >= espaceDroite)
         readonly property real placeActive: aGauche ? espaceGauche : espaceDroite
         compacte: Couleurs.forme === "point" || placeActive < 96 || fen.modelData.width < 260
         hauteur: Math.max(24, Math.min(34, fen.hauteurPilule))
         actif: !!(Agents.panneauOuvert ?? false) && Agents.panneauEcran === fen.modelData.name
         x: aGauche
-            ? Math.max(4, Math.min(fen.width - width - 6, ile.x - (montre ? width + 8 : 0)))
+            ? Math.max(4, Math.min(fen.width - width - 6, ile.x - width - (montre ? 8 : 0)))
             : Math.max(4, Math.min(fen.width - width - 6, ile.x + ile.width + (montre ? 8 : -width)))
         y: Math.max(0, ile.y + (ile.pointFerme ? (ile.height - height) / 2 : (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2))
         opacity: montre ? 1 : 0
@@ -613,7 +613,7 @@ PanelWindow {
         onActiver: source => fen.basculerPanneauAgents(source)
         Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: fen.mouv.courbe } }
         Behavior on scale { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: Easing.OutCubic } }
-        Behavior on x { enabled: !Notifs.enPause && fen.mouv.actif; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
+        Behavior on x { enabled: !Notifs.enPause && fen.mouv.actif && pastilleAgentsSatellite.visible; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
         Behavior on y { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: Easing.OutCubic } }
     }
 
@@ -914,6 +914,7 @@ PanelWindow {
             function onReplier() { Etat.fermer() }
             function onOuvrirControle() { Etat.ouvrirControle(fen.modelData.name, "accueil") }
             function onBasculerAgents(source) { fen.basculerPanneauAgents(source) }
+            function onOuvrirAppel() { Etat.ouvrirSur(fen.modelData.name, "appel") }
         }
         Component {
             id: capsuleAtlas

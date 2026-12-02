@@ -24,6 +24,7 @@ CapsuleIle {
             onBasculerPage: nom => ile.basculerPage(nom)
             onReplier: ile.replier()
             onBasculerAgents: source => ile.basculerAgents(source)
+            onOuvrirAppel: ile.ouvrirAppel()
         }
     }
     CadreKanagawa {

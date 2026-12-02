@@ -20,11 +20,12 @@ CapsuleIle {
     readonly property int marge: largeurMax < 150 ? 9 : balise ? 27 : circuit ? 21 : 14
     readonly property int touche: etroite ? 22 : 24
     readonly property bool montreAgents: ile.montreAgentsIntegre && !deployee
+    readonly property bool montreAppel: ile.montreAppelIntegre && !deployee
     badgeAgentsIntegre: pastilleAgents.visible
     ancreAgents: pastilleAgents
     readonly property int nombreActions: Number(musique) + Number(notifications) + Number(VpnEtat.indicateur) + Number(cloud)
-    readonly property int totalActions: nombreActions + Number(montreAgents)
-    readonly property real largeurAgents: montreAgents ? pastilleAgents.implicitWidth : 0
+    readonly property int totalActions: nombreActions + Number(montreAppel) + Number(montreAgents)
+    readonly property real largeurAgents: (montreAppel ? pastilleAppel.implicitWidth : 0) + (montreAgents ? pastilleAgents.implicitWidth : 0)
     readonly property real largeurCompte: largeurMax >= 152 && compte !== "" ? mesureCompte.advanceWidth + 4 : 0
     readonly property real largeurFixe: 2 * marge + horloge.implicitWidth
         + (totalActions ? commandes.spacing + nombreActions * touche + largeurAgents + Math.max(0, totalActions - 1) * actions.spacing + largeurCompte : 0)
@@ -188,6 +189,15 @@ CapsuleIle {
                     visible: ile.cloud; symbole: CloudEtat.envoie ? "cloud_upload" : "cloud"
                     text: CloudEtat.envoie ? Reglages.t("Cloud JARVIS : envoi en cours", "JARVIS Cloud: uploading") : "Cloud JARVIS"
                     onClicked: CloudEtat.basculerPanneau()
+                }
+                PastilleAppel {
+                    id: pastilleAppel
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: ile.montreAppel
+                    variante: ile.variante
+                    compacte: ile.largeurMax < 300 || ile.montreAgents
+                    hauteur: Math.min(22, ile.touche)
+                    onActiver: ile.ouvrirAppel()
                 }
                 PastilleAgents {
                     id: pastilleAgents

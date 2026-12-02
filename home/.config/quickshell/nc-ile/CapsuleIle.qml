@@ -8,9 +8,12 @@ Item {
     signal replier()
     signal ouvrirControle()
     signal basculerAgents(Item source)
+    signal ouvrirAppel()
 
     readonly property bool aAgents: !!(Agents.aActivite ?? false)
     readonly property bool montreAgentsIntegre: aAgents && largeurMax >= 220
+    readonly property bool aAppel: Appel.enCours
+    readonly property bool montreAppelIntegre: aAppel && largeurMax >= 220
     property bool badgeAgentsIntegre: false
     property Item ancreAgents: null
 
