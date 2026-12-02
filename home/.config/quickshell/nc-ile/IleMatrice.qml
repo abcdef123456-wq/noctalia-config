@@ -1,0 +1,462 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Shapes
+
+CapsuleIle {
+    id: ile
+    readonly property string edition: variante === "console" || variante === "noeuds" ? variante : "trame"
+    readonly property bool trame: edition === "trame"
+    readonly property bool consoleTty: edition === "console"
+    readonly property bool noeuds: edition === "noeuds"
+    objectName: "nc-matrice-" + edition
+
+    readonly property bool deployee: page === "notifications" || page === "musique"
+    readonly property bool montreMusique: page === "musique" || (Etat.aMusique && Etat.vues.includes("musique"))
+    readonly property bool montreNotifs: !Partage.silence && (page === "notifications"
+        || (Notifs.liste.length > 0 && Etat.vues.includes("notifications")))
+    readonly property bool aContexte: montreMusique || montreNotifs
+    readonly property int nonLues: montreNotifs ? Notifs.nonLues : 0
+    readonly property string compte: nonLues > 99 ? "99+" : nonLues > 0 ? String(nonLues) : ""
+    readonly property color papier: PetalePanneaux.papier
+    readonly property color accent: PetalePanneaux.accent
+
+    readonly property bool etroite: largeurMax < 226
+    readonly property int hauteurRepos: 30
+    readonly property int touche: largeurMax < 136 ? 19 : etroite ? 20 : 24
+    readonly property int marge: largeurMax < 136 ? 5 : etroite ? 7 : 12
+    readonly property int margeSatellite: etroite ? 5 : 7
+    readonly property int ecartIlots: etroite ? 4 : 7
+    readonly property int ecartActivite: etroite ? 4 : 10
+    readonly property int nombreActions: Number(VpnEtat.indicateur) + Number(montreMusique) + Number(montreNotifs)
+    readonly property int actionsSatellite: Number(montreMusique) + Number(montreNotifs)
+    readonly property real largeurCompte: montreNotifs && compte !== "" && largeurMax >= 150 ? mesureCompte.advanceWidth + 3 : 0
+
+    readonly property real largeurReperes: reperes.implicitWidth + (noeuds && VpnEtat.indicateur ? 4 + touche : 0)
+    readonly property real largeurNoyau: Math.min(largeurMax, largeurReperes + 2 * marge)
+    readonly property real gaucheSatelliteBase: largeurNoyau / 2 + ecartIlots
+    readonly property real largeurSatelliteBase: actionsSatellite > 0
+        ? 2 * margeSatellite + actionsSatellite * touche + (actionsSatellite - 1) * 2 + largeurCompte
+        : 0
+
+    readonly property real largeurFixe: noeuds
+        ? (aContexte ? largeurNoyau + ecartIlots + largeurSatelliteBase : largeurNoyau)
+        : 2 * marge + reperes.implicitWidth + largeurCompte
+          + (nombreActions > 0 ? ecartActivite + nombreActions * touche + (nombreActions - 1) * 2 : 0)
+    readonly property real espaceTitre: noeuds
+        ? Math.min(112, Math.max(0, largeurMax / 2 - gaucheSatelliteBase - largeurSatelliteBase))
+        : Math.min(112, Math.max(0, largeurMax - largeurFixe))
+    readonly property real largeurTitre: {
+        const disponible = Math.min(espaceTitre, mesureTitre.advanceWidth + 4)
+        return montreMusique && Etat.titre !== "" && disponible >= 24 ? disponible : 0
+    }
+    readonly property real largeurSatellite: aContexte ? largeurSatelliteBase + largeurTitre : 0
+    readonly property real droiteSatellite: gaucheSatelliteBase + largeurSatellite
+    readonly property bool paireEtroite: noeuds && aContexte && droiteSatellite > largeurMax / 2
+
+    readonly property real largeurNaturelle: noeuds
+        ? (aContexte ? (paireEtroite ? largeurNoyau + ecartIlots + largeurSatelliteBase : 2 * droiteSatellite) : largeurNoyau)
+        : largeurFixe + largeurTitre
+    readonly property real largeurRepos: Math.min(largeurMax, largeurNaturelle)
+    readonly property real largeurCarte: Math.min(largeurMax, consoleTty ? 360 : 352)
+    readonly property int margeCarte: etroite ? 9 : 17
+    readonly property int hauteurEntete: etroite ? 33 : 37
+    readonly property int dessusCarte: noeuds ? hauteurRepos + 8 : hauteurRepos
+    readonly property int margeBas: 10
+    readonly property real gaucheCarte: aContexte && !paireEtroite
+        ? Math.max(-largeurMax / 2, droiteSatellite - largeurCarte)
+        : -largeurCarte / 2
+
+    implicitWidth: !deployee ? largeurRepos : noeuds
+        ? Math.max(largeurRepos, -2 * gaucheCarte, 2 * (gaucheCarte + largeurCarte))
+        : Math.max(largeurRepos, largeurCarte)
+    implicitHeight: deployee ? dessusCarte + hauteurEntete + (contenu.item?.implicitHeight ?? 0) + margeBas : hauteurRepos
+    clip: !noeuds
+
+    TextMetrics { id: mesureCompte; text: ile.compte; font: chiffre.font }
+    TextMetrics { id: mesureTitre; text: Etat.titre; font: titreCompact.font }
+
+    readonly property Item zonePrincipale: noeuds ? noyau : ile
+    readonly property Item zoneContexte: noeuds && aContexte ? satellite : null
+    readonly property Item zoneCarte: noeuds && deployee && carte.visible ? carte : null
+
+    // Le contenu garde sa dernière page pendant le repli, mais n'intercepte plus les entrées.
+    property string dernierePage: ""
+    Binding on dernierePage { when: ile.deployee; value: ile.page; restoreMode: Binding.RestoreNone }
+    readonly property string pageCarte: deployee ? page : dernierePage
+    readonly property bool dessineCarte: deployee || (dernierePage !== "" && height > dessusCarte + .5)
+
+    // ── Coque unique pour Trame (biseaux matriciels + lisière de points) et Console (cadre droit + crochets) ──
+    Shape {
+        id: coque
+        anchors.fill: parent
+        visible: !ile.noeuds
+        preferredRendererType: Shape.CurveRenderer
+        Accessible.ignored: true
+        readonly property real droite: Math.max(1, width - .5)
+        readonly property real bas: Math.max(1, height - .5)
+        readonly property real b: Math.min(4, (droite - .5) / 8, (bas - .5) / 4)
+        ShapePath {
+            fillColor: PetalePanneaux.papier
+            strokeColor: PetalePanneaux.filet
+            strokeWidth: 1
+            PathSvg {
+                path: {
+                    const w = coque.droite, h = coque.bas, b = coque.b
+                    if (ile.consoleTty) return `M.5,.5 H${w} V${h} H.5 Z`
+                    return `M${b},.5 H${w-b} L${w},${b} V${h-b} L${w-b},${h} H${b} L.5,${h-b} V${b} Z`
+                }
+            }
+        }
+        // Crochets de terminal aux quatre angles pour Console tty
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: PetalePanneaux.accent
+            strokeWidth: 1.4
+            capStyle: ShapePath.FlatCap
+            PathSvg {
+                path: {
+                    if (!ile.consoleTty || coque.droite < 30) return ""
+                    const w = coque.droite - 2, h = coque.bas - 2, s = 6
+                    return `M2.5,${2.5+s} V2.5 H${2.5+s} M${w-s},2.5 H${w} V${2.5+s} M2.5,${h-s} V${h} H${2.5+s} M${w-s},${h} H${w} V${h-s}`
+                }
+            }
+        }
+    }
+
+    // Lisière de points matriciels en bord bas de la bande Trame
+    Row {
+        objectName: "nc-matrice-trame-points"
+        visible: ile.trame && !ile.deployee && ile.width >= 96
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: ile.hauteurRepos - 4
+        spacing: 4
+        Accessible.ignored: true
+        Repeater {
+            model: ile.trame ? 9 : 0
+            Rectangle {
+                required property int index
+                width: 2; height: 2; radius: 1
+                color: index % 4 === 0 ? PetalePanneaux.accent : PetalePanneaux.filet
+            }
+        }
+    }
+
+    // ── Bande supérieure : noyau + actions (ou Nœuds scindés) ──
+    Item {
+        id: bande
+        objectName: "nc-matrice-bande"
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: ile.noeuds ? parent.width : Math.min(parent.width, ile.largeurRepos)
+        height: ile.hauteurRepos
+        readonly property real echelle: ile.noeuds
+            ? (ile.paireEtroite ? Math.max(0, Math.min(1, ile.largeurMax / Math.max(1, ile.largeurNoyau + ile.ecartIlots + ile.largeurSatelliteBase))) : 1)
+            : Math.max(0, Math.min(1, width / Math.max(1, ile.largeurNaturelle)))
+        readonly property real largeurPaire: (ile.largeurNoyau + ile.ecartIlots + ile.largeurSatelliteBase) * echelle
+        readonly property real xPaire: (width - largeurPaire) / 2
+
+        // Noyau Nœuds (heure + météo + VPN)
+        Rectangle {
+            id: noyau
+            objectName: "nc-matrice-noyau"
+            visible: ile.noeuds
+            x: ile.paireEtroite ? bande.xPaire : (parent.width - width) / 2
+            width: Math.min(ile.largeurMax, ile.largeurNoyau) * (ile.paireEtroite ? bande.echelle : 1)
+            height: parent.height
+            radius: 2
+            color: PetalePanneaux.papier
+            border.color: PetalePanneaux.filet; border.width: 1
+            Row {
+                visible: parent.width >= 80
+                anchors.left: parent.left; anchors.leftMargin: 5; anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+                Accessible.ignored: true
+                Rectangle { width: 3; height: 3; radius: 1.5; color: PetalePanneaux.accent }
+                Rectangle { width: 3; height: 3; radius: 1.5; color: PetalePanneaux.sarcelle }
+            }
+        }
+
+        // Satellite Nœuds (musique + notifications)
+        Rectangle {
+            id: satellite
+            objectName: "nc-matrice-satellite"
+            visible: ile.noeuds && ile.aContexte
+            x: Math.min(parent.width - width, noyau.x + noyau.width + ile.ecartIlots * bande.echelle)
+            width: Math.max(1, (ile.paireEtroite ? ile.largeurSatelliteBase : ile.largeurSatellite) * bande.echelle)
+            height: parent.height
+            radius: 2
+            color: PetalePanneaux.papier
+            border.color: PetalePanneaux.filet; border.width: 1
+            Rectangle {
+                anchors.top: parent.top; anchors.topMargin: 2
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.max(0, parent.width - 14); height: 1
+                color: PetalePanneaux.accent
+            }
+        }
+
+        // Bloc horloge + météo (+ VPN pour Nœuds)
+        Item {
+            x: ile.noeuds ? noyau.x + Math.max(2, (noyau.width - implicitWidth * bande.echelle) / 2) : ile.marge * bande.echelle
+            y: (parent.height - height) / 2
+            width: implicitWidth; height: ile.touche
+            implicitWidth: boutonHorloge.width + (vpnNoyau.visible ? 4 + vpnNoyau.width : 0)
+            scale: bande.echelle; transformOrigin: Item.Left
+
+            ControleAction {
+                id: boutonHorloge
+                objectName: "nc-matrice-heure-zone"
+                width: reperes.implicitWidth; height: ile.touche
+                padding: 0
+                text: ile.libelleHorloge
+                Accessible.description: Etat.heure + (meteo.visible ? " · " + temperature.text : "")
+                onClicked: ile.activerHorloge()
+                background: Rectangle {
+                    radius: 2
+                    color: parent.contientPointeur ? PetalePanneaux.fondDoux : "transparent"
+                }
+                contentItem: Row {
+                    id: reperes
+                    spacing: ile.etroite ? 4 : 7
+                    // Emblème matriciel : grille 2×2 pour Trame, invite pour Console, point pour Nœuds
+                    Item {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: ile.largeurMax >= 150 && !ile.noeuds
+                        width: ile.consoleTty ? 14 : 11; height: 11
+                        Accessible.ignored: true
+                        Grid {
+                            visible: ile.trame
+                            anchors.centerIn: parent
+                            columns: 2; spacing: 2
+                            Rectangle { width: 3.5; height: 3.5; radius: 1.75; color: PetalePanneaux.accent }
+                            Rectangle { width: 3.5; height: 3.5; radius: 1.75; color: PetalePanneaux.sarcelle }
+                            Rectangle { width: 3.5; height: 3.5; radius: 1.75; color: PetalePanneaux.filet }
+                            Rectangle { width: 3.5; height: 3.5; radius: 1.75; color: PetalePanneaux.accent }
+                        }
+                        Ico {
+                            visible: ile.consoleTty
+                            anchors.centerIn: parent
+                            nom: "terminal"; taille: 14; width: taille; color: PetalePanneaux.accent
+                        }
+                    }
+                    Libelle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        objectName: "nc-matrice-heure"
+                        text: Etat.heure
+                        font.family: PetalePanneaux.titre; font.pixelSize: ile.etroite ? 15 : 17; font.weight: Font.DemiBold
+                        font.features: ({ "tnum": 1 })
+                    }
+                    Row {
+                        id: meteo
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: Etat.meteoPilule && ile.largeurMax >= 140
+                        spacing: 3
+                        Ico {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: !ile.etroite
+                            nom: Etat.meteo.icone || "cloud"; taille: 13; width: taille
+                            color: PetalePanneaux.secondaire
+                            Accessible.ignored: true
+                        }
+                        Libelle {
+                            id: temperature
+                            anchors.verticalCenter: parent.verticalCenter
+                            objectName: "nc-matrice-meteo"
+                            text: Etat.meteo.temp + "°"; color: PetalePanneaux.secondaire; font.pixelSize: 11
+                        }
+                    }
+                }
+            }
+            Bouton {
+                id: vpnNoyau
+                x: boutonHorloge.width + 4
+                objectName: ile.noeuds ? "nc-matrice-vpn" : ""
+                visible: ile.noeuds && VpnEtat.indicateur
+                anchors.verticalCenter: parent.verticalCenter
+                symbole: "shield_lock"; teinte: PetalePanneaux.boisRose
+                text: Reglages.t("VPN connecté · Ouvrir les tunnels", "VPN connected · Manage tunnels")
+                onClicked: VpnEtat.demanderPanneau()
+            }
+        }
+
+        // Séparateur vertical discret pour Trame et Console
+        Rectangle {
+            x: (ile.marge + reperes.implicitWidth + (ile.ecartActivite - 1) / 2) * bande.echelle
+            y: 8; width: 1; height: 14
+            visible: !ile.noeuds && ile.nombreActions > 0 && !ile.etroite && bande.echelle >= .8
+            color: PetalePanneaux.filet
+            Accessible.ignored: true
+        }
+
+        // Actions contextuelles (dans le satellite pour Nœuds, à droite pour Trame / Console)
+        Row {
+            id: actions
+            x: ile.noeuds
+                ? satellite.x + Math.max(2, (satellite.width - implicitWidth * bande.echelle) / 2)
+                : parent.width - (implicitWidth + ile.marge) * bande.echelle
+            y: (parent.height - height) / 2
+            height: ile.touche; spacing: 2
+            scale: bande.echelle; transformOrigin: Item.Left
+            visible: !ile.noeuds || ile.aContexte
+            Bouton {
+                objectName: "nc-matrice-ouvrir-musique"
+                visible: ile.montreMusique
+                enCours: ile.page === "musique"
+                width: ile.touche + ile.largeurTitre
+                symbole: "music_note"
+                text: Reglages.t("Ouvrir le lecteur musical", "Open music player")
+                Accessible.description: Etat.titre
+                onClicked: ile.basculerPage("musique")
+                Libelle {
+                    id: titreCompact
+                    x: ile.touche; width: Math.max(0, ile.largeurTitre - 4)
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: width > 0
+                    text: Etat.titre; font.pixelSize: 11
+                }
+            }
+            Bouton {
+                objectName: "nc-matrice-ouvrir-notifications"
+                visible: ile.montreNotifs
+                enCours: ile.page === "notifications"
+                width: ile.touche + ile.largeurCompte
+                symbole: "notifications"
+                text: Reglages.t("Ouvrir les notifications", "Open notifications")
+                Accessible.description: ile.nonLues ? ile.nonLues + Reglages.t(" non lues", " unread") : ""
+                onClicked: ile.basculerPage("notifications")
+                Libelle {
+                    id: chiffre
+                    x: ile.touche - 1; width: ile.largeurCompte
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: width > 0
+                    text: ile.compte; color: PetalePanneaux.accent; font.pixelSize: 10; font.weight: Font.DemiBold
+                    font.features: ({ "tnum": 1 })
+                }
+                Rectangle {
+                    x: ile.touche - 6; y: 3; width: 4; height: 4; radius: 2
+                    visible: ile.nonLues > 0 && ile.largeurCompte === 0
+                    color: PetalePanneaux.accent
+                }
+            }
+            Bouton {
+                objectName: !ile.noeuds ? "nc-matrice-vpn" : ""
+                visible: !ile.noeuds && VpnEtat.indicateur
+                symbole: "shield_lock"; teinte: PetalePanneaux.boisRose
+                text: Reglages.t("VPN connecté · Ouvrir les tunnels", "VPN connected · Manage tunnels")
+                onClicked: VpnEtat.demanderPanneau()
+            }
+        }
+    }
+
+    // ── Carte déployée (notifications / musique) ──
+    Item {
+        id: carte
+        objectName: "nc-matrice-carte"
+        property real decalage: 0
+        Binding on decalage { value: ile.gaucheCarte; when: ile.deployee; restoreMode: Binding.RestoreNone }
+        x: ile.noeuds ? ile.width / 2 + decalage : (parent.width - width) / 2
+        y: ile.dessusCarte
+        width: ile.noeuds ? ile.largeurCarte : Math.min(parent.width, ile.largeurCarte)
+        height: Math.max(0, parent.height - y)
+        visible: ile.dessineCarte && height > 0
+        opacity: ile.noeuds ? Math.max(0, Math.min(1, height / Math.max(1, ile.hauteurEntete + (contenu.item?.implicitHeight ?? 0) + ile.margeBas))) : 1
+        enabled: ile.deployee && ile.width >= ile.largeurCarte - 1 && height >= ile.hauteurEntete
+        clip: true
+
+        Rectangle {
+            anchors.fill: parent
+            visible: ile.noeuds
+            radius: 2
+            color: PetalePanneaux.papier
+            border.color: PetalePanneaux.filet; border.width: 1
+            Rectangle {
+                x: ile.margeCarte; y: 1
+                width: Math.max(0, parent.width - 2 * x); height: 2
+                color: PetalePanneaux.accent
+            }
+        }
+
+        Item {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: ile.largeurCarte; height: parent.height
+            readonly property bool iconeEntete: !ile.consoleTty && width >= 160
+            readonly property bool pleineLargeur: width >= 110
+            Rectangle {
+                x: ile.margeCarte; y: 0
+                visible: !ile.noeuds
+                width: Math.max(0, parent.width - 2 * x); height: 1
+                color: PetalePanneaux.filet
+            }
+            Ico {
+                x: ile.margeCarte; y: (ile.hauteurEntete - height) / 2
+                visible: parent.iconeEntete
+                nom: ile.pageCarte === "musique" ? "music_note" : "notifications"
+                taille: 16; width: taille
+                color: PetalePanneaux.accent
+                Accessible.ignored: true
+            }
+            Libelle {
+                x: ile.margeCarte + (ile.consoleTty && parent.pleineLargeur ? fermer.width + 3 : parent.iconeEntete ? 22 : 0)
+                width: Math.max(0, fermer.x - x - 3); height: ile.hauteurEntete
+                horizontalAlignment: ile.consoleTty ? Text.AlignHCenter : Text.AlignLeft
+                text: ile.pageCarte === "musique" ? Reglages.t("À l’écoute", "Now playing") : Reglages.t("Notifications", "Notifications")
+                font.family: PetalePanneaux.titre; font.pixelSize: ile.etroite ? 14 : 18; font.weight: Font.DemiBold
+                Accessible.role: Accessible.Heading
+            }
+            Bouton {
+                id: fermer
+                objectName: "nc-matrice-replier"
+                x: Math.max(0, parent.width - ile.margeCarte - width)
+                y: (ile.hauteurEntete - height) / 2
+                symbole: "expand_less"
+                text: Reglages.t("Replier l’île", "Collapse island")
+                onClicked: ile.replier()
+            }
+            Rectangle {
+                x: ile.margeCarte; y: ile.hauteurEntete - 4
+                width: Math.max(0, parent.width - 2 * x); height: 1
+                color: PetalePanneaux.filet
+            }
+            Loader {
+                id: contenu
+                x: ile.margeCarte; y: ile.hauteurEntete
+                width: Math.max(1, parent.width - 2 * x)
+                active: ile.dessineCarte
+                enabled: carte.height >= y + height - 1
+                sourceComponent: ContenuIleContextuel {
+                    matrice: true
+                    variante: ile.edition
+                    page: ile.pageCarte
+                }
+            }
+        }
+    }
+
+    component Libelle: Texte {
+        color: PetalePanneaux.encre
+        font.family: PetalePanneaux.corps
+        font.capitalization: Font.MixedCase
+    }
+
+    component Bouton: ControleAction {
+        id: bouton
+        required property string symbole
+        property bool enCours: false
+        property color teinte: PetalePanneaux.accent
+        width: ile.touche; height: ile.touche
+        padding: 0
+        Accessible.name: text
+        background: Rectangle {
+            radius: 2
+            color: bouton.enCours || bouton.contientPointeur ? PetalePanneaux.rose : "transparent"
+        }
+        contentItem: Item {
+            Ico {
+                x: (ile.touche - width) / 2
+                anchors.verticalCenter: parent.verticalCenter
+                nom: bouton.symbole; taille: 15; width: taille; plein: false; color: bouton.teinte
+                Accessible.ignored: true
+            }
+        }
+    }
+}

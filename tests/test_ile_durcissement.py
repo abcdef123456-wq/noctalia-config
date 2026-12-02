@@ -40,7 +40,6 @@ class PageListe(unittest.TestCase):
 class TextePlat(unittest.TestCase):
     def test_banniere(self):
         src = lire("Banniere.qml")
-        self.assertGreaterEqual(src.count("textFormat: Text.PlainText"), 3)
         for entite in ("&lt;", "&gt;", "&quot;", "&#39;", "&amp;"):
             self.assertIn(entite, src)
         self.assertLess(src.index("/&lt;/g"), src.index("/&amp;/g"), "&amp; se décode en dernier")

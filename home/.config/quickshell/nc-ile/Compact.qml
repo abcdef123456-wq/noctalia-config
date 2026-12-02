@@ -21,6 +21,8 @@ Item {
                                    : (Terminal.enCours ? "terminal" : "repos")))))
     readonly property real largeur: Math.max(110, actif.implicitWidth + 32)
     implicitHeight: 30
+    property bool terminalAtlas: false
+    readonly property bool volumePetale: mode === "volume" && PetalePanneaux.actif && Couleurs.forme !== "point"
     // Le point (x, y) de l'île tombe-t-il sur l'indicateur VPN de la pilule au repos ? (le clic ouvre alors le panneau VPN)
     function surVpn(x, y) {
         if (!VpnEtat.indicateur || mode !== "repos") return false
@@ -134,18 +136,50 @@ Item {
             Ico { anchors.verticalCenter: parent.verticalCenter; nom: Etat.meteo.icone || "cloud"; taille: 15; color: Couleurs.texteSec }
             Texte { anchors.verticalCenter: parent.verticalCenter; text: (Etat.meteo.temp !== undefined ? Etat.meteo.temp : "") + "°"; secondaire: true }
         }
+        // Point discret de notifications non lues (l'essentiel sans bruit)
+        Rectangle {
+            objectName: "nc-notifs-pill-point"
+            anchors.verticalCenter: parent.verticalCenter
+            visible: Notifs.nonLues > 0 && !Partage.silence
+            width: 6; height: 6; radius: width / 2
+            color: Couleurs.accent
+        }
     }
 
     // ── Musique : pochette | titre (et artiste) | lecture / pause ──
     Fondu {
         id: musique
         montre: c.mode === "musique"
-        ClippingRectangle {
-            width: 20; height: 20; radius: Couleurs.rayon(6, width, height); color: Etat.pochette === "" && Etat.iconeLecteur !== "" ? "transparent" : Couleurs.gris2
+        Item {
+            readonly property real rayon: Couleurs.rayon(6, width, height)
+            width: 20; height: 20
             anchors.verticalCenter: parent.verticalCenter
-            Image { anchors.fill: parent; source: Etat.pochette; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize: Qt.size(144, 144) }
-            Image { anchors.fill: parent; source: Etat.pochette === "" ? Etat.iconeLecteur : ""; sourceSize: Qt.size(40, 40); visible: Etat.pochette === "" }
-            Ico { anchors.centerIn: parent; nom: "music_note"; taille: 14; visible: Etat.pochette === "" && Etat.iconeLecteur === "" }
+            Rectangle {
+                anchors.fill: parent; radius: parent.rayon
+                visible: note.visible
+                color: Couleurs.themeActif === "dracula" ? Qt.alpha(Couleurs.accent, 0.16) : Couleurs.gris2
+            }
+            ClippingRectangle {
+                anchors.fill: parent; radius: parent.rayon; color: "transparent"
+                visible: pochette.status === Image.Ready
+                Image {
+                    id: pochette
+                    anchors.fill: parent; source: Etat.pochette; fillMode: Image.PreserveAspectCrop
+                    asynchronous: true; sourceSize: Qt.size(144, 144)
+                }
+            }
+            Image {
+                id: icone
+                anchors.fill: parent; sourceSize: Qt.size(40, 40)
+                source: pochette.status === Image.Ready ? "" : Etat.iconeLecteur
+                visible: status === Image.Ready
+            }
+            Ico {
+                id: note
+                anchors.centerIn: parent; nom: "music_note"; taille: 14
+                visible: pochette.status !== Image.Ready && !icone.visible
+                color: Couleurs.themeActif === "dracula" ? Couleurs.accentClair : Couleurs.texte
+            }
         }
         Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.titre; font.weight: Font.DemiBold; width: Math.min(implicitWidth, 130) }
         Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.artiste; secondaire: true; width: Math.min(implicitWidth, 80); visible: Etat.artiste !== "" }
@@ -173,26 +207,101 @@ Item {
         Texte { anchors.verticalCenter: parent.verticalCenter; text: Reglages.t("Minuteur terminé", "Timer Done"); font.weight: Font.DemiBold }
     }
 
-    // ── Volume / luminosité : jauge blanche ──
+    // ── Volume / luminosité ──
     Fondu {
         id: jauge
         readonly property bool vol: c.mode === "volume"
         readonly property real valeur: vol ? (Etat.muet ? 0 : Etat.volume) : Etat.luminosite
+        readonly property bool segmentsActifs: c.volumePetale && PetalePanneaux.angulaire
+        readonly property bool cire: c.volumePetale && PetalePanneaux.penombre
+        readonly property bool editorial: c.volumePetale && PetalePanneaux.themePapier
+        readonly property bool oceanique: c.volumePetale && PetalePanneaux.ocean
+        readonly property bool sousBois: c.volumePetale && PetalePanneaux.foret
+        readonly property bool neutre: c.volumePetale && PetalePanneaux.neutre
+        readonly property bool chenal: c.volumePetale && PetalePanneaux.kanagawa
+        readonly property bool nocturne: c.volumePetale && PetalePanneaux.dracula
         montre: c.mode === "volume" || c.mode === "luminosite"
         Ico {
             anchors.verticalCenter: parent.verticalCenter
             nom: jauge.vol ? (Etat.muet ? "volume_off" : (Etat.volume < 0.34 ? "volume_mute" : (Etat.volume < 0.67 ? "volume_down" : "volume_up"))) : "light_mode"
-            taille: 18; color: jauge.vol && Etat.muet ? Couleurs.texteSec : Couleurs.texte
-        }
-        Rectangle {
-            width: 130; height: 6; radius: Couleurs.rayon(3, width, height); color: Couleurs.gris3
-            anchors.verticalCenter: parent.verticalCenter
+            taille: 18
+            color: (jauge.cire || jauge.editorial || jauge.oceanique || jauge.sousBois) && Etat.muet ? PetalePanneaux.secondaire
+                   : c.volumePetale ? PetalePanneaux.accent : jauge.vol && Etat.muet ? Couleurs.texteSec : Couleurs.texte
             Rectangle {
-                width: parent.width * Math.max(0, Math.min(1, jauge.valeur)); height: parent.height; radius: Couleurs.rayon(3, width, height); color: Couleurs.jauge
-                Behavior on width { SpringAnimation { spring: 5; damping: 0.5 } }
+                anchors.centerIn: parent; width: 24; height: 24; radius: jauge.segmentsActifs ? 2 : 12; z: -1
+                visible: c.volumePetale; color: PetalePanneaux.rose
             }
         }
-        Texte { anchors.verticalCenter: parent.verticalCenter; text: Math.round(jauge.valeur * 100) + Reglages.t(" %", "%"); font.weight: Font.DemiBold; width: 42; horizontalAlignment: Text.AlignRight }
+        Row {
+            id: segments
+            objectName: PetalePanneaux.gruvbox ? "nc-gruvbox-volume" : PetalePanneaux.brut ? "nc-brut-volume" : PetalePanneaux.cyberJaune ? "nc-cyberjaune-volume" : PetalePanneaux.matrice ? "nc-matrice-volume" : PetalePanneaux.pluieVerte ? "nc-pluie-verte-volume" : "nc-retro-volume"
+            visible: jauge.segmentsActifs
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: PetalePanneaux.matrice ? 3 : 2
+            readonly property int nombre: 12
+            Repeater {
+                model: jauge.segmentsActifs ? segments.nombre : 0
+                Rectangle {
+                    required property int index
+                    anchors.bottom: parent.bottom
+                    width: PetalePanneaux.matrice ? 7 : 9
+                    height: PetalePanneaux.gruvbox ? (index % 4 === 0 ? 10 : 6) : PetalePanneaux.brut ? 10 : PetalePanneaux.pluieVerte ? 4 + Math.floor(index / 2) : PetalePanneaux.cyberJaune ? (index % 3 === 0 ? 11 : 7) : 7
+                    radius: PetalePanneaux.matrice ? 3.5 : 0
+                    color: PetalePanneaux.filet
+                    Rectangle {
+                        width: parent.width * Math.max(0, Math.min(1, jauge.valeur * segments.nombre - parent.index))
+                        height: parent.height
+                        radius: parent.radius
+                        color: PetalePanneaux.matrice && parent.index >= 10 ? PetalePanneaux.danger
+                             : (PetalePanneaux.retro || PetalePanneaux.cyberJaune || PetalePanneaux.gruvbox) && parent.index >= 10 ? PetalePanneaux.ambre : PetalePanneaux.accent
+                    }
+                }
+            }
+        }
+        Rectangle {
+            objectName: jauge.nocturne ? "nc-dracula-volume" : jauge.chenal ? "nc-kanagawa-volume" : jauge.neutre ? "nc-neutre-volume" : jauge.sousBois ? "nc-foret-volume" : jauge.oceanique ? "nc-ocean-volume" : jauge.editorial ? "nc-papier-volume" : jauge.cire ? "nc-penombre-volume" : ""
+            visible: !jauge.segmentsActifs
+            width: 130; height: jauge.editorial ? 2 : 6
+            radius: jauge.editorial ? 0 : c.volumePetale ? 3 : Couleurs.rayon(3, width, height)
+            color: jauge.cire || jauge.editorial || jauge.oceanique || jauge.sousBois || jauge.neutre || jauge.chenal || jauge.nocturne ? PetalePanneaux.filet : c.volumePetale ? PetalePanneaux.rose : Couleurs.gris3
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: jauge.editorial ? -2 : 0
+            Rectangle {
+                visible: jauge.editorial
+                anchors.top: parent.bottom; anchors.topMargin: 3
+                width: parent.width; height: 1; color: PetalePanneaux.boisRose
+            }
+            Rectangle {
+                id: niveau
+                width: parent.width * Math.max(0, Math.min(1, jauge.valeur)); height: parent.height
+                radius: jauge.editorial ? 0 : c.volumePetale ? Math.min(3, width / 2) : Couleurs.rayon(3, width, height)
+                color: c.volumePetale ? PetalePanneaux.accent : Couleurs.jauge
+                Behavior on width { SpringAnimation { spring: 5; damping: 0.5 } }
+            }
+            Rectangle {
+                visible: (jauge.oceanique || jauge.neutre || jauge.nocturne) && niveau.width > 0
+                anchors.verticalCenter: parent.verticalCenter
+                x: Math.max(0, Math.min(parent.width - width, niveau.width - width / 2))
+                width: 10; height: width; radius: width / 2
+                color: jauge.nocturne ? PetalePanneaux.accentTexte : jauge.neutre ? PetalePanneaux.accent : PetalePanneaux.sarcelle
+                border.width: 1; border.color: PetalePanneaux.papier
+            }
+            Rectangle {
+                visible: (jauge.cire || jauge.sousBois) && niveau.width > 0
+                anchors.verticalCenter: parent.verticalCenter
+                x: Math.max(0, Math.min(parent.width - width, niveau.width - width / 2))
+                width: 10; height: width; radius: jauge.sousBois ? 2 : width / 2
+                rotation: jauge.sousBois ? 45 : 0
+                color: PetalePanneaux.accent
+                border.width: 1; border.color: PetalePanneaux.ambre
+            }
+        }
+        Texte {
+            anchors.verticalCenter: parent.verticalCenter; text: Math.round(jauge.valeur * 100) + Reglages.t(" %", "%")
+            font.weight: Font.DemiBold; width: 42; horizontalAlignment: Text.AlignRight
+            font.family: jauge.editorial ? PetalePanneaux.titre : jauge.segmentsActifs || jauge.cire || jauge.oceanique || jauge.sousBois || jauge.neutre || jauge.chenal || jauge.nocturne ? PetalePanneaux.corps : Couleurs.police
+            color: c.volumePetale ? PetalePanneaux.encre : Couleurs.texte
+        }
     }
 
     // ── Nouveau morceau ──
@@ -460,10 +569,15 @@ Item {
         id: terminal
         objectName: "nc-terminal-pill"
         montre: c.mode === "terminal"
-        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold }
-        Ico { anchors.verticalCenter: parent.verticalCenter; nom: "terminal"; taille: 17; color: Couleurs.accentClair }
-        Texte { anchors.verticalCenter: parent.verticalCenter; text: Terminal.commandeAffichee; font.family: "monospace"; width: Math.min(implicitWidth, 170) }
-        Texte { anchors.verticalCenter: parent.verticalCenter; text: Terminal.dureeTexte; font.weight: Font.DemiBold; color: Couleurs.accentClair; font.features: { "tnum": 1 } }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Etat.heure; font.weight: Font.DemiBold
+                color: c.terminalAtlas ? PetalePanneaux.encre : Couleurs.texte }
+        Ico { anchors.verticalCenter: parent.verticalCenter; nom: "terminal"; taille: c.terminalAtlas ? 15 : 17
+              color: c.terminalAtlas ? PetalePanneaux.accent : Couleurs.accentClair }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Terminal.commandeAffichee; font.family: "monospace"
+                color: c.terminalAtlas ? PetalePanneaux.encre : Couleurs.texte
+                width: Math.min(implicitWidth, 170) }
+        Texte { anchors.verticalCenter: parent.verticalCenter; text: Terminal.dureeTexte; font.weight: Font.DemiBold
+                color: c.terminalAtlas ? PetalePanneaux.secondaire : Couleurs.accentClair; font.features: { "tnum": 1 } }
     }
     Fondu {
         id: terminalFini

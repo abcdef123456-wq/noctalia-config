@@ -7,6 +7,7 @@ brightnessctl, bluetoothctl et notify-send ; alimentation et clavier lumineux da
 XDG_RUNTIME_DIR temporaires.
 """
 import os
+import signal
 from pathlib import Path
 import subprocess
 import tempfile
@@ -277,29 +278,49 @@ class ProfileSync(unittest.TestCase):
         """Lance le service avec un flux D-Bus qui reste ouvert sans événement ; le profil se lit dans un fichier."""
         profil = self.home / "profil-voulu"
         profil.write_text("balanced\n")
+        # Chaque faux moniteur note son pid : le nettoyage les ferme pour que le service finisse de lui-même (fin du flux).
+        # Un moniteur lancé après la demande d'arrêt (marqueur « arret », vu après avoir publié son pid) sort tout seul.
         (self.faux / "gdbus").write_text("#!/bin/sh\ncase \"$*\" in *Properties.Get*) echo \"(<'$(cat \"$NC_TEST_FICHIER\")'>,)\" ;;\n"
-                                         "*monitor*) exec sleep 20 ;; esac\nexit 0\n")
+                                         "*monitor*) echo $$ >> \"$NC_TEST_MONITEURS\"; [ -e \"$NC_TEST_MONITEURS.arret\" ] && exit 0\n"
+                                         "  exec sleep 20 ;; esac\nexit 0\n")
         self.journal.write_text("")
         env = dict(HOME=str(self.home), PATH=f"{self.faux}:/usr/bin:/bin", NC_LANGUE="fr", JOURNAL=str(self.journal),
                    XDG_RUNTIME_DIR=str(self.run_dir), XDG_CONFIG_HOME=str(self.home / ".config"),
                    NC_POWER_SUPPLY=str(self.alim), NC_LEDS=str(self.leds), NC_TEST_FICHIER=str(profil),
-                   NC_SYNC_SECOURS=str(secours))
+                   NC_SYNC_SECOURS=str(secours), NC_TEST_MONITEURS=str(self.home / "moniteurs"))
         p = subprocess.Popen(["bash", str(SCRIPT)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              stdin=subprocess.DEVNULL, start_new_session=True)
-        self.addCleanup(lambda: (p.poll() is None) and (p.kill(), p.wait()))
+        self.addCleanup(self.arreter, p, self.home / "moniteurs")
         return p, profil
+
+    def arreter(self, p, moniteurs):
+        """Ferme les deux faux moniteurs : le flux D-Bus finit, le service sort (« flux D-Bus interrompu ») après son
+        passage en cours, et chaque shell récolte ses enfants. Un enfant encore vivant écrivait dans le dossier
+        temporaire pendant son effacement (« Directory not empty »). SIGKILL au groupe seulement en secours."""
+        # Marqueur d'abord, liste ensuite : un moniteur est soit dans la liste (fermé ici), soit voit le marqueur
+        moniteurs.with_suffix(".arret").touch()
+        for pid in (moniteurs.read_text().split() if moniteurs.exists() else ()):
+            try:
+                os.kill(int(pid), signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+            self.fail("nc-profile-sync ne s'est pas arrêté à la fin de son flux D-Bus")
 
     def passages(self):
         return self.journal.read_text().count("hyprctl monitors")
 
     def test_reveil_de_secours_rien_ne_change_rien_n_est_applique(self):
-        p, _ = self.service_ouvert(1)
+        self.service_ouvert(1)
         time.sleep(4.5)                                   # plusieurs réveils de secours (1 s), rien de changé
         self.assertEqual(self.passages(), 1, self.journal.read_text())
-        p.kill()
 
     def test_reveil_de_secours_profil_change_applique(self):
-        p, profil = self.service_ouvert(1)
+        _, profil = self.service_ouvert(1)
         time.sleep(1.5)
         profil.write_text("power-saver\n")
         # Attendre le contenu, pas le compte des passages : « hyprctl monitors » est appelé au début du passage, avant
@@ -311,7 +332,6 @@ class ProfileSync(unittest.TestCase):
             time.sleep(0.2)
         self.assertGreaterEqual(self.passages(), 2, self.journal.read_text())
         self.assertIn('profil = "power-saver"', lire())
-        p.kill()
 
     def test_bluetooth_arrete_ne_bloque_pas(self):
         # bluetooth.service arrêté : « bluetoothctl show » attend sans fin ; le passage doit quand même finir

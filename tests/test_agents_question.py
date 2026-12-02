@@ -503,7 +503,7 @@ ShellRoot {
  if (etape === 0) { if (Agents.sessions.length === 2 && Reglages.val("ILE_PAGE_CLAUDE", "non") === "oui") etape++; return }
  if (etape === 1) {
   Etat.basculer("TEST", true)
-  verifier(Etat.vueActive === "centre", "départ")
+  verifier(Etat.vueActive === "notifications", "départ : " + Etat.vueActive)
   Agents.montrer("Q"); etape++; return
  }
  if (etape === 2) {
