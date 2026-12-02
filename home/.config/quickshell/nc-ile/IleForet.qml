@@ -18,10 +18,15 @@ CapsuleIle {
     readonly property int hauteurRepos: 34
     readonly property int marge: largeurMax < 136 ? 7 : sentier ? 16 : 10
     readonly property int touche: etroite ? 20 : 24
+    readonly property bool montreAgents: ile.montreAgentsIntegre && !deployee
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property int nombreActions: Number(musique) + Number(notifications) + Number(VpnEtat.indicateur) + Number(cloud)
+    readonly property int totalActions: nombreActions + Number(montreAgents)
+    readonly property real largeurAgents: montreAgents ? pastilleAgents.implicitWidth : 0
     readonly property real largeurCompte: largeurMax >= 150 && compte !== "" ? mesureCompte.advanceWidth + 4 : 0
     readonly property real largeurFixe: 2 * marge + reperes.implicitWidth
-        + (nombreActions > 0 ? 5 + nombreActions * touche + (nombreActions - 1) * actions.spacing + largeurCompte : 0)
+        + (totalActions > 0 ? 5 + nombreActions * touche + largeurAgents + Math.max(0, totalActions - 1) * actions.spacing + largeurCompte : 0)
     readonly property real largeurTitre: {
         const place = Math.min(96, largeurMax - largeurFixe, mesureTitre.advanceWidth + 4)
         return musique && Etat.titre !== "" && place >= 24 ? place : 0
@@ -137,7 +142,7 @@ CapsuleIle {
             }
             Row {
                 id: actions
-                visible: ile.nombreActions > 0
+                visible: ile.totalActions > 0
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
                 Bouton {
@@ -185,6 +190,16 @@ CapsuleIle {
                     symbole: CloudEtat.envoie ? "cloud_upload" : "cloud"
                     text: CloudEtat.envoie ? Reglages.t("Cloud JARVIS : envoi en cours", "JARVIS Cloud: uploading") : "Cloud JARVIS"
                     onClicked: CloudEtat.basculerPanneau()
+                }
+                PastilleAgents {
+                    id: pastilleAgents
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: ile.montreAgents
+                    variante: ile.variante
+                    compacte: ile.largeurMax < 260
+                    hauteur: Math.min(22, ile.touche)
+                    actif: !!(Agents.panneauOuvert ?? false)
+                    onActiver: source => ile.basculerAgents(source)
                 }
             }
         }

@@ -14,7 +14,10 @@ CapsuleIle {
     readonly property bool montreMusique: page === "musique" || (Etat.aMusique && Etat.vues.includes("musique"))
     readonly property bool montreNotifs: !Partage.silence && (page === "notifications"
         || (Notifs.liste.length > 0 && Etat.vues.includes("notifications")))
-    readonly property bool aContexte: montreMusique || montreNotifs
+    readonly property bool montreAgents: ile.montreAgentsIntegre && page === ""
+    readonly property bool aContexte: montreMusique || montreNotifs || montreAgents
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property int nonLues: montreNotifs ? Notifs.nonLues : 0
     readonly property string compte: nonLues > 99 ? "99+" : nonLues > 0 ? String(nonLues) : ""
     readonly property color papier: PetalePanneaux.papier
@@ -28,20 +31,23 @@ CapsuleIle {
     readonly property int ecartIlots: etroite ? 4 : 7
     readonly property int ecartActivite: etroite ? 4 : 10
     readonly property int nombreActions: Number(VpnEtat.indicateur) + Number(montreMusique) + Number(montreNotifs)
+    readonly property int totalActions: nombreActions + Number(montreAgents)
     readonly property int actionsSatellite: Number(montreMusique) + Number(montreNotifs)
+    readonly property int totalSatellite: actionsSatellite + Number(montreAgents)
+    readonly property real largeurAgents: montreAgents ? pastilleAgents.implicitWidth : 0
     readonly property real largeurCompte: montreNotifs && compte !== "" && largeurMax >= 150 ? mesureCompte.advanceWidth + 3 : 0
 
     readonly property real largeurReperes: reperes.implicitWidth + (archipel && VpnEtat.indicateur ? 4 + touche : 0)
     readonly property real largeurNoyau: Math.min(largeurMax, largeurReperes + 2 * marge)
     readonly property real gaucheSatelliteBase: largeurNoyau / 2 + ecartIlots
-    readonly property real largeurSatelliteBase: actionsSatellite > 0
-        ? 2 * margeSatellite + actionsSatellite * touche + (actionsSatellite - 1) * 2 + largeurCompte
+    readonly property real largeurSatelliteBase: totalSatellite > 0
+        ? 2 * margeSatellite + actionsSatellite * touche + largeurAgents + Math.max(0, totalSatellite - 1) * 2 + largeurCompte
         : 0
 
     readonly property real largeurFixe: archipel
         ? (aContexte ? largeurNoyau + ecartIlots + largeurSatelliteBase : largeurNoyau)
         : 2 * marge + reperes.implicitWidth + largeurCompte
-          + (nombreActions > 0 ? ecartActivite + nombreActions * touche + (nombreActions - 1) * 2 : 0)
+          + (totalActions > 0 ? ecartActivite + nombreActions * touche + largeurAgents + Math.max(0, totalActions - 1) * 2 : 0)
     readonly property real espaceTitre: archipel
         ? Math.min(112, Math.max(0, largeurMax / 2 - gaucheSatelliteBase - largeurSatelliteBase))
         : Math.min(112, Math.max(0, largeurMax - largeurFixe))
@@ -345,6 +351,16 @@ CapsuleIle {
                 symbole: "shield_lock"; teinte: PetalePanneaux.boisRose
                 text: Reglages.t("VPN connecté · Ouvrir les tunnels", "VPN connected · Manage tunnels")
                 onClicked: VpnEtat.demanderPanneau()
+            }
+            PastilleAgents {
+                id: pastilleAgents
+                anchors.verticalCenter: parent.verticalCenter
+                visible: ile.montreAgents
+                variante: ile.variante
+                compacte: ile.largeurMax < 260
+                hauteur: Math.min(22, ile.touche)
+                actif: !!(Agents.panneauOuvert ?? false)
+                onActiver: source => ile.basculerAgents(source)
             }
         }
     }

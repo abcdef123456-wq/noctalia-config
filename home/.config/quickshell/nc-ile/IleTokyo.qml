@@ -14,7 +14,9 @@ CapsuleIle {
     readonly property bool musique: Etat.aMusique && Etat.vues.includes("musique")
     readonly property bool notifications: !Partage.silence && Notifs.liste.length > 0 && Etat.vues.includes("notifications")
     readonly property bool cloud: CloudEtat.actif && CloudEtat.associe
-    readonly property bool contexte: terminal || musique || notifications || VpnEtat.indicateur || cloud || Modes.pastille
+    readonly property bool contexte: terminal || musique || notifications || VpnEtat.indicateur || cloud || Modes.pastille || ile.montreAgentsIntegre
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property real largeurLigne: Math.max(1, width - (agrandie ? 36 : 0))
     // Le panneau horaire reste sur l'axe tant que l'écran permet d'afficher les deux blocs.
     readonly property real largeurRepos: Math.min(largeurMax, ligne.width + (panneau && contexte ? signalisation.width + ligne.spacing : 0))
@@ -198,6 +200,16 @@ CapsuleIle {
                     onClicked: CloudEtat.basculerPanneau()
                 }
                 Ico { visible: Modes.pastille; anchors.verticalCenter: parent.verticalCenter; nom: Modes.actifIcone; taille: 13; color: PetalePanneaux.accent; Accessible.name: Reglages.t("Mode Concentration actif", "Focus mode on") }
+                PastilleAgents {
+                    id: pastilleAgents
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: ile.montreAgentsIntegre
+                    variante: ile.variante
+                    compacte: ile.largeurMax < 260
+                    hauteur: Math.max(20, ile.hauteurRepos - 8)
+                    actif: !!(Agents.panneauOuvert ?? false)
+                    onActiver: source => ile.basculerAgents(source)
+                }
             }
         }
     }

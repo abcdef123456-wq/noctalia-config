@@ -12,7 +12,10 @@ CapsuleIle {
     readonly property bool actionsDansEntete: deployee && !medaillon
     readonly property bool montreMusique: Etat.aMusique && Etat.vues.includes("musique")
     readonly property bool montreNotifs: !Partage.silence && Notifs.liste.length > 0 && Etat.vues.includes("notifications")
-    readonly property bool aContexte: montreMusique || montreNotifs
+    readonly property bool montreAgents: aube.montreAgentsIntegre
+    readonly property bool aContexte: montreMusique || montreNotifs || montreAgents
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property int nonLues: Partage.silence ? 0 : Notifs.nonLues
     readonly property bool vpnConnecte: VpnEtat.indicateur
     readonly property color papier: PetalePanneaux.papier
@@ -35,6 +38,7 @@ CapsuleIle {
                                                        : largeurMax - largeurNoyau - ecart - (etroite ? 0 : 1 + ecart)
     readonly property real largeurIcones: (montreMusique ? tailleBouton : 0) + (montreNotifs ? tailleBouton : 0)
                                            + (montreMusique && montreNotifs ? 2 : 0)
+                                           + (montreAgents ? pastilleAgents.implicitWidth + ((montreMusique || montreNotifs) ? 2 : 0) : 0)
     readonly property real largeurActivites: largeurIcones + (montreMusique ? ouvrirMusique.largeurLibelle : 0)
     readonly property real largeurSatellite: largeurActivites + 2 * margeSatellite
     readonly property real droiteSatellite: gaucheSatellite + largeurSatellite
@@ -283,6 +287,16 @@ CapsuleIle {
             text: Reglages.t("Ouvrir les notifications", "Open notifications")
             Accessible.description: aube.nonLues > 0 ? aube.nonLues + Reglages.t(" non lues", " unread") : ""
             onClicked: aube.basculerPage("notifications")
+        }
+        PastilleAgents {
+            id: pastilleAgents
+            anchors.verticalCenter: parent.verticalCenter
+            visible: aube.montreAgents
+            variante: aube.variante
+            compacte: aube.largeurMax < 260
+            hauteur: Math.min(22, aube.tailleBouton)
+            actif: !!(Agents.panneauOuvert ?? false)
+            onActiver: source => aube.basculerAgents(source)
         }
     }
 

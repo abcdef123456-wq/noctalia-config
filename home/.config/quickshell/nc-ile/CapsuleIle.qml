@@ -7,6 +7,12 @@ Item {
     signal basculerPage(string nom)
     signal replier()
     signal ouvrirControle()
+    signal basculerAgents(Item source)
+
+    readonly property bool aAgents: !!(Agents.aActivite ?? false)
+    readonly property bool montreAgentsIntegre: aAgents && largeurMax >= 220
+    property bool badgeAgentsIntegre: false
+    property Item ancreAgents: null
 
     readonly property string libelleHorloge: page === ""
         ? Reglages.t("Ouvrir le Centre de contrôle", "Open Control Center")

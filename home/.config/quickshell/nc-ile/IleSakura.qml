@@ -17,7 +17,9 @@ CapsuleIle {
     readonly property bool montreNotifs: page === "notifications" || (!Partage.silence && Notifs.liste.length > 0
                                                                     && Etat.vues.includes("notifications"))
     readonly property int nonLues: Partage.silence ? 0 : Notifs.nonLues
-    readonly property bool aContexte: montreMusique || montreNotifs
+    readonly property bool aContexte: montreMusique || montreNotifs || sakura.montreAgentsIntegre
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property color papier: ticket ? "#fff4e9" : "#fff8f5"
     readonly property color encre: "#4a1f2c"
     readonly property color secondaire: "#74505a"
@@ -187,6 +189,16 @@ CapsuleIle {
                 libelle: sakura.nonLues > 99 ? "99+" : sakura.nonLues > 0 ? String(sakura.nonLues) : ""
                 text: Reglages.t("Ouvrir les notifications", "Open notifications")
                 onClicked: sakura.basculerPage("notifications")
+            }
+            PastilleAgents {
+                id: pastilleAgents
+                anchors.verticalCenter: parent.verticalCenter
+                visible: sakura.montreAgentsIntegre && (!sakura.deployee || sakura.separee)
+                variante: sakura.variante
+                compacte: sakura.largeurMax < 260
+                hauteur: 22
+                actif: !!(Agents.panneauOuvert ?? false)
+                onActiver: source => sakura.basculerAgents(source)
             }
         }
     }

@@ -37,6 +37,7 @@ FloatingWindow {
         : PetalePanneaux.themePapier ? "ILE_PAPIER_VARIANTE" : PetalePanneaux.ocean ? "ILE_OCEAN_VARIANTE"
         : PetalePanneaux.matrice ? "ILE_MATRICE_VARIANTE" : PetalePanneaux.foret ? "ILE_FORET_VARIANTE"
         : PetalePanneaux.cyberJaune ? "ILE_CYBERJAUNE_VARIANTE" : PetalePanneaux.neutre ? "ILE_NEUTRE_VARIANTE"
+        : PetalePanneaux.brut ? "ILE_BRUT_VARIANTE"
         : PetalePanneaux.kanagawa ? "ILE_KANAGAWA_VARIANTE" : PetalePanneaux.gruvbox ? "ILE_GRUVBOX_VARIANTE"
         : PetalePanneaux.dracula ? "ILE_DRACULA_VARIANTE" : PetalePanneaux.catppuccin ? "ILE_CATPPUCCIN_VARIANTE"
         : PetalePanneaux.nord ? "ILE_NORD_VARIANTE" : PetalePanneaux.oled ? "ILE_OLED_VARIANTE"
@@ -52,7 +53,7 @@ FloatingWindow {
             && r.cle !== "ILE_RETRO_VARIANTE" && r.cle !== "ILE_PLUIE_VERTE_VARIANTE"
             && r.cle !== "ILE_PENOMBRE_VARIANTE" && r.cle !== "ILE_PAPIER_VARIANTE" && r.cle !== "ILE_OCEAN_VARIANTE"
             && r.cle !== "ILE_MATRICE_VARIANTE" && r.cle !== "ILE_FORET_VARIANTE" && r.cle !== "ILE_CYBERJAUNE_VARIANTE"
-            && r.cle !== "ILE_NEUTRE_VARIANTE" && r.cle !== "ILE_KANAGAWA_VARIANTE" && r.cle !== "ILE_GRUVBOX_VARIANTE"
+            && r.cle !== "ILE_NEUTRE_VARIANTE" && r.cle !== "ILE_BRUT_VARIANTE" && r.cle !== "ILE_KANAGAWA_VARIANTE" && r.cle !== "ILE_GRUVBOX_VARIANTE"
             && r.cle !== "ILE_DRACULA_VARIANTE" && r.cle !== "ILE_CATPPUCCIN_VARIANTE" && r.cle !== "ILE_NORD_VARIANTE" && r.cle !== "ILE_OLED_VARIANTE"
             && r.cle !== "ILE_APPLE_VARIANTE" && r.cle !== "ILE_NOCTALIA_VARIANTE" && r.cle !== "ILE_VAPEUR_VARIANTE" && r.cle !== "ILE_TOKYO_VARIANTE"
             && r.cle !== "ILE_SYNTHWAVE_VARIANTE" && r.cle !== "ILE_SOLEIL_VARIANTE"))

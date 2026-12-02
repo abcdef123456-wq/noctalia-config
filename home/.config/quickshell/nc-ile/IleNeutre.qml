@@ -17,10 +17,15 @@ CapsuleIle {
     readonly property int hauteurRepos: galerie ? 42 : cartouche ? 34 : 30
     readonly property int touche: galerie ? (etroite ? 28 : 34) : etroite ? 22 : 24
     readonly property int marge: galerie ? 5 : etroite ? 8 : 12
+    readonly property bool montreAgents: ile.montreAgentsIntegre && !deployee
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property int nombreActions: Number(musique) + Number(notifications) + Number(VpnEtat.indicateur) + Number(cloud)
+    readonly property int totalActions: nombreActions + Number(montreAgents)
+    readonly property real largeurAgents: montreAgents ? pastilleAgents.implicitWidth : 0
     readonly property real largeurCompte: largeurMax >= 152 && compte !== "" ? mesureCompte.advanceWidth + 6 : 0
     readonly property real largeurFixe: 2 * marge + horloge.implicitWidth
-        + (nombreActions ? ligne.spacing + nombreActions * touche + (nombreActions - 1) * actions.spacing + largeurCompte : 0)
+        + (totalActions ? ligne.spacing + nombreActions * touche + largeurAgents + Math.max(0, totalActions - 1) * actions.spacing + largeurCompte : 0)
     readonly property real largeurTitre: {
         const place = Math.min(galerie ? 126 : 88, largeurMax - largeurFixe,
             Math.max(mesureTitre.advanceWidth, galerie ? mesureArtiste.advanceWidth : 0) + 8)
@@ -128,7 +133,7 @@ CapsuleIle {
                         }
                     }
                     Rectangle {
-                        visible: ile.cartouche && ile.nombreActions > 0
+                        visible: ile.cartouche && ile.totalActions > 0
                         anchors.right: parent.right; anchors.rightMargin: -3
                         anchors.verticalCenter: parent.verticalCenter
                         width: 1; height: 13; color: PetalePanneaux.filet
@@ -138,7 +143,7 @@ CapsuleIle {
             Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: actions.implicitWidth; height: ile.touche
-                visible: ile.nombreActions > 0
+                visible: ile.totalActions > 0
                 Rectangle {
                     visible: ile.galerie
                     anchors.fill: parent
@@ -231,6 +236,16 @@ CapsuleIle {
                         visible: ile.cloud; symbole: CloudEtat.envoie ? "cloud_upload" : "cloud"
                         text: CloudEtat.envoie ? Reglages.t("Cloud JARVIS : envoi en cours", "JARVIS Cloud: uploading") : "Cloud JARVIS"
                         onClicked: CloudEtat.basculerPanneau()
+                    }
+                    PastilleAgents {
+                        id: pastilleAgents
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: ile.montreAgents
+                        variante: ile.variante
+                        compacte: ile.largeurMax < 260
+                        hauteur: Math.min(22, ile.touche)
+                        actif: !!(Agents.panneauOuvert ?? false)
+                        onActiver: source => ile.basculerAgents(source)
                     }
                 }
             }

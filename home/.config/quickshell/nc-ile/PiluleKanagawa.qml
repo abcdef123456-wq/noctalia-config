@@ -9,7 +9,10 @@ CapsuleIle {
     readonly property int marge: largeurMax < 220 ? 5 : 9
     readonly property bool notifications: Notifs.liste.length > 0 && !Partage.silence && Etat.vues.includes("notifications")
     readonly property bool cloud: CloudEtat.actif && CloudEtat.associe
+    readonly property bool activitesPresentes: musique || notifications || VpnEtat.indicateur || cloud || Modes.pastille || ile.montreAgentsIntegre
     readonly property real largeurRepos: Math.min(largeurMax, ligne.implicitWidth)
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     implicitWidth: largeurRepos
     implicitHeight: hauteurRepos
     objectName: "nc-kanagawa-" + variante
@@ -90,7 +93,7 @@ CapsuleIle {
             }
         }
         Item {
-            visible: ile.musique || ile.notifications || VpnEtat.indicateur || ile.cloud || Modes.pastille
+            visible: ile.activitesPresentes
             width: activites.implicitWidth + (ile.ecume ? 2 * ile.marge : ile.marge)
             height: ligne.height
             CadreKanagawa {
@@ -165,6 +168,16 @@ CapsuleIle {
                     visible: Modes.pastille
                     nom: Modes.actifIcone; taille: 13; color: PetalePanneaux.accent
                     Accessible.name: Reglages.t("Mode Concentration actif", "Focus mode on")
+                }
+                PastilleAgents {
+                    id: pastilleAgents
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: ile.montreAgentsIntegre
+                    variante: ile.variante
+                    compacte: ile.largeurMax < 260
+                    hauteur: Math.max(20, ile.hauteurRepos - 6)
+                    actif: !!(Agents.panneauOuvert ?? false)
+                    onActiver: source => ile.basculerAgents(source)
                 }
             }
         }

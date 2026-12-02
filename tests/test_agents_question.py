@@ -409,8 +409,10 @@ class Ile(unittest.TestCase):
             # Lue en arrière-plan (FileView) : les scénarios attendent que Reglages l'ait chargée.
             (root / ".config/nc").mkdir(parents=True)
             (root / ".config/nc/reglages.conf").write_text("ILE_PAGE_CLAUDE=oui\n")
-            for nom in ("Agents", "Reglages", "Claude", "DemandeClaude", "Texte", "Ico", "Defilement", "Couleurs"):
+            for nom in ("Agents", "Reglages", "Claude", "VueAgents", "LogoAgent", "ControleAction",
+                        "PetalePanneaux", "DemandeClaude", "Texte", "Ico", "Defilement", "Couleurs"):
                 shutil.copy2(QML / (nom + ".qml"), root)
+            shutil.copy2(QML / "ThemeAgents.js", root)
             (root / "Etincelle.qml").write_text("import QtQuick\nItem { property real taille: 16; property bool tourne: false; property string agent: \"claude\" }")
             source = (QML / "Etat.qml").read_text()
             bloc = source[source.index("    property string ecranOuvert:"):source.index("    // Spotlight (Super + R)")]
@@ -442,9 +444,9 @@ class Ile(unittest.TestCase):
                 (root / (nom + ".qml")).write_text("pragma Singleton\nimport QtQuick\nQtObject { property bool enCours: false }")
             (root / "Modes.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property bool pagePossible: false; property bool pastille: false; property bool reglage: false; property string actifIcone: ""; property string nomVisible: "" }')
             (root / "Resume.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject { property bool actif: false; property bool ouvert: false; property bool soir: false; property string salut: ""; property string court: ""; property var contenu: ({}) }")
-            singletons = ("Agents", "Reglages", "Couleurs", "Etat", "Appel", "Terminal", "Resume", "Modes")
+            singletons = ("Agents", "Reglages", "Couleurs", "PetalePanneaux", "Etat", "Appel", "Terminal", "Resume", "Modes")
             (root / "qmldir").write_text("\n".join(("singleton " if n in singletons else "") + n + " 1.0 " + n + ".qml"
-                                                   for n in singletons + ("Claude", "DemandeClaude", "Texte", "Ico", "Defilement", "Etincelle")))
+                                                   for n in singletons + ("Claude", "VueAgents", "LogoAgent", "ControleAction", "DemandeClaude", "Texte", "Ico", "Defilement", "Etincelle")))
             (root / "shell.qml").write_text('''import QtQuick
 import QtQuick.Window
 import Quickshell

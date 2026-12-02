@@ -202,13 +202,76 @@ def nom_fichier(p):
     return os.path.basename(str(p or "")) or UN_FICHIER
 
 
+_MOTIF_SENSIBLE = re.compile(r"(?i)(?:bearer\s+\S+|token[=:\s]|password[=:\s]|secret[=:\s]|api[_-]?key[=:\s]|://\S+)")
+_WRAPPER_CMD = {"env", "sudo", "doas", "command", "nohup", "nice", "ionice", "time", "stdbuf"}
+
+
+def _id_secours(ia="claude"):
+    """Identifiant de secours stable pour le processus appelant (jamais un « ? » global partagé)."""
+    ppid = os.getppid()
+    return f"pid-{ppid}" if ppid > 1 else f"proc-{os.getpid()}"
+
+
+def _sid_valide(sid):
+    if sid is None:
+        return ""
+    s = str(sid).strip()
+    if not s or s.lower() in ("undefined", "null", "none", "?"):
+        return ""
+    return s
+
+
+def nom_commande(cmd):
+    """Résume une ligne de commande par exécutable court (+ sous-commande sûre), sans arguments bruts ni secrets."""
+    c = " ".join(map(str, cmd)) if isinstance(cmd, list) else str(cmd or "")
+    c = c.strip()
+    if not c:
+        return T("commande", "command")
+    c = re.sub(r"^\s*cd\s+\S+\s*(?:&&|;)\s*", "", c)
+    c = re.sub(r"^(?:(?:/\S+/)?(?:bash|sh|zsh|fish))\s+(?:-[a-zA-Z]*c\s+)", "", c).strip()
+    c = c.lstrip("\"'")
+    tokens = re.split(r"\s+", c)
+    idx = 0
+    while idx < len(tokens):
+        tok = tokens[idx].strip("\"'")
+        if not tok:
+            idx += 1
+            continue
+        if "=" in tok and not tok.startswith("-"):
+            idx += 1
+            continue
+        base = os.path.basename(tok)
+        if base in _WRAPPER_CMD:
+            idx += 1
+            continue
+        if base == "timeout" and idx + 1 < len(tokens):
+            idx += 2
+            continue
+        exe = re.sub(r"[^A-Za-z0-9._+-]", "", base)[:32]
+        if not exe:
+            return T("commande", "command")
+        if idx + 1 < len(tokens):
+            sub = tokens[idx + 1].strip("\"'")
+            if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,20}", sub) and not sub.startswith("-"):
+                return f"{exe} {sub}"
+        return exe
+    return T("commande", "command")
+
+
+def _description_sure(desc):
+    d = str(desc or "").strip()
+    if not d or _MOTIF_SENSIBLE.search(d):
+        return ""
+    return court(d, 48)
+
+
 def etape(outil, e):
     """(icône Material Symbols, texte) pour un outil."""
     e = e or {}
     if outil == "Bash":
-        # Sans description : la commande, sans le « cd dossier && » du début (peu parlant)
-        cmd = re.sub(r"^\s*cd\s+\S+\s*(&&|;)\s*", "", str(e.get("command") or ""))
-        return "terminal", T("Lance : ", "Runs: ") + court(e.get("description") or cmd, 60)
+        desc = _description_sure(e.get("description"))
+        cmd = nom_commande(e.get("command") or "")
+        return "terminal", T("Lance : ", "Runs: ") + (desc or cmd)
     if outil in ("Edit", "MultiEdit"):
         return "edit", T("Modifie ", "Edits ") + nom_fichier(e.get("file_path"))
     if outil == "Write":
@@ -336,7 +399,7 @@ def ile_active():
 
 # ── Les événements ───────────────────────────────────────────────────────────────────────────────────────────────
 def cle_session(ev, ia="claude"):
-    sid = ev.get("session_id") or "?"
+    sid = _sid_valide(ev.get("session_id")) or _id_secours(ia)
     return sid if ia == "claude" else f"{ia}-{sid}"
 
 
@@ -524,7 +587,10 @@ def hook():
         return demande(ev, "question")
     with Etat() as d:
         if nom == "SessionEnd":
-            d["sessions"].pop(ev.get("session_id") or "?", None)
+            sid_fin = cle_session(ev, "claude")
+            d["sessions"].pop(sid_fin, None)
+            for k in [x for x, v in d["demandes"].items() if v.get("session") == sid_fin]:
+                del d["demandes"][k]
             return
         s = session(d, ev)
         avant = s.get("etat")
@@ -545,7 +611,7 @@ def hook():
                 if s.get("etapes"):
                     s["etapes"][-1]["diff"] = f"+{a} −{r}"
             # (pas « terminal » : avec des outils en parallèle, un autre peut finir pendant que la question attend)
-            if s.get("etat") == "demande" and not d["demandes"]:
+            if s.get("etat") == "demande" and not any(x.get("session") == s["id"] for x in d["demandes"].values()):
                 s["etat"] = "travail"
         elif nom == "Notification":
             t = ev.get("notification_type") or ""
@@ -754,9 +820,8 @@ def etape_generique(outil, e):
     f = nom_fichier(arg(e, "file_path", "filePath", "TargetFile", "AbsolutePath", "absolute_path", "path", "file"))
     if o in CMD:
         c = arg(e, "command", "CommandLine", "cmd")
-        c = " ".join(map(str, c)) if isinstance(c, list) else str(c)
-        c = re.sub(r"^(bash|sh|zsh) -l?c ", "", c)
-        return "terminal", T("Lance : ", "Runs: ") + court(re.sub(r"^\s*cd\s+\S+\s*(&&|;)\s*", "", c), 60)
+        desc = _description_sure(arg(e, "description"))
+        return "terminal", T("Lance : ", "Runs: ") + (desc or nom_commande(c))
     if o in MODIF:
         m = re.search(r"\*\*\* (?:Update|Add) File: (\S+)", str(arg(e, "command", "patch", "input")))   # apply_patch (Codex)
         f = nom_fichier(m.group(1)) if m and f == UN_FICHIER else f
@@ -831,10 +896,11 @@ def journal(agent, nom, detail=""):
         f.write("\n".join(l) + "\n")
 
 
-def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="", terminal_cwd=None, terminal=True):
+def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="", terminal_cwd=None, terminal=True, fin_outil=False):
     """Met à jour la session d'une IA. quoi : debut (nouvelle demande), etape (un outil), attente (t'attend dans son
     terminal), fini (a fini sa réponse), fin (session fermée)."""
-    sid = f"{agent}-{sid or '?'}"
+    sid_val = _sid_valide(sid) or _id_secours(agent)
+    sid = f"{agent}-{sid_val}"
     cwd = str(cwd or "")
     if cwd.startswith("file://"):
         cwd = urllib.parse.unquote(cwd[7:])
@@ -843,6 +909,8 @@ def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="",
     with Etat() as d:
         if quoi == "fin":
             d["sessions"].pop(sid, None)
+            for k in [x for x, v in d["demandes"].items() if v.get("session") == sid]:
+                del d["demandes"][k]
             return
         s = d["sessions"].setdefault(sid, {"id": sid, "etat": "pret", "etapes": [], "ajouts": 0, "retraits": 0,
                                            "debut": time.time()})
@@ -860,18 +928,26 @@ def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="",
             s.update(terminal=0, shell=0, classe="", ecrire=agent == "opencode" and bool(shutil.which("opencode")))
         else:
             reperer_terminal(s)
-        if quoi == "debut" or (quoi == "etape" and s.get("etat") in ("pret", "fini", "attente")):
+        demande_session = any(x.get("session") == sid for x in d["demandes"].values())
+        if quoi == "debut" or (quoi == "etape" and not demande_session and s.get("etat") in ("pret", "fini", "attente", "demande")):
             s.update(etat="travail", etapes=[], ajouts=0, retraits=0, depart=time.time(), message="")
             ajouter_etape(s, "neurology", T("Réfléchit…", "Thinking…"))
         if quoi == "etape" and outil:
-            s["etat"] = "travail"
-            ajouter_etape(s, *etape_generique(outil, args))
-            if not erreur and str(outil).lower() in MODIF + ECRIT:
-                a, r = diff_generique(args)
-                if a or r:
-                    s["ajouts"] = s.get("ajouts", 0) + a
-                    s["retraits"] = s.get("retraits", 0) + r
-                    s["etapes"][-1]["diff"] = f"+{a} −{r}"
+            if demande_session and s.get("etat") == "demande":
+                pass
+            elif fin_outil and s.get("etat") == "terminal":
+                pass
+            elif fin_outil and not args and s.get("etat") == "travail" and s.get("etapes"):
+                pass
+            else:
+                s["etat"] = "travail"
+                ajouter_etape(s, *etape_generique(outil, args))
+                if not erreur and str(outil).lower() in MODIF + ECRIT:
+                    a, r = diff_generique(args)
+                    if a or r:
+                        s["ajouts"] = s.get("ajouts", 0) + a
+                        s["retraits"] = s.get("retraits", 0) + r
+                        s["etapes"][-1]["diff"] = f"+{a} −{r}"
         elif quoi == "attente":
             s["etat"] = "terminal"
             poser_question(s, T("T'attend dans le terminal", "Waiting in the terminal"), message)
@@ -926,14 +1002,15 @@ def hook_agy(nom):
     journal("antigravity", nom, (tc.get("name") or "") + " " + str(ev.get("conversationId", ""))[:8])
     if reglage("ANTIGRAVITY_ILE", "oui") == "non" or nom not in AGY_EVENEMENTS or not ev:
         return
-    sid, ws = ev.get("conversationId"), (ev.get("workspacePaths") or [""])[0]
+    sid = _sid_valide(ev.get("conversationId")) or _id_secours("antigravity")
+    ws = (ev.get("workspacePaths") or [""])[0]
     if nom == "PreInvocation":
         with Etat() as d:
             en_cours = d["sessions"].get(f"antigravity-{sid}", {}).get("etat") == "travail"
         if not en_cours:
             suivre("antigravity", sid, ws, "debut")
     elif nom == "PostToolUse" and tc.get("name"):
-        suivre("antigravity", sid, ws, "etape", tc["name"], tc.get("args"), bool(ev.get("error")))
+        suivre("antigravity", sid, ws, "etape", tc["name"], tc.get("args"), bool(ev.get("error")), fin_outil=True)
     elif nom == "Stop" and ev.get("fullyIdle", True):
         suivre("antigravity", sid, ws, "fini")
 
@@ -1047,7 +1124,8 @@ def notif_propre(agent):
 
 
 DEBUT = ("userpromptsubmit", "beforeagent", "userpromptsubmitted", "beforesubmitprompt", "prompt")
-ETAPE = ("pretooluse", "posttooluse", "aftertool", "tool")
+ETAPE = ("pretooluse", "posttooluse", "aftertool", "tool", "tool_debut", "tool_fin")
+FIN_OUTIL = ("tool_fin",)
 ATTENTE = ("permissionrequest", "permission")
 FINI = ("stop", "afteragent", "agentstop", "interrupt")
 
@@ -1194,7 +1272,11 @@ const envoyer = (ev, o) => {
     p.unref()
   } catch {}
 }
-const sid = (e) => (e && e.thread && e.thread.id) || (e && e.threadID) || "amp"
+const secours = `amp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`
+const sid = (e) => {
+  const v = (e && e.thread && e.thread.id) || (e && e.threadID)
+  return v !== undefined && v !== null && String(v).trim() !== "" ? String(v) : secours
+}
 export default function (amp) {
   amp.on("agent.start", async (e) => { envoyer("prompt", { session_id: sid(e), cwd: process.cwd() }) })
   amp.on("tool.result", async (e) => { envoyer("tool", { session_id: sid(e), cwd: process.cwd(), tool: e && e.tool, args: e && e.input, erreur: e && e.status === "error" }) })
@@ -1215,15 +1297,26 @@ const envoyer = (ev, o) => {
     p.unref()
   } catch {}
 }
-const sid = (c) => { try { return String(c.sessionManager.getSessionId()) } catch { return "omp" } }
+const secours = `omp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`
+const sid = (c) => {
+  try {
+    const v = c && c.sessionManager && c.sessionManager.getSessionId && c.sessionManager.getSessionId()
+    if (v !== undefined && v !== null && String(v).trim() !== "") return String(v)
+  } catch {}
+  return secours
+}
 const dossier = (c) => (c && c.cwd) || process.cwd()
 export default function (pi) {
   const sur = (nom, f) => { try { pi.on(nom, async (e, c) => { try { f(e || {}, c || {}) } catch {} }) } catch {} }
   sur("agent_start", (e, c) => envoyer("prompt", { session_id: sid(c), cwd: dossier(c) }))
-  sur("tool_execution_end", (e, c) => envoyer("tool", { session_id: sid(c), cwd: dossier(c), tool: e.toolName || e.tool, args: e.args || e.input, erreur: e.isError === true }))
-  sur("tool_approval_requested", (e, c) => envoyer("permission", { session_id: sid(c), cwd: dossier(c) }))
+  sur("tool_execution_start", (e, c) => envoyer("tool_debut", { session_id: sid(c), cwd: dossier(c), tool: e.toolName || e.tool, args: e.args || e.input }))
+  sur("tool_execution_end", (e, c) => envoyer("tool_fin", { session_id: sid(c), cwd: dossier(c), tool: e.toolName || e.tool, args: e.args || e.input, erreur: e.isError === true }))
+  sur("tool_approval_requested", (e, c) => envoyer("permission", {
+    session_id: sid(c), cwd: dossier(c),
+    message: (e.reason && String(e.reason)) || (e.toolName ? ("Autorisation : " + String(e.toolName)) : "")
+  }))
   sur("tool_approval_resolved", (e, c) => envoyer("reprise", { session_id: sid(c), cwd: dossier(c) }))
-  sur("agent_end", (e, c) => envoyer("stop", { session_id: sid(c), cwd: dossier(c) }))
+  sur("agent_end", (e, c) => { if (!(e && e.willContinue === true)) envoyer("stop", { session_id: sid(c), cwd: dossier(c) }) })
   sur("session_shutdown", (e, c) => envoyer("fin", { session_id: sid(c), cwd: dossier(c) }))
 }
 '''
@@ -1335,10 +1428,10 @@ def hook_ia(ia, nom):
     journal(ia, nom, outil)
     if reglage(ia.upper() + "_ILE", "oui") == "non" or not ev:
         return
-    sid = ev.get("session_id") or ev.get("sessionId") or ev.get("conversation_id") or ev.get("conversationId")
+    sid = _sid_valide(ev.get("session_id") or ev.get("sessionId") or ev.get("conversation_id") or ev.get("conversationId")) or _id_secours(ia)
     cwd = ev.get("cwd") or (ev.get("workspace_roots") or [""])[0] or ev.get("directory") or ""
-    def suivre_evenement(quoi, outil="", args=None, erreur=False, message=""):
-        suivre(ia, sid, cwd, quoi, outil, args, erreur, message, terminal_cwd=ev.get("terminal_cwd"))
+    def suivre_evenement(quoi, outil="", args=None, erreur=False, message="", fin_outil=False):
+        suivre(ia, sid, cwd, quoi, outil, args, erreur, message, terminal_cwd=ev.get("terminal_cwd"), fin_outil=fin_outil)
     if n == "permissionrequest" and ia in DEMANDES_ILE:
         ev.setdefault("session_id", sid)
         demande(ev, "permission", ia)          # attend ta réponse dans l'île (ou ton retour sur son terminal)
@@ -1353,17 +1446,20 @@ def hook_ia(ia, nom):
                 args = json.loads(args)
             except ValueError:
                 args = {"command": args}
-        suivre_evenement("etape", outil, args, bool(ev.get("erreur") or ev.get("error")))
+        suivre_evenement("etape", outil, args, bool(ev.get("erreur") or ev.get("error")), fin_outil=(n in FIN_OUTIL))
     elif n in ATTENTE or (n == "notification" and str(ev.get("notification_type") or "").lower()
                           in ("permission_prompt", "toolpermission", "elicitation_dialog")):
         # Le texte de la question quand l'IA le donne (Gemini, Copilot : message ; Qwen : message ou détails)
         suivre_evenement("attente", message=ev.get("message") or ev.get("details") or "")
     elif n == "reprise":
+        cle = f"{ia}-{sid}"
         with Etat() as d:
-            s = d["sessions"].get(f"{ia}-{sid}")
-            if s and s.get("etat") == "terminal":
+            s = d["sessions"].get(cle)
+            if s and (s.get("etat") in ("terminal", "attente")
+                      or (s.get("etat") == "demande" and not any(x.get("session") == cle for x in d["demandes"].values()))):
                 s["etat"] = "travail"
                 s["maj"] = time.time()                 # notre notification « Voir » s'en va (notification())
+                oublier_question(s)
     elif n in FINI:
         suivre_evenement("fini", message=ev.get("last_assistant_message") or ev.get("prompt_response") or "")
     elif n in ("sessionend", "fin"):

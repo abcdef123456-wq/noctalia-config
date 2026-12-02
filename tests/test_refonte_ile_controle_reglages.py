@@ -293,7 +293,7 @@ ShellRoot {
         ["cyberjaune", "cyberjaune", "ILE_CYBERJAUNE_VARIANTE", ["signal", "balise", "circuit"]],
         ["clair-neutre", "neutre", "ILE_NEUTRE_VARIANTE", ["ligne", "cartouche", "galerie"]],
         ["kanagawa", "kanagawa", "ILE_KANAGAWA_VARIANTE", ["estampe", "cartouche", "ecume"]],
-        ["brutaliste", "brut", "", ["bloc"]]
+        ["brutaliste", "brut", "ILE_BRUT_VARIANTE", ["bloc", "double-filet", "socle"]]
     ]
     Ile { id: ile; modelData: ({ name: "ECRAN-2", width: 800, height: 680 })
         reserveHauteBrut: 46; visible: true; implicitWidth: 800; implicitHeight: 680 }
@@ -323,6 +323,8 @@ ShellRoot {
                                  actions: [], synthetique: true }]
             for (const [style, nom, cle, variantes] of test.themes) {
                 for (const variante of variantes) {
+                    Notifs.revenues = [{ id: "agenda", appName: "Agenda", summary: "Réunion", body: "",
+                                         actions: [], synthetique: true }]
                     const choix = cle ? { [cle]: variante } : {}
                     Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: style }, choix)
                     souris.wait(40)
@@ -426,7 +428,7 @@ ShellRoot {
             "everforest": ("ILE_FORET_VARIANTE", "canopee", "clairiere"),
             "cyberjaune": ("ILE_CYBERJAUNE_VARIANTE", "signal", "circuit"),
             "clair-neutre": ("ILE_NEUTRE_VARIANTE", "ligne", "galerie"),
-            "brutaliste": ("", "", ""),
+            "brutaliste": ("ILE_BRUT_VARIANTE", "bloc", "socle"),
             "kanagawa": ("ILE_KANAGAWA_VARIANTE", "estampe", "ecume"),
             "gruvbox": ("ILE_GRUVBOX_VARIANTE", "cassette", "kraft"),
             "dracula": ("ILE_DRACULA_VARIANTE", "penombre", "velours"),

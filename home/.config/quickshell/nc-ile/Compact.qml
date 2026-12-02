@@ -15,10 +15,9 @@ Item {
                                    : AssistantEtat.activitePilule !== "" ? AssistantEtat.activitePilule
                                    : Appel.enCours ? "appel"
                                    : Resume.actif ? "resume"
-                                   : Etat.telecharge && !Etat.aMusique && !Agents.travaille ? "telechargement"
-                                   : (Agents.attendTerminal ? "claude"
-                                   : (Etat.aMusique ? "musique" : (Agents.travaille ? "claude" : (Etat.minuteurFin > 0 ? "minuteur"
-                                   : (Terminal.enCours ? "terminal" : "repos")))))
+                                   : Etat.telecharge && !Etat.aMusique ? "telechargement"
+                                   : (Etat.aMusique ? "musique" : (Etat.minuteurFin > 0 ? "minuteur"
+                                   : (Terminal.enCours ? "terminal" : "repos")))
     readonly property real largeur: Math.max(110, actif.implicitWidth + 32)
     implicitHeight: 30
     property bool terminalAtlas: false

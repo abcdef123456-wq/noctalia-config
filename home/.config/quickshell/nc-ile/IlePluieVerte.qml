@@ -12,7 +12,10 @@ CapsuleIle {
     readonly property bool montreMusique: page === "musique" || (Etat.aMusique && Etat.vues.includes("musique"))
     readonly property bool montreNotifs: !Partage.silence && (page === "notifications"
         || (Notifs.liste.length > 0 && Etat.vues.includes("notifications")))
-    readonly property bool aContexte: montreMusique || montreNotifs
+    readonly property bool montreAgents: pluie.montreAgentsIntegre
+    readonly property bool aContexte: montreMusique || montreNotifs || montreAgents
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property int nonLues: montreNotifs ? Notifs.nonLues : 0
     readonly property color papier: PetalePanneaux.papier
     readonly property color accent: PetalePanneaux.accent
@@ -26,7 +29,9 @@ CapsuleIle {
     readonly property int bordPluie: averse ? 5 : 0
     readonly property real largeurHorloge: reperes.implicitWidth + margeRepos * (colonnes || !aContexte ? 2 : 1)
     readonly property real largeurActivites: (montreMusique ? tailleBouton : 0) + (montreNotifs ? tailleBouton : 0)
-        + (montreMusique && montreNotifs ? 2 : 0) + margeRepos * (colonnes ? 2 : 1)
+        + (montreMusique && montreNotifs ? 2 : 0)
+        + (montreAgents ? pastilleAgents.implicitWidth + ((montreMusique || montreNotifs) ? 2 : 0) : 0)
+        + margeRepos * (colonnes ? 2 : 1)
     readonly property real largeurFixe: largeurHorloge + (aContexte ? intervalle + largeurActivites : 0)
     readonly property real largeurTitre: {
         if (!montreMusique) return 0
@@ -229,6 +234,16 @@ CapsuleIle {
                         radius: pluie.colonnes ? 0 : 2
                         color: pluie.accent; visible: pluie.nonLues > 0
                     }
+                }
+                PastilleAgents {
+                    id: pastilleAgents
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: pluie.montreAgents
+                    variante: pluie.variante
+                    compacte: pluie.largeurMax < 260
+                    hauteur: Math.min(22, pluie.tailleBouton)
+                    actif: !!(Agents.panneauOuvert ?? false)
+                    onActiver: source => pluie.basculerAgents(source)
                 }
             }
         }
