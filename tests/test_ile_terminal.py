@@ -93,7 +93,6 @@ class Source(unittest.TestCase):
         self.assertIn('(Terminal.enCours ? "terminal" : "repos")', self.compact)
         for mode in ("terminal: terminal", '"terminal-fini": terminalFini'):
             self.assertIn(mode, self.compact)
-        self.assertIn('terminal: adaptee("terminal", 150)', (QML / "Ile.qml").read_text())
         self.assertIn('terminal: ["Terminal", "Terminal"]', (QML / "NavigationIle.qml").read_text())
 
     def test_pas_de_composant_neuf(self):

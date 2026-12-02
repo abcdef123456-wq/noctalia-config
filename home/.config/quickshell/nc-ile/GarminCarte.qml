@@ -16,10 +16,12 @@ Rectangle {
     property var phases: []
     property real objectif: -1                     // négatif : pas de barre de progression
 
-    radius: Couleurs.rayon(22, width, height)
-    color: Qt.alpha(Couleurs.carte, 0.85)
+    radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? 16 : Couleurs.rayon(22, width, height)
+    color: !PetalePanneaux.actif ? Qt.alpha(Couleurs.carte, 0.85)
+         : identifiant === "body_battery" ? PetalePanneaux.rose
+         : identifiant === "pas" ? PetalePanneaux.sauge : PetalePanneaux.fondDoux
     border.width: 1
-    border.color: Qt.alpha(Couleurs.texte, 0.09)
+    border.color: PetalePanneaux.actif ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.09)
     implicitHeight: col.implicitHeight + 34
 
     Column {
@@ -38,22 +40,29 @@ Rectangle {
                         id: icone
                         anchors.verticalCenter: parent.verticalCenter
                         nom: c.icone; taille: 18; color: c.couleur
+                        plein: !PetalePanneaux.actif
                     }
                     Texte {
                         width: Math.min(implicitWidth, parent.width - icone.width - parent.spacing
                                         - (c.statut === "" ? 0 : statutTexte.width + parent.spacing))
                         text: c.titre; font.pixelSize: 16; font.weight: Font.Bold
+                        color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
+                        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                     }
                     Texte {
                         id: statutTexte
                         visible: c.statut !== ""
                         anchors.verticalCenter: parent.verticalCenter
                         text: c.statut; secondaire: true; font.pixelSize: 13
+                        color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+                        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                     }
                 }
                 Texte {
                     visible: c.sous !== ""; width: parent.width
                     text: c.sous; secondaire: true; font.pixelSize: 12
+                    color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
                     wrapMode: Text.Wrap
                 }
             }
@@ -63,9 +72,12 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, parent.width * 0.43)
                 horizontalAlignment: Text.AlignRight
-                text: c.valeur; color: c.valeur === "—" ? Couleurs.texteSec : c.couleur
+                text: c.valeur
+                color: text === "—" ? (PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec) : c.couleur
+                font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police
                 font.pixelSize: parent.width < 430 ? 18 : (c.identifiant === "frequence_cardiaque" ? 24 : 22)
-                font.weight: Font.Bold; font.features: { "tnum": 1 }
+                font.weight: Font.Bold
+                font.features: { "tnum": 1 }
             }
         }
         Loader {
@@ -89,10 +101,11 @@ Rectangle {
         Rectangle {
             visible: c.objectif >= 0
             width: parent.width; height: 10
-            color: Couleurs.gris3; radius: Couleurs.rayon(5, width, height)
+            color: PetalePanneaux.actif ? PetalePanneaux.filet : Couleurs.gris3
+            radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(5, width, height)
             Rectangle {
                 width: Math.round(parent.width * Math.max(0, Math.min(1, c.objectif))); height: parent.height
-                color: c.couleur; radius: Couleurs.rayon(5, width, height)
+                color: c.couleur; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(5, width, height)
             }
         }
         Loader {

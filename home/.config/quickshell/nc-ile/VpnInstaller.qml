@@ -22,18 +22,25 @@ Column {
         objectName: "nc-vpn-installer-phrase"
         visible: i.auto
         width: parent.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 12
+        color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
         text: Reglages.t("Ouvre un terminal ; ton mot de passe sera demandé par sudo. Chaque étape est affichée avant d'être lancée.",
                          "Opens a terminal; your password will be asked by sudo. Each step is shown before it runs.")
     }
     Rectangle {
         objectName: "nc-vpn-installer-bouton"
         visible: i.auto
-        width: libelleInstaller.implicitWidth + 32; height: 32; radius: Couleurs.rayon(16, width, height)
-        color: zoneInstaller.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
-        opacity: VpnEtat.cible === "" && VpnEtat.installation === "" ? 1 : 0.6
+        width: libelleInstaller.implicitWidth + 32; height: 32; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+        color: PetalePanneaux.actif ? (zoneInstaller.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
+             : zoneInstaller.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
+        border.width: PetalePanneaux.actif ? 1 : 0
+        border.color: PetalePanneaux.filet
+        opacity: (VpnEtat.cible === "" && VpnEtat.installation === "") || PetalePanneaux.actif ? 1 : 0.6
         Accessible.role: Accessible.Button
         Accessible.name: libelleInstaller.text
-        Texte { id: libelleInstaller; anchors.centerIn: parent; text: Reglages.t("Installer", "Install"); font.pixelSize: 12; font.weight: Font.DemiBold }
+        Texte { id: libelleInstaller; anchors.centerIn: parent; text: Reglages.t("Installer", "Install"); font.pixelSize: 12; font.weight: Font.DemiBold
+                color: PetalePanneaux.actif ? (zoneInstaller.enabled ? PetalePanneaux.accent : PetalePanneaux.secondaire) : Couleurs.texte
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
         MouseArea { id: zoneInstaller; anchors.fill: parent; hoverEnabled: true
                     enabled: VpnEtat.cible === "" && VpnEtat.installation === ""; onClicked: i.installer(i.ident) }
     }
@@ -41,11 +48,16 @@ Column {
     Rectangle {
         objectName: "nc-vpn-installer-voir"
         visible: i.guide
-        width: libelleVoir.implicitWidth + 32; height: 32; radius: Couleurs.rayon(16, width, height)
-        color: zoneVoir.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
+        width: libelleVoir.implicitWidth + 32; height: 32; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+        color: PetalePanneaux.actif ? (i.etapesVisibles || zoneVoir.containsMouse ? PetalePanneaux.rose : PetalePanneaux.papier)
+             : zoneVoir.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
+        border.width: PetalePanneaux.actif ? 1 : 0
+        border.color: i.etapesVisibles ? PetalePanneaux.accent : PetalePanneaux.filet
         Accessible.role: Accessible.Button
         Accessible.name: libelleVoir.text
-        Texte { id: libelleVoir; anchors.centerIn: parent; text: Reglages.t("Voir comment installer", "See how to install"); font.pixelSize: 12; font.weight: Font.DemiBold }
+        Texte { id: libelleVoir; anchors.centerIn: parent; text: Reglages.t("Voir comment installer", "See how to install"); font.pixelSize: 12; font.weight: Font.DemiBold
+                color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texte
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
         MouseArea { id: zoneVoir; anchors.fill: parent; hoverEnabled: true; onClicked: i.etapesVisibles = !i.etapesVisibles }
     }
     Column {
@@ -54,17 +66,24 @@ Column {
         width: parent.width; spacing: 4
         Repeater {
             model: i.guide ? i.installation.etapes : []
-            Texte { width: i.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 12; text: (index + 1) + ". " + modelData }
+            Texte { width: i.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 12; text: (index + 1) + ". " + modelData
+                    color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
+                    font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
         }
     }
     Rectangle {
         objectName: "nc-vpn-installer-page"
         visible: i.guide && i.etapesVisibles
-        width: libellePage.implicitWidth + 32; height: 32; radius: Couleurs.rayon(16, width, height)
-        color: zonePage.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
+        width: libellePage.implicitWidth + 32; height: 32; radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? height / 2 : Couleurs.rayon(16, width, height)
+        color: PetalePanneaux.actif ? (zonePage.containsMouse ? PetalePanneaux.papier : PetalePanneaux.rose)
+             : zonePage.containsMouse ? Qt.alpha(Couleurs.accent, 0.4) : Qt.alpha(Couleurs.accent, 0.25)
+        border.width: PetalePanneaux.actif ? 1 : 0
+        border.color: PetalePanneaux.filet
         Accessible.role: Accessible.Button
         Accessible.name: libellePage.text
-        Texte { id: libellePage; anchors.centerIn: parent; text: Reglages.t("Ouvrir la page officielle", "Open the official page"); font.pixelSize: 12; font.weight: Font.DemiBold }
+        Texte { id: libellePage; anchors.centerIn: parent; text: Reglages.t("Ouvrir la page officielle", "Open the official page"); font.pixelSize: 12; font.weight: Font.DemiBold
+                color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.texte
+                font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police }
         MouseArea { id: zonePage; anchors.fill: parent; hoverEnabled: true; onClicked: i.ouvrirLien(i.installation.lien) }
     }
 }

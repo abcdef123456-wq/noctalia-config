@@ -148,8 +148,8 @@ Les principaux : **Super + R** recherche · **Super + W** fonds d'écran · **Su
 
 Au centre de la barre, une pilule noire comme l'île de l'iPhone : l'heure, ta musique (pochette, onde sonore). Elle
 s'étire quelques secondes pour le volume, la luminosité, un nouveau morceau, le chargeur, le profil d'énergie, le mode
-jeu. Un clic ouvre le lanceur depuis l'île (ou la page de l'activité en cours, musique, minuteur…, si elle est affichée) ;
-**Super + C** la déploie en centre de contrôle façon iOS : Wi-Fi, Bluetooth, ne pas déranger,
+jeu. Un clic sur la pilule classique ouvre le lanceur (ou la page de l’activité en cours si elle est affichée).
+Les capsules thématiques gardent leurs propres boutons. **Super + C** ouvre le centre de contrôle : Wi-Fi, Bluetooth, ne pas déranger,
 mode jeu, musique, curseurs verticaux de luminosité et de volume, lumière de nuit, halo musical, profil d'énergie,
 capture, notifications, réglages, verrouillage, extinction. **Appui long (ou clic droit)** sur Wi-Fi, Bluetooth ou le
 volume : page de détails (réseaux avec mot de passe, appareils, sorties audio et micro). Clic ailleurs ou **Échap** : elle
@@ -160,8 +160,8 @@ Horloges mondiales : le réglage `HORLOGES_VILLES` (8 villes au plus, sans rése
 **Super + R** ouvre le lanceur, qui sort de l'île. Il a trois espaces dont les résultats ne se mélangent jamais :
 **Applis** (applis et fenêtres ouvertes, l'espace de départ), **Fichiers** et **Actions** (tout le reste). `Tab` /
 `Maj + Tab`, un clic sur l'onglet, ou ← → dans un champ vide changent d'espace. Un préfixe ci-dessous mène aux Actions.
-Sans choix manuel, si Applis ne trouve rien mais qu'une action correspond (calcul compris), le lanceur passe tout seul
-dans Actions ; dès qu'une appli correspond à nouveau, il revient dans Applis. Un espace choisi par Tab ou clic est conservé.
+Sans choix manuel, un calcul passe dans Actions si aucune appli ne commence par la saisie. Les autres recherches sans
+préfixe restent dans Applis : ouvre l’onglet Actions pour chercher un réglage, une commande ou une action.
 Actions : `> commande`, **`? question`** (et toute question comme « comment changer le fond d'écran » : réponses instantanées de la config, sans IA — réglages, raccourcis,
 commandes, documentation, `nc-aide-config` ; Entrée sur un réglage ouvre la fenêtre des réglages dessus, l'IA reste
 proposée en dernier ; la recherche de la fenêtre des réglages comprend aussi ces questions), et
@@ -228,8 +228,22 @@ chaque action attend ta confirmation. Dans un dépôt, `gcia` valide ce qui est 
 Casque Bluetooth (AirPods…) sans micro : `nc-micro-bluetooth` le passe en mode appel si besoin, réactive son micro
 (souvent resté coupé) et le choisit par défaut ; `nc-micro-bluetooth musique` remet le mode musique, sans micro.
 
-Pour l’île Quickshell, **nc-settings → Pages de l’île** permet d’activer ou désactiver chaque page.
-Les [réglages de pages](docs/pages-ile.md) prennent effet sans redémarrage.
+Sur l’île Quickshell, **Notifications** et **Musique** (quand un lecteur est actif) s’ouvrent en cartes compactes
+qui reprennent le style de la capsule. Ce sont les seules pages actives par défaut ; les autres restent accessibles
+via **nc-settings → Pages de l’île**. Les [réglages de pages](docs/pages-ile.md) prennent effet sans redémarrage.
+Sur l’île repliée, la molette verticale règle le volume de sortie par pas de 5 points, y compris avec Sakura.
+Sous Sakura, la bannière des notifications et la pastille de volume reprennent les couleurs de Pétale,
+quelle que soit la variante de l’île.
+
+Avec Quickshell, **Super + C** (`nc-shell-msg control-center`) ouvre le centre de contrôle au bord de la
+barre de l'écran actif. Un clic sur Wi-Fi, Bluetooth ou Son dans la barre ouvre directement son tiroir près du bouton.
+À l'intérieur du centre, le détail remplace l’accueil au même endroit. **Tab** choisit un contrôle, **Entrée** ou
+**Espace** l'active, et **Échap** revient au tableau de bord puis ferme le panneau. Les flèches règlent la glissière sélectionnée.
+
+**Super + Alt + ,** (`nc-reglages fenetre`) ouvre les réglages sur leur page d'accueil : choisir une
+catégorie, puis une page, ou rechercher un réglage dans toutes les catégories. Les actions qui produisent un résultat
+affichent son texte complet dans un dialogue. Les Réglages et le Centre de contrôle ont chacun leur fenêtre dédiée,
+distincte des cartes de l’île.
 
 L'île complète est dessinée par **Quickshell** par-dessus la barre de Noctalia (`~/.config/quickshell/nc-ile`,
 service `nc-ile`), avec les icônes Material Symbols Rounded. Quickshell vient du paquet sur Arch, du dépôt COPR sur
