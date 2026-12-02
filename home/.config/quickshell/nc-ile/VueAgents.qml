@@ -562,24 +562,26 @@ Item {
                         Behavior on color { enabled: vue.animer; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
                         Behavior on border.color { enabled: vue.animer; ColorAnimation { duration: 140; easing.type: Easing.OutCubic } }
                     }
-                    contentItem: Row {
-                        id: contenuTerm
-                        anchors.centerIn: parent
-                        spacing: 4
-                        Ico {
-                            anchors.verticalCenter: parent.verticalCenter
-                            nom: detailCarte.s && /kitty|term|foot|alacritty|ghostty|konsole|wezterm|tilix|ptyxis/i.test(detailCarte.s.classe || "kitty") ? "terminal" : "code"
-                            taille: 12
-                            color: vue.encre
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Reglages.t("Terminal", "Terminal")
-                            textFormat: Text.PlainText
-                            font.family: vue.police
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                            color: vue.encre
+                    contentItem: Item {
+                        Row {
+                            id: contenuTerm
+                            anchors.centerIn: parent
+                            spacing: 4
+                            Ico {
+                                anchors.verticalCenter: parent.verticalCenter
+                                nom: detailCarte.s && /kitty|term|foot|alacritty|ghostty|konsole|wezterm|tilix|ptyxis/i.test(detailCarte.s.classe || "kitty") ? "terminal" : "code"
+                                taille: 12
+                                color: vue.encre
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Reglages.t("Terminal", "Terminal")
+                                textFormat: Text.PlainText
+                                font.family: vue.police
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                                color: vue.encre
+                            }
                         }
                     }
                 }
@@ -640,10 +642,13 @@ Item {
                         radius: 13
                         color: msg.text !== "" ? vue.accent : vue.filet
                     }
-                    contentItem: Ico {
-                        nom: "arrow_upward"
-                        taille: 14
-                        color: msg.text !== "" ? vue.papier : vue.encre
+                    contentItem: Item {
+                        Ico {
+                            anchors.centerIn: parent
+                            nom: "arrow_upward"
+                            taille: 14
+                            color: msg.text !== "" ? vue.papier : vue.encre
+                        }
                     }
                 }
             }

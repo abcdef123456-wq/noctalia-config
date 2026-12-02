@@ -334,8 +334,8 @@ ShellRoot {
                         const pilule = Etat.pilules["ECRAN-2"]
                         const x = pilule.xEcran
                         const y = pilule.yEcran
-                        verifier(x === 16 && y > ile.reserveHauteBrut && x + pilule.width < 400,
-                                 "Brut : la ligne n’est pas alignée à gauche sous la barre")
+                        verifier(Math.abs(x + pilule.width / 2 - 400) <= 1 && y < ile.reserveHauteBrut && x + pilule.width < 600,
+                                 "Brut : la ligne n’est pas centrée dans la barre")
                         souris.mouseMove(pilule, pilule.width / 2, pilule.height / 2)
                         souris.wait(180)
                         verifier(!ile.ouverte && !ile.recherche, "Brut : le survol ouvre une fenêtre")
@@ -346,8 +346,8 @@ ShellRoot {
                         for (const espace of ["applis", "fichiers", "actions"])
                             verifier(trouver(ile.contentItem, "nc-lanceur-onglet-" + espace),
                                      "Brut : espace de recherche absent : " + espace)
-                        verifier(x === pilule.xEcran && y === pilule.yEcran && pilule.width > 220,
-                                 "Brut : le lanceur ne se déploie pas à droite de la ligne")
+                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - 400) <= 1 && y === pilule.yEcran && pilule.width > 220,
+                                 "Brut : le lanceur ne se déploie pas au centre de la ligne")
                         Etat.fermer()
                         souris.wait(40)
                     }
@@ -393,8 +393,8 @@ ShellRoot {
                     }
                     if (style === "brutaliste") {
                         const pilule = Etat.pilules["ECRAN-2"]
-                        verifier(pilule.xEcran === 16 && pilule.yEcran > ile.reserveHauteBrut,
-                                 "Brut : la carte des notifications a perdu son alignement")
+                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - 400) <= 1 && pilule.yEcran < ile.reserveHauteBrut,
+                                 "Brut : la carte des notifications a perdu son centrage")
                         cliquer(prefixe + "notif-retirer-agenda")
                         souris.wait(40)
                         verifier(Notifs.revenues.length === 0 && trouver(ile.contentItem, prefixe + "notifs-vide"),

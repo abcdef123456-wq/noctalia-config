@@ -108,8 +108,8 @@ SCENARIO = r'''
                 break
             case "repliee": {
                 if (!stable(ile) || !element("ouvrir-notifications")?.visible) return
-                if (!verifier(pilule && pilule.xEcran === 16 && pilule.yEcran > fen.reserveHauteBrut,
-                    "Alignement à gauche perdu en " + variante)) return
+                if (!verifier(pilule && Math.abs(pilule.xEcran + pilule.width / 2 - test.largeurEcran / 2) <= 1 && pilule.yEcran < fen.reserveHauteBrut,
+                    "Centrage dans la barre perdu en " + variante)) return
                 if (variante === "socle") {
                     if (!verifier(ile.zonePrincipale && ile.zoneContexte && !ile.zoneCarte,
                         "Socle modulaire doit séparer noyau et contexte")) return
@@ -131,8 +131,8 @@ SCENARIO = r'''
             }
             case "lanceur":
                 if (!fen.recherche) return
-                if (!verifier(trouver(fen.contentItem, "nc-spotlight-champ") && pilule.xEcran === 16,
-                    "Le lanceur doit rester indépendant et ancré à gauche")) return
+                if (!verifier(trouver(fen.contentItem, "nc-spotlight-champ") && Math.abs(pilule.xEcran + pilule.width / 2 - test.largeurEcran / 2) <= 1,
+                    "Le lanceur doit rester indépendant et centré")) return
                 souris.mouseMove(fen.contentItem, 4, 4)
                 Etat.fermer()
                 etape = "apres-lanceur"
@@ -144,7 +144,7 @@ SCENARIO = r'''
             case "notifications": {
                 const liste = element("notifs-liste"), carte = element("carte")
                 if (!stable(ile) || !liste?.visible || !carte?.visible) return
-                if (!verifier(Etat.vueActive === "notifications" && liste.count === 2 && pilule.xEcran === 16,
+                if (!verifier(Etat.vueActive === "notifications" && liste.count === 2 && Math.abs(pilule.xEcran + pilule.width / 2 - test.largeurEcran / 2) <= 1,
                     "Notifications incorrectes en " + variante)) return
                 if (variante === "socle") {
                     const b = ile.zonePrincipale, c = ile.zoneCarte

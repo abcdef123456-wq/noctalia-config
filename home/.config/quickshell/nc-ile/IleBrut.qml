@@ -107,7 +107,7 @@ CapsuleIle {
     Row {
         id: barre
         visible: ile.repliee || ile.socle
-        x: 0
+        x: ile.socle ? (ile.width - width) / 2 : 0
         y: 0
         height: ile.hauteurRepos
         spacing: ile.socle ? 8 : 0
@@ -317,7 +317,7 @@ CapsuleIle {
         id: carte
         objectName: "nc-brut-carte"
         visible: !ile.repliee
-        x: 0
+        x: (ile.width - width) / 2
         y: ile.socle ? ile.hauteurRepos + 6 : 0
         width: ile.largeurCarte
         height: visible ? entete.y + entete.height + contenu.implicitHeight + 2 * ile.margeCarte + (ile.doubleFilet ? 4 : 0) : 0

@@ -146,6 +146,7 @@ SCENARIO = r'''
     property int largeurE1: 900
     property int largeurE2: 240
     property string etape: "repos"
+    property real xSatVeloursAvant: -1
 
     Ile { id: ile1; visible: true; modelData: ({ name: "ECRAN-1", width: test.largeurE1, height: 680 }) }
     Ile { id: ile2; visible: true; modelData: ({ name: "ECRAN-2", width: test.largeurE2, height: 680 }) }
@@ -192,7 +193,7 @@ SCENARIO = r'''
         Agents.donnees = {
             sessions: {
                 "antigravity-1": { id: "antigravity-1", agent: "antigravity", projet: "site", etat: "travail", etape: "Analyse src/", maj: maintenant - 5 },
-                "codex-1": { id: "codex-1", agent: "codex", projet: "api", etat: "terminal", etape: "pytest", question: { titre: "Autorisation Codex", texte: "Lancer pytest ?", t: maintenant - 40 }, maj: maintenant - 40 },
+                "codex-1": { id: "codex-1", agent: "codex", projet: "api", etat: "terminal", etape: "pytest", question: { titre: "Autorisation Codex", texte: "Lancer pytest ?", t: maintenant - 40 }, terminal: 4242, maj: maintenant - 40 },
                 "codex-2": { id: "codex-2", agent: "codex", projet: "api", etat: "travail", etape: "cargo test", maj: maintenant - 2 },
                 "omp-1": { id: "omp-1", agent: "omp", projet: "ui", etat: "travail", etape: "Édition vue", maj: maintenant - 8 },
                 "claude-1": { id: "claude-1", agent: "claude", projet: "docs", etat: "travail", etape: "Lecture README", maj: maintenant - 12 },
@@ -247,6 +248,15 @@ SCENARIO = r'''
                     "L'attente Codex n'est pas prioritaire ou liste plafonnée")) return
                 const fond = trouver(pan.contentItem, "nc-agents-fond")
                 if (verifierContrastes(fond, fond.color) <= 0) return
+                const btnTerm = trouver(pan.contentItem, "nc-agents-terminal")
+                if (!btnTerm || !btnTerm.visible) return
+                const rowTerm = btnTerm.contentItem && btnTerm.contentItem.children.length > 0 ? btnTerm.contentItem.children[0] : null
+                if (!rowTerm) return
+                const pTerm = rowTerm.mapToItem(btnTerm, 0, 0)
+                const dxTerm = Math.abs((pTerm.x + rowTerm.width / 2) - btnTerm.width / 2)
+                const dyTerm = Math.abs((pTerm.y + rowTerm.height / 2) - btnTerm.height / 2)
+                if (!verifier(dxTerm <= 1.5 && dyTerm <= 1.5,
+                    "Bouton Terminal non centré dans son rectangle (dx=" + dxTerm + ", dy=" + dyTerm + ")")) return
                 const liste = trouver(pan.contentItem, "nc-agents-liste")
                 if (liste && liste.contentHeight > liste.height)
                     liste.contentY = Math.min(80, liste.contentHeight - liste.height)
@@ -348,8 +358,11 @@ SCENARIO = r'''
             case "verifier-brut-bande": {
                 const socle = trouver(ile1.contentItem, "nc-brut-socle")
                 const p = pastilleVisible(ile1)
-                if (!socle || !p || Agents.panneauOuvert) return
+                const pilule = Etat.pilules["ECRAN-1"]
+                if (!socle || !p || !pilule || Agents.panneauOuvert) return
                 if (!verifier(ile1.bordPourPanneauAgents() === "top", "ILE_BANDE=oui doit centrer Brut en haut ('top')")) return
+                if (!verifier(Math.abs(pilule.xEcran + pilule.width / 2 - test.largeurE1 / 2) <= 2,
+                    "Brut centré attendu sur ECRAN-1")) return
                 Reglages.valeurs = { STYLE: "brutaliste", ILE_BRUT_VARIANTE: "socle", ILE_FORME: "etiree", ILE_BANDE: "non" }
                 etape = "verifier-brut-gauche"
                 break
@@ -357,14 +370,17 @@ SCENARIO = r'''
             case "verifier-brut-gauche": {
                 const socle = trouver(ile1.contentItem, "nc-brut-socle")
                 const p = pastilleVisible(ile1)
-                if (!socle || !p || ile1.bordPourPanneauAgents() !== "left") return
+                const pilule = Etat.pilules["ECRAN-1"]
+                if (!socle || !p || !pilule || ile1.empriseEnMouvement) return
+                if (!verifier(ile1.bordPourPanneauAgents() === "top" && Math.abs(pilule.xEcran + pilule.width / 2 - test.largeurE1 / 2) <= 2,
+                    "Brut sans bande doit aussi être centré en haut")) return
                 souris.mouseClick(p, p.width / 2, p.height / 2)
                 etape = "theme-en-direct"
                 break
             }
             case "theme-en-direct": {
                 const pan = chargeurAgents.item
-                if (!pan || !pan.visible || Agents.panneauBord !== "left") return
+                if (!pan || !pan.visible || Agents.panneauBord !== "top") return
                 Reglages.style = { STYLE: "solarized-clair" }
                 Reglages.valeurs = { STYLE: "solarized-clair", ILE_SOLEIL_VARIANTE: "heliographe" }
                 etape = "theme-clair"
@@ -442,6 +458,33 @@ SCENARIO = r'''
                     "L'emprise déborde encore à droite : " + (ile1.empriseLive.x + ile1.empriseLive.width))) return
                 Etat.activiteType = ""
                 Appel.enCours = false
+                ile1.limiteBarreGauche = 95
+                ile1.limiteBarreDroite = 690
+                Notifs.lus = ({})
+                Notifs.revenues = [{ id: "demo", appName: "Test", summary: "Msg", body: "Corps", actions: [], synthetique: true }]
+                Reglages.style = { STYLE: "dracula" }
+                Reglages.valeurs = { STYLE: "dracula", ILE_DRACULA_VARIANTE: "velours", ILE_BANDE: "oui" }
+                etape = "dracula-velours-avant-notifs"
+                break
+            }
+            case "dracula-velours-avant-notifs": {
+                const velours = trouver(ile1.contentItem, "nc-dracula-velours")
+                const sat = trouver(ile1.contentItem, "nc-agents-pastille-satellite")
+                if (!velours || !sat || !sat.visible || !sat.aGauche || ile1.empriseEnMouvement || ile1.ouverte) return
+                const cibleAvant = Math.max(4, Math.min(ile1.width - sat.width - 6, sat.bordGauchePilule - sat.width - 8))
+                if (Math.abs(sat.x - cibleAvant) > 0.5) return
+                test.xSatVeloursAvant = sat.x
+                Etat.ouvrirContexte("ECRAN-1", "notifications")
+                etape = "dracula-velours-notifs"
+                break
+            }
+            case "dracula-velours-notifs": {
+                const sat = trouver(ile1.contentItem, "nc-agents-pastille-satellite")
+                if (!ile1.ouverte || !ile1.capsuleOuverte || !sat || !sat.visible || ile1.empriseEnMouvement) return
+                if (!verifier(Math.abs(sat.x - test.xSatVeloursAvant) <= 1,
+                    "La pastille satellite ne doit pas sauter à gauche à l'ouverture des notifications (" + test.xSatVeloursAvant + " -> " + sat.x + ")")) return
+                Etat.fermer()
+                Notifs.revenues = []
                 ile1.limiteBarreGauche = 0
                 ile1.limiteBarreDroite = 0
                 // Disparition de la dernière session -> fermeture automatique du panneau et disparition de la pastille

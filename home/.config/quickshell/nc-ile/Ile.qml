@@ -62,12 +62,12 @@ PanelWindow {
         }
     }
     readonly property bool lanceurAtlas: atlas || formatLanceurAtlas.width > 0
-    // Béton franc : une ligne sous la barre, alignée à gauche avec ses cartes et son lanceur.
+    // Béton franc : centré dans la barre du haut comme les autres thèmes.
     property int reserveHauteBrut: 0
     property real limiteBarreGauche: 0
     property real limiteBarreDroite: 0
     readonly property bool bandeIle: Reglages.val("ILE_BANDE", "non") === "oui"
-    readonly property bool placeBrut: brut && !bandeIle
+    readonly property bool placeBrut: false
     readonly property bool basAtlas: (nord || synthwave) && !bandeIle
     readonly property int bordBrut: placeBrut ? Math.min(16, Math.floor(modelData.width / 16)) : 0
     readonly property real origineX: placeBrut
@@ -192,6 +192,7 @@ PanelWindow {
         : !banniere && !enCarte && Couleurs.forme !== "point"
            && (compact.mode === "repos" || compact.mode === "musique" || compact.mode === "appel" || (compact.mode === "terminal" && !brut && !noctalia)))
     readonly property bool capsuleOuverte: ouverte && capsuleActive
+    readonly property bool carteDetachee: capsuleActive && (ilotsSepares || (neutre && variante === "galerie") || (kanagawa && variante === "ecume"))
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumePetale
     readonly property bool piluleThematique: !ouverte && !banniere && !enCarte && !capsuleActive && compact.thematique
     readonly property real margeDroiteLibre: !basAtlas && limiteBarreDroite > 0 ? Math.max(0, limiteBarreDroite - 14 - modelData.width / 2) : modelData.width / 2
@@ -598,16 +599,30 @@ PanelWindow {
             && !(fen.capsuleActive && (capsule.item?.badgeAgentsIntegre ?? false))
         readonly property real bordDroitBarre: !fen.basAtlas && fen.limiteBarreDroite > 0 ? fen.limiteBarreDroite - 14 : (fen.origineX + fen.width - 6)
         readonly property real bordGaucheBarre: !fen.basAtlas && fen.limiteBarreGauche > 0 ? fen.limiteBarreGauche + 14 : (fen.origineX + 6)
-        readonly property real espaceDroite: Math.max(0, Math.min(fen.origineX + fen.width - 6, bordDroitBarre) - (ile.xEcran + ile.width + 8))
-        readonly property real espaceGauche: Math.max(0, (ile.xEcran - 8) - Math.max(fen.origineX + 6, bordGaucheBarre))
+        readonly property real bordGauchePilule: {
+            if (fen.placeBrut) return ile.x
+            if (fen.capsuleActive && capsule.item?.zonePrincipale
+                && (fen.variante === "bourgeons" || fen.variante === "medaillon" || fen.variante === "archipel" || fen.variante === "noeuds")) {
+                return (fen.width - capsule.item.zonePrincipale.width) / 2
+            }
+            if (fen.carteDetachee) return (fen.width - fen.largeurRepos) / 2
+            return ile.x
+        }
+        readonly property real bordDroitPilule: {
+            if (fen.placeBrut) return ile.x + (fen.carteDetachee ? fen.largeurRepos : ile.width)
+            if (fen.carteDetachee) return (fen.width + fen.largeurRepos) / 2
+            return ile.x + ile.width
+        }
+        readonly property real espaceDroite: Math.max(0, Math.min(fen.origineX + fen.width - 6, bordDroitBarre) - (fen.origineX + bordDroitPilule + 8))
+        readonly property real espaceGauche: Math.max(0, (fen.origineX + bordGauchePilule - 8) - Math.max(fen.origineX + 6, bordGaucheBarre))
         readonly property bool aGauche: !fen.placeBrut && (espaceGauche >= 96 || espaceGauche >= espaceDroite)
         readonly property real placeActive: aGauche ? espaceGauche : espaceDroite
         compacte: Couleurs.forme === "point" || placeActive < 96 || fen.modelData.width < 260
         hauteur: Math.max(24, Math.min(34, fen.hauteurPilule))
         actif: !!(Agents.panneauOuvert ?? false) && Agents.panneauEcran === fen.modelData.name
         x: aGauche
-            ? Math.max(4, Math.min(fen.width - width - 6, ile.x - width - (montre ? 8 : 0)))
-            : Math.max(4, Math.min(fen.width - width - 6, ile.x + ile.width + (montre ? 8 : -width)))
+            ? Math.max(4, Math.min(fen.width - width - 6, bordGauchePilule - width - (montre ? 8 : 0)))
+            : Math.max(4, Math.min(fen.width - width - 6, bordDroitPilule + (montre ? 8 : -width)))
         y: Math.max(0, ile.y + (ile.pointFerme ? (ile.height - height) / 2 : (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2))
         opacity: montre ? 1 : 0
         scale: montre ? 1 : 0.92
