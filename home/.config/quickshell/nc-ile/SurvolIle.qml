@@ -7,9 +7,13 @@ import QtQuick
 Item {
     id: s
     property bool montre: false
+    property bool atlas: false
+    property bool enBas: false
+    readonly property bool appuiLoupe: clicLoupe.pressed
+    signal chercher()
     property int ligne: 30
     property var mouv: ({ actif: false, dureeCourte: 0, courbe: Easing.OutCubic })
-    property real largeurRepos: 0      // largeur de la pilule au repos (Compact.largeur)
+    property real largeurRepos: 0      // largeur de la pilule au repos (fen.largeurRepos, sans la place du survol)
     readonly property bool musique: Etat.aMusique && Etat.lecteur !== null && Etat.lecteur.length > 0
     // Ce que l'île prend en plus au survol (Ile.qml) : 20 px de chaque côté (le contenu reste centré, la loupe à
     // droite), la ligne de la progression en dessous
@@ -39,10 +43,23 @@ Item {
         id: loupe
         objectName: "nc-ile-loupe"
         x: s.width - width - 12
-        y: (s.ligne - height) / 2
-        nom: "search"; taille: 17; color: Couleurs.texteDoux
+        width: PetalePanneaux.oled || PetalePanneaux.apple || PetalePanneaux.noctalia || PetalePanneaux.vapeur || PetalePanneaux.tokyo || PetalePanneaux.synthwave || PetalePanneaux.soleil ? taille : undefined
+        y: (s.enBas ? s.height - s.ligne : 0) + (s.ligne - height) / 2
+        nom: "search"; taille: 17; color: s.atlas ? PetalePanneaux.secondaire : Couleurs.texteDoux
         Accessible.role: Accessible.Button
         Accessible.name: Reglages.t("Rechercher", "Search")
+        Rectangle {
+            visible: PetalePanneaux.nord || PetalePanneaux.oled || PetalePanneaux.apple || PetalePanneaux.noctalia || PetalePanneaux.vapeur || PetalePanneaux.tokyo || PetalePanneaux.synthwave || PetalePanneaux.soleil
+            anchors.centerIn: parent; width: 23; height: width
+            radius: PetalePanneaux.apple || PetalePanneaux.noctalia ? width / 2 : 5; z: -1
+            color: PetalePanneaux.papier; border.color: PetalePanneaux.filet
+        }
+        MouseArea {
+            id: clicLoupe
+            anchors.fill: parent
+            enabled: s.atlas && s.montre && s.opacity >= 0.5     // comme surLoupe : pas de clic sur une loupe encore invisible
+            onClicked: s.chercher()
+        }
     }
 
     // Progression du morceau : rail, temps écoulé et durée ; la position est relue chaque seconde tant qu'on la montre
@@ -50,16 +67,33 @@ Item {
         id: progression
         objectName: "nc-ile-progression"
         visible: s.musique
-        x: 14; y: s.ligne + 2
+        x: 14; y: s.enBas ? s.height - s.ligne - height - 2 : s.ligne + 2
         width: s.width - 28; height: 28
         readonly property real f: s.musique ? Math.max(0, Math.min(1, Etat.lecteur.position / Etat.lecteur.length)) : 0
         Rectangle {
-            id: rail
-            width: parent.width; height: 3; radius: Couleurs.rayon(1.5, width, height); color: Couleurs.gris3
-            Rectangle { width: rail.width * progression.f; height: parent.height; radius: parent.radius; color: Couleurs.jauge }
+            visible: PetalePanneaux.nord || PetalePanneaux.oled || PetalePanneaux.apple || PetalePanneaux.noctalia || PetalePanneaux.vapeur || PetalePanneaux.tokyo || PetalePanneaux.synthwave || PetalePanneaux.soleil
+            x: -6; y: -3; width: parent.width + 12; height: parent.height + 3
+            radius: PetalePanneaux.apple || PetalePanneaux.noctalia ? 12 : 5; color: PetalePanneaux.papier; border.color: PetalePanneaux.filet
         }
-        Texte { y: 8; text: s.temps(s.musique ? Etat.lecteur.position : 0); secondaire: true; font.pixelSize: 10; font.features: { "tnum": 1 } }
-        Texte { y: 8; anchors.right: parent.right; text: s.temps(s.musique ? Etat.lecteur.length : 0); secondaire: true; font.pixelSize: 10; font.features: { "tnum": 1 } }
+        Rectangle {
+            id: rail
+            width: parent.width; height: 3; radius: Couleurs.rayon(1.5, width, height)
+            color: s.atlas ? PetalePanneaux.filet : Couleurs.gris3
+            Rectangle {
+                width: rail.width * progression.f; height: parent.height; radius: parent.radius
+                color: s.atlas ? PetalePanneaux.accent : Couleurs.jauge
+            }
+        }
+        Texte {
+            y: 8; text: s.temps(s.musique ? Etat.lecteur.position : 0)
+            secondaire: true; color: s.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
+            font.pixelSize: 10; font.features: { "tnum": 1 }
+        }
+        Texte {
+            y: 8; anchors.right: parent.right; text: s.temps(s.musique ? Etat.lecteur.length : 0)
+            secondaire: true; color: s.atlas ? PetalePanneaux.secondaire : Couleurs.texteSec
+            font.pixelSize: 10; font.features: { "tnum": 1 }
+        }
     }
     Timer {
         interval: 1000; repeat: true; triggeredOnStart: true

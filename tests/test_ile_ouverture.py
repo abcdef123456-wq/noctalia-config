@@ -4,7 +4,9 @@
   lieu de remonter depuis la place de la dernière page vue ; d'une page montrée à l'autre, le glissement reste ;
 - Super + R sur une page ouverte, ou la fermeture : la page s'efface en 80 ms, pas en 200 sous le Spotlight ;
 - survol : la loupe apparaît dans la place que l'île gagne, pas sur la fin du contenu de la pilule (« déc. »).
-L'île est échantillonnée toutes les 5 ms pendant chaque transition ; aucune vraie session n'est touchée."""
+L'île est échantillonnée toutes les 5 ms pendant chaque transition ; aucune vraie session n'est touchée.
+Trois allures : le thème par défaut (Noctalia), un thème à pilule dessinée (Kanagawa) et l'île sans thème. Les pages Son
+et Système, coupées par défaut dans l'île, sont réactivées pour le scénario."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
 import importlib.util
 import json
@@ -52,8 +54,8 @@ SCENARIO = """
     ouverture("systeme", "page")
     plus(900, function() {
         r.commandesApres = reglages().visible && points().visible
-        // d'une page montrée à la suivante, la page glisse toujours
-        Etat.changerVue(1)
+        // d'une page montrée à la précédente (Son), la page glisse toujours
+        Etat.changerVue(-1)
         r.glisse = page(Etat.vueActive).y
     })
     plus(1700, function() { Etat.aller("son") })
@@ -63,12 +65,14 @@ SCENARIO = """
     plus(3300, function() { Etat.aller("systeme"); ouverture("systeme", "spotPage") })
     // 4. Fermeture
     plus(4200, function() { Etat.fermer(); fondu("systeme", "fonduFermeture") })
-    // 5. Survol de la pilule fermée : la loupe reste invisible tant que l'île n'a pas gagné 20 px
+    // 5. Survol de la pilule fermée : la loupe reste invisible tant que l'île n'a pas gagné 20 px (largeurRepos : la
+    //    pilule au repos, celle du thème s'il en dessine une)
     plus(5000, function() {
-        var c = i.children.find(x => x.largeur !== undefined && x.actif !== undefined), s = i.children.find(x => x.largeurEnPlus !== undefined)
+        var s = i.children.find(x => x.largeurEnPlus !== undefined)
         r.loupeSurContenu = 0; r.loupeApres = 0
         f.survolTenu = true
-        echantillonner(600, function(t) { if (i.width - c.largeur < 20 && s.opacity > 0.01) r.loupeSurContenu++ },
+        r.survolee = f.survolee
+        echantillonner(600, function(t) { if (i.width - f.largeurRepos < 20 && s.opacity > 0.01) r.loupeSurContenu++ },
                        function() { r.loupeApres = s.opacity })
     })
     plus(5800, function() { console.log("OUVERTURE " + JSON.stringify(r)) })
@@ -82,6 +86,11 @@ def charger_rendu():
     return m
 
 
+# Thème (STYLE) : défaut, pilule dessinée par le thème, île sans thème (un nom inconnu)
+STYLES = ("noctalia", "kanagawa", "sans-theme")
+PAGES = "ILE_PAGE_SON=oui\nILE_PAGE_SYSTEME=oui\n"
+
+
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
 class Ouverture(unittest.TestCase):
     @classmethod
@@ -89,40 +98,55 @@ class Ouverture(unittest.TestCase):
         m = charger_rendu()
         m.ACTIONS["fermee"] = SCENARIO
         m.ATTENTE = 6100
-        with tempfile.TemporaryDirectory(prefix="nct-ouverture-") as d:
-            png, journal = m.rendre("fermee", d, None, None)
-        cls.journal = journal
-        t = re.search(r"OUVERTURE (\{.*\})", journal)
-        cls.r = json.loads(t.group(1)) if png and t else None
+        cls.r, cls.journal = {}, {}
+        for style in STYLES:
+            with tempfile.TemporaryDirectory(prefix="nct-ouverture-") as d:
+                conf = Path(d) / "reglages.conf"
+                conf.write_text(f"STYLE={style}\n" + PAGES)
+                png, journal = m.rendre("fermee", d, str(conf), None)
+            cls.journal[style] = journal
+            t = re.search(r"OUVERTURE (\{.*\})", journal)
+            cls.r[style] = json.loads(t.group(1)) if png and t else None
 
     def setUp(self):
-        self.assertIsNotNone(self.r, self.journal[-2000:])
-        for erreur in ("ReferenceError", "TypeError", "Binding loop"):
-            self.assertNotIn(erreur, self.journal)
+        for style in STYLES:
+            self.assertIsNotNone(self.r[style], f"{style} : " + self.journal[style][-2000:])
+            for erreur in ("ReferenceError", "TypeError", "Binding loop"):
+                self.assertNotIn(erreur, self.journal[style], style)
 
     def test_commandes_avec_la_page(self):
-        for cle in ("page", "spotPage"):
-            with self.subTest(cle=cle):
-                self.assertTrue(self.r[cle]["vue"], "la page n'est jamais apparue")
-                self.assertEqual(self.r[cle]["commandesSansPage"], 0, "⚙ ou points dessinés avant la page")
-        self.assertTrue(self.r["commandesApres"], "⚙ et points absents une fois la page ouverte")
+        for style in STYLES:
+            r = self.r[style]
+            for cle in ("page", "spotPage"):
+                with self.subTest(style=style, cle=cle):
+                    self.assertTrue(r[cle]["vue"], "la page n'est jamais apparue")
+                    self.assertEqual(r[cle]["commandesSansPage"], 0, "⚙ ou points dessinés avant la page")
+            with self.subTest(style=style):
+                self.assertTrue(r["commandesApres"], "⚙ et points absents une fois la page ouverte")
 
     def test_page_deja_a_sa_place(self):
-        for cle in ("page", "spotPage"):
-            with self.subTest(cle=cle):
-                self.assertEqual(self.r[cle]["horsPlace"], [], "la page apparaît hors de sa place puis remonte")
-        self.assertGreater(abs(self.r["glisse"] - 16), 20, "d'une page à l'autre, la page ne glisse plus")
+        for style in STYLES:
+            r = self.r[style]
+            for cle in ("page", "spotPage"):
+                with self.subTest(style=style, cle=cle):
+                    self.assertEqual(r[cle]["horsPlace"], [], "la page apparaît hors de sa place puis remonte")
+            with self.subTest(style=style):
+                self.assertGreater(abs(r["glisse"] - 16), 20, "d'une page à l'autre, la page ne glisse plus")
 
     def test_fondu_de_sortie_court(self):
-        for cle in ("fonduSpot", "fonduFermeture"):
-            with self.subTest(cle=cle):
-                self.assertGreaterEqual(self.r[cle], 0, "la page ne s'efface pas")
-                # 80 ms en OutCubic : invisible (< 0,01) vers 63 ms ; 200 ms : vers 157 ms
-                self.assertLess(self.r[cle], 100, "la page s'efface en 200 ms au lieu de 80")
+        for style in STYLES:
+            for cle in ("fonduSpot", "fonduFermeture"):
+                with self.subTest(style=style, cle=cle):
+                    self.assertGreaterEqual(self.r[style][cle], 0, "la page ne s'efface pas")
+                    # 80 ms en OutCubic : invisible (< 0,01) vers 63 ms ; 200 ms : vers 157 ms
+                    self.assertLess(self.r[style][cle], 100, "la page s'efface en 200 ms au lieu de 80")
 
     def test_loupe_dans_la_place_gagnee(self):
-        self.assertEqual(self.r["loupeSurContenu"], 0, "loupe visible avant que l'île ait gagné 20 px")
-        self.assertEqual(self.r["loupeApres"], 1, "loupe absente une fois l'île agrandie")
+        for style in STYLES:
+            with self.subTest(style=style):
+                self.assertTrue(self.r[style]["survolee"], "l'île n'est pas survolée : rien à vérifier")
+                self.assertEqual(self.r[style]["loupeSurContenu"], 0, "loupe visible avant que l'île ait gagné 20 px")
+                self.assertEqual(self.r[style]["loupeApres"], 1, "loupe absente une fois l'île agrandie")
 
 
 if __name__ == "__main__":

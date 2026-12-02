@@ -47,12 +47,14 @@ CloudCarte {
     }
 
     Texte {
+        font.family: PetalePanneaux.actif ? PetalePanneaux.titre : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
         width: parent.width; height: 26; verticalAlignment: Text.AlignVCenter; elide: Text.ElideMiddle
         font.pixelSize: 16; font.weight: Font.DemiBold
         text: CloudEtat.deplacement ? Reglages.t("Déplacer « " + CloudEtat.deplacement.name + " »", "Move “" + CloudEtat.deplacement.name + "”")
               : selection.entree ? selection.entreeActive.name : Reglages.t("Sélectionne un fichier ou un dossier", "Select a file or folder")
     }
     Texte {
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.secondaire : Couleurs.texteSec
         visible: !selection.entree && !CloudEtat.deplacement
         width: parent.width; wrapMode: Text.Wrap; secondaire: true; font.pixelSize: 12
         text: Reglages.t("Un clic affiche les actions. Un double-clic ouvre le fichier ou le dossier.",
@@ -63,6 +65,7 @@ CloudCarte {
         visible: !!CloudEtat.deplacement
         width: parent.width; spacing: 8
         Texte {
+            font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
             width: parent.width; wrapMode: Text.Wrap
             text: Reglages.t("Va dans le dossier voulu, puis « Déplacer ici ».", "Go to the folder you want, then choose “Move here”.")
         }
@@ -75,23 +78,29 @@ CloudCarte {
     }
     Rectangle {
         visible: selection.renommage
-        width: Math.min(parent.width, 320); height: 30; radius: Couleurs.rayon(15, width, height); color: Couleurs.gris2
-        border.width: 1; border.color: Couleurs.accent
+        width: Math.min(parent.width, 320); height: 30; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(15, width, height); color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.gris2
+        border.width: 1; border.color: PetalePanneaux.actif ? (nouveauNom.activeFocus ? PetalePanneaux.accent : PetalePanneaux.filet) : Couleurs.accent
         TextInput {
             id: nouveauNom
             objectName: "nc-cloud-nouveau-nom-" + selection.entreeActive.id
             anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
             verticalAlignment: TextInput.AlignVCenter; clip: true; selectByMouse: true; maximumLength: 240
             Accessible.name: Reglages.t("Nouveau nom", "New name")
-            color: Couleurs.texte; selectionColor: Couleurs.accent; font.pixelSize: 12
+            color: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte; selectionColor: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accent; font.pixelSize: 12
+            Binding {
+                when: PetalePanneaux.actif
+                nouveauNom.font.family: PetalePanneaux.corps
+                nouveauNom.selectedTextColor: PetalePanneaux.papier
+            }
             onAccepted: if (valider.enabled) valider.clic()
             Keys.onEscapePressed: selection.annuler()
         }
     }
     Texte {
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police
         objectName: "nc-cloud-question-" + selection.entreeActive.id
         visible: selection.confirmer; width: parent.width; wrapMode: Text.WrapAnywhere
-        color: Couleurs.rouge; font.pixelSize: 12; font.weight: Font.DemiBold
+        color: PetalePanneaux.actif ? PetalePanneaux.danger : Couleurs.rouge; font.pixelSize: 12; font.weight: Font.DemiBold
         text: selection.fichier && CloudEtat.sansCopie === selection.entreeActive.id
             ? Reglages.t("La copie sur ce PC a échoué. Supprimer « " + selection.entreeActive.name + " » quand même, sans copie ? C'est définitif.",
                          "The copy on this PC failed. Delete “" + selection.entreeActive.name + "” anyway, without a copy? It is permanent.")

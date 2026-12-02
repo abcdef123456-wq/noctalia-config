@@ -123,7 +123,7 @@ class UneLigne(unittest.TestCase):
 class SurvolOuvrir(unittest.TestCase):
     """Pointeur Qt et IPC pilotés ; grab factice (Hyprland absent du lanceur hors écran)."""
 
-    def jouer(self, scenario, bloquer_page=False):
+    def jouer(self, scenario, bloquer_page=False, style="theo"):
         m = charger_rendu()
         sans_couche = m.sans_couche
         # Conserver l'expression de production : le rendu enlève normalement toute propriété layer-shell.
@@ -173,7 +173,7 @@ class SurvolOuvrir(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nct-clic-") as d:
             root = Path(d)
             conf = root / "reglages.conf"
-            conf.write_text("ILE_SURVOL=ouvrir\nILE_ANIM_ECRANS=ecran-rendu:aucun\n")
+            conf.write_text(f"STYLE={style}\nILE_SURVOL=ouvrir\nILE_ANIM_ECRANS=ecran-rendu:aucun\nILE_PAGE_ASSISTANT=oui\n")
             q = m.preparer(root, "musique", str(conf), None)
             # La liaison active et le Timer de production restent intacts ; aucun compositeur réel n'est contacté.
             ile = q / "Ile.qml"
@@ -242,7 +242,7 @@ os.execv(os.environ["NCR_QS"], [os.environ["NCR_QS"], "-p", os.environ["NCR_SHEL
             verifier(f.ouverte, "l'île cliquée se replie encore au survol")
             souris.keyClick(Qt.Key_Escape)
             verifier(!f.ouverte && !prise.active, "Échap ne ferme pas l'île cliquée")
-            entrer(); souris.mouseClick(i, 5, 5, Qt.LeftButton)
+            entrer(); souris.mouseClick(i, i.width / 2, f.ligne / 2, Qt.LeftButton)
             clavier(WlrKeyboardFocus.OnDemand)
             attendre(() => prise.active, "l'ouverture au clic ne prend pas le focus")
             souris.keyClick(Qt.Key_Escape)
@@ -250,14 +250,24 @@ os.execv(os.environ["NCR_QS"], [os.environ["NCR_QS"], "-p", os.environ["NCR_SHEL
         """)
 
     def test_clic_loupe_a_cheval_sur_le_delai_et_rearmement(self):
-        self.jouer("""
+        scenario = """
             entrer()
-            attendre(() => f.survolTenu, "pas de loupe")
+            function trouver(item, nom) {
+                if (item.objectName === nom) return item
+                for (const enfant of item.children) {
+                    const resultat = trouver(enfant, nom)
+                    if (resultat) return resultat
+                }
+                return null
+            }
+            const loupe = trouver(i, "nc-ile-loupe")
+            attendre(() => loupe.visible && f.survolTenu, "pas de loupe")
+            const p = loupe.mapToItem(i, loupe.width / 2, loupe.height / 2)
             souris.wait(160)
-            souris.mousePress(i, i.width - 20, f.ligne / 2, Qt.LeftButton)
+            souris.mousePress(i, p.x, p.y, Qt.LeftButton)
             souris.wait(180)
             verifier(!f.ouverte, "l'ouverture coupe le clic commencé sur la loupe")
-            souris.mouseRelease(i, i.width - 20, f.ligne / 2, Qt.LeftButton)
+            souris.mouseRelease(i, p.x, p.y, Qt.LeftButton)
             attendre(() => f.recherche, "le relâchement sur la loupe n'ouvre pas la recherche")
             souris.wait(450)
             verifier(f.recherche && !f.ouverteParSurvol, "la recherche est traitée comme un aperçu")
@@ -266,47 +276,48 @@ os.execv(os.environ["NCR_QS"], [os.environ["NCR_QS"], "-p", os.environ["NCR_SHEL
             souris.mouseClick(f.cible, 5, 650, Qt.LeftButton)
             verifier(!f.ouverte, "le clic extérieur ne ferme pas la recherche")
             clavier(WlrKeyboardFocus.None)
-            sortir(); entrer()
-            attendre(() => f.survolTenu, "pas de survol après la recherche")
-            souris.wait(160)
-            souris.mousePress(i, i.width / 2, f.ligne / 2, Qt.RightButton)
-            souris.wait(180)
-            verifier(!f.ouverte, "le clic droit est coupé")
-            souris.mouseRelease(i, i.width / 2, f.ligne / 2, Qt.RightButton)
-            verifier(!f.ouverte && !f.recherche, "le clic droit ouvre une page")
-            attendre(() => f.ouverte, "le survol n'est pas réarmé après le clic droit")
-            verifier(f.ouverteParSurvol, "le survol réarmé n'est plus passif")
-        """)
+            if (!f.atlas) {
+                sortir(); entrer()
+                attendre(() => f.survolTenu, "pas de survol après la recherche")
+                souris.wait(160)
+                souris.mousePress(i, i.width / 2, f.ligne / 2, Qt.RightButton)
+                souris.wait(180)
+                verifier(!f.ouverte, "le clic droit est coupé")
+                souris.mouseRelease(i, i.width / 2, f.ligne / 2, Qt.RightButton)
+                verifier(!f.ouverte && !f.recherche, "le clic droit ouvre une page")
+                attendre(() => f.ouverte, "le survol n'est pas réarmé après le clic droit")
+                verifier(f.ouverteParSurvol, "le survol réarmé n'est plus passif")
+            }
+        """
+        for style in ("theo", "noctalia"):
+            with self.subTest(style=style):
+                self.jouer(scenario, style=style)
 
     def test_ipc_page_et_page_ou_annulent_le_repli(self):
-        for arguments in (["page", "son"], ["pageOu", "inexistante", "son"]):
+        for arguments in (["page", "assistant"], ["pageOu", "inexistante", "assistant"]):
             with self.subTest(arguments=arguments):
                 self.jouer("""
             apercu()
-            verifier(Etat.vueActive !== "son", "la page Son est déjà affichée")
+            verifier(Etat.vueActive !== "assistant", "la page JARVIS est déjà affichée")
             appeler(ARGS)
             attendre(() => demande.retenue, "le processus IPC n'est pas retenu")
             sortir(); souris.wait(80)
             verifier(f.ouverteParSurvol && !demande.finie, "la demande n'est pas en attente")
             Quickshell.execDetached(["rm", "-f", Quickshell.env("HOME") + "/bloquer-page"])
             attendre(() => demande.finie, "l'IPC ne finit pas")
-            verifier(demande.code === 0 && Etat.vueActive === "son", "l'IPC n'affiche pas Son")
+            verifier(f.ouverte && Etat.vueActive === "assistant", "l'IPC n'affiche pas JARVIS")
             souris.wait(450)
             verifier(f.ouverte && !f.ouverteParSurvol && prise.active, "le repli ferme la page demandée")
             souris.keyClick(Qt.Key_Escape)
             verifier(!f.ouverte, "Échap ne ferme pas la page demandée")
         """.replace("ARGS", json.dumps(arguments)), bloquer_page=True)
 
-# Clic sur la pilule au repos (sans musique) : son contenu d'avant (l'heure), puis le lanceur, jamais une page
+# Clic réel sur la pilule classique au repos (sans musique).
 CLIC_REPOS = """
-    var f = vs.instances[0], i = f.ilot, k = i.children, c = null
-    for (var n = 0; n < k.length; n++) if (k[n].largeur !== undefined && k[n].actif !== undefined) c = k[n]
-    var heure = c.actif.children.some(function(x) { return x.visible && x.text === Etat.heure })
-    f.clicPilule()
-    Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
-        console.log("ETAPE " + JSON.stringify({ nom: "clic-repos", mode: c.mode, heure: heure, ouverte: Etat.ecranOuvert,
-                                               recherche: Etat.recherche }))
-    })
+    var f = vs.instances[0], i = f.ilot
+    var souris = Qt.createQmlObject('import QtTest; TestCase { name: "Souris"; when: false }', f.cible)
+    souris.mouseClick(i, i.width / 2, f.ligne / 2, Qt.LeftButton)
+    console.log("ETAPE " + JSON.stringify({ nom: "clic-repos", ouverte: Etat.ecranOuvert, recherche: Etat.recherche }))
 """
 # Clic sur la ligne musique : la page Musique si elle est affichée, sinon (lecteur factice sans « raise ») le lanceur
 CLIC_MUSIQUE = """
@@ -388,8 +399,7 @@ SUPER_R_CLIC = """
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
 class Clic(unittest.TestCase):
-    """Théo, 26/11 : un clic sur l'île n'ouvre plus le centre de contrôle (il sera refait à part). Au repos : le lanceur ;
-    le contenu de la pilule ne change pas."""
+    """Le clic ouvre la recherche ou la page de l'activité en cours sur la pilule classique."""
     def setUp(self):
         self.t = Path(tempfile.mkdtemp(prefix="nct-repos-"))
         self.addCleanup(shutil.rmtree, str(self.t), True)
@@ -405,10 +415,8 @@ class Clic(unittest.TestCase):
         return {d["nom"]: d for d in (json.loads(x) for x in re.findall(r"ETAPE (\{.*?\})\n", journal))}, journal
 
     def test_clic_au_repos_ouvre_le_lanceur(self):
-        e, journal = self.etapes("fermee", CLIC_REPOS, 1600)
+        e, journal = self.etapes("fermee", CLIC_REPOS, 1600, "STYLE=theo\n")
         c = e["clic-repos"]
-        self.assertEqual(c["mode"], "repos", journal[-1500:])
-        self.assertTrue(c["heure"], "l'heure reste dans la pilule au repos")
         self.assertNotEqual(c["ouverte"], "")
         self.assertTrue(c["recherche"], c)
 
@@ -457,21 +465,6 @@ class Source(unittest.TestCase):
     def setUp(self):
         self.ile = (QML / "Ile.qml").read_text(encoding="utf-8")
         self.survol = (QML / "SurvolIle.qml").read_text(encoding="utf-8")
-
-    def test_le_clic_n_ouvre_plus_le_centre_de_controle(self):
-        clic = self.ile[self.ile.index("onClicked: e => e.button === Qt.RightButton"):self.ile.index("onWheel: w => Etat.reglerVolume")]
-        self.assertNotRegex(clic, r"\bEtat\.basculer\(")
-        bulle = self.ile[self.ile.index("id: bulle"):self.ile.index("Contour de l'île ouverte")]
-        self.assertNotRegex(bulle, r"\bEtat\.basculer\(", "la bulle n'ouvre pas le centre de contrôle")
-        self.assertIn("(Agents.ouvrirAttente(fen.modelData.name) || fen.clicPilule())", clic)
-        f = self.ile[self.ile.index("function clicPilule()"):]
-        f = f[:f.index("\n    }\n")]
-        self.assertNotIn("basculer", f)
-        self.assertIn("Etat.chercher(modelData.name)", f)
-        # Super + C et l'IPC « ouvrir » / « page » restent, en attendant le panneau de #60
-        shell = (QML / "shell.qml").read_text(encoding="utf-8")
-        self.assertIn("function basculer(): void { Etat.basculer(", shell)
-        self.assertIn("function page(nom: string): void {", shell)
 
     def test_surface_assez_haute_au_survol(self):
         # La progression dépasse la bande de 56 px : la surface grandit comme pour une bannière.

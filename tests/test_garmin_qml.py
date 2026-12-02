@@ -128,7 +128,7 @@ class HorsEcran(unittest.TestCase):
             fichiers = {}
             entete = H.ENTETE
             if avec_fenetre:
-                composants += ("Texte", "Ico", "BoutonReglages") + tuple(
+                composants += ("Texte", "Ico", "BoutonReglages", "PetalePanneaux") + tuple(
                     Path(n).stem for n in fichiers_garmin() if n != "Garmin.qml")
                 # Comme pour le VPN, Window remplace la FloatingWindow (Wayland) hors écran.
                 panneau = lire("Garmin.qml").replace("FloatingWindow {", "Window {", 1)
@@ -138,7 +138,7 @@ class HorsEcran(unittest.TestCase):
             root = H.preparer(d, composants, extra={
                 **fichiers, "GarminEtat.qml": lire("GarminEtat.qml"),
                 "Partage.qml": "pragma Singleton\nimport QtQuick\nQtObject { property bool silence: false }\n"},
-                singletons=("GarminEtat", "Partage"))
+                singletons=("GarminEtat", "Partage", "PetalePanneaux"))
             (root / "etat.json").write_text(json.dumps(etat))
             bin_ = root / "home/.local/bin"
             bin_.mkdir(parents=True)
@@ -285,6 +285,52 @@ class HorsEcran(unittest.TestCase):
                 console.log("FINI"); Qt.exit(0)
             } }
         ''', etat=dict(DEMO, demo=False, connecte=True, maj=1761000000), avec_fenetre=True)
+
+    def test_habillage_conserve_jauges_et_cartes_detaillees(self):
+        for theme, couleur in (("sakura", "#fff8f5"), ("retro", "#0a0f0a"), ("pluie-verte", "#04100d"),
+                              ("penombre", "#2a1917"), ("papier", "#f5efe0"), ("ocean", "#06192e"),
+                              ("matrice", "#050b07"), ("everforest", "#242f2a"), ("cyberjaune", "#15150e"),
+                              ("clair-neutre", "#fafbfc"), ("brutaliste", "#282922")):
+            with self.subTest(theme=theme):
+                self.verifier_geometrie_tableau(theme, couleur)
+
+    def verifier_geometrie_tableau(self, theme, couleur):
+        self.lancer('''
+            Component.onCompleted: Reglages.valeurs = { STYLE: "@theme@" }
+            Garmin { id: fen; visible: true; width: 620; height: 600 }
+            function position(item, parent) { return item.mapToItem(parent, 0, 0) }
+            function chercher(nom) { return trouver(fen.contentItem, "nc-garmin-" + nom) }
+            Timer { interval: 70; running: true; repeat: true; onTriggered: {
+                const tableau = chercher("tableau")
+                if (!GarminEtat.lu || !tableau.visible) return
+                const fond = chercher("fond")
+                verifier(fond.color.toString() === "@couleur@" && fond.radius === 0 && fond.border.width === 0,
+                         "le fond ne doit pas ajouter un second arrondi au contour du compositeur")
+                const actualiser = chercher("actualiser")
+                verifier(actualiser.visible && actualiser.parent === chercher("perso").parent,
+                         "l’actualisation reste dans l’en-tête")
+                const jauges = chercher("jauges"), bb = chercher("jauge-bb"), sommeil = chercher("jauge-sommeil")
+                verifier(bb.visible && sommeil.visible && position(bb, jauges).x < position(sommeil, jauges).x,
+                         "les jauges sont visibles côte à côte")
+                if (Couleurs.themeActif === "penombre")
+                    verifier(Qt.colorEqual(bb.parent.color, "#37211e") && bb.parent.color.a === 1
+                             && Qt.colorEqual(bb.couleur, "#e1977e") && !Qt.colorEqual(sommeil.couleur, bb.couleur),
+                             "jauges sépia, mesures distinguées par leur couleur")
+                const batterie = chercher("carte-body_battery"), nuit = chercher("carte-sommeil")
+                verifier(batterie.width === tableau.width && nuit.width === tableau.width
+                         && position(jauges, tableau).y < position(batterie, tableau).y && batterie.y < nuit.y,
+                         "les cartes pleine largeur suivent les jauges dans l’ordre choisi")
+                verifier(chercher("valeur-body_battery").text === "77 / 100" && chercher("sommeil").visible,
+                         "les valeurs et phases sont accessibles sans changer de vue")
+                Partage.silence = true
+                verifier(!tableau.visible && !bb.visible && !nuit.visible, "les mesures disparaissent pendant un partage")
+                console.log("FINI"); Qt.exit(0)
+            } }
+        '''.replace("@theme@", theme).replace("@couleur@", couleur),
+            etat=dict(DEMO, widgets_actifs=["body_battery", "sommeil", "pas"],
+                       metriques={**DEMO["metriques"], "sommeil_profond_s": 4600,
+                                  "sommeil_leger_s": 16000, "sommeil_paradoxal_s": 6200, "sommeil_eveil_s": 800}),
+            avec_fenetre=True)
 
 
 

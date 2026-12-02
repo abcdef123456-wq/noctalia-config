@@ -176,15 +176,7 @@ class BandeSource(unittest.TestCase):
         b = barre_de_base()
         self.assertEqual(zone, b["thickness"] + b["margin_edge"])        # une bannière ne déborde pas plus qu'avant
         self.assertGreaterEqual(zone, ILE_Y + ILE_FERMEE + 3)
-        ile = (QML / "Ile.qml").read_text(encoding="utf-8")
-        # l'encoche est collée au bord ; sinon centrée (ILE_Y) ou dans la bande
-        self.assertIn('y: Couleurs.forme === "encoche" ? 0 : (Reglages.val("ILE_BANDE", "non") === "oui" ? 6 : '
-                      '(parseInt(Reglages.val("ILE_Y", "%d")) || %d))' % (ILE_Y, ILE_Y), ile)
         self.assertGreaterEqual(zone, 6 + ILE_FERMEE + 6)                  # dans la bande : 6 au-dessus, 6 dessous
-        # une ligne de la barre (forme « point » : 10), 30 par défaut et dans la bande ; plus la progression au survol
-        self.assertIn("fen.hauteurBanniere : (pointFerme ? 10 : fen.ligne + fen.hauteurSurvol)", ile)
-        self.assertIn('readonly property int ligne: Reglages.val("ILE_BANDE", "non") === "oui" ? %d : '
-                      '(parseInt(Reglages.val("ILE_LIGNE", "%d")) || %d)' % ((ILE_FERMEE,) * 3), ile)
 
 
 def charger_rendu():

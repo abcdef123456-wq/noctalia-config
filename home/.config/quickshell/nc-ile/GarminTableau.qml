@@ -8,6 +8,8 @@ Column {
     readonly property var idsJauges: ({ body_battery: "bb", frequence_cardiaque: "fc", sommeil: "sommeil", stress: "stress", pas: "pas" })
     readonly property var widgets: GarminEtat.widgetsActifs
     readonly property var jauges: widgets.filter(id => idsJauges.hasOwnProperty(id))
+    readonly property bool petale: PetalePanneaux.actif
+    readonly property color ambre: PetalePanneaux.paletteEtendue ? PetalePanneaux.ambre : (petale ? "#845017" : Couleurs.orange)
     visible: GarminEtat.panneauOuvert && GarminEtat.actif && GarminEtat.pret && !GarminEtat.masque && widgets.length > 0
     spacing: 14
 
@@ -23,7 +25,7 @@ Column {
         const f = { titre: GarminEtat.nomDe(id), sous: "", valeur: "—" }
         switch (id) {
         case "body_battery":
-            f.icone = "bolt"; f.couleur = Couleurs.bleu
+            f.icone = "bolt"; f.couleur = petale ? PetalePanneaux.accent : Couleurs.bleu
             f.titre = "Body Battery"
             f.sous = t("Réserve d'énergie corporelle", "Body energy reserve")
             f.valeur = aff(m.body_battery, " / 100")
@@ -31,7 +33,7 @@ Column {
             f.courbe = serie(m.bb_serie); f.echelleCourbe = 100
             break
         case "frequence_cardiaque": {
-            f.icone = "favorite"; f.couleur = Couleurs.rose
+            f.icone = "favorite"; f.couleur = petale ? PetalePanneaux.accent : Couleurs.rose
             f.titre = t("Fréquence cardiaque", "Heart Rate")
             f.sous = t("Repos : ", "Resting: ") + aff(m.fc_repos, " bpm") + t(" · Max : ", " · Max: ") + aff(m.fc_max, " bpm")
             f.courbe = serie(m.fc_serie)
@@ -43,7 +45,7 @@ Column {
             break
         }
         case "sommeil": {
-            f.icone = "bedtime"; f.couleur = Couleurs.violet
+            f.icone = "bedtime"; f.couleur = petale ? PetalePanneaux.boisRose : Couleurs.violet
             f.titre = t("Sommeil de la dernière nuit", "Last Night's Sleep")
             const temps = duree(m.sommeil_s)
             const score = aff(m.sommeil_score, "/100")
@@ -59,7 +61,9 @@ Column {
             const niveau = stress === null ? "" : stress < 26 ? t("Calme", "Rest")
                          : stress < 51 ? t("Faible", "Low") : stress < 76 ? t("Moyen", "Medium") : t("Élevé", "High")
             f.icone = "self_improvement"
-            f.couleur = stress === null ? Couleurs.texteSec : stress < 51 ? Couleurs.vert : stress < 76 ? Couleurs.orange : Couleurs.rouge
+            f.couleur = stress === null ? (petale ? PetalePanneaux.secondaire : Couleurs.texteSec)
+                     : stress < 51 ? (petale ? PetalePanneaux.vert : Couleurs.vert)
+                     : stress < 76 ? ambre : (PetalePanneaux.paletteEtendue ? PetalePanneaux.danger : (petale ? PetalePanneaux.accent : Couleurs.rouge))
             f.titre = t("Stress de la journée", "Daily Stress")
             f.sous = t("Niveau moyen sur la journée", "Daily average level")
             f.statut = niveau ? "· " + niveau : ""
@@ -69,7 +73,7 @@ Column {
             break
         }
         case "pas": {
-            f.icone = "directions_walk"; f.couleur = Couleurs.vert
+            f.icone = "directions_walk"; f.couleur = petale ? PetalePanneaux.vert : Couleurs.vert
             f.titre = t("Pas & Distance du jour", "Daily Steps & Distance")
             const distance = num(m.distance_m) === null ? "" : (m.distance_m / 1000).toFixed(2) + " km"
             const objectif = num(m.pas_objectif)
@@ -81,26 +85,26 @@ Column {
             break
         }
         case "vfc":
-            f.icone = "monitor_heart"; f.couleur = Couleurs.rose; f.valeur = aff(m.vfc_nuit, " ms")
+            f.icone = "monitor_heart"; f.couleur = petale ? PetalePanneaux.boisRose : Couleurs.rose; f.valeur = aff(m.vfc_nuit, " ms")
             break
         case "activite":
-            f.icone = "directions_run"; f.couleur = Couleurs.vert
+            f.icone = "directions_run"; f.couleur = petale ? PetalePanneaux.vert : Couleurs.vert
             f.sous = m.activite_nom || ""; f.valeur = aff(m.activite_minutes, " min")
             break
         case "calories":
-            f.icone = "local_fire_department"; f.couleur = Couleurs.orange; f.valeur = aff(m.calories_actives, " kcal")
+            f.icone = "local_fire_department"; f.couleur = ambre; f.valeur = aff(m.calories_actives, " kcal")
             f.sous = t("Étages : ", "Floors: ") + aff(m.etages) + t(" · Minutes intenses : ", " · Intensity minutes: ") + aff(m.minutes_intenses)
             break
         case "oxygene":
-            f.icone = "air"; f.couleur = Couleurs.bleu; f.valeur = aff(m.spo2, t(" %", "%"))
+            f.icone = "air"; f.couleur = petale ? PetalePanneaux.boisRose : Couleurs.bleu; f.valeur = aff(m.spo2, t(" %", "%"))
             f.sous = t("Respiration : ", "Breathing: ") + aff(m.respiration, " brpm")
             break
         case "forme":
-            f.icone = "emoji_events"; f.couleur = Couleurs.jaune; f.valeur = aff(m.readiness, " / 100")
+            f.icone = "emoji_events"; f.couleur = petale ? ambre : Couleurs.jaune; f.valeur = aff(m.readiness, " / 100")
             f.sous = "VO₂ max : " + aff(m.vo2max)
             break
         case "hydratation":
-            f.icone = "water_drop"; f.couleur = Couleurs.bleu; f.valeur = aff(m.hydratation_ml, " ml")
+            f.icone = "water_drop"; f.couleur = petale ? PetalePanneaux.boisRose : Couleurs.bleu; f.valeur = aff(m.hydratation_ml, " ml")
             break
         }
         return f
@@ -123,9 +127,9 @@ Column {
                 readonly property var j: f.jauge
                 width: rangee.largeurCase
                 height: width < 94 ? 104 : 136
-                radius: Couleurs.rayon(20, width, height)
-                color: Qt.alpha(Couleurs.carte, 0.85)
-                border.width: 1; border.color: Qt.alpha(Couleurs.texte, 0.09)
+                radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(20, width, height)
+                color: ta.petale ? PetalePanneaux.fondDoux : Qt.alpha(Couleurs.carte, 0.85)
+                border.width: 1; border.color: ta.petale ? PetalePanneaux.filet : Qt.alpha(Couleurs.texte, 0.09)
 
                 GarminJauge {
                     objectName: "nc-garmin-jauge-" + caseJauge.code
@@ -148,6 +152,8 @@ Column {
                         anchors.verticalCenter: parent.verticalCenter
                         width: caseJauge.width < 94 ? Math.min(implicitWidth, caseJauge.width - 6) : implicitWidth
                         text: caseJauge.j.titre; horizontalAlignment: Text.AlignHCenter
+                        color: ta.petale ? PetalePanneaux.encre : Couleurs.texte
+                        font.family: ta.petale ? PetalePanneaux.corps : Couleurs.police
                         font.pixelSize: caseJauge.width < 94 ? 10 : 12; font.weight: Font.DemiBold
                     }
                 }

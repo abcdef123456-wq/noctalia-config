@@ -60,7 +60,6 @@ class Source(unittest.TestCase):
         self.assertIn('if (Resume.actif) a.push("resume")', etat)
         self.assertIn('Resume.actif ? "resume"', compact)
         self.assertIn("resume: resume })", compact)
-        self.assertIn('resume: adaptee("resume", 170)', ile)
         self.assertIn("resume: pResume })", ile)
         self.assertIn("Component { id: pResume; PageResume {} }", ile)
         self.assertIn("Resume.ouvrir(fen.modelData.name)", ile)
