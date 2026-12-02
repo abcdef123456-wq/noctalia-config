@@ -329,6 +329,7 @@ PanelWindow {
     onRechercheChanged: {
         entreeSpot.stop(); fonduSpot = 1
         if (recherche) {
+            pageMontree = false
             retourRecherche.stop()
             spotDepuisPilule = atlas ? ile.height <= hauteurPilule + survolIle.hauteurEnPlus + 1
                 : ile.width <= compact.largeur + survolIle.largeurEnPlus + 1
@@ -439,8 +440,12 @@ PanelWindow {
     // clic extérieur et Échap le ferment après un clic dedans, qui le rend explicite
     onOuverteChanged: {
         attenteSurvol.stop()
+        pageMontree = false
         if (!ouverte) ouverteParSurvol = false
     }
+    // Une page s'est montrée depuis l'ouverture (ou depuis le Spotlight) : avant, l'île s'étire encore depuis la pilule,
+    // la bannière ou le lanceur. Les points, le ⚙ et le glissement des pages attendent ce moment
+    property bool pageMontree: false
     // Dernier appui gauche sur la pilule ou sa bulle (ms ; position par rapport au milieu de la surface, centrée en haut
     // de l'écran : stable quand elle s'élargit pour le lanceur) : le second clic d'un double-clic, au même endroit, tombe
     // sur fondClic pendant que le lanceur s'élargit ; lui seul n'y ferme rien (plus bas)
@@ -1085,6 +1090,7 @@ PanelWindow {
             z: fen.ligneAtlas ? 1 : 0
             onChercher: Etat.chercher(fen.modelData.name)
             mouv: fen.mouv
+            largeurRepos: fen.largeurRepos
         }
 
         // Régie vidéo : dévoiler l'écran à sa taille finale derrière un filet, sans fondu ni zoom.
@@ -1345,11 +1351,20 @@ PanelWindow {
                 width: Math.max(0, t.width - 32 - Math.max(fen.points ? 22 : 0, boutonPage.width + boutonPage.anchors.rightMargin - 12))
                 height: t.height - 32
                 y: 16 + (index - Etat.vue) * (ile.height * 0.6)
-                Behavior on y { enabled: fen.mouv.actif && !Notifs.enPause; SpringAnimation { spring: 3.6; damping: 0.4 } }
+                // Glissement seulement d'une page montrée à une autre : à l'ouverture (« page », Spotlight vers une page),
+                // la page arrivait d'une place périmée, celle de la dernière page vue, et remontait en apparaissant
+                Behavior on y { enabled: fen.pageMontree && fen.mouv.actif && !Notifs.enPause; SpringAnimation { spring: 3.6; damping: 0.4 } }
                 // Le contenu apparaît quand l'île a presque sa taille ; s'efface dès qu'elle se referme ou change de page
                 opacity: !fen.capsuleActive && fen.ouverte && !fen.recherche && active && ile.height > t.height * 0.72 && chargeur.status === Loader.Ready ? 1 : 0
                 visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: fen.ouverte && !fen.recherche ? 200 : 80; easing.type: Easing.OutCubic } }
+                onVisibleChanged: if (visible) fen.pageMontree = true
+                // Durée relue quand la cible change (targetValue), juste avant le départ du fondu : liée seulement à
+                // fen.ouverte et fen.recherche, elle gardait parfois l'ancienne valeur (200 ms au lieu de 80 : la page
+                // restait sous le Spotlight qui s'ouvrait par-dessus)
+                Behavior on opacity {
+                    id: fonduPage
+                    NumberAnimation { duration: fonduPage.targetValue > 0 || (fen.ouverte && !fen.recherche) ? 200 : 80; easing.type: Easing.OutCubic }
+                }
                 Loader {
                     id: chargeur
                     anchors.fill: parent
@@ -1383,24 +1398,36 @@ PanelWindow {
         Component { id: pPresse; Presse {} }
         Component { id: pFenetres; Fenetres {} }
 
-        // Points de page sur le bord droit (comme le Centre de contrôle de l'iPhone)
-        NavigationIle {
-            anchors.right: parent.right; anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            width: 18; height: Math.max(0, Math.min(parent.height - (ile.retraitCoin > 0 ? 2 * (boutonPage.height + boutonPage.anchors.bottomMargin + 2) : 64), Etat.vues.length * 14))
-            visible: !fen.capsuleActive && fen.ouverte && fen.points
-            pages: Etat.vues; courant: Etat.vue
-            onChoisir: nom => Etat.aller(nom)
-        }
+        // Points de page et ⚙ : ils apparaissent avec la page (pageMontree), en fondu ; dessinés dès l'ouverture, ils
+        // tombaient sur la pilule, la bannière ou le lanceur qui s'étiraient encore. Partis tout de suite à la fermeture
+        Item {
+            anchors.fill: parent
+            visible: opacity > 0.01
+            opacity: fen.pageMontree ? 1 : 0
+            Behavior on opacity {
+                id: fonduCommandes
+                NumberAnimation { duration: fonduCommandes.targetValue > 0 ? 200 : 0; easing.type: Easing.OutCubic }
+            }
 
-        // ⚙ : les réglages de la page affichée (fenêtre des réglages sur la bonne section)
-        ReglagesIle {
-            id: boutonPage
-            anchors.right: parent.right; anchors.rightMargin: Math.max(5, ile.retraitCoin)
-            anchors.bottom: parent.bottom; anchors.bottomMargin: Math.max(8, ile.retraitCoin)
-            visible: !fen.capsuleActive && fen.ouverte && !fen.recherche && ile.height > fen.taille.height * 0.8
-            vue: Etat.vueActive
-            onOuvert: Etat.fermer()
+            // Points de page sur le bord droit (comme le Centre de contrôle de l'iPhone)
+            NavigationIle {
+                anchors.right: parent.right; anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                width: 18; height: Math.max(0, Math.min(parent.height - (ile.retraitCoin > 0 ? 2 * (boutonPage.height + boutonPage.anchors.bottomMargin + 2) : 64), Etat.vues.length * 14))
+                visible: !fen.capsuleActive && fen.ouverte && fen.points
+                pages: Etat.vues; courant: Etat.vue
+                onChoisir: nom => Etat.aller(nom)
+            }
+
+            // ⚙ : les réglages de la page affichée (fenêtre des réglages sur la bonne section)
+            ReglagesIle {
+                id: boutonPage
+                anchors.right: parent.right; anchors.rightMargin: Math.max(5, ile.retraitCoin)
+                anchors.bottom: parent.bottom; anchors.bottomMargin: Math.max(8, ile.retraitCoin)
+                visible: !fen.capsuleActive && fen.ouverte && !fen.recherche && ile.height > fen.taille.height * 0.8
+                vue: Etat.vueActive
+                onOuvert: Etat.fermer()
+            }
         }
 
         focus: fen.ouverte
