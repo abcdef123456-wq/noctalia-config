@@ -3,8 +3,8 @@
   tournait à 165 images/s : 19 % de l'iGPU pour Quickshell, plus la recomposition de Hyprland). Les mouvements sans fin
   de la pilule, toujours affichée, suivent donc Pas.qml (30 images/s) : pas d'animation infinie, pas d'animation entre
   deux pas de l'onde sonore.
-- La surface de l'île suit sa taille utile : pilule seule, une bande de 56 de haut ; ouverte, 800 x 700 ; plein écran
-  seulement pour le Spotlight."""
+- La surface de l'île suit sa hauteur utile : pilule seule, une bande de 56 de haut ; ouverte, 700 ; plein écran
+  seulement pour le Spotlight. Sa largeur reste celle de l'écran (tests/test_ile_spotlight_taille.py)."""
 from pathlib import Path
 import re
 import unittest

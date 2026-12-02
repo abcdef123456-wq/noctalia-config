@@ -266,6 +266,7 @@ Singleton {
         recherche = true
         ecranOuvert = ecran
         activiteType = ""
+        lecteurEtat.demander()   // Le Spotlight utilise l'état du réseau pour ses résultats.
     }
 
     // ── Minuteur (activité en direct, décompte dans la pilule) ──
@@ -772,7 +773,7 @@ Singleton {
     LectureFile {
         id: lecteurEtat
         commande: [etat.bin + "nc-ile-etat", "sans-media"]
-        actif: etat.pageSys
+        actif: etat.pageSys || etat.recherche
         onLu: texte => {
             var t = {}
             var lignes = texte.split("\n")
@@ -784,13 +785,15 @@ Singleton {
             reac.confirmer()
         }
     }
-    // nc-ile-etat (une centaine de ms de calcul) : pour les pages de l'île ou du Centre de contrôle qui lisent Etat.sys.
+    // Relever l'état seulement pour une page visible, y compris dans le Centre de contrôle dédié.
     readonly property string vueSysActive: controleOuvert ? controleSection : vueActive
-    readonly property bool pageSys: (ecranOuvert !== "" && ["centre", "systeme", "reseau", "bluetooth"].indexOf(vueActive) >= 0)
+    readonly property bool pageSys: (ecranOuvert !== "" && !recherche && ["centre", "systeme", "reseau", "bluetooth"].indexOf(vueActive) >= 0)
                                     || (controleOuvert && ["accueil", "systeme", "reseau", "bluetooth", "charge"].indexOf(controleSection) >= 0)
-    function lire() { if (pageSys) lecteurEtat.demander() }
-    Timer { interval: 2000; repeat: true; running: (etat.ecranOuvert !== "" || etat.controleOuvert) && etat.pageSys && etat.ecranVu; onTriggered: { etat.lire(); etat.lirePage() } }
-    onPageSysChanged: if (pageSys && (ecranOuvert !== "" || controleOuvert)) lire()
+    // Attendre la fin du changement de page et grouper les demandes faites au même moment.
+    function lire() { if (pageSys) Qt.callLater(lireSiVisible) }
+    function lireSiVisible() { if (pageSys) lecteurEtat.demander() }
+    Timer { interval: 2000; repeat: true; running: etat.pageSys && etat.ecranVu; onTriggered: { etat.lire(); etat.lirePage() } }
+    onPageSysChanged: lire()
 
     // Listes des pages Wi-Fi, Bluetooth, et mesures de la page Système
     property var liste: []
