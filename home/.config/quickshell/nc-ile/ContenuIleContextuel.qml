@@ -96,12 +96,12 @@ Item {
 
     readonly property bool ticket: variante === "ticket"
     readonly property bool petale: variante === "petale"
-    readonly property color encre: paletteEtendue ? PetalePanneaux.encre : "#4A1F2C"
-    readonly property color encreDouce: paletteEtendue ? PetalePanneaux.secondaire : "#74505A"
-    readonly property color accent: paletteEtendue ? PetalePanneaux.accent : "#A32F57"
-    readonly property color rose: paletteEtendue ? PetalePanneaux.rose : "#FDE4EC"
-    readonly property color rosePale: paletteEtendue ? PetalePanneaux.fondDoux : "#FBEBEB"
-    readonly property color papier: paletteEtendue ? PetalePanneaux.papier : "#FFF8F5"
+    readonly property color encre: paletteEtendue || Couleurs.couleursFond ? PetalePanneaux.encre : "#4A1F2C"
+    readonly property color encreDouce: paletteEtendue || Couleurs.couleursFond ? PetalePanneaux.secondaire : "#74505A"
+    readonly property color accent: paletteEtendue || Couleurs.couleursFond ? PetalePanneaux.accent : "#A32F57"
+    readonly property color rose: paletteEtendue || Couleurs.couleursFond ? PetalePanneaux.rose : "#FDE4EC"
+    readonly property color rosePale: paletteEtendue || Couleurs.couleursFond ? PetalePanneaux.fondDoux : "#FBEBEB"
+    readonly property color papier: paletteEtendue || Couleurs.couleursFond ? PetalePanneaux.papier : "#FFF8F5"
 
     Loader {
         id: corps
@@ -721,7 +721,10 @@ Item {
                                 : touche.lecture ? (Etat.joue ? "pause" : "play_arrow") : "skip_next"
                             taille: Math.max(1, Math.min(touche.lecture ? 22 : 19, touche.width - 4))
                             color: touche.lecture && !racine.neutreCartouche
-                                ? (racine.noctalia ? Couleurs.v("surAccent", "#131318") : racine.papier) : racine.soleil ? racine.encre : racine.accent
+                                ? (Couleurs.couleursFond ? (racine.soleil || (racine.neutreGalerie && touche.contientPointeur)
+                                        ? racine.papier : PetalePanneaux.surAccent)
+                                   : racine.noctalia ? Couleurs.v("surAccent", "#131318") : racine.papier)
+                                : racine.soleil ? racine.encre : racine.accent
                         }
                         onClicked: {
                             if (index === 0 && lecteurIle.lecteur?.canGoPrevious) lecteurIle.lecteur.previous()
