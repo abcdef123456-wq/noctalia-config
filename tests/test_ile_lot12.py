@@ -24,9 +24,8 @@ class LotIle12(unittest.TestCase):
             for m in re.finditer(r"\bTexte\s*\{[^\n]*\btext:\s*[^;\n]*(<\w+>|&(?:amp|nbsp|lt|gt|quot);)", f.read_text(encoding="utf-8")):
                 self.fail(f.name + " : " + m.group(0)[:120])
 
-    def test_fond_et_jeu_ne_tournent_pas_ecran_eteint(self):
+    def test_fond_ne_tourne_pas_ecran_eteint(self):
         self.assertRegex(lire("Fond.qml"), r"anime:\s*Etat\.ecranVu\s*&&")
-        self.assertRegex(lire("Jeu.qml"), r"running:\s*j\.visible\s*&&\s*Etat\.ecranVu")
 
     def test_filet_du_partage_24_h(self):
         self.assertRegex(lire("Partage.qml"), r"delaiFilet:\s*86400000\b")

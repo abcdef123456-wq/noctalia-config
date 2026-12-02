@@ -1,7 +1,7 @@
 """Lanceur de l'île (Recherche.qml) : trois espaces stricts, Applis, Fichiers et Actions, jamais mêlés. Joué hors écran
 avec le vrai Recherche.qml et de faux nc-apps / qalc qui notent leurs appels : Tab (espaceSuivant) et les onglets changent
-d'espace, un préfixe (? > + ; : mdp note…) mène aux Actions, une saisie sans appli s'y replie si une action correspond,
-et nc-apps files n'est lancé que dans l'espace Fichiers. Avec une liste d'applis ou un qalc retenus (fichiers bloquer-*),
+d'espace, seuls les préfixes et les calculs sans appli correspondante mènent seuls aux Actions. nc-apps files n'est lancé
+que dans l'espace Fichiers. Avec une liste d'applis ou un qalc retenus (fichiers bloquer-*),
 les tests d'ordre : une Entrée en attente n'est jamais rejouée dans un autre espace, un calcul attend les applis, et les
 raccourcis web ou les zones lus après la saisie réévaluent l'espace. Les touches passent par le vrai champ (TestCase)."""
 import os
@@ -139,27 +139,10 @@ case "$2" in
 esac
 '''
 
-FAUX_LOGICIELS = r'''#!/bin/sh
-printf 'logiciels %s\n' "$*" >> "$HOME/appels"
-while [ -e "$HOME/bloquer-logiciels" ]; do sleep 0.05; done
-case "$2" in
-  zzzpaquet) printf '%s\n' '[{"nom": "zzzpaquet", "source": "depot", "depot": "extra", "score": 100, "installe": false}]' ;;
-  *) printf '%s\n' '[]' ;;
-esac
-'''
-
 FAUX_SESSION = r'''#!/bin/sh
 case "$1" in
-  liste) while [ -e "$HOME/bloquer-sessions" ]; do sleep 0.05; done
-         if [ -e "$HOME/session-supprimee" ]; then printf '%s\n' '[]'
-         else printf '%s\n' '[{"nom": "Plan7*8", "fenetres": 1, "applis": []}]'; fi ;;
-  supprimer) touch "$HOME/session-supprimee" ;;
+  liste) printf '%s\n' '[{"nom": "Plan7*8", "fenetres": 1, "applis": []}]' ;;
 esac
-'''
-
-FAUX_LISTE_PROGRAMMES = r'''#!/bin/sh
-while [ -e "$HOME/bloquer-execs" ]; do sleep 0.05; done
-printf '%s\n' 'nc-programme-tardif'
 '''
 
 # Scénarios d'ordre : un pas par tic de 100 ms ; attendre() échoue après 5 s ; liberer() / bloquer() ôtent ou posent un
@@ -215,9 +198,8 @@ class Source(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell absent")
 class EspacesHorsEcran(unittest.TestCase):
-    def jouer(self, shell, bloquer=(), fichiers=None, remplacer=None):
-        """Joue shell hors écran ; bloquer : faux scripts retenus au départ ; fichiers : {chemin sous HOME: texte}.
-        Rend les appels de nc-apps et nc-logiciels."""
+    def jouer(self, shell, bloquer=(), fichiers=None):
+        """Joue le lanceur hors écran, avec des scripts retenus si demandé. Rend les appels de nc-apps."""
         with tempfile.TemporaryDirectory(prefix="ncl-") as d:
             root = Path(d)
             q = root / "qml"
@@ -238,7 +220,7 @@ class EspacesHorsEcran(unittest.TestCase):
             (q / "CloudEtat.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property bool actif: false; property bool associe: false }')
             (q / "Rappels.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property var liste: []; property bool plein: false; function analyser(p) '
                                            '{ return {ok: false, raison: "heure"} } function quand(d) { return "" } function creer(t, d) { return false } function supprimer(i) {} }')
-            singletons = ("Reglages", "Etat", "Partage", "AssistantEtat", "Couleurs", "Connexion")
+            singletons = ("Reglages", "Etat", "Partage", "AssistantEtat", "Couleurs", "Connexion", "PetalePanneaux")
             noms = list(singletons) + ["Recherche", "LanceurOnglets", "LanceurLigne", "LanceurPied", "Emoji", "Diagnostic", "Etincelle", "Texte", "Ico"]
             (q / "qmldir").write_text("\n".join(("singleton " if n in singletons else "") + n + " 1.0 " + n + ".qml" for n in noms)
                                       + "\nsingleton CloudEtat 1.0 CloudEtat.qml\nsingleton Rappels 1.0 Rappels.qml")
@@ -246,9 +228,9 @@ class EspacesHorsEcran(unittest.TestCase):
             b.mkdir(parents=True)
             scripts = {"nc-apps": FAUX_APPS, "qalc": FAUX_QALC, "hyprctl": "#!/bin/sh\nprintf '%s\\n' '[]'\n", "nc-aide-config": "#!/bin/sh\nexit 0\n",
                        "nc-demander": '#!/bin/sh\ncase "$1" in --ia) printf \'%s\\n\' \'{"nom": "-", "agent": "claude", "coupee": true}\' ;; esac\n',
-                       "nc-logiciels": FAUX_LOGICIELS, "nc-processus": "#!/bin/sh\nprintf '%s\\n' '{\"ss\": true, \"lignes\": []}'\n",
+                       "nc-logiciels": "#!/bin/sh\nprintf '%s\\n' '[]'\n", "nc-processus": "#!/bin/sh\nprintf '%s\\n' '{\"ss\": true, \"lignes\": []}'\n",
                        # une session qui répond aussi à « 7*8 » : les Actions ont deux lignes après la bascule du calcul
-                       "nc-session": FAUX_SESSION, "ls": FAUX_LISTE_PROGRAMMES, **(remplacer or {})}
+                       "nc-session": FAUX_SESSION}
             for nom, code in scripts.items():
                 (b / nom).write_text(code)
                 (b / nom).chmod(0o755)
@@ -281,85 +263,45 @@ class EspacesHorsEcran(unittest.TestCase):
         # pour un préfixe (« ? quelle heure » passé en Fichiers), un calcul, ni dans Applis
         self.assertEqual([a for a in appels if a.startswith("files")], ["files fire", "files notebook"], appels)
 
-    def test_bascule_automatique_sur_actions(self):
+    def test_atlas_compact_et_trois_espaces_au_clavier(self):
+        shell = GABARIT.replace("width: 438; height: 600; actif: ACTIF", "width: 320; height: 600; actif: true; atlas: true")
+        self.jouer(shell.replace("SCENARIO", '''
+  if (etape === 0) {
+   if (!attendre(champ.activeFocus && spot.applisLues, "champ prêt")) return
+   champ.text = "fire"; etape++; return }
+  if (etape === 1) {
+   var zone = trouver(spot, "nc-spotlight-zone")
+   if (!attendre(zone && titres()[0] === "Firefox", "Firefox en tête")) return
+   var ligne = zone.parent
+   Reglages.v = { STYLE: "sakura" }
+   verifier(champ.font.pixelSize === 17 && Qt.colorEqual(champ.color, PetalePanneaux.encre), "saisie compacte, palette atlas")
+   verifier(ligne.width === spot.width - 2 * spot.marge && ligne.height === 29
+            && ligne.radius > 0 && ligne.border.width === 0 && Qt.colorEqual(ligne.color, PetalePanneaux.rose), "aplat pleine largeur")
+   Reglages.v = { STYLE: "papier" }
+   verifier(ligne.radius === 0 && ligne.numerote && champ.font.family === PetalePanneaux.titre, "composition éditoriale")
+   Reglages.v = { STYLE: "cyberjaune" }
+   verifier(ligne.radius === 0 && Qt.colorEqual(ligne.color, PetalePanneaux.accent)
+            && Qt.colorEqual(ligne.encre, PetalePanneaux.papier), "signal jaune")
+   for (const e of ["applis", "fichiers", "actions"])
+    verifier(trouver(spot, "nc-lanceur-onglet-" + e).visible, "onglet " + e)
+   clavier.keyClick(Qt.Key_Tab); verifier(spot.espace === "fichiers", "Tab : Fichiers")
+   clavier.keyClick(Qt.Key_Tab); verifier(spot.espace === "actions", "Tab : Actions")
+   clavier.keyClick(Qt.Key_Backtab, Qt.ShiftModifier); verifier(spot.espace === "fichiers", "Maj + Tab : Fichiers")
+   spot.atlas = false
+   verifier(champ.font.pixelSize === 27 && spot.hauteurLigne === 42, "profil non atlas laissé intact")
+   Qt.quit() }'''))
+
+    def test_action_sans_prefixe_reste_dans_applis_jusqu_au_choix_manuel(self):
         self.scenario('''
-  if (etape === 0) { if (!attendre(champ.activeFocus, "le champ n'a pas le focus")) return
+  if (etape === 0) { if (!attendre(champ.activeFocus && spot.applisLues, "Applis ou focus absents")) return
    champ.text = "verrouiller"
-   verifier(spot.espace === "applis", "pas de repli avant la liste des applis")
-   spot.valider(0, false); verifier(spot.entreeEnAttente, "Entrée en attente")
-   liberer("list"); etape++; return }
-  if (etape === 1) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
-   verifier(spot.espace === "actions" && !spot.espaceManuel && spot.espaceChoisi === "applis", "repli sans choix manuel")
-   verifier(JSON.stringify(titres()) === '["Verrouiller"]', "action seule : " + JSON.stringify(titres()))
-   verifier(trouver(spot, "nc-lanceur-onglets").espace === "actions", "onglet Actions actif")
-   verifier(!spot.entreeEnAttente && Etat.faits.length === 0 && Etat.fermetures === 0, "Entrée jamais rejouée")
-   champ.text = "éteindre"
-   verifier(spot.espace === "actions" && titres()[0] === "Éteindre, redémarrer…", "éteindre : repli")
-   champ.text = ""; verifier(spot.espace === "applis" && spot.resultats.length === 0, "champ vide : espace de départ")
-   Qt.quit() }''', bloquer=("list",))
-
-    def test_retour_automatique_sur_applis(self):
-        self.scenario('''
-  if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
-   spot.applis = spot.applis.concat([{id: "verrouiller-plus", name: "VerrouillerPlus", generic: "", icon: "", exe: ""}])
-   champ.text = "verrouiller"; verifier(spot.espace === "applis", "une appli correspond : pas de repli")
-   spot.applis = spot.applis.filter(x => x.id !== "verrouiller-plus"); spot.chercher()
-   verifier(spot.espace === "actions", "repli automatique")
-   // Une appli apparue pendant le repli doit être retrouvée en continuant à taper.
-   spot.applis = spot.applis.concat([{id: "verrouiller-plus", name: "VerrouillerPlus", generic: "", icon: "", exe: ""}])
-   champ.text += "P"
-   verifier(spot.espace === "applis" && JSON.stringify(titres()) === '["VerrouillerPlus"]', "retour automatique sans mélange")
-   champ.text = "éteindre"; verifier(spot.espace === "actions", "nouveau repli")
-   champ.text = "fire"; verifier(spot.espace === "applis" && titres()[0] === "Firefox", "retour vers Firefox")
+   verifier(spot.espace === "applis" && spot.resultats.length === 0, "la saisie ordinaire quitte Applis")
+   delaiRecherche.restart(); etape++; return }
+  if (etape === 1) { if (!attendre(!delaiRecherche.running, "délai de recherche non écoulé")) return
+   verifier(spot.espace === "applis" && spot.resultats.length === 0, "bascule tardive vers Actions")
+   clavier.keyClick(Qt.Key_Backtab, Qt.ShiftModifier)
+   verifier(spot.espace === "actions" && titres()[0] === "Verrouiller", "l'action manque dans l'onglet Actions")
    Qt.quit() }''')
-
-    def test_pas_de_retour_apres_choix_manuel(self):
-        self.scenario('''
-  if (etape === 0) { if (!attendre(spot.applisLues && champ.activeFocus, "applis ou focus absents")) return
-   champ.text = "verrouiller"; verifier(spot.espace === "actions", "repli automatique")
-   trouver(spot, "nc-lanceur-onglets").choisir("actions")
-   champ.text = "fire"
-   verifier(spot.espace === "actions" && spot.espaceChoisi === "actions" && titres().indexOf("Firefox") < 0, "Actions choisi par clic : aucun retour")
-   champ.text = ""; verifier(spot.espace === "actions", "champ vide : espace choisi retrouvé")
-   clavier.keyClick(Qt.Key_Tab); verifier(spot.espace === "applis", "Tab : Applis choisi")
-   champ.text = "verrouiller"; verifier(spot.espace === "applis" && spot.resultats.length === 0, "Applis manuel : aucun repli")
-   clavier.keyClick(Qt.Key_Backtab, Qt.ShiftModifier); verifier(spot.espace === "actions", "Maj + Tab : Actions choisi")
-   champ.text = "fire"; verifier(spot.espace === "actions" && titres().indexOf("Firefox") < 0, "Actions choisi par Tab : aucun retour")
-   trouver(spot, "nc-lanceur-onglets").choisir("fichiers")
-   champ.text = "verrouiller"; verifier(spot.espace === "fichiers", "jamais de repli depuis Fichiers")
-   Qt.quit() }''')
-
-    def test_aucun_repli_si_actions_vide(self):
-        self.scenario('''
-  if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
-   champ.text = "zzzintrouvable"
-   verifier(spot.espace === "applis" && spot.resultats.length === 0, "aucun résultat : Applis reste actif")
-   champ.text = "verrouiller"; verifier(spot.espace === "actions", "repli automatique")
-   champ.text += "zzz"
-   verifier(spot.espace === "applis" && spot.resultats.length === 0, "action disparue : pas de repli vide")
-   Qt.quit() }''')
-
-    def test_repli_sur_paquet_seul_apres_la_liste_des_applis(self):
-        appels = self.scenario('''
-  if (etape === 0) { if (!attendre(champ.activeFocus, "le champ n'a pas le focus")) return
-   champ.text = "zzzpaquet"; etape++; return }
-  if (etape === 1) { attente++; if (attente < 5) return; attente = 0
-   verifier(!spot.applisLues && spot.espace === "applis", "liste retenue : pas de repli")
-   liberer("list"); etape++; return }
-  if (etape === 2) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
-   etape++; return }
-  if (etape === 3) { attente++; if (attente < 5) return; attente = 0
-   verifier(spot.espace === "applis" && spot.resultats.length === 0 && spot.paquetsPour !== spot.q, "paquets retenus : Applis vide")
-   liberer("logiciels"); etape++; return }
-  if (etape === 4) { if (!attendre(spot.paquetsPour === spot.q, "nc-logiciels jamais revenu")) return
-   verifier(spot.espace === "actions" && !spot.espaceManuel, "le paquet seul déclenche le repli")
-   verifier(JSON.stringify(titres()) === '["zzzpaquet"]' && spot.resultats[0].glyphe === "download", "paquet seul : " + JSON.stringify(titres()))
-   verifier(trouver(spot, "nc-lanceur-onglets").espace === "actions", "onglet Actions actif")
-   champ.text = "fire"; verifier(spot.espace === "applis" && titres()[0] === "Firefox", "retour automatique")
-   spot.changerEspace("applis"); champ.text = "zzzpaquet"
-   verifier(spot.espace === "applis" && spot.resultats.length === 0, "paquet connu : le choix manuel reste prioritaire")
-   Qt.quit() }''', bloquer=("list", "logiciels"))
-        self.assertIn("logiciels chercher zzzpaquet --rapide --max 6", appels)
 
     def test_qalc_vide_apres_un_calcul_retourne_dans_applis(self):
         self.scenario('''
@@ -380,61 +322,15 @@ class EspacesHorsEcran(unittest.TestCase):
    verifier(trouver(spot, "nc-lanceur-onglets").espace === "applis", "onglet Applis actif")
    Qt.quit() }''')
 
-    def test_qalc_en_echec_ne_bloque_pas_actions(self):
-        # qalc est facultatif (install.sh) : s'il ne démarre pas (absent, interpréteur introuvable : FailedToStart, sans
-        # streamFinished), la saisie suivante ne reste pas dans Actions
-        self.scenario('''
-  if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
-   champ.text = "verrouiller"; etape++; return }
-  if (etape === 1) { if (!attendre(spot.espace === "actions", "repli sur Verrouiller")) return
-   champ.text = "9-5 Agenda"; etape++; return }
-  if (etape === 2) { if (!attendre(!spot.calculEnAttente, "qalc en échec : attente jamais levée")) return
-   verifier(spot.espace === "applis", "qalc en échec : retour dans Applis, pas Actions bloqué")
-   verifier(JSON.stringify(titres()) === '["9-5 Agenda"]', "appli retrouvée : " + JSON.stringify(titres()))
-   Qt.quit() }''', remplacer={"qalc": "#!/nc-introuvable/sh\n"})
-
     def test_nom_du_prototype_n_est_pas_un_programme(self):
-        # « constructor » n'est pas dans le PATH : ni repli sur Actions, ni ligne de commande
+        # « constructor » n'est pas dans le PATH, même dans l'onglet Actions.
         self.scenario('''
   if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
+   spot.changerEspace("actions")
    champ.text = "constructor"; etape++; return }
   if (etape === 1) { attente++; if (attente < 5) return
-   verifier(spot.espace === "applis" && spot.resultats.length === 0, "constructor : " + spot.espace + " " + JSON.stringify(titres()))
+   verifier(spot.espace === "actions" && spot.resultats.length === 0, "constructor : " + JSON.stringify(titres()))
    Qt.quit() }''')
-
-    def test_confirmation_apres_suppression_de_la_seule_session(self):
-        self.scenario('''
-  if (etape === 0) { if (!attendre(spot.applisLues && spot.sessions.length === 1 && champ.activeFocus, "sources ou focus absents")) return
-   champ.text = "Plan"
-   verifier(spot.espace === "actions" && JSON.stringify(titres()) === '["Session « Plan7*8 »"]', "session seule dans le repli")
-   bloquer("sessions"); etape++; return }
-  if (etape === 1) { if (!attendre(!commande.running, "blocage de la relecture des sessions")) return
-   champ.cursorPosition = champ.text.length
-   clavier.keyClick(Qt.Key_Delete); verifier(spot.confirmer === 0, "suppression à confirmer")
-   clavier.keyClick(Qt.Key_Return); etape++; return }
-  if (etape === 2) { if (!attendre(spot.retourSession !== null && spot.retourSession.ok, "suppression non terminée")) return
-   verifier(spot.sessions.length === 1, "liste encore retenue")
-   liberer("sessions"); etape++; return }
-  if (etape === 3) { if (!attendre(spot.sessions.length === 0, "liste des sessions non relue")) return
-   verifier(spot.espace === "actions" && !spot.espaceManuel, "confirmation conservée dans le repli")
-   verifier(JSON.stringify(titres()) === '["Session « Plan7*8 » supprimée"]', "confirmation visible : " + JSON.stringify(titres()))
-   verifier(trouver(spot, "nc-lanceur-onglets").espace === "actions" && Etat.fermetures === 0, "lanceur ouvert dans Actions")
-   champ.text = "Planzzz"
-   verifier(spot.retourSession === null && spot.espace === "applis" && spot.resultats.length === 0, "nouvelle saisie : confirmation oubliée")
-   Qt.quit() }''')
-
-    def test_programmes_du_path_publies_apres_la_saisie(self):
-        self.scenario('''
-  if (etape === 0) { if (!attendre(spot.applisLues, "liste d'applis jamais lue")) return
-   champ.text = "nc-programme-tardif --version"; etape++; return }
-  if (etape === 1) { attente++; if (attente < 5) return; attente = 0
-   verifier(Object.keys(spot.execs).length === 0 && spot.espace === "applis" && spot.resultats.length === 0, "PATH retenu : Applis vide")
-   liberer("execs"); etape++; return }
-  if (etape === 2) { if (!attendre(spot.execs["nc-programme-tardif"], "liste des programmes jamais publiée")) return
-   verifier(spot.q === "nc-programme-tardif --version" && spot.espace === "actions" && !spot.espaceManuel, "PATH publié : repli sans nouvelle frappe")
-   verifier(JSON.stringify(titres()) === '["nc-programme-tardif --version"]' && spot.resultats[0].glyphe === "terminal", "commande seule : " + JSON.stringify(titres()))
-   verifier(trouver(spot, "nc-lanceur-onglets").espace === "actions", "onglet Actions actif")
-   Qt.quit() }''', bloquer=("execs",))
 
     def test_entree_en_attente_oubliee_hors_de_son_espace(self):
         # Liste d'applis lente : Entrée sur « verrouiller » dans Applis, puis Maj + Tab vers Actions. L'arrivée de la liste

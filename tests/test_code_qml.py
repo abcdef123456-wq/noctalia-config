@@ -132,7 +132,8 @@ import Quickshell
 ShellRoot {
  id: racine
  property var fen: null
- QtObject { id: pilule; property real width: 220; property real height: 30; property real radius: 15; property real y: 9
+ QtObject { id: pilule; property real width: 220; property real height: 30; property real radius: 15
+            property real xEcran: (Quickshell.screens[0].width - width) / 2; property real yEcran: 9
             property color color: "#101820"; property bool auRepos: true }
  property int etape: 0
  property bool fermee: false

@@ -88,7 +88,6 @@ class Source(unittest.TestCase):
         m = re.search(r"readonly property string mode: (.*?)\n    readonly property real largeur", self.compact, re.S)
         ordre = [m.group(1).index(x) for x in ('"video"', '"partage"', 'AssistantEtat.activitePilule !== ""', '"appel"', '"telechargement"', '"musique"')]
         self.assertEqual(ordre, sorted(ordre))
-        self.assertIn('appel: adaptee("appel", 150)', (QML / "Ile.qml").read_text())
         self.assertIn('appel: ["Appel", "Call"]', (QML / "NavigationIle.qml").read_text())
 
     def test_pas_de_composant_neuf(self):

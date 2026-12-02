@@ -10,7 +10,7 @@ Item {
     function libelle(nom) {
         var l = ({
             musique: ["Musique", "Music"], claude: ["Claude", "Claude"], minuteur: ["Minuteur", "Timer"], charge: ["Batterie", "Battery"],
-            jeu: ["Jeu", "Game"], centre: ["Centre de contrôle", "Control Center"], assistant: ["Assistant", "Assistant"],
+            centre: ["Centre de contrôle", "Control Center"], assistant: ["Assistant", "Assistant"],
             notifications: ["Notifications", "Notifications"], son: ["Son", "Sound"], reseau: ["Réseau", "Network"],
             bluetooth: ["Bluetooth", "Bluetooth"], systeme: ["Système", "System"], sante: ["Santé", "Health"], calendrier: ["Calendrier", "Calendar"],
             meteo: ["Météo", "Weather"], presse: ["Presse-papiers", "Clipboard"], fenetres: ["Fenêtres", "Windows"],

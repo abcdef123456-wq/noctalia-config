@@ -422,7 +422,7 @@ class RechercheHorsEcran(unittest.TestCase):
             for nom, code in STUBS.items():
                 (q / (nom + ".qml")).write_text(code)
             (q / "qmldir").write_text("\n".join(("singleton " if n in SINGLETONS else "") + n + " 1.0 " + n + ".qml" for n in NOMS)
-                                      + "\nsingleton CloudEtat 1.0 CloudEtat.qml\nsingleton Rappels 1.0 Rappels.qml")
+                                      + "\nsingleton CloudEtat 1.0 CloudEtat.qml\nsingleton Rappels 1.0 Rappels.qml\nsingleton PetalePanneaux 1.0 PetalePanneaux.qml")
             b = root / ".local/bin"
             b.mkdir(parents=True)
             for nom, code in FAUX_BIN.items():
