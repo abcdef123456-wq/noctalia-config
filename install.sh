@@ -696,11 +696,38 @@ if [ "$MODE" = restore ]; then
   [ -n "$last" ] || die "$(t "aucune sauvegarde trouvée dans $STATE" "no backup found in $STATE")"
   say "$(t "Restauration de $last" "Restoring $last")"
   ask "$(t "Remettre tes anciens fichiers et mettre de côté ceux ajoutés par l'installation (rien n'est supprimé) ?" "Put your old files back and move aside the ones added by the install (nothing is deleted)?")" n || exit "$ANNULE"
-  have systemctl && systemctl --user stop noctalia.service 2>/dev/null || true
+  # Toute sortie après l'arrêt de la barre doit la relancer, sans masquer l'échec de la restauration.
+  noctalia_arrete=0
+  fin_restauration() {
+    local code=$?
+    trap - EXIT INT TERM
+    if [ "$noctalia_arrete" = 1 ]; then
+      systemctl --user daemon-reload 2>/dev/null || true
+      systemctl --user start noctalia.service 2>/dev/null || true
+    fi
+    exit "$code"
+  }
+  trap fin_restauration EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  if have systemctl && systemctl --user stop noctalia.service 2>/dev/null; then noctalia_arrete=1; fi
   # Un fichier ajouté par l'installation peut avoir été modifié depuis (tes réglages, ton travail) : il est déplacé, avec
   # son chemin, dans un dossier horodaté de la sauvegarde ; rien n'est supprimé. Pour le récupérer : le remettre à sa place.
   ECARTE="$last/ecarte-$(date +%Y%m%d-%H%M%S)"
   ecartes=0
+  # Les arbres remplacés sont remis en bloc, comme Neovim dans les anciennes sauvegardes.
+  blocs=()
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    case "$rel" in /*|..|../*|*/..|*/../*) warn "$(t "chemin ignoré : $rel" "path ignored: $rel")"; continue ;; esac
+    [ -e "$last/$rel" ] || [ -L "$last/$rel" ] || continue
+    blocs+=("$rel")
+    if [ -e "$HOME/$rel" ] || [ -L "$HOME/$rel" ]; then
+      mkdir -p "$ECARTE/$(dirname "$rel")"
+      mv -- "$HOME/$rel" "$ECARTE/$rel" || die "$(t "impossible de mettre de côté : ~/$rel ; restauration interrompue." "couldn't move aside: ~/$rel; restore stopped.")"
+      ecartes=$((ecartes + 1))
+    fi
+  done < <({ [ ! -f "$last/.remplaces" ] || cat "$last/.remplaces"; [ ! -d "$last/.config/nvim" ] || printf '%s\n' .config/nvim; } | sort -u)
   if [ -f "$last/.created" ]; then
     while IFS= read -r rel; do
       [ -n "$rel" ] || continue
@@ -710,19 +737,19 @@ if [ "$MODE" = restore ]; then
       if mv -- "${HOME:?}/$rel" "$ECARTE/$rel"; then ecartes=$((ecartes + 1)); else die "$(t "impossible de mettre de côté : ~/$rel ; restauration interrompue." "couldn't move aside: ~/$rel; restore stopped.")"; fi
     done < "$last/.created"
   fi
-  # Une config Neovim restaurée est un tout : écarter l'actuelle évite de garder ses fichiers ajoutés depuis.
-  if [ -d "$last/.config/nvim" ] && { [ -e "$HOME/.config/nvim" ] || [ -L "$HOME/.config/nvim" ]; }; then
-    mkdir -p "$ECARTE/.config"
-    if mv -- "$HOME/.config/nvim" "$ECARTE/.config/nvim"; then ecartes=$((ecartes + 1)); else die "$(t "impossible de mettre de côté : ~/.config/nvim ; restauration interrompue." "couldn't move aside: ~/.config/nvim; restore stopped.")"; fi
-  fi
   [ "$ecartes" -eq 0 ] || info "$(t "$ecartes élément(s) mis de côté (pas supprimés) : $ECARTE" "$ecartes item(s) moved aside (not deleted): $ECARTE")"
-  (cd "$last" && find . -path ./system -prune -o -path ./silencieux -prune -o -path './ecarte-*' -prune -o \( -type f -o -type l \) ! -name .created -print0 |
-    while IFS= read -r -d '' f; do mkdir -p "$HOME/$(dirname "$f")"; cp -a "$last/$f" "$HOME/$f"; done)
+  for rel in "${blocs[@]}"; do
+    mkdir -p "$HOME/$(dirname "$rel")"
+    cp -a -- "$last/$rel" "$HOME/$rel"
+  done
+  (cd "$last" && find . -path ./system -prune -o -path ./silencieux -prune -o -path './ecarte-*' -prune -o \( -type f -o -type l \) ! -name .created ! -path ./.remplaces -print0 |
+    while IFS= read -r -d '' f; do
+      for rel in "${blocs[@]}"; do
+        [[ "$f" != "./$rel" && "$f" != "./$rel/"* ]] || continue 2
+      done
+      mkdir -p "$HOME/$(dirname "$f")"; cp -a "$last/$f" "$HOME/$f"
+    done)
   [ -d "$last/system" ] && warn "$(t "Fichiers système sauvegardés dans $last/system : à remettre à la main avec sudo si besoin." "System files backed up in $last/system: put them back by hand with sudo if needed.")"
-  if have systemctl; then
-    systemctl --user daemon-reload 2>/dev/null || true
-    systemctl --user start noctalia.service 2>/dev/null || true
-  fi
   ok "$(t "Fichiers restaurés. Ferme puis rouvre ta session." "Files restored. Log out and back in.")"
   exit 0
 fi
@@ -2020,8 +2047,18 @@ elif ask "$(t "Installer la config du terminal (seulement ce qui manque) ?" "Ins
           rel="${d#"$HOME/"}"
           if mkdir -p "$(dirname "$d")" && zd="$(mktemp -d "$d.nc-XXXXXX")"; then
             if avec_progres "$(t "Téléchargement de $(basename "$d")" "Downloading $(basename "$d")")" /dev/null git clone -q --depth 1 "${REPOS[$d]}" "$zd/depot"; then
+              # Garder les thèmes et plugins présents sous le parent remplacé, sans déplacer leur sauvegarde.
+              for enfant in "${!REPOS[@]}"; do
+                [[ "$enfant" == "$d/"* ]] || continue
+                [ -e "$enfant" ] || [ -L "$enfant" ] || continue
+                if [ -d "$enfant/.git" ] && ! git -C "$enfant" rev-parse --verify HEAD >/dev/null 2>&1; then continue; fi
+                cible="$zd/depot/${enfant#"$d/"}"
+                mkdir -p "$(dirname "$cible")"
+                cp -aT -- "$enfant" "$cible" || die "$(t "Copie impossible de $enfant : dépôt existant laissé intact." "Couldn't copy $enfant: existing repository left intact.")"
+              done
               if [ -e "$d" ] || [ -L "$d" ]; then
-                if mkdir -p "$BK/$(dirname "$rel")" && mv -T -- "$d" "$BK/$rel"; then
+                # Noter le remplacement avant le déplacement : même une interruption laisse un retour arrière sûr.
+                if mkdir -p "$BK/$(dirname "$rel")" && printf '%s\n' "$rel" >> "$BK/.remplaces" && mv -T -- "$d" "$BK/$rel"; then
                   if ! mv -T -- "$zd/depot" "$d"; then
                     mv -T -- "$BK/$rel" "$d" || die "$(t "Restauration impossible de ~/$rel : ancienne version dans $BK/$rel." "Couldn't restore ~/$rel: previous version in $BK/$rel.")"
                     warn "$(t "mise en service impossible : $d" "couldn't activate: $d")"

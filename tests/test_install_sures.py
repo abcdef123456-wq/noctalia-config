@@ -123,12 +123,31 @@ class Restauration(Base):
                   'mv() { if [ "$1" = -- ] && [ "$2" = "$HOME/.config/nvim" ]; then return 1; fi; command mv "$@"; }\n'
                   + self.BLOC)
         r = self.bash(script)
-        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.returncode, 1)
         self.assertIn("restauration interrompue", r.stderr)
         self.assertNotIn("Fichiers restaurés", r.stdout)
         self.assertEqual((self.home / ".config/nvim/init.lua").read_text(), "nouvelle config\n")
         self.assertEqual((self.home / ".config/nvim/ajoute.lua").read_text(), "ajout local\n")
         self.assertEqual((self.sauv / ".config/nvim/init.lua").read_text(), "ancienne config\n")
+        self.assertEqual(self.log().splitlines(), ["systemctl --user stop noctalia.service",
+                                                  "systemctl --user daemon-reload",
+                                                  "systemctl --user start noctalia.service"])
+
+    def test_echec_mise_de_cote_creation_relance_noctalia(self):
+        self.prepare()
+        script = (PREAMBULE + f'STATE="{self.state}"; OLD_STATE="{self.home}/.local/state/legion-dotfiles"; ANNULE=10; MODE=restore\n'
+                  'ask() { return 0; }; say() { :; }\n'
+                  'mv() { if [ "$2" = "$HOME/.config/nc/travail.conf" ]; then return 1; fi; command mv "$@"; }\n'
+                  + self.BLOC)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("restauration interrompue", r.stderr)
+        self.assertNotIn("Fichiers restaurés", r.stdout)
+        self.assertEqual((self.home / ".config/nc/travail.conf").read_text(), "mon travail\n")
+        self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), "nouveau\n")
+        self.assertEqual(self.log().splitlines(), ["systemctl --user stop noctalia.service",
+                                                  "systemctl --user daemon-reload",
+                                                  "systemctl --user start noctalia.service"])
 
 
     def test_aucun_rm_rf_dans_la_restauration(self):
@@ -190,6 +209,63 @@ class SauvegardesUniques(Base):
 
 
 class DepotsTerminal(Base):
+
+    def remplace_parent(self):
+        debut = SOURCE.index("ZSH_DIR=")
+        detection = SOURCE[debut:SOURCE.index("has_font()", debut)]
+        clone = entre('    if [ ${#need[@]} -gt 0 ]; then', '    for f in .zshrc .p10k.zsh; do')
+        self.state = self.home / ".local/state/noctalia-config"
+        self.sauv = self.state / "backup-20260101-000000"
+        self.sauv.mkdir(parents=True)
+        script = (PREAMBULE + f'BK="{self.sauv}"\n'
+                  'ask() { return 0; }\n'
+                  'avec_progres() { local cible="${@: -1}"; mkdir -p "$cible/.git/objects"; '
+                  'printf "clone prêt\\n" > "$cible/clone.txt"; '
+                  'printf "nouvel index\\n" > "$cible/.git/index"; }\n'
+                  + detection + clone)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.home / ".oh-my-zsh/clone.txt").exists())
+
+    def test_restore_remet_depot_remplace_sans_fichiers_du_clone(self):
+        incomplet = self.home / ".oh-my-zsh"
+        subprocess.run(["git", "init", "-q", str(incomplet)], check=True, env=self.env)
+        (incomplet / "custom/vide").mkdir(parents=True)
+        (incomplet / "custom/mon-plugin.zsh").write_text("mon plugin\n")
+        self.remplace_parent()
+        r = self.bash(PREAMBULE + f'STATE="{self.state}"; OLD_STATE="{self.home}/.local/state/legion-dotfiles"; ANNULE=10; MODE=restore\n'
+                      'ask() { return 0; }; say() { :; }\n' + Restauration.BLOC)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse((incomplet / "clone.txt").exists())
+        self.assertFalse((incomplet / ".git/index").exists())
+        self.assertTrue((incomplet / "custom/vide").is_dir())
+        self.assertEqual((incomplet / "custom/mon-plugin.zsh").read_text(), "mon plugin\n")
+        self.assertEqual((self.sauv / ".oh-my-zsh/custom/mon-plugin.zsh").read_text(), "mon plugin\n")
+        ecartes = list(self.sauv.glob("ecarte-*"))
+        self.assertEqual(len(ecartes), 1)
+        self.assertTrue((ecartes[0] / ".oh-my-zsh/clone.txt").is_file())
+        self.assertFalse((self.home / ".remplaces").exists())
+
+    def test_parent_remplace_conserve_theme_valide_et_modifications_locales(self):
+        incomplet = self.home / ".oh-my-zsh"
+        subprocess.run(["git", "init", "-q", str(incomplet)], check=True, env=self.env)
+        theme = incomplet / "custom/themes/powerlevel10k"
+        subprocess.run(["git", "init", "-q", str(theme)], check=True, env=self.env)
+        subprocess.run(["git", "-C", str(theme), "-c", "user.name=Essai", "-c", "user.email=",
+                        "commit", "--allow-empty", "-qm", "Créer le thème témoin"], check=True, env=self.env)
+        (theme / "personnel.zsh").write_text("réglage local\n")
+        self.remplace_parent()
+        self.assertTrue((theme / "personnel.zsh").is_file())
+        self.assertEqual((theme / "personnel.zsh").read_text(), "réglage local\n")
+        self.assertEqual(subprocess.run(["git", "-C", str(theme), "rev-parse", "--verify", "HEAD"],
+                                       env=self.env, capture_output=True).returncode, 0)
+        sauvegarde = self.sauv / ".oh-my-zsh/custom/themes/powerlevel10k/personnel.zsh"
+        self.assertEqual(sauvegarde.read_text(), "réglage local\n")
+        (theme / "personnel.zsh").write_text("réglage après installation\n")
+        self.assertEqual(sauvegarde.read_text(), "réglage local\n")
+        self.assertNotIn(".oh-my-zsh/custom/themes/powerlevel10k",
+                         (self.sauv / ".created").read_text().splitlines())
+
     def test_refus_terminal_garde_depot_sans_commit_et_fichier_local(self):
         bloc = entre("ZSH_DIR=", "# ── 3b. Neovim")
         incomplet = self.home / ".oh-my-zsh"
