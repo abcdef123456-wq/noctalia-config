@@ -128,15 +128,16 @@ class Capture(unittest.TestCase):
         self.assertFalse((self.home / "appels").exists(), "la sélection courante n'est jamais relue")
         return r.stdout.decode("utf-8")
 
-    def veilles(self, offres, version="2.3.0", pause=None, avant=False, delai=30):
-        """Les veilles de l'île, lancées ensemble sur la même suite de copies : leurs lignes, triées. La sélection déjà là
-        est la première offre, ou « avant » (une copie arrive alors entre la lecture de la veille et le départ de wl-paste)."""
+    def veilles(self, offres, version="2.3.0", pause=None, avant=None, delai=30, genre=None):
+        """Les veilles de l'île (ou une seule avec « genre ») sur la même suite de copies : leurs lignes, triées.
+        La sélection déjà là est la première offre, ou « avant » si elle change avant le départ de wl-paste."""
         (self.home / "offres").write_text(json.dumps(offres))
-        (self.home / "courante").write_text(json.dumps(avant if avant is not False else offres[0] and offres[0]["types"]))
+        (self.home / "courante").write_text(json.dumps(avant if avant is not None else offres[0] and offres[0]["types"]))
         env = self.env(NC_PRESSE_VEILLE="1", XDG_RUNTIME_DIR=str(self.home / "run"), FAUX_VERSION=version)
         if pause is not None:
             env["FAUX_PAUSE"] = str(pause)
-        ps = [subprocess.Popen(c, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) for c in commandes_de_l_ile()]
+        commandes = [c for c in commandes_de_l_ile() if genre is None or c[-1] == genre]
+        ps = [subprocess.Popen(c, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) for c in commandes]
         for p in ps:
             self.addCleanup(lambda p=p: p.poll() is None and p.kill())
         return sorted(l for p in ps for l in p.communicate(timeout=delai)[0].decode("utf-8", "replace").splitlines())
@@ -214,7 +215,13 @@ class Capture(unittest.TestCase):
     def test_application_figee_au_depart_puis_copie_normale(self):
         """La sélection de départ ne finit jamais son transfert : la veille s'abonne quand même et garde la copie suivante."""
         sortie = self.veilles([{"types": {"text/plain": "@bloque"}}, {"types": {"text/plain": "copie normale"}, "pause": 0.5}],
-                              delai=12)
+                              delai=25)
+        self.assertEqual(sortie, ["T:copie normale"])
+
+    def test_texte_fige_avant_abonnement_puis_png_puis_texte(self):
+        """Le PNG est déjà là quand la veille texte s'abonne : son premier appel est la nouvelle copie texte."""
+        sortie = self.veilles([{"types": {"image/png": "@png"}}, {"types": {"text/plain": "copie normale"}}],
+                              avant={"text/plain": "@bloque"}, genre="texte", delai=12)
         self.assertEqual(sortie, ["T:copie normale"])
 
     def test_application_figee_en_cours_puis_copie_normale(self):

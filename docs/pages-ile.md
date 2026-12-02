@@ -379,15 +379,14 @@ sensible (`x-kde-passwordManagerHint` : gestionnaires de mots de passe, `wl-copy
 ni PNG (JPEG seul, type inconnu), et ne journalise jamais le contenu. Une image qui vient aussi en texte (navigateur)
 donne deux entrées, image et texte : rien ne relie les deux appels de `wl-paste`, et les fondre ferait perdre des copies
 distinctes faites coup sur coup. wl-clipboard 2.3 ou plus est requis : avant (Debian 13 sans trixie-backports : 2.2.1),
-`wl-paste` ne signale pas les copies sensibles et l’historique reste désactivé. Ce qui est déjà dans le
-presse-papiers quand la veille démarre (île relancée) n'entre pas : c'est déjà dans l'historique, ou exclu exprès.
-Chaque veille lit la sélection de son type juste avant de lancer `wl-paste` (2 s au plus) et n’écarte son premier
-appel que s’il apporte exactement ces octets (empreinte sha256) : c’est le contenu qui est comparé, pas l’offre.
-Limite : recopier exactement le même texte ou la même image pendant les quelques millisecondes entre cette lecture
+`wl-paste` ne signale pas les copies sensibles et l’historique reste désactivé. Chaque veille lit la sélection de son
+type juste avant de lancer `wl-paste` (2 s au plus) pour ne pas remettre dans l’historique ce qui est déjà dans le
+presse-papiers. Elle écarte son premier appel s’il apporte exactement ces octets (empreinte sha256) : c’est le
+contenu qui est comparé, pas l’offre. Limite : recopier exactement le même texte ou la même image entre cette lecture
 et le départ de `wl-paste` n’entre pas (même si tu viens de supprimer cette entrée de l’historique) ; une copie aux
-octets différents entre. Si l’application qui détient la sélection de départ ne la livre pas en 2 s (application
-figée), la veille démarre quand même et écarte son premier appel sans le lire. Une copie qui n’est pas livrée en
-10 s est abandonnée, la veille passe à la suivante. Seule une copie faite pendant que l'île était arrêtée manque.
+octets différents entre. Si la sélection de départ n’est pas livrée en 2 s, la veille démarre sans empreinte et traite
+le premier appel comme les suivants : la sélection de départ peut donc entrer si elle finit par être livrée à temps.
+Toute copie qui n’est pas livrée en 10 s est abandonnée, puis la veille passe à la suivante.
 Dans la page : recherche, filtre
 Tout / Textes / Images, épinglés en tête (épingle sur la carte), suppression d’une carte (croix ou Suppr), aperçu
 complet d’un texte long (flèche), « Coller en texte brut » (recopie en `text/plain`, ferme l’île et envoie Ctrl + V
