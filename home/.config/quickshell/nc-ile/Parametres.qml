@@ -1271,11 +1271,14 @@ FloatingWindow {
                                     border.color: saisie.activeFocus ? fen.accentReglages : fen.filetReglages
                                     TextInput {
                                         id: saisie
+                                        objectName: "nc-reglage-saisie-" + ligne.r.cle
                                         anchors.fill: parent; anchors.leftMargin: 11; anchors.rightMargin: 11
                                         verticalAlignment: TextInput.AlignVCenter; clip: true; selectByMouse: true
                                         color: fen.encreReglages; selectionColor: fen.accentReglages
                                         font.family: fen.policeReglages; font.pixelSize: 13
                                         text: ligne.r.valeur
+                                        // « !mot titre : texte » : masquer les snippets secrets pendant la frappe.
+                                        echoMode: ligne.r.cle === "SNIPPET_AJOUTER" && text.startsWith("!") ? TextInput.Password : TextInput.Normal
                                         onAccepted: { fen.regler(ligne.r.cle, text); liste.forceActiveFocus() }
                                         Keys.onEscapePressed: { text = ligne.r.valeur; liste.forceActiveFocus() }
                                     }

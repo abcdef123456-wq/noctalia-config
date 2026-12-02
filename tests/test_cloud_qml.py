@@ -306,7 +306,7 @@ class HorsEcran(unittest.TestCase):
                     var confirmer = trouver(corps, "nc-cloud-confirmer-" + id)
                     verifier(confirmer.visible && Qt.colorEqual(confirmer.color, danger)
                              && lisible(confirmer.encre, confirmer.color), "confirmation destructive contrastée")
-                    Reglages.valeurs = { CLOUD_JARVIS: "oui", STYLE: "noctalia" }
+                    Reglages.valeurs = { CLOUD_JARVIS: "oui", STYLE: "theme-personnel" }
                     etape++; return
                 }
                 verifier(Qt.colorEqual(fond.color, Qt.alpha(Couleurs.fond, 0.62))

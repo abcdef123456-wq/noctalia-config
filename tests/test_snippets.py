@@ -524,7 +524,7 @@ class RechercheHorsEcran(unittest.TestCase):
         for nom, code in tlw.STUBS.items():
             (q / (nom + ".qml")).write_text(code)
         (q / "qmldir").write_text("\n".join(("singleton " if n in tlw.SINGLETONS else "") + n + " 1.0 " + n + ".qml" for n in tlw.NOMS)
-                                  + "\nsingleton CloudEtat 1.0 CloudEtat.qml\nsingleton Rappels 1.0 Rappels.qml")
+                                  + "\nsingleton CloudEtat 1.0 CloudEtat.qml\nsingleton Rappels 1.0 Rappels.qml\nsingleton PetalePanneaux 1.0 PetalePanneaux.qml")
         b = root / ".local/bin"
         b.mkdir(parents=True)
         faux = dict(tlw.FAUX_BIN)

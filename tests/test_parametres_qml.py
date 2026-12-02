@@ -26,6 +26,7 @@ if a[0]=='catalogue':
         dict(cle="action:mode-graphique",section="Énergie",sectionNom="Énergie",nom="Changer de mode graphique…",genre="action",defaut="",aide="Une confirmation s'ouvre dans l'île.",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="",affiche="Passer en Dédiée…",modifie=False,groupe="",commande=["nc-reglages","mode-graphique"])] if (H/'gpu').exists() else [])
      +([dict(cle="LONG_%d"%i,section="Clavier et souris",sectionNom="Clavier et souris",nom="Réglage long %d"%i,genre="entier",defaut="0",aide="Ligne de remplissage.",choix=[],mini=0,maxi=100,pas=1,unite=" s".strip(),zero="",valeur=d.get("LONG_%d"%i,"0"),affiche=d.get("LONG_%d"%i,"0"),modifie=d.get("LONG_%d"%i,"0")!="0",groupe="hypr") for i in range(40)] if (H/'long').exists() else [])
      +([dict(cle="raccourci:64:t",section="Raccourcis",sectionNom="Raccourcis",nom="Terminal",genre="raccourci",defaut="",aide="Applis et barre",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="Super + T",affiche="Super + T",modifie=False,groupe="",ids=["64:t"],origs=["64:t"],mien="",desactive=False,change=False,modifiable=True)] if (H/'raccourcis').exists() else [])
+     +([dict(cle="SNIPPET_AJOUTER",section="Snippets",sectionNom="Snippets",nom="Ajouter un snippet",genre="texte",defaut="",aide="",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="",affiche="",modifie=False,groupe="")] if (H/'snippets').exists() else [])
      +([dict(cle="session:Dev",section="Fenêtres",sectionNom="Fenêtres",nom="Session « Dev »",genre="action",defaut="",aide="3 fenêtres : firefox, kitty",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="",affiche="Supprimer…",modifie=False,groupe="",commande=["nc-session","supprimer","Dev"],confirmer="Supprimer la session « Dev » ?",bouton="Supprimer",relire=True)] if (H/'sessions').exists() else [])
      +([dict(cle="rapport:"+id,section="Cloud JARVIS",sectionNom="Cloud JARVIS",nom=nom,genre="action",defaut="",aide="",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="",affiche="Vérifier",modifie=False,groupe="",commande=commande,relire=relire)
         for id,nom,commande,relire in (
@@ -59,7 +60,7 @@ if sys.argv[1:2]==['supprimer']: (H/'sessions').unlink(missing_ok=True); print("
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class FenetreReglages(unittest.TestCase):
-    def executer(self, scenario, evenements=False, raccourcis=False, gpu=False, sessions=False, longue=False, resultats=False):
+    def executer(self, scenario, evenements=False, raccourcis=False, gpu=False, sessions=False, longue=False, resultats=False, snippets=False):
         with tempfile.TemporaryDirectory(prefix="nc-reglages-qml-") as d:
             root = Path(d); shutil.copytree(QML, root / "qml"); (root / "runtime").mkdir(mode=0o700)
             (root / "qml/Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property bool sobre: false; function t(fr,en){return fr} function val(k,d){return d}}')
@@ -79,6 +80,8 @@ class FenetreReglages(unittest.TestCase):
                 (b / "nc-session").write_text(FAUX_SESSION); (b / "nc-session").chmod(0o755)
             if resultats:
                 (root / "resultats").touch()
+            if snippets:
+                (root / "snippets").touch()
             (root / "qml/shell.qml").write_text((('import QtTest\n' if evenements else '') + '''import QtQuick
 import Quickshell
 ShellRoot {
@@ -133,6 +136,21 @@ if(etape===4){fen.close();verifier(!fen.visible,"fermeture");Qt.quit()}
         sets = [a for a in appels if a[0] in ("set", "reset")]
         self.assertEqual(sets, [["set", "GESTES", "non"], ["set", "SOURIS_VITESSE", "5"], ["reset", "GESTES"]])
         self.assertGreaterEqual(sum(1 for a in appels if a[0] == "catalogue"), 3, "le catalogue est relu après les écritures")
+
+    def test_le_snippet_secret_est_masque_pendant_la_frappe(self):
+        self.executer('''
+if(etape===0){creer("Snippets");etape++;return}
+if(fen.enCours)return
+var champ=trouver(fen.contentItem,"nc-reglage-saisie-SNIPPET_AJOUTER")
+if(!champ||!champ.visible)return
+champ.insert(0,"sig Signature : À bientôt")
+verifier(champ.displayText===champ.text,"un snippet public reste lisible")
+champ.remove(0,champ.length)
+champ.insert(0,"!")
+champ.insert(1,"wifi Réseau : secret-de-test")
+verifier(champ.text.endsWith("secret-de-test")&&!champ.displayText.includes("secret-de-test"),"le secret est visible pendant la saisie")
+Qt.quit()
+''', snippets=True)
 
     def test_second_message_garde_toute_sa_duree(self):
         """Mesuré au moment de l'effacement : un minuteur ne part jamais en avance, donc une machine chargée ne fausse pas ce test."""

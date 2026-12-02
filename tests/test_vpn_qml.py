@@ -586,7 +586,7 @@ class HorsEcran(unittest.TestCase):
                     verifier(element("ks-confirmation").visible
                              && Qt.colorEqual(element("ks-confirmer").border.color, PetalePanneaux.danger),
                              "confirmation visible et destructive")
-                    Reglages.valeurs = ({ STYLE: "noctalia", FENETRES_FLOU: "non" })
+                    Reglages.valeurs = ({ STYLE: "theme-personnel", FENETRES_FLOU: "non" })
                 } else {
                     verifier(Math.abs(fond.color.a - 0.92) < 0.01 && Math.abs(carte.color.a - 0.85) < 0.01
                              && Qt.colorEqual(element("titre").color, Couleurs.texte)
