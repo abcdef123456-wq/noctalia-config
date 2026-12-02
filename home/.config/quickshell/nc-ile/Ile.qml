@@ -68,8 +68,7 @@ PanelWindow {
     readonly property bool placeBrut: brut && !bandeIle
     readonly property bool basAtlas: (nord || synthwave) && !bandeIle
     readonly property int bordBrut: placeBrut ? Math.min(16, Math.floor(modelData.width / 16)) : 0
-    readonly property real origineX: placeBrut
-        ? (pleinEcran ? 0 : bordBrut) : (modelData.width - width) / 2
+    readonly property real origineX: placeBrut ? 0 : (modelData.width - width) / 2
     readonly property real origineY: basAtlas ? Math.max(0, modelData.height - height) : 0
     readonly property real largeurDisponible: Math.max(1, modelData.width - 2 * bordBrut)
     function gaucheIle(largeur) { return placeBrut ? bordBrut : (modelData.width - largeur) / 2 }
@@ -342,8 +341,9 @@ PanelWindow {
     // Hors recherche, la surface suit la taille utile de l'île, centrée en haut par Hyprland : Qt redessine toute la
     // fenêtre à chaque image, et Hyprland recompose toute la zone. Une surface de 1600 x 700 pour une pilule de
     // 200 x 30 coûtait les trois quarts de l'iGPU dès que quelque chose bougeait dans l'île (étincelle, onde, minuteur).
-    // Largeur fixe de 800 (le coût est par image, pas par pixel) : une couche centrée en haut qui change de largeur est
-    // recentrée par Hyprland avec une image de retard, et l'île faisait un saut de côté en se refermant (issue #13).
+    // Largeur fixe, celle de l'écran : une couche centrée en haut qui change de largeur est replacée par Hyprland avant
+    // que l'île ait redessiné. L'île faisait un saut de côté en se refermant (issue #13) ; avec 800 px au repos, elle
+    // apparaissait deux images à gauche (à 400 px du bord) quand le Spotlight passait la surface en plein écran.
     // Hyprland animait aussi la place et la taille du calque à chaque changement : règle no_anim dans hypr/nc/regles.lua.
     // Seule la hauteur change (56 pour la pilule, 700 ouverte, en bannière ou en demande) : le bord haut reste fixe.
     // À l'ouverture, la surface grandit dans le même tour ; à la fermeture, elle ne rapetisse qu'une fois les ressorts au
@@ -362,7 +362,7 @@ PanelWindow {
             retour.stop(); retourRecherche.stop()
         }
     }
-    implicitWidth: pleinEcran ? modelData.width : Math.min(largeurDisponible, 800)
+    implicitWidth: modelData.width
     implicitHeight: pleinEcran ? modelData.height : Math.min(modelData.height, grande ? 700 : hauteurCoucheRepos)
     readonly property int hauteurCoucheRepos: Math.max(56, margeIle + hauteurPilule + 5)
     color: "transparent"
@@ -471,8 +471,10 @@ PanelWindow {
         claude: adaptee("claude", 180), assistant: Qt.size(Math.min(480, modelData.width - 32), Math.min(620, modelData.height - 80)), meteo: Qt.size(432, 330), presse: adaptee("presse", 200),
         fenetres: adaptee("fenetres", 160), appel: adaptee("appel", 150), terminal: adaptee("terminal", 150), resume: adaptee("resume", 170), concentration: adaptee("concentration", 260)
     })
-    readonly property size taille: recherche ? Qt.size(largeurRecherche,
+    // À part de « taille » : la cible de l'île la lit directement à l'ouverture du Spotlight (voir cibleLargeur)
+    readonly property size tailleRecherche: Qt.size(largeurRecherche,
         Math.min(spot.hauteurVoulue, Math.max(1, modelData.height - margeIle - (synthwave || soleil ? margeIle : 5))))
+    readonly property size taille: recherche ? tailleRecherche
         : capsule.item ? Qt.size(capsule.item.implicitWidth, capsule.item.implicitHeight)
         : (tailles[Etat.vueActive] || tailles.centre)
     readonly property bool points: Etat.vues.length > 1 && !recherche
@@ -624,10 +626,13 @@ PanelWindow {
         // Survolé, le point redevient l'île d'une ligne, agrandie comme les autres formes
         readonly property bool pointFerme: Couleurs.forme === "point" && !fen.ouverte && !fen.enCarte && !fen.banniere && !fen.confirmGpu
                                            && !fen.confirmNoeud && !fen.demandeClaude && !fen.sessionNoeud && !fen.recherche && !fen.survolTenu
-        readonly property real cibleLargeur: fen.ouverte ? fen.taille.width
+        // Spotlight : la taille est lue à la source (Etat.recherche, posé avant l'ouverture), pas dans fen.taille. Au tour où
+        // l'île s'ouvre, fen.taille vaut encore la page (432 x 330 pour Météo) : l'île sautait à cette taille, vide, puis
+        // rétrécissait jusqu'au Spotlight
+        readonly property real cibleLargeur: fen.ouverte ? (Etat.recherche ? fen.tailleRecherche.width : fen.taille.width)
             : fen.enCarte ? 460 : fen.banniere ? ((PetalePanneaux.angulaire || fen.themePapier || fen.ocean || fen.foret || fen.neutre || fen.kanagawa || fen.dracula || fen.catppuccin || fen.nord || fen.oled || fen.lanceurTailleFixe) ? Math.min(440, fen.modelData.width) : 440) : pointFerme ? 10
             : fen.largeurRepos + (fen.survolee ? survolIle.largeurEnPlus : 0)
-        readonly property real cibleHauteur: fen.ouverte ? fen.taille.height : fen.confirmGpu ? fen.hauteurGpu
+        readonly property real cibleHauteur: fen.ouverte ? (Etat.recherche ? fen.tailleRecherche.height : fen.taille.height) : fen.confirmGpu ? fen.hauteurGpu
             : fen.confirmNoeud ? fen.hauteurNoeud : fen.demandeClaude ? fen.hauteurDemande : fen.sessionNoeud ? fen.hauteurSession
             : fen.banniere ? fen.hauteurBanniere : pointFerme ? 10 : fen.hauteurPilule + fen.hauteurSurvol
         property real largeurCapsule: cibleLargeur
@@ -769,8 +774,12 @@ PanelWindow {
         // chaque page faisait une île « trop brute » en stream
         readonly property bool animer: !Notifs.enPause && fen.mouv.actif
         readonly property int dureeCapsule: Math.round(fen.mouv.duree * (fen.capsuleOuverte ? .925 : .86))
-        Behavior on largeurCapsule { enabled: ile.animer && ile.dimensionAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
-        Behavior on hauteurCapsule { enabled: ile.animer && ile.dimensionAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
+        // Thèmes de l'atlas : la capsule suit toujours sa cible, même quand elle ne sert pas (page ouverte, au ressort).
+        // Activée seulement avec dimensionAnimee, elle dépendait de l'ordre des liaisons à l'ouverture du Spotlight : la cible
+        // changée avant dimensionAnimee, l'île prenait sa taille finale d'un coup
+        readonly property bool capsuleAnimee: animer && (dimensionAnimee || fen.atlas)
+        Behavior on largeurCapsule { enabled: ile.capsuleAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
+        Behavior on hauteurCapsule { enabled: ile.capsuleAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
         Behavior on width { enabled: ile.animer && !ile.dimensionAnimee; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiL; epsilon: fen.mouv.epsilonPx } }
         Behavior on height { enabled: ile.animer && !ile.dimensionAnimee; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
         Behavior on rayonAnime {
