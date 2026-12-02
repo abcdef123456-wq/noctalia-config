@@ -19,6 +19,7 @@ CapsuleIle {
         sourceComponent: PiluleKanagawa {
             variante: ile.variante
             page: ile.page
+            integrerAgents: ile.integrerAgents
             largeurMax: Math.min(ile.largeurMax, ile.implicitWidth)
             hauteurRepos: ile.hauteurRepos
             onBasculerPage: nom => ile.basculerPage(nom)

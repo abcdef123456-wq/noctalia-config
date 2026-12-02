@@ -30,6 +30,7 @@ ControleAction {
     readonly property color fondPastille: ThemeAgents.melanger(attente ? ambre : accent, attente ? 0.15 : 0.13, fondDoux)
     readonly property color couleurCompteur: ThemeAgents.lisible(attente ? ambre : accent, fondPastille, encre)
     readonly property real rayon: ThemeAgents.rayonPastille(Couleurs.themeActif, PetalePanneaux.angulaire, variante)
+    readonly property real rayonEffectif: rayon >= 11 ? height / 2 : rayon
     readonly property string libelleEtat: attente ? Reglages.t("En attente", "Waiting") : Reglages.t("En cours", "Working")
 
     readonly property int margeH: compacte ? 6 : (satellite ? 8 : 6)
@@ -52,7 +53,7 @@ ControleAction {
         Rectangle {
             visible: pastille.satellite
             anchors.fill: parent
-            radius: pastille.rayon
+            radius: pastille.rayonEffectif
             color: pastille.papier
             border.width: 1
             border.color: pastille.attente ? pastille.ambre : pastille.filet
@@ -62,7 +63,7 @@ ControleAction {
         Rectangle {
             anchors.fill: parent
             anchors.margins: pastille.satellite ? 3 : 0
-            radius: Math.max(1, pastille.rayon - (pastille.satellite ? 1 : 0))
+            radius: Math.max(1, pastille.rayonEffectif - (pastille.satellite ? 3 : 0))
             color: pastille.contientPointeur ? Qt.lighter(pastille.fondPastille, 1.08) : pastille.fondPastille
             border.width: pastille.attente || pastille.actif ? 1 : 0
             border.color: pastille.attente ? pastille.ambre : pastille.filet

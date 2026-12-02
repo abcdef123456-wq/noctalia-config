@@ -387,6 +387,19 @@ SCENARIO = r'''
                 const fond = pan ? trouver(pan.contentItem, "nc-agents-fond") : null
                 if (!fond) return
                 if (verifierContrastes(fond, fond.color) <= 0) return
+                Agents.fermerPanneau(false)
+                Reglages.style = { STYLE: "catppuccin" }
+                Reglages.valeurs = { STYLE: "catppuccin", ILE_CATPPUCCIN_VARIANTE: "macaron" }
+                etape = "catppuccin-macaron"
+                break
+            }
+            case "catppuccin-macaron": {
+                if (Couleurs.themeActif !== "catppuccin") return
+                const p = trouver(ile1.contentItem, "nc-agents-pastille")
+                if (!p || !p.visible) return
+                if (!verifier(p.rayonEffectif >= 10, "Catppuccin macaron doit garder une pastille arrondie (rayon=" + p.rayonEffectif + ")")) return
+                const capsule = trouver(ile1.contentItem, "nc-catppuccin-macaron")
+                if (capsule && verifierContrastes(p, PetalePanneaux.papier) <= 0) return
                 Reglages.style = { STYLE: "sakura" }
                 Reglages.valeurs = { STYLE: "sakura", ILE_SAKURA_VARIANTE: "petale" }
                 Appel.debut = Date.now() - 206000
@@ -400,10 +413,16 @@ SCENARIO = r'''
                 if (Couleurs.themeActif !== "sakura") return
                 const capsuleSakura = trouver(ile1.contentItem, "nc-sakura")
                 const pastilleAppel = trouver(ile1.contentItem, "nc-appel-pastille")
-                const pastilleAgents = trouver(ile1.contentItem, "nc-agents-pastille")
-                if (!capsuleSakura || !capsuleSakura.visible || !pastilleAppel || !pastilleAppel.visible || !pastilleAgents || !pastilleAgents.visible) return
+                const sat = trouver(ile1.contentItem, "nc-agents-pastille-satellite")
+                const integre = trouver(ile1.contentItem, "nc-agents-pastille")
+                if (!capsuleSakura || !capsuleSakura.visible || !pastilleAppel || !pastilleAppel.visible
+                    || !sat || !sat.visible || ile1.empriseEnMouvement || (integre && integre.visible)) return
                 if (!verifier(ile1.capsuleActive, "Sakura en appel doit conserver la capsule thématique")) return
                 if (verifierContrastes(pastilleAppel, capsuleSakura.papier) <= 0) return
+                if (!verifier(sat.aGauche && sat.x + sat.width < capsuleSakura.x + ile1.ilot.x,
+                    "Pendant un appel, la pastille agents doit basculer à gauche de l'île (sat.x=" + sat.x + ", w=" + sat.width + ")")) return
+                if (!verifier(ile1.empriseLive.x + ile1.empriseLive.width < 712 && ile1.empriseLive.x <= ile1.origineX + sat.x,
+                    "L'emprise déborde encore à droite : " + (ile1.empriseLive.x + ile1.empriseLive.width))) return
                 Etat.activite("appel-muet", 5000)
                 etape = "sakura-toast-gauche"
                 break

@@ -24,6 +24,7 @@ ControleAction {
     readonly property color fondPastille: ThemeAgents.melanger(teinte, Appel.muet ? 0.16 : 0.14, fondDoux)
     readonly property color couleurTexte: ThemeAgents.lisible(teinte, fondPastille, encre)
     readonly property real rayon: ThemeAgents.rayonPastille(Couleurs.themeActif, PetalePanneaux.angulaire, variante)
+    readonly property real rayonEffectif: rayon >= 11 ? height / 2 : rayon
 
     readonly property int margeH: compacte ? 5 : 7
     implicitWidth: Math.max(compacte ? 44 : 74, rangee.implicitWidth + 2 * margeH)
@@ -41,7 +42,7 @@ ControleAction {
     onClicked: activer()
 
     background: Rectangle {
-        radius: appelPill.rayon
+        radius: appelPill.rayonEffectif
         color: appelPill.contientPointeur ? Qt.lighter(appelPill.fondPastille, 1.08) : appelPill.fondPastille
         border.width: Appel.muet || appelPill.actif ? 1 : 0
         border.color: Appel.muet ? appelPill.ambre : appelPill.filet

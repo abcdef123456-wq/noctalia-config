@@ -194,6 +194,8 @@ PanelWindow {
     readonly property bool capsuleOuverte: ouverte && capsuleActive
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumePetale
     readonly property bool piluleThematique: !ouverte && !banniere && !enCarte && !capsuleActive && compact.thematique
+    readonly property real margeDroiteLibre: !basAtlas && limiteBarreDroite > 0 ? Math.max(0, limiteBarreDroite - 14 - modelData.width / 2) : modelData.width / 2
+    readonly property bool agentsEnSatelliteForce: !placeBrut && (Appel.enCours || (limiteBarreDroite > 0 && (Etat.aMusique || margeDroiteLibre < (ilotsSepares ? 245 : 195))))
     readonly property bool surfaceThematique: volumeThematique || piluleThematique || (PetalePanneaux.actif && banniere)
     readonly property int hauteurAtlas: Math.min(ligne, brut || kanagawa ? 28 : 32)
     readonly property int hauteurPilule: terminalAtlas ? hauteurAtlas
@@ -573,7 +575,8 @@ PanelWindow {
     }
     Rectangle {
         id: pointPrive
-        readonly property bool montre: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee && (Etat.microActif || Etat.cameraActive)
+        readonly property bool montre: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
+                                       && (Etat.cameraActive || (Etat.microActif && !Appel.enCours))
                                        && !retour.running && !retourRecherche.running      // pas avant que l'île ait fini de rétrécir
         x: ile.x + ile.width + (pastilleAgentsSatellite.montre && !pastilleAgentsSatellite.aGauche ? pastilleAgentsSatellite.width + 8 : 0) + (bulle.montre ? 44 : 9)
         y: ile.y + (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2
@@ -915,6 +918,12 @@ PanelWindow {
             function onOuvrirControle() { Etat.ouvrirControle(fen.modelData.name, "accueil") }
             function onBasculerAgents(source) { fen.basculerPanneauAgents(source) }
             function onOuvrirAppel() { Etat.ouvrirSur(fen.modelData.name, "appel") }
+        }
+        Binding {
+            target: capsule.item
+            property: "integrerAgents"
+            value: !fen.agentsEnSatelliteForce
+            when: capsule.item !== null && ("integrerAgents" in capsule.item)
         }
         Component {
             id: capsuleAtlas

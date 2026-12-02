@@ -67,7 +67,7 @@ var VARIANTES_ANGLES_VIFS = {
     "papier-millimetre": true, "table-solaire": true, "heliographe": true,
     "ligne": true, "cartouche": true, "galerie": true,
     "quai-de-nuit": true, "ticket-shinjuku": true, "panneau-de-ligne": true,
-    "fenetre-vhs": true, "ticket": true, "carnet": true, "macaron": true,
+    "fenetre-vhs": true,
     "isobare": true, "banquise": true, "pli": true
 }
 
