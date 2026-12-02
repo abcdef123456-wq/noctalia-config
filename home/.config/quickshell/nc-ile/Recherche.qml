@@ -1576,7 +1576,7 @@ Item {
         color: r.paletteAtlas.papier
         border.color: r.paletteAtlas.filet
         gradient: Gradient {
-            GradientStop { position: 0; color: "#edf1fa" }
+            GradientStop { position: 0; color: Couleurs.couleursFond ? r.paletteAtlas.fondDoux : "#edf1fa" }
             GradientStop { position: .45; color: r.paletteAtlas.papier }
         }
     }

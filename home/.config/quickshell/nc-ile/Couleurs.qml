@@ -6,6 +6,7 @@ pragma Singleton
 // dans la teinte de l'accent (adoucie, nuancée d'un bord à l'autre). Sur une couleur vive, icônes et textes prennent la couleur du fond (comme l'onglet actif).
 // Réglages (nc-reglages, ~/.config/nc/reglages.conf) :
 //   ILE_STYLE=terminal (par défaut) | noir (île noire d'iPhone, couleurs d'Apple)
+//   ILE_COULEURS=theme (par défaut) | fond (la palette du fond passe devant les couleurs du thème)
 //   ILE_CONTOUR=degrade (par défaut, l'accent fondu au milieu) | discret (filet de l'accent) | aucun
 //   Allure (par défaut : celle d'avant, rien ne change) :
 //   ILE_RAYON=auto ou normal (rayons d'origine, 100) | carre (0) | doux (50) | rond (200) ; ou 0 à 200 : % des rayons d'origine, plafonné à la demi-taille
@@ -21,6 +22,7 @@ Singleton {
     id: c
 
     property var p: ({})                 // palette du terminal (vide : couleurs d'Apple)
+    readonly property bool couleursFond: Reglages.val("ILE_COULEURS", "theme") === "fond"
     readonly property string style: Reglages.val("ILE_STYLE", "terminal") === "noir" ? "noir" : "terminal"
     readonly property string contour: ["degrade", "discret", "aucun"].indexOf(Reglages.val("ILE_CONTOUR", "")) >= 0
                                       ? Reglages.val("ILE_CONTOUR", "") : "degrade"
@@ -96,35 +98,45 @@ Singleton {
         onLoadFailed: c.p = {}
     }
     readonly property bool terminal: style === "terminal" && p.fond !== undefined
-    function v(cle, apple) { return terminal && p[cle] ? p[cle] : apple }
+    // Le réglage change les couleurs du style noir sans activer son contour dégradé.
+    readonly property bool paletteActive: terminal || (couleursFond && p.fond !== undefined)
+    function v(cle, defaut) { return paletteActive && p[cle] ? p[cle] : defaut }
 
     // Palette sombre (par défaut, y compris sans palette ni style noir) ou claire (fond clair, texte sombre) : « sombre » de palette-ile.json
-    readonly property bool sombre: !(terminal && p.sombre === false)
+    readonly property bool sombre: !(paletteActive && p.sombre === false)
     // Filet ou reflet posé sur un fond de carte : blanc en sombre, la couleur du texte en clair (le blanc y serait invisible)
     readonly property color voile: sombre ? "#ffffff" : texte
 
     readonly property color fond: v("fond", "#000000")
     readonly property color texte: v("texte", "#ffffff")
-    readonly property color texteSec: v("texteSec", "#98989d")
-    readonly property color texteDoux: v("texteDoux", "#d1d1d6")
+    readonly property color texteSec: v("texteSec", couleursFond ? texte : "#98989d")
+    readonly property color texteDoux: v("texteDoux", couleursFond ? texte : "#d1d1d6")
 
-    readonly property color carte: v("carte", "#1c1c1e")
-    readonly property color carteSurvol: v("carteSurvol", "#242426")
-    readonly property color gris2: v("gris2", "#2c2c2e")
-    readonly property color gris3: v("gris3", "#3a3a3c")
-    readonly property color gris4: v("gris4", "#48484a")
-    readonly property color gris5: v("gris5", "#5a5a5e")
+    // Si la palette est incomplète, tirer les tons intermédiaires du fond et du texte.
+    function palier(part, defaut) { return couleursFond ? Qt.tint(fond, Qt.alpha(texte, part)) : defaut }
+    readonly property color carte: v("carte", palier(.05, "#1c1c1e"))
+    readonly property color carteSurvol: v("carteSurvol", palier(.08, "#242426"))
+    readonly property color gris2: v("gris2", palier(.11, "#2c2c2e"))
+    readonly property color gris3: v("gris3", palier(.16, "#3a3a3c"))
+    readonly property color gris4: v("gris4", palier(.24, "#48484a"))
+    readonly property color gris5: v("gris5", palier(.32, "#5a5a5e"))
 
     readonly property color accent: v("accent", "#0a84ff")
-    readonly property color accentClair: terminal ? Qt.lighter(accent, 1.12) : "#409cff"
-    readonly property color surAccent: v("surAccent", "#ffffff")
+    readonly property color accentClair: paletteActive ? Qt.lighter(accent, 1.12) : "#409cff"
+    // Si la palette ne donne pas le texte de l'accent, prendre le noir ou le blanc le plus lisible.
+    function texteSur(couleur) {
+        function lineaire(canal) { return canal <= 0.04045 ? canal / 12.92 : ((canal + 0.055) / 1.055) ** 2.4 }
+        const l = 0.2126 * lineaire(couleur.r) + 0.7152 * lineaire(couleur.g) + 0.0722 * lineaire(couleur.b)
+        return l > 0.179 ? "#000000" : "#ffffff"
+    }
+    readonly property color surAccent: v("surAccent", couleursFond ? texteSur(accent) : "#ffffff")
     // Icône ou texte posé sur une couleur vive (vert, orange, jaune…) : sombre dans le terminal, blanc chez Apple
     readonly property color surCouleur: v("surCouleur", "#ffffff")
 
-    readonly property color rouge: v("rouge", "#ff453a")
-    readonly property color vert: v("vert", "#30d158")
-    readonly property color jaune: v("jaune", "#ffd60a")
-    readonly property color orange: v("orange", "#ff9f0a")
+    readonly property color rouge: v("rouge", couleursFond && !sombre ? "#8c3341" : "#ff453a")
+    readonly property color vert: v("vert", couleursFond && !sombre ? "#38563b" : "#30d158")
+    readonly property color jaune: v("jaune", couleursFond && !sombre ? "#695400" : "#ffd60a")
+    readonly property color orange: v("orange", couleursFond && !sombre ? "#76501f" : "#ff9f0a")
     readonly property color bleu: v("bleu", "#0a84ff")
     readonly property color violet: v("violet", "#5e5ce6")
     readonly property color rose: v("rose", "#ff375f")
@@ -133,7 +145,7 @@ Singleton {
     readonly property color fondOrange: v("fondOrange", "#3a2a10")
 
     // Contour : dégradé des fenêtres, filet de l'accent, ou rien
-    readonly property var degrade: terminal && p.bordure ? p.bordure : [accent, accent, accent]
+    readonly property var degrade: paletteActive && p.bordure ? p.bordure : [accent, accent, accent]
     readonly property bool aContour: contour !== "aucun" && (terminal || contour === "discret")
 
     // Identité visuelle dérivée du thème actif (partagée par l'île, le Centre de contrôle et les Réglages)

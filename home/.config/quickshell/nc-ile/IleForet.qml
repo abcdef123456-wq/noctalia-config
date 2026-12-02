@@ -108,7 +108,8 @@ CapsuleIle {
                             anchors.centerIn: parent
                             nom: ile.sentier ? "signpost" : ile.clairiere ? "wb_sunny" : "forest"
                             taille: 16
-                            color: ile.clairiere ? PetalePanneaux.papier : ile.sentier ? PetalePanneaux.ambre : PetalePanneaux.accent
+                            color: ile.clairiere ? (Couleurs.couleursFond ? Couleurs.texteSur(PetalePanneaux.ambre) : PetalePanneaux.papier)
+                                : ile.sentier ? PetalePanneaux.ambre : PetalePanneaux.accent
                             Accessible.ignored: true
                         }
                     }
