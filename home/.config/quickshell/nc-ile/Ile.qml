@@ -72,7 +72,10 @@ PanelWindow {
     readonly property real origineY: basAtlas ? Math.max(0, modelData.height - height) : 0
     readonly property real largeurDisponible: Math.max(1, modelData.width - 2 * bordBrut)
     function gaucheIle(largeur) { return placeBrut ? bordBrut : (modelData.width - largeur) / 2 }
-    readonly property bool ligneAtlas: atlas && !ouverte && capsuleActive
+    // Pas pendant le retour du Spotlight vers la pilule (transitionAtlas) : l'île y garde le fond et le filet du lanceur,
+    // comme à l'ouverture. Sans cela, le fond devenait transparent dès Entrée ou Échap, le lanceur et l'heure se
+    // croisaient sur le bureau, sans fond, pendant deux à quatre images
+    readonly property bool ligneAtlas: atlas && !ouverte && capsuleActive && !transitionAtlas
     readonly property bool terminalAtlas: brut && !ouverte && !banniere && !enCarte
         && Couleurs.forme !== "point" && compact.mode === "terminal"
     readonly property bool transitionAtlas: atlas && !lanceurTailleFixe && spotDepuisPilule && Couleurs.forme !== "point"
