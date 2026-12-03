@@ -68,6 +68,83 @@ emettre("window.close", { class = "nouvelle", initial_title = "t", floating = tr
                         "nouvelle|t=0.0500,0.1000,0.2000,0.3000",
                     ])
 
+    def test_memoire_rejette_les_suffixes_et_les_valeurs_non_finies(self):
+        cas = [
+            ("suffixe", "0.1,0.1,0.4,0.3junk"),
+            ("exposant", "0.1,0.1,0.4,1e5"),
+            ("largeur_nulle", "0.1,0.1,0,0.3"),
+            ("hauteur_nulle", "0.1,0.1,0.4,0"),
+            ("largeur_negative", "0.1,0.1,-0.4,0.3"),
+            ("hauteur_negative", "0.1,0.1,0.4,-0.3"),
+        ]
+        for indice in range(4):
+            valeurs = ["0.1", "0.1", "0.4", "0.3"]
+            valeurs[indice] = "9" * 400
+            cas.append((f"infini_{indice}", ",".join(valeurs)))
+        for nom, valeurs in cas:
+            with self.subTest(nom=nom), tempfile.TemporaryDirectory() as d:
+                dossier = Path(d) / "etat/noctalia-config"
+                dossier.mkdir(parents=True)
+                note = dossier / "fenetres-flottantes"
+                note.write_text("app|abime=" + valeurs + "\ntemoin|t=0.1,0.1,0.4,0.3\n")
+                sortie = self.lancer('''
+local appels = 0
+hl.dispatch = function() appels = appels + 1 end
+emettre("window.open", { class = "app", initial_title = "abime", floating = true, address = "0x1" })
+print("abime", appels)
+emettre("window.open", { class = "temoin", initial_title = "t", floating = true, address = "0x2" })
+print("temoin", appels)
+emettre("window.close", { class = "nouvelle", initial_title = "t", floating = true, address = "0x3",
+    at = { x = 100, y = 100 }, size = { x = 400, y = 300 } })
+''', d)
+                self.assertEqual(sortie.splitlines(), ["abime\t0", "temoin\t2"])
+                self.assertEqual(note.read_text().splitlines(), [
+                    "temoin|t=0.1000,0.1000,0.4000,0.3000",
+                    "nouvelle|t=0.0500,0.1000,0.2000,0.3000",
+                ])
+
+    def test_memoire_ne_decoupe_pas_une_ligne_sur_un_point_virgule(self):
+        """Le titre peut contenir des nombres, des signes égal et un point-virgule."""
+        with tempfile.TemporaryDirectory() as d:
+            dossier = Path(d) / "etat/noctalia-config"
+            dossier.mkdir(parents=True)
+            note = dossier / "fenetres-flottantes"
+            note.write_text("app|x=0.1,0.1,0.4,0.3;app|y=0.2,0.2,0.5,0.5\n")
+            sortie = self.lancer('''
+local appels = 0
+hl.dispatch = function() appels = appels + 1 end
+for _, identite in ipairs({ { "app", "x" }, { ";app", "y" }, { "app", "y" },
+    { "app", "x=0.1,0.1,0.4,0.3;app|y" } }) do
+    emettre("window.open", { class = identite[1], initial_title = identite[2], floating = true, address = "0x1" })
+    print(appels)
+end
+''', d)
+            self.assertEqual(sortie.splitlines(), ["0", "0", "0", "2"])
+
+    def test_memoire_relit_son_format_avec_egal_et_crlf(self):
+        """Le dernier égal sépare la clé brute des quatre nombres écrits par window.close."""
+        for titre in ("simple=fin", "titre=0.1,0.1,0.4,0.3=fin"):
+            with self.subTest(titre=titre), tempfile.TemporaryDirectory() as d:
+                self.lancer('''
+emettre("window.close", { class = "app", initial_title = %s, floating = true, address = "0x1",
+    at = { x = -100, y = -50 }, size = { x = 400, y = 300 } })
+''' % support.json.dumps(titre), d)
+                note = Path(d) / "etat/noctalia-config/fenetres-flottantes"
+                texte = note.read_text()
+                self.assertEqual(texte, f"app|{titre}=-0.0500,-0.0500,0.2000,0.3000")
+                for fin in ("", "\r\n"):
+                    with self.subTest(fin=repr(fin)):
+                        note.write_bytes((texte + fin).encode())
+                        sortie = self.lancer('''
+hl.dsp = { window = {
+    resize = function(p) return { "taille", p.x, p.y } end,
+    move = function(p) return { "position", p.x, p.y } end,
+} }
+hl.dispatch = function(p) print(table.concat(p, "\\t")) end
+emettre("window.open", { class = "app", initial_title = %s, floating = true, address = "0x1" })
+''' % support.json.dumps(titre), d)
+                        self.assertEqual(sortie.splitlines(), ["taille\t400\t300", "position\t-100\t-50"])
+
 
 if __name__ == "__main__":
     unittest.main()

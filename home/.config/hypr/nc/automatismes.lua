@@ -256,11 +256,16 @@ local MEMOIRE_MAX = 200
 
 local function memoire()
     local m, ordre = {}, {}
-    -- Une fenêtre dépassant à gauche ou en haut garde des coordonnées négatives.
-    for k, x, y, l, h in (lire(MEMOIRE) or ""):gmatch("([^\n]-)=(-?[%d.]+),(-?[%d.]+),([%d.]+),([%d.]+)") do
+    -- Les coordonnées peuvent être négatives ; le dernier égal sépare la clé brute des quatre nombres.
+    for ligne in (lire(MEMOIRE) or ""):gmatch("[^\n]+") do
+        local propre = ligne:gsub("\r$", "")
+        local k, x, y, l, h = propre:match("^(.+)=(-?[%d.]+),(-?[%d.]+),([%d.]+),([%d.]+)$")
         local v = { tonumber(x), tonumber(y), tonumber(l), tonumber(h) }
-        -- Un champ comme « . » passe le motif mais ne donne pas un nombre : ignorer la ligne abîmée.
-        if v[1] and v[2] and v[3] and v[4] then
+        local valide = k ~= nil
+        for i = 1, 4 do
+            if not (v[i] and v[i] > -math.huge and v[i] < math.huge) then valide = false break end
+        end
+        if valide and v[3] > 0 and v[4] > 0 then
             if not m[k] then ordre[#ordre + 1] = k end
             m[k] = v
         end
