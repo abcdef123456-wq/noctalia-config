@@ -2,13 +2,16 @@
 # nc-maj : met ce bureau à jour depuis GitHub, en une commande.
 # Récupère la dernière version du dépôt noctalia-config (git fetch, puis avance), puis relance install.sh, qui ne refait que ce qui
 # a changé ou manque (tes fichiers personnels et tes couleurs ne sont pas touchés).
-#   nc-maj                 mise à jour complète (une question avant chaque étape système pas encore faite)
-#   nc-maj --no-system     seulement ta session
+#   nc-maj                 mise à jour complète. Lancé à la main dans une session graphique (avec GTK4/libadwaita) : dans
+#                          la fenêtre de l'installeur, qui demande d'abord ce que tu acceptes (cases à cocher) ; sinon ici,
+#                          une question avant chaque étape pas encore faite
+#   nc-maj --terminal      la même mise à jour ici, dans le terminal, sans fenêtre
+#   nc-maj --no-system     seulement ta session (toujours dans le terminal, comme --files-only)
 #   nc-maj verifier        y a-t-il une nouvelle version ? Une notification avec « Mettre à jour » (une fois par
 #                          version ; lancé toutes les heures par nc-maj-verif.timer ; coupé par nc-reglages, MAJ_VERIFIER=non ;
 #                          et par Telegram si « Alertes Telegram » : nc-alertes version, réessayé tant qu'il n'est pas parti)
 #   nc-maj annoncer <texte>  interne : la notification à boutons, lancée à part par verifier
-#   nc-maj --graphique     la même mise à jour dans la fenêtre de l'installeur (sans session graphique ni GTK4/libadwaita : terminal)
+#   nc-maj --graphique     la fenêtre de l'installeur, même avec des options (sans session graphique ni GTK4/libadwaita : terminal)
 #   nc-maj --help          cette aide (rien n'est récupéré ni installé) ; les autres options vont à install.sh
 set -euo pipefail
 . "$HOME/.local/bin/nc-langue" 2>/dev/null || t() { printf '%s' "$1"; }
@@ -27,10 +30,12 @@ base_installee() {
   [ -n "$v" ] && git rev-parse -q --verify "$v^{commit}" 2>/dev/null || git rev-parse HEAD
 }
 
-# Ouvre l'installeur graphique en mode mise à jour (même test que le gtk_ok d'install.sh) ; ne revient que s'il est impossible
+# Ouvre l'installeur graphique en mode mise à jour (même test que le gtk_ok d'install.sh) ; ne revient que s'il est impossible.
+# La fenêtre relance nc-maj avec --terminal (et NC_UI=1) : jamais de fenêtre dans la fenêtre
 ouvrir_graphique() {
   [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -f "$depot/installeur/nc-installeur" ] || return 1
   python3 -c 'import gi; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); from gi.repository import Gtk, Adw' >/dev/null 2>&1 || return 1
+  [ -t 1 ] && echo "$(t "Mise à jour dans la fenêtre de l'installeur (nc-maj --terminal pour la faire ici)." "Updating in the installer window (nc-maj --terminal to do it here).")"
   exec python3 "$depot/installeur/nc-installeur" --maj "$@"
 }
 
@@ -53,7 +58,7 @@ l.exec_module(mod)
 sys.stdout.write("".join(a + "\0" for a in mod.commande_terminal([])))
 ' "$0" 2>/dev/null || true)
     [ "${#cmd[@]}" -gt 0 ] || cmd=(kitty -e)
-    exec "${cmd[@]}" sh -c '"$1"; echo; printf "%s" "$2"; read r' sh "$HOME/.local/bin/nc-maj" "$(t "Entrée pour fermer" "Press Enter to close")"
+    exec "${cmd[@]}" sh -c '"$1" --terminal; echo; printf "%s" "$2"; read r' sh "$HOME/.local/bin/nc-maj" "$(t "Entrée pour fermer" "Press Enter to close")"
   fi
   # « Tout voir » : la section Nouveautés de la fenêtre des réglages ; sans l'île, nc-reglages les montre dans un terminal
   [ "$choix" = tout ] && exec "$HOME/.local/bin/nc-reglages" fenetre Nouveautés
@@ -156,7 +161,7 @@ fi
 for a in "$@"; do
   case "$a" in
     -h|--help)
-      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
       echo "$(t "Options d'install.sh (passées telles quelles) : --no-system, --files-only, --restore, --en, --fr" "install.sh options (passed as is): --no-system, --files-only, --restore, --en, --fr")"
       exit 0 ;;
   esac
@@ -174,10 +179,17 @@ if [ ! -d "$depot/.git" ]; then
   exit 1
 fi
 cd "$depot"
-args=(); graphique=0
-for a in "$@"; do if [ "$a" = --graphique ]; then graphique=1; else args+=("$a"); fi; done
+args=(); graphique=0; terminal=0
+for a in "$@"; do case "$a" in --graphique) graphique=1 ;; --terminal) terminal=1 ;; *) args+=("$a") ;; esac; done
 set -- ${args[@]+"${args[@]}"}
-[ "$graphique" = 1 ] && { ouvrir_graphique "$@" || true; }
+# La fenêtre par défaut : seulement lancé à la main (entrée et sortie dans un terminal), sans autre option que la langue,
+# et pas depuis la fenêtre elle-même (NC_UI=1). Un script, un service, un agent (entrée non interactive), --no-system,
+# --files-only ou --terminal : ici, dans le terminal, comme avant
+if [ "$graphique" = 0 ] && [ "$terminal" = 0 ] && [ "${NC_UI:-0}" != 1 ] && [ -t 0 ] && [ -t 1 ]; then
+  graphique=1
+  for a in "$@"; do case "$a" in --fr|--en) ;; *) graphique=0 ;; esac; done
+fi
+[ "$graphique" = 1 ] && [ "$terminal" = 0 ] && { ouvrir_graphique "$@" || true; }
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "$(t "Le dépôt $depot contient des modifications locales : mise à jour annulée pour ne pas les écraser." "The repository $depot has local changes: update cancelled so they are not overwritten.")" >&2
   echo "$(t "(git status pour les voir ; git stash pour les mettre de côté)" "(git status to see them; git stash to set them aside)")" >&2

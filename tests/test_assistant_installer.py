@@ -341,8 +341,8 @@ class Seulement(Base):
 
     def test_garde_dans_les_deux_etapes_et_installation_complete_continue(self):
         src = INSTALL.read_text()
-        self.assertIn('[ -n "$ligne_e" ] && garde_clone_assistant && ask', src)
-        self.assertIn('[ -n "$ligne_v" ] && garde_clone_assistant && ask', src)
+        self.assertIn('[ -n "$ligne_e" ] && garde_clone_assistant && NC_QID=assistant-energie ask', src)
+        self.assertIn('[ -n "$ligne_v" ] && garde_clone_assistant && NC_QID=assistant-vpn ask', src)
         # appelée dans une condition : un refus (retour 1) n'arrête pas l'installation complète, l'étape suivante part
         self.assertIn("  if [ \"$LAPTOP\" = 1 ]; then etape_energie_root; fi\n  etape_killswitch_root\n", src)
 
@@ -409,9 +409,10 @@ class LigneSudoers(unittest.TestCase):
 
     def test_verifiee_avant_la_question(self):
         src = INSTALL.read_text()
-        for var, outil in (("ligne_e", "nc-energie-root"), ("ligne_v", "nc-vpn-root")):
+        for var, outil, qid in (("ligne_e", "nc-energie-root", "assistant-energie"),
+                                ("ligne_v", "nc-vpn-root", "assistant-vpn")):
             i = src.index(f'! ligne_sudoers_sure "$(id -un)" {outil} "${var}"')
-            self.assertLess(i, src.index(f'elif [ -n "${var}" ] && garde_clone_assistant && ask', i))
+            self.assertLess(i, src.index(f'elif [ -n "${var}" ] && garde_clone_assistant && NC_QID={qid} ask', i))
 
 
 if __name__ == "__main__":

@@ -44,6 +44,11 @@ T = {
         "maj_c1": "Dépôt introuvable ou modifications locales : rien n'a été changé (code 1).",
         "maj_c2": "GitHub injoignable : vérifiez la connexion, puis réessayez (code 2).",
         "maj_script_absent": "nc-maj est introuvable.",
+        "choix_titre": "Ce que tu acceptes",
+        "choix_intro": "Coche ce que la mise à jour peut faire. Ces questions ne seront plus posées ; "
+                       "les autres, si besoin, le seront pendant la mise à jour.",
+        "g_plus": "En plus", "g_systeme": "Système (mot de passe demandé)",
+        "maj_attente": "Préparation…",
     },
     "en": {
         "titre": "Installation", "bienvenue": "Welcome", "go": "Start",
@@ -62,6 +67,11 @@ T = {
         "maj_c1": "Repository not found or local changes: nothing was changed (code 1).",
         "maj_c2": "GitHub unreachable: check the connection, then try again (code 2).",
         "maj_script_absent": "nc-maj was not found.",
+        "choix_titre": "What you accept",
+        "choix_intro": "Tick what the update may do. These questions won't be asked again; any others will be asked "
+                       "during the update.",
+        "g_plus": "Extras", "g_systeme": "System (password asked)",
+        "maj_attente": "Preparing…",
     },
 }
 
@@ -236,10 +246,56 @@ def chemin_maj(env=None):
 
 
 def construire_commande(options, sortie, entree, env=None, maj=False):
-    """(argv, env) : une liste, jamais de shell ; les options partent telles quelles."""
+    """(argv, env) : une liste, jamais de shell ; les options partent telles quelles. nc-maj est lancé en mode texte
+    (--terminal) : sans cela, lancé dans un terminal d'une session graphique, il rouvrirait cette fenêtre."""
     env = dict(os.environ if env is None else env)
     env.update(NC_UI="1", NC_UI_SORTIE=sortie, NC_UI_ENTREE=entree)
-    return [(chemin_maj if maj else chemin_script)(env)] + list(options), env
+    if maj:
+        return [chemin_maj(env), "--terminal"] + list(options), env
+    return [chemin_script(env)] + list(options), env
+
+
+# ---------- choix d'avance (mise à jour) ----------
+_ID_CHOIX = re.compile(r"[a-z0-9-]{1,40}")
+GROUPES = ("plus", "systeme")
+
+
+def lire_choix(texte):
+    """Sortie de « install.sh --lister-choix » -> [{id, groupe, defaut, sensible, titre, detail}], dans l'ordre.
+    Une ligne mal formée est ignorée (sa question sera posée pendant la mise à jour) ; un id ne compte qu'une fois."""
+    choix, vus = [], set()
+    for ligne in str(texte).splitlines()[:200]:
+        c = ligne.split("\t")
+        if len(c) != 6:
+            continue
+        id_, groupe, defaut, sensible, titre, detail = c
+        if not _ID_CHOIX.fullmatch(id_) or id_ in vus or groupe not in GROUPES or defaut not in ("o", "n") \
+                or sensible not in ("0", "1") or not nettoyer_ligne(titre):
+            continue
+        vus.add(id_)
+        choix.append({"id": id_, "groupe": groupe, "defaut": defaut, "sensible": sensible == "1",
+                      "titre": nettoyer_ligne(titre)[:200], "detail": nettoyer_ligne(detail)[:300]})
+    return choix
+
+
+def reponses_choix(choix, coches):
+    """NC_REPONSES pour install.sh : « id=o » pour chaque choix affiché et coché, « id=n » pour les autres affichés.
+    Rien pour un choix qui n'a pas été montré : sa question sera posée pendant la mise à jour."""
+    coches = set(coches)
+    return " ".join("%s=%s" % (c["id"], "o" if c["id"] in coches else "n") for c in choix)
+
+
+def lister_choix(mode, langue, env=None, timeout=60):
+    """Les choix que la mise à jour demanderait sur ce PC (install.sh --lister-choix, qui ne fait rien d'autre).
+    Échec, délai dépassé ou ancien install.sh qui ne connaît pas l'option : [] (tout sera demandé en direct)."""
+    env = {k: v for k, v in (os.environ if env is None else env).items()
+           if not k.startswith("NC_UI") and k != "NC_REPONSES"}
+    try:
+        r = subprocess.run([chemin_script(env), "--lister-choix"] + options_install(mode, langue), env=env,
+                           capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return lire_choix(r.stdout) if r.returncode == 0 else []
 
 
 # ---------- distribution ----------
@@ -460,6 +516,10 @@ class Interface:
         self.fini = False
         self.fermer_apres = False
         self.lignes_etapes = []
+        self.choix, self.cases = [], {}
+        self._choix_prets = threading.Event()
+        if self.maj:  # pendant la lecture des nouveautés : ce que la mise à jour demanderait (quelques secondes)
+            threading.Thread(target=self._preparer_choix, daemon=True).start()
         self._appliquer_accent()
         self.win = Adw.ApplicationWindow(application=app, title=self.t["titre"], default_width=560,
                                          default_height=640)
@@ -512,9 +572,72 @@ class Interface:
         b = Gtk.Button(label=self.t["maj_go" if self.maj else "go"], halign=Gtk.Align.CENTER)
         b.add_css_class("pill")
         b.add_css_class("suggested-action")
-        b.connect("clicked", self._lancer if self.maj else (lambda *_: self.pile.set_visible_child_name("choix")))
+        b.connect("clicked", self._suite_maj if self.maj else (lambda *_: self.pile.set_visible_child_name("choix")))
         p.set_child(b)
         return p
+
+    # -- mise à jour : « Ce que tu acceptes », avant de lancer
+    def _preparer_choix(self):
+        try:
+            self.choix = lister_choix(self.mode, self.langue, self.env)
+        finally:
+            self._choix_prets.set()
+
+    def _suite_maj(self, bouton=None):
+        if not self._choix_prets.is_set():  # liste pas encore prête : le bouton attend
+            if bouton:
+                bouton.set_sensitive(False)
+                bouton.set_label(self.t["maj_attente"])
+            GLib.timeout_add(150, self._attendre_choix, bouton)
+            return
+        if not self.choix:
+            return self._lancer()
+        self.pile.add_named(self._page_accepter(), "accepter")
+        self.pile.set_visible_child_name("accepter")
+
+    def _attendre_choix(self, bouton):
+        if not self._choix_prets.is_set():
+            return True
+        if bouton:
+            bouton.set_label(self.t["maj_go"])
+            bouton.set_sensitive(True)
+        self._suite_maj()
+        return False
+
+    def _page_accepter(self):
+        page = Adw.PreferencesPage(title=self.t["choix_titre"])
+        tete = Adw.PreferencesGroup(title=self.t["choix_titre"], description=self.t["choix_intro"])
+        page.add(tete)
+        self.cases = {}
+        for groupe in GROUPES:
+            liste = [c for c in self.choix if c["groupe"] == groupe]
+            if not liste:
+                continue
+            g = Adw.PreferencesGroup(title=self.t["g_" + groupe])
+            for c in liste:
+                rang = Adw.ActionRow(title=c["titre"], subtitle=c["detail"], use_markup=False)
+                case = Gtk.CheckButton(active=c["defaut"] == "o", valign=Gtk.Align.CENTER)
+                rang.add_prefix(case)
+                rang.set_activatable_widget(case)
+                if c["sensible"]:  # même mention que dans les questions posées en direct
+                    icone = Gtk.Image.new_from_icon_name("dialog-warning-symbolic")
+                    icone.set_tooltip_text(self.t["sensible"])
+                    rang.add_suffix(icone)
+                self.cases[c["id"]] = case
+                g.add(rang)
+            page.add(g)
+        g2 = Adw.PreferencesGroup()
+        b = Gtk.Button(label=self.t["maj_go"], halign=Gtk.Align.CENTER)
+        b.add_css_class("pill")
+        b.add_css_class("suggested-action")
+        b.connect("clicked", self._lancer)
+        g2.add(b)
+        page.add(g2)
+        return page
+
+    def reponses(self):
+        """NC_REPONSES d'après les cases de la page « Ce que tu acceptes » (vide sans elle)."""
+        return reponses_choix(self.choix, [i for i, c in self.cases.items() if c.get_active()]) if self.cases else ""
 
     def _page_choix(self):
         page = Adw.PreferencesPage()
@@ -569,10 +692,11 @@ class Interface:
             script, absent = chemin_script(self.env), "script_absent"
         if not os.path.isfile(script):
             return self._terminer(1, False, self.t[absent])
+        env = dict(self.env, NC_REPONSES=self.reponses()) if self.maj and self.cases else self.env
         self.session = Session(options_install(mode, langue, self.reste),
                                lambda e: GLib.idle_add(self._evenement, e),
                                lambda l: GLib.idle_add(self._journal, l),
-                               lambda c, i: GLib.idle_add(self._terminer, c, i), self.env, self.maj)
+                               lambda c, i: GLib.idle_add(self._terminer, c, i), env, self.maj)
         try:
             self.session.demarrer()
         except OSError as e:

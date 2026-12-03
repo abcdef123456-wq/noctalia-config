@@ -118,6 +118,14 @@ if ! sudo_peut_demander; then sudo() { command sudo -n "$@"; }; export -f sudo; 
 ask() { # ask "question" [o|n] [sensible] -> vrai si oui (o, oui, y, yes ; en anglais, [Y/n] au lieu de [O/n])
   # « sensible » : démarrage, connexion, pilotes. Sans terminal, la réponse par défaut y est NON, sauf avec --oui.
   local d="${2:-n}" r hint sens=false
+  # Fenêtre de mise à jour : réponse cochée ou décochée d'avance (NC_REPONSES="id=o id=n …", d'après --lister-choix)
+  # pour une question marquée « NC_QID=id ask … ». Seulement en mode fenêtre ; toute autre question est posée
+  if [ "${NC_UI:-0}" = 1 ] && [[ "${NC_QID:-}" =~ ^[a-z0-9-]+$ ]]; then
+    case " ${NC_REPONSES:-} " in
+      *" $NC_QID=n "*) info "$1 -> $(t "non (décoché avant la mise à jour)" "no (unticked before the update)")"; return 1 ;;
+      *" $NC_QID=o "*) info "$1 -> $(t "oui (coché avant la mise à jour)" "yes (ticked before the update)")"; return 0 ;;
+    esac
+  fi
   if [ "${NC_UI:-0}" = 1 ]; then # interface graphique : question sur le fd 3, réponse « <id> o » ; tout le reste vaut non
     [ "${3:-}" = sensible ] && sens=true
     NC_UI_ID=$((NC_UI_ID + 1)); nc_json_echappe "$1"
@@ -285,6 +293,7 @@ avec_progres() {
 }
 
 ATTENDS_ETAPE=0; DEMANDE_SEULEMENT=0; GRAPHIQUE=0
+LISTER=0   # --lister-choix (interne, fenêtre de mise à jour) : affiche les choix proposés sur ce PC, sans rien faire
 for a in "$@"; do
   if [ "$ATTENDS_ETAPE" = 1 ]; then SEULEMENT="$a"; ATTENDS_ETAPE=0; continue; fi
   case "$a" in
@@ -296,6 +305,8 @@ for a in "$@"; do
     --oui|--yes) OUI=1 ;;
     --garmin) GARMIN=1 ;;
     --graphique) GRAPHIQUE=1 ;;
+    --lister-choix) LISTER=1 ;;
+    --terminal) ;;   # option de nc-maj (rester dans le terminal) : un ancien nc-maj la laisse passer, sans effet ici
     --en|--fr) ;;   # langue : prise en compte plus haut
     --legion|--no-legion) info "$(t "Option $a ignorée : les profils d'énergie sont maintenant proposés sur tous les PC." "Option $a ignored: power profiles are now offered on every PC.")" ;;
     -h|--help)
@@ -640,7 +651,7 @@ etape_energie_root() {
     info "$(t "valeurs d'une liste fixe (processeur, Wi-Fi, Ethernet, USB, audio, clavier, NVIDIA), lancé sans mot de passe, commande par commande." "values from a fixed list (CPU, Wi-Fi, Ethernet, USB, audio, keyboard, NVIDIA), run without a password, one exact command at a time.")"
     if [ -n "$ligne_e" ] && ! ligne_sudoers_sure "$(id -un)" nc-energie-root "$ligne_e"; then
       warn "$(t "La règle sudo fournie par l'assistant d'énergie n'a pas la forme attendue : assistant non installé." "The sudo rule given by the power helper doesn't have the expected form: helper not installed.")"
-    elif [ -n "$ligne_e" ] && garde_clone_assistant && ask "$(t "L'installer ?" "Install it?")" n sensible && dossiers_root_surs; then
+    elif [ -n "$ligne_e" ] && garde_clone_assistant && NC_QID=assistant-energie ask "$(t "L'installer ?" "Install it?")" n sensible && dossiers_root_surs; then
       t_e="$(mktemp)"; printf '# noctalia-config : assistant des profils d'"'"'énergie poussés (nc-energie)\n%s\n' "$ligne_e" > "$t_e"
       # La règle est d'abord copiée en root (« .tmp » : sudo ignore les noms avec un point), vérifiée par visudo À
       # CETTE PLACE, puis mise en service : ce qui est vérifié est exactement ce qui sert
@@ -674,7 +685,7 @@ etape_killswitch_root() {
     info "$(t "Attention : firewalld est actif par défaut sur Fedora et openSUSE ; tant qu'il l'est (ou ufw), le kill switch refusera de s'activer." "Note: firewalld is on by default on Fedora and openSUSE; while it is (or ufw is), the kill switch will refuse to turn on.")"
     if [ -n "$ligne_v" ] && ! ligne_sudoers_sure "$(id -un)" nc-vpn-root "$ligne_v"; then
       warn "$(t "La règle sudo fournie par l'assistant du kill switch n'a pas la forme attendue : assistant non installé." "The sudo rule given by the kill switch helper doesn't have the expected form: helper not installed.")"
-    elif [ -n "$ligne_v" ] && garde_clone_assistant && ask "$(t "Installer l'assistant du kill switch VPN ?" "Install the VPN kill switch helper?")" n sensible && dossiers_root_surs; then
+    elif [ -n "$ligne_v" ] && garde_clone_assistant && NC_QID=assistant-vpn ask "$(t "Installer l'assistant du kill switch VPN ?" "Install the VPN kill switch helper?")" n sensible && dossiers_root_surs; then
       t_v="$(mktemp)"; printf '# noctalia-config : assistant du kill switch VPN (nc-vpn killswitch)\n%s\n' "$ligne_v" > "$t_v"
       nft_ok=1
       have nft || pkg_install nftables || nft_ok=0
@@ -689,6 +700,145 @@ etape_killswitch_root() {
     fi
   fi
 }
+
+# Bouton d'arrêt (étape 5) : le réglage posé dans logind, lu aussi par --lister-choix
+bouton=/etc/systemd/logind.conf.d/50-nc-bouton.conf
+contenu=$'# noctalia-config : un appui sur le bouton d\'arrêt fait apparaître les doigts (nc-finger) au lieu d\'éteindre.\n# Le garder appuyé éteint ; Super + F4 aussi. Pour revenir à l\'arrêt normal : sudo rm '"$bouton"$'\n[Login]\nHandlePowerKey=ignore\nHandlePowerKeyLongPress=poweroff'
+
+# ── --lister-choix (interne) : les grands choix que cette installation demanderait sur ce PC ─────────────────────────
+# Pour la fenêtre de mise à jour (nc-installeur --maj), qui les montre en cases à cocher avant de lancer, puis passe les
+# réponses par NC_REPONSES. Une ligne par choix : id, groupe (plus ou systeme), défaut (o/n), sensible (1/0), titre,
+# explication, séparés par des tabulations. Lecture seule : ni sudo, ni réseau, ni fichier écrit.
+# Chaque id est celui d'un « NC_QID=id ask … » plus bas ; les tests « déjà fait » sont des copies simplifiées de ceux
+# des étapes. S'ils divergent, rien de grave : un choix affiché mais pas demandé ne sert à rien, et une question non
+# listée est posée pendant la mise à jour, comme avant.
+if [ "$LISTER" = 1 ]; then
+  lc() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$@"; }
+  Z="$HOME/.zshrc"; zo=0
+  if [ -f "$Z" ] && grep -qE 'source.*\.config/nc/ia\.zsh' "$Z" && ! grep -qF '.config/nc/outils.zsh' "$Z"; then
+    zo=1
+    lc zsh-outils plus n 0 "$(t "Outils modernes du terminal" "Modern terminal tools")" "$(t "Une ligne dans ~/.zshrc : fzf, zoxide, eza, bat…" "One line in ~/.zshrc: fzf, zoxide, eza, bat…")"
+  fi
+  if [ -f "$Z" ] && { [ "$zo" = 1 ] || grep -qF '.config/nc/outils.zsh' "$Z"; } && ! grep -qF '.config/nc/terminal.zsh' "$Z"; then
+    lc zsh-terminal plus n 0 "$(t "Commandes longues du terminal dans l'île" "Long terminal commands in the island")" "$(t "Une ligne dans ~/.zshrc" "One line in ~/.zshrc")"
+  fi
+  POLICE_ICONES="$HOME/.local/share/fonts/MaterialSymbolsRounded.ttf"
+  ile_qs=0; have qs && [ -s "$POLICE_ICONES" ] && ile_qs=1   # l'île Quickshell (à peu près)
+  if [ "$ile_qs" = 1 ] && [ "$FAMILY" != nixos ] && [ "$MODE" != files ] && [ ! -s "$HOME/.local/share/fonts/Doto.ttf" ] &&
+     have curl && have sha256sum && ! fc-list : family 2>/dev/null | grep -qi '^doto'; then
+    lc police-doto plus n 0 "$(t "Police à points Doto pour l'île" "Doto dot font for the island")" "$(t "Téléchargement de 450 Ko (licence OFL)" "450 KB download (OFL license)")"
+  fi
+  if [ "$MODE" != files ] && [ "$FAMILY" != nixos ]; then
+    fait=1   # étape 3 : terminal déjà en place ?
+    have zsh && have git || fait=0
+    for d in "$HOME/.oh-my-zsh" "$HOME/.oh-my-zsh/custom/themes/powerlevel10k" "$HOME/.oh-my-zsh/custom/plugins/zsh-autosuggestions" \
+             "$HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting" "$HOME/.oh-my-zsh/custom/plugins/fzf-tab"; do
+      if [ ! -e "$d" ] && [ ! -L "$d" ] || { have git && [ -d "$d/.git" ] && ! git -C "$d" rev-parse --verify HEAD >/dev/null 2>&1; }; then fait=0; fi
+    done
+    fc-list : family 2>/dev/null | grep -qi "CaskaydiaCove Nerd Font" || fait=0
+    cmp -s "$REPO/home/.zshrc" "$HOME/.zshrc" && cmp -s "$REPO/home/.p10k.zsh" "$HOME/.p10k.zsh" || fait=0
+    [ "$(basename "$(getent passwd "$(id -un)" | cut -d: -f7)")" = zsh ] || fait=0
+    [ "$fait" = 1 ] || lc terminal plus o 0 "$(t "Config du terminal (zsh, oh-my-zsh, powerlevel10k)" "Terminal config (zsh, oh-my-zsh, powerlevel10k)")" "$(t "Seulement ce qui manque, téléchargements compris" "Only what's missing, downloads included")"
+    fait=1   # étape 3b : Neovim déjà en place ?
+    nvs="$(cd "$REPO/home/.config/nvim" 2>/dev/null && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16 || true)"
+    { [ -d "$HOME/.config/nvim" ] && { diff -rq "$REPO/home/.config/nvim" "$HOME/.config/nvim" >/dev/null 2>&1 || [ "$(cat "$STATE/nvim-installe" 2>/dev/null)" = "$nvs" ]; }; } || fait=0
+    [ -d "${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy/LazyVim" ] || fait=0
+    for c in git rg gcc make node npm; do have "$c" || fait=0; done
+    have fd || have fdfind || fait=0
+    if [ -x "$HOME/.local/bin/nvim" ]; then nvb="$HOME/.local/bin/nvim"; else nvb="$(command -v nvim || true)"; fi
+    nvv="$([ -n "$nvb" ] && "$nvb" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+    [ -n "$nvv" ] && [ "$(printf '%s\n%s\n' 0.11.2 "$nvv" | sort -V | head -1)" = 0.11.2 ] || fait=0
+    [ "$fait" = 1 ] || lc neovim plus o 0 "$(t "Config Neovim (LazyVim)" "Neovim config (LazyVim)")" "$(t "Seulement ce qui manque : outils, Neovim récent dans ~/.local si besoin" "Only what's missing: tools, a recent Neovim in ~/.local if needed")"
+  fi
+  if [ "$MODE" != files ]; then
+    if "$HOME/.local/bin/nc-firefox" profil >/dev/null 2>&1 && ! "$HOME/.local/bin/nc-firefox" etat >/dev/null 2>&1; then
+      lc firefox plus n 0 "$(t "Config Firefox (préférences, style de l'île)" "Firefox config (preferences, island style)")" "$(t "Dans ton profil ; nc-firefox desinstaller l'enlève" "In your profile; nc-firefox uninstall removes it")"
+    fi
+    if [ "$ile_qs" = 1 ]; then
+      ias="$("$HOME/.local/bin/nc-claude" detecter 2>/dev/null || true)"
+      if { { have claude || [ -d "$HOME/.claude" ]; } && ! grep -q "nc-claude hook" "$HOME/.claude/settings.json" 2>/dev/null &&
+           ! grep -qx 'CLAUDE_ILE=non' "$HOME/.config/nc/reglages.conf" 2>/dev/null; } || [ -n "$ias" ]; then
+        lc ile-agents plus o 0 "$(t "Agents IA dans l'île" "AI agents in the island")" "$(t "L'île montre ce qu'ils font et te laisse leur répondre" "The island shows what they do and lets you answer them")"
+      fi
+    fi
+  fi
+  if [ "$MODE" = full ]; then
+    LAPTOP=0; ls -d /sys/class/power_supply/BAT* >/dev/null 2>&1 && LAPTOP=1
+    ppd=""; for u in tlp-pd power-profiles-daemon tuned-ppd; do systemctl is-active --quiet "$u.service" 2>/dev/null && { ppd=$u; break; }; done
+    tlp=0   # TLP proposé : paquet connu du gestionnaire de paquets (sans rafraîchir ses listes)
+    if [ "$LAPTOP" = 1 ] && [ "$ppd" != tlp-pd ]; then
+      case "$FAMILY" in
+        arch) pacman -Si tlp-pd >/dev/null 2>&1 && tlp=1 ;;
+        fedora) { rpm -q tlp-pd || dnf -q list --available --cacheonly tlp-pd; } >/dev/null 2>&1 && tlp=1 ;;
+        debian) [ -n "$(apt-cache madison tlp-pd 2>/dev/null)" ] && tlp=1 ;;
+        suse) zypper -q --no-refresh info tlp-pd 2>/dev/null | grep -q '^Name' && tlp=1 ;;
+      esac
+    fi
+    if [ "$tlp" = 1 ] || [ -z "$ppd" ]; then
+      lc energie systeme o 1 "$(t "Profils énergétiques" "Power profiles")" "$(t "Performance, Équilibré, Économie (TLP sur un portable)" "Performance, Balanced, Power Saver (TLP on a laptop)")"
+    fi
+    batlim=0
+    if grep -q '\[Long_Life\]' /sys/class/power_supply/BAT*/charge_types 2>/dev/null ||
+       [ "$(cat /sys/class/power_supply/BAT*/charge_control_end_threshold 2>/dev/null | head -1)" -lt 100 ] 2>/dev/null; then :
+    elif grep -q Long_Life /sys/class/power_supply/BAT*/charge_types 2>/dev/null || ls /sys/class/power_supply/BAT*/charge_control_end_threshold >/dev/null 2>&1; then batlim=1; fi
+    perso="$(ls /etc/tlp.d/*.conf 2>/dev/null | grep -vE '/(00-template|10-nc|10-legion|11-nc-frequence|12-nc-plateforme|20-battery-limit)\.conf$' || true)"
+    if [ "$batlim" = 1 ] && [ ! -f /etc/tlp.d/20-battery-limit.conf ] && { [ "$ppd" = tlp-pd ] || [ "$tlp" = 1 ]; } &&
+       { [ -z "$perso" ] || [ -f /etc/tlp.d/10-nc.conf ] || [ -f /etc/tlp.d/10-legion.conf ]; }; then
+      lc limite-charge systeme o 1 "$(t "Limite de charge de la batterie (80 %)" "Battery charge limit (80%)")" "$(t "Préserve la batterie si le PC reste souvent branché (avec TLP)" "Preserves the battery if the PC is often plugged in (with TLP)")"
+    fi
+    if ! cmp -s "$REPO/system/nc-limite-charge" /usr/local/bin/nc-limite-charge && [ "$LAPTOP" = 1 ] && [ "$("$REPO/system/nc-limite-charge" etat 2>/dev/null)" != absent ]; then
+      lc interrupteur-batterie systeme o 0 "$(t "Interrupteur « Protéger la batterie » de l'île" "“Protect Battery” switch in the island")" "$(t "Petit utilitaire root qui ne fait que ça, sans mot de passe" "Small root tool that only does that, without a password")"
+    fi
+    if [ "$LAPTOP" = 1 ] && ! cmp -s "$REPO/system/nc-energie-root" /usr/local/bin/nc-energie-root; then
+      lc assistant-energie systeme n 1 "$(t "Assistant des profils d'énergie poussés" "Advanced power profiles helper")" "$(t "Assistant root à commandes fixes (nc-energie)" "Root helper with fixed commands (nc-energie)")"
+    fi
+    if ! cmp -s "$REPO/system/nc-vpn-root" /usr/local/bin/nc-vpn-root; then
+      lc assistant-vpn systeme n 1 "$(t "Assistant du kill switch VPN" "VPN kill switch helper")" "$(t "Assistant root qui ne sait que bloquer la sortie hors du tunnel" "Root helper that can only block traffic outside the tunnel")"
+    fi
+    if [ "$(cat "$bouton" 2>/dev/null)" != "$contenu" ] || [ -f /etc/systemd/logind.conf.d/50-legion-powerkey.conf ]; then
+      lc bouton-arret systeme o 1 "$(t "Bouton d'arrêt : des doigts au lieu d'éteindre" "Power button: fingers instead of shutting down")" "$(t "Le garder appuyé éteint toujours" "Holding it still shuts down")"
+    fi
+    if [ "$FAMILY" = arch ] && [ -f /etc/conf.d/wireless-regdom ] &&
+       [ -z "$(sed -nE 's/^WIRELESS_REGDOM="?([A-Z]{2})"?.*/\1/p' /etc/conf.d/wireless-regdom | tail -1)" ]; then
+      lc wifi-pays systeme o 1 "$(t "Pays du Wi-Fi" "Wi-Fi country")" "$(t "Sans pays, le Wi-Fi reste bridé ; le code du pays est demandé ensuite" "Without a country, Wi-Fi stays restricted; the country code is asked next")"
+    fi
+    INITRD=""   # étape 5c (thème GRUB sans comparer le nom du PC dans theme.txt)
+    if have mkinitcpio && [ -f /etc/mkinitcpio.conf ]; then INITRD=mkinitcpio; elif have dracut; then INITRD=dracut; elif have update-initramfs; then INITRD=initramfs-tools; fi
+    GRUBDIR=""
+    if [ -f /etc/default/grub ] && { have grub-mkconfig || have grub2-mkconfig; }; then
+      for d in /boot/grub2 /boot/grub; do [ -d "$d" ] && { GRUBDIR=$d; break; }; done
+    fi
+    plym=0
+    if [ -n "$INITRD" ] && [ -f /etc/plymouth/plymouthd.conf ] && { have plymouth || [ -x /usr/sbin/plymouthd ]; }; then
+      plym=1; [ "$INITRD" = mkinitcpio ] && ! grep -qE '^HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf && plym=0
+    fi
+    if [ "$plym" = 1 ] && [ -n "$GRUBDIR" ] && ! { grep -qE '^GRUB_CMDLINE_LINUX(_DEFAULT)?=.*\b(splash|rhgb)\b' /etc/default/grub &&
+         grep -qF "GRUB_THEME=\"$GRUBDIR/themes/nc/theme.txt\"" /etc/default/grub &&
+         diff -rq --exclude=theme.txt "$REPO/system/grub-theme/nc" "$GRUBDIR/themes/nc" >/dev/null 2>&1 &&
+         ! grep -qE '^GRUB_TERMINAL_OUTPUT="?console"?\s*$' /etc/default/grub && ! grep -qE '^GRUB_TIMEOUT=([5-9]|[1-9][0-9]+)\s*$' /etc/default/grub; }; then
+      lc grub systeme o 1 "$(t "Thème GRUB « nc »" "“nc” GRUB theme")" "$(t "Le menu de démarrage aux couleurs du bureau" "The boot menu in the desktop's colors")"
+    fi
+    if [ -n "$INITRD" ] && [ "$plym" = 0 ]; then
+      lc demarrage systeme n 1 "$(t "Écran de démarrage (logo animé)" "Boot screen (animated logo)")" "$(t "Modifie l'initramfs (et GRUB) ; tout est sauvegardé avant" "Changes the initramfs (and GRUB); everything is backed up first")"
+    fi
+    T=/usr/share/sddm/themes/sddm-astronaut-theme   # étape 5d (sans comparer nc.conf, qui dépend de l'écran)
+    if have sddm && ! { [ -d "$T" ] && cmp -s "$REPO/system/sddm/nc.jpg" "$T/Backgrounds/nc.jpg" && grep -q '^ConfigFile=Themes/nc.conf' "$T/metadata.desktop" 2>/dev/null &&
+         ! grep -q 'Screen\.ScreenWidth' "$T/Main.qml" 2>/dev/null && grep -q '^Current=sddm-astronaut-theme' /etc/sddm.conf.d/theme.conf 2>/dev/null; }; then
+      lc sddm systeme o 1 "$(t "Écran de connexion « nc »" "“nc” login screen")" "$(t "Thème SDDM, téléchargé s'il manque" "SDDM theme, downloaded if missing")"
+    fi
+    if [ "$FAMILY" = arch ]; then
+      nvid=""; for d in /sys/bus/pci/devices/*; do [ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ] && [[ $(cat "$d/class" 2>/dev/null) == 0x03* ]] && { nvid="$(cat "$d/device" 2>/dev/null || true)"; break; }; done
+      drv="$(modinfo -F version nvidia 2>/dev/null || true)"
+      if [ -n "$nvid" ] && ! { [ -n "$drv" ] && { [ $((nvid)) -lt $((0x2b00)) ] || [ "$(printf '%s\n%s\n' 570.169 "$drv" | sort -V | head -1)" = 570.169 ]; }; }; then
+        lc nvidia systeme o 1 "$(t "Pilote officiel de NVIDIA" "NVIDIA's official driver")" "$(t "Sans lui, la carte tourne sans accélération correcte" "Without it, the card runs without proper acceleration")"
+      fi
+      if ! systemctl is-enabled --quiet paccache.timer 2>/dev/null; then
+        lc paccache systeme o 0 "$(t "Nettoyage du cache des paquets" "Package cache cleanup")" "$(t "Garde les 2 dernières versions, chaque semaine" "Keeps the last 2 versions, every week")"
+      fi
+    fi
+  fi
+  exit 0
+fi
 
 # ── Retour arrière ───────────────────────────────────────────────────────────
 if [ "$MODE" = restore ]; then
@@ -1529,7 +1679,7 @@ if [ -f "$HOME/.zshrc" ] && grep -qF '.config/legion/greeting.zsh' "$HOME/.zshrc
 fi
 # Ton ~/.zshrc (copié d'une version plus ancienne) charge ia.zsh mais pas outils.zsh : une seule ligne de plus, juste après
 if [ -f "$HOME/.zshrc" ] && grep -qE 'source.*\.config/nc/ia\.zsh' "$HOME/.zshrc" && ! grep -qF '.config/nc/outils.zsh' "$HOME/.zshrc"; then
-  if ask "$(t "Ajouter une ligne à ton ~/.zshrc pour les outils modernes du terminal (fzf, zoxide, eza, bat…) ?" "Add one line to your ~/.zshrc for the modern terminal tools (fzf, zoxide, eza, bat…)?")" n; then
+  if NC_QID=zsh-outils ask "$(t "Ajouter une ligne à ton ~/.zshrc pour les outils modernes du terminal (fzf, zoxide, eza, bat…) ?" "Add one line to your ~/.zshrc for the modern terminal tools (fzf, zoxide, eza, bat…)?")" n; then
     backup .zshrc
     sed -i --follow-symlinks '/source.*\.config\/nc\/ia\.zsh/{a\
 [[ -r ~/.config/nc/outils.zsh ]] \&\& source ~/.config/nc/outils.zsh
@@ -1538,7 +1688,7 @@ if [ -f "$HOME/.zshrc" ] && grep -qE 'source.*\.config/nc/ia\.zsh' "$HOME/.zshrc
 fi
 # De même pour terminal.zsh (commandes longues montrées dans l'île), juste après outils.zsh
 if [ -f "$HOME/.zshrc" ] && grep -qF '.config/nc/outils.zsh' "$HOME/.zshrc" && ! grep -qF '.config/nc/terminal.zsh' "$HOME/.zshrc"; then
-  if ask "$(t "Ajouter une ligne à ton ~/.zshrc pour montrer les commandes longues du terminal dans l'île ?" "Add one line to your ~/.zshrc to show long terminal commands in the island?")" n; then
+  if NC_QID=zsh-terminal ask "$(t "Ajouter une ligne à ton ~/.zshrc pour montrer les commandes longues du terminal dans l'île ?" "Add one line to your ~/.zshrc to show long terminal commands in the island?")" n; then
     backup .zshrc
     sed -i --follow-symlinks '/source.*\.config\/nc\/outils\.zsh/{a\
 [[ -r ~/.config/nc/terminal.zsh ]] \&\& source ~/.config/nc/terminal.zsh
@@ -1664,7 +1814,7 @@ if have qs && ver_ge "$(qs_ver || true)" 0.3 && bash "$REPO/home/.local/bin/nc-q
   if [ "$ILE" = quickshell ] && [ "$FAMILY" != nixos ] && [ "$MODE" != files ] && [ ! -s "$POLICE_DOTO" ] && have curl && have sha256sum &&
      ! fc-list : family 2>/dev/null | grep -qi '^doto'; then
     info "$(t "Île : police à points Doto (licence OFL), https://github.com/oliverlalan/Doto" "Island: Doto dot font (OFL license), https://github.com/oliverlalan/Doto")"
-    if ask "$(t "La télécharger (450 Ko) ?" "Download it (450 KB)?")" n; then
+    if NC_QID=police-doto ask "$(t "La télécharger (450 Ko) ?" "Download it (450 KB)?")" n; then
       mkdir -p "$(dirname "$POLICE_DOTO")"
       if curl -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o "$POLICE_DOTO.tmp" "$DOTO_URL" &&
          [ "$(sha256sum "$POLICE_DOTO.tmp" | cut -d' ' -f1)" = "$DOTO_SHA256" ]; then
@@ -2035,7 +2185,7 @@ for f in .zshrc .p10k.zsh; do cmp -s "$REPO/home/$f" "$HOME/$f" || term_done=0; 
 [ "$(basename "$(getent passwd "$(id -un)" | cut -d: -f7)")" = zsh ] || term_done=0
 if [ "$term_done" = 1 ]; then
   ok "$(t "Déjà en place (zsh par défaut, oh-my-zsh, powerlevel10k, police)." "Already set up (zsh as default shell, oh-my-zsh, powerlevel10k, font).")"
-elif ask "$(t "Installer la config du terminal (seulement ce qui manque) ?" "Install the terminal config (only what's missing)?")" o; then
+elif NC_QID=terminal ask "$(t "Installer la config du terminal (seulement ce qui manque) ?" "Install the terminal config (only what's missing)?")" o; then
   have zsh || pkg_try zsh
   have git || pkg_try git
   # Outils modernes du terminal (outils.zsh les utilise s'ils sont là). Un paquet absent de la distribution est ignoré
@@ -2052,7 +2202,7 @@ elif ask "$(t "Installer la config du terminal (seulement ce qui manque) ?" "Ins
     if [ ${#need[@]} -gt 0 ]; then
       info "$(t "Téléchargements depuis GitHub (dépôts officiels) :" "Downloads from GitHub (official repositories):")"
       for d in "${need[@]}"; do info "  ${REPOS[$d]}"; done
-      if ask "$(t "Les télécharger ?" "Download them?")" o; then
+      if NC_QID=terminal ask "$(t "Les télécharger ?" "Download them?")" o; then
         for d in "${need[@]}"; do
           rel="${d#"$HOME/"}"
           if mkdir -p "$(dirname "$d")" && zd="$(mktemp -d "$d.nc-XXXXXX")"; then
@@ -2118,7 +2268,7 @@ elif ask "$(t "Installer la config du terminal (seulement ce qui manque) ?" "Ins
   if ! has_font; then
     url=https://github.com/ryanoasis/nerd-fonts/releases/latest/download/CascadiaCode.zip
     info "$(t "Police du terminal (CaskaydiaCove Nerd Font) absente : $url" "Terminal font (CaskaydiaCove Nerd Font) missing: $url")"
-    if have curl && have unzip && ask "$(t "La télécharger dans ~/.local/share/fonts ?" "Download it to ~/.local/share/fonts?")" o; then
+    if have curl && have unzip && NC_QID=terminal ask "$(t "La télécharger dans ~/.local/share/fonts ?" "Download it to ~/.local/share/fonts?")" o; then
       fd="$HOME/.local/share/fonts/CaskaydiaCove"; zd="$(mktemp -d)"
       if curl -fsSL --retry 3 --connect-timeout 30 --max-time 900 -o "$zd/f.zip" "$url" && mkdir -p "$fd" && unzip -qo "$zd/f.zip" '*.ttf' -d "$fd"; then
         fc-cache -f "$fd" >/dev/null 2>&1 || true; ok "$(t "Police installée." "Font installed.")"
@@ -2157,7 +2307,7 @@ else
 fi
 if [ "$nv_same" = 1 ] && [ "$nv_plugins" = 1 ] && [ ${#nv_tools[@]} -eq 0 ]; then
   ok "$(t "Déjà en place (config, plugins et outils)." "Already set up (config, plugins and tools).")"
-elif ask "$nv_q" o; then
+elif NC_QID=neovim ask "$nv_q" o; then
   # Outils dont LazyVim et ses extras ont besoin (noms selon la distribution ; déjà installés ou absents : ignorés)
   case "$FAMILY" in
     arch)   pkg_try neovim git ripgrep fd gcc make nodejs npm tree-sitter-cli gitui ;;
@@ -2176,7 +2326,7 @@ elif ask "$nv_q" o; then
     case "$(uname -m)" in x86_64) na=nvim-linux-x86_64 ;; aarch64) na=nvim-linux-arm64 ;; *) na="" ;; esac
     url="https://github.com/neovim/neovim/releases/latest/download/$na.tar.gz"
     info "$(t "Neovim ${nv:-absent}$([ -n "$nv" ] && echo " (trop ancien)") : LazyVim demande la 0.11.2 ou plus." "Neovim ${nv:-missing}$([ -n "$nv" ] && echo " (too old)"): LazyVim needs 0.11.2 or later.")"
-    if [ -n "$na" ] && have curl && ask "$(t "Installer la version officielle de Neovim dans ~/.local (depuis $url) ?" "Install the official Neovim release in ~/.local (from $url)?")" o; then
+    if [ -n "$na" ] && have curl && NC_QID=neovim ask "$(t "Installer la version officielle de Neovim dans ~/.local (depuis $url) ?" "Install the official Neovim release in ~/.local (from $url)?")" o; then
       if mkdir -p "$HOME/.local/opt" "$HOME/.local/bin" && zd="$(mktemp -d "$HOME/.local/opt/.nvim-XXXXXX")"; then
         # L'extraction se fait sur le système de fichiers de la cible, avant de déplacer l'ancienne version.
         if curl -fsSL --retry 3 --connect-timeout 30 --max-time 900 -o "$zd/nvim.tar.gz" "$url" &&
@@ -2252,7 +2402,7 @@ if "$HOME/.local/bin/nc-firefox" profil >/dev/null 2>&1; then
   say "$(t "3c. Firefox : préférences et style de l'île dans ton profil (facultatif)" "3c. Firefox: preferences and island style in your profile (optional)")"
   if "$HOME/.local/bin/nc-firefox" etat >/dev/null 2>&1; then
     ok "$(t "Déjà en place." "Already set up.")"
-  elif ask "$(t "Installer la config Firefox (user.js, userChrome.css ; Firefox à relancer ; nc-firefox desinstaller l'enlève) ?" "Install the Firefox config (user.js, userChrome.css; restart Firefox; nc-firefox uninstall removes it)?")" n; then
+  elif NC_QID=firefox ask "$(t "Installer la config Firefox (user.js, userChrome.css ; Firefox à relancer ; nc-firefox desinstaller l'enlève) ?" "Install the Firefox config (user.js, userChrome.css; restart Firefox; nc-firefox uninstall removes it)?")" n; then
     "$HOME/.local/bin/nc-firefox" installer || warn "$(t "Config Firefox non installée." "Firefox config not installed.")"
   fi
 fi
@@ -2400,7 +2550,7 @@ if systemctl --user daemon-reload >/dev/null 2>&1; then
      ! grep -q "nc-claude hook" "$HOME/.claude/settings.json" 2>/dev/null &&
      ! grep -qx 'CLAUDE_ILE=non' "$HOME/.config/nc/reglages.conf" 2>/dev/null; then
     info "$(t "Claude Code est installé : l'île peut montrer ce qu'il fait et répondre à ses demandes (comme l'appli coucou)." "Claude Code is installed: the island can show what it's doing and answer its requests (like the coucou app).")"
-    if ask "$(t "L'afficher dans l'île ?" "Show it in the island?")" o; then "$HOME/.local/bin/nc-claude" installer | head -1
+    if NC_QID=ile-agents ask "$(t "L'afficher dans l'île ?" "Show it in the island?")" o; then "$HOME/.local/bin/nc-claude" installer | head -1
     else printf 'CLAUDE_ILE=non\n' >> "$HOME/.config/nc/reglages.conf"; fi
   fi
   # Les autres IA (Antigravity, opencode, Codex, Gemini CLI, Cursor, Copilot, Qwen, Kiro, Amp) : déjà branchées, remises
@@ -2410,7 +2560,7 @@ if systemctl --user daemon-reload >/dev/null 2>&1; then
     ias="$("$HOME/.local/bin/nc-claude" detecter 2>/dev/null || true)"
     if [ -n "$ias" ]; then
       info "$(t "IA installées : $ias. L'île peut montrer ce qu'elles font, quand elles ont fini, et te laisser leur écrire." "AI tools installed: $ias. The island can show what they're doing and when they're done, and let you write to them.")"
-      if ask "$(t "Les afficher dans l'île ?" "Show them in the island?")" o; then
+      if NC_QID=ile-agents ask "$(t "Les afficher dans l'île ?" "Show them in the island?")" o; then
         for ia in $ias; do "$HOME/.local/bin/nc-claude" installer "$ia" | head -1; done
         case " $ias " in *" codex "*) info "$(t "Codex : ouvre-le et tape /hooks une fois pour approuver ses nouveaux hooks." "Codex: open it and type /hooks once to approve its new hooks.")" ;; esac
       else
@@ -2550,7 +2700,7 @@ if [ "$MODE" = full ]; then
     fi
     if [ -n "$BATLIM" ] && [ ! -f /etc/tlp.d/20-battery-limit.conf ]; then
       info "$(t "Ta batterie accepte une limite de charge (environ 80 %), qui la préserve si le PC reste souvent branché." "Your battery supports a charge limit (about 80%), which preserves it if the PC is often plugged in.")"
-      if ask "$(t "Activer cette limite de charge ?" "Enable this charge limit?")" o sensible; then
+      if NC_QID=limite-charge ask "$(t "Activer cette limite de charge ?" "Enable this charge limit?")" o sensible; then
         printf '%s\n' "$BATLIM" | sudo install -Dm0644 /dev/stdin /etc/tlp.d/20-battery-limit.conf; ch=0
       fi
     fi
@@ -2574,7 +2724,7 @@ if [ "$MODE" = full ]; then
   elif [ "$LAPTOP" = 1 ] && tlp_dispo; then
     info "$(t "Portable : TLP et tlp-pd, avec des réglages valables pour tout portable (processeur, turbo, carte PCIe, plateforme)." "Laptop: TLP and tlp-pd, with settings that suit any laptop (processor, turbo, PCIe card, platform).")"
     [ -n "$ppd" ] && info "$(t "Ils remplacent $ppd (même fonctionnement depuis la barre)." "They replace $ppd (works the same from the bar).")"
-    if ask "$(t "Installer ces profils énergétiques ?" "Install these power profiles?")" o sensible; then
+    if NC_QID=energie ask "$(t "Installer ces profils énergétiques ?" "Install these power profiles?")" o sensible; then
       sbackup /etc/tlp.conf /etc/tlp.d
       for u in auto-cpufreq tuned tuned-ppd power-profiles-daemon; do
         if systemctl is-enabled --quiet "$u.service" 2>/dev/null; then
@@ -2607,7 +2757,7 @@ if [ "$MODE" = full ]; then
     svc=power-profiles-daemon
     [ "$FAMILY" = fedora ] && svc=tuned-ppd   # service de profils par défaut de Fedora
     info "$(t "Installe $svc (profils fournis par ta distribution)." "Will install $svc (profiles provided by your distribution).")"
-    if ask "$(t "Installer les profils énergétiques ?" "Install the power profiles?")" o sensible; then
+    if NC_QID=energie ask "$(t "Installer les profils énergétiques ?" "Install the power profiles?")" o sensible; then
       if pkg_install "$svc" && { [ "$svc" != tuned-ppd ] || sudo systemctl enable --now tuned.service; } && sudo systemctl enable --now "$svc.service"; then
         ok "$(t "Profils actifs." "Profiles active.")"
       else
@@ -2631,7 +2781,7 @@ if [ "$MODE" = full ]; then
       info "$(t "utilitaire qui ne fait que ça (/usr/local/bin/nc-limite-charge), lancé depuis l'île sans mot de passe." "tool that does only that (/usr/local/bin/nc-limite-charge), run from the island without a password.")"
       if ! sudo_peut_demander && ! sudo -n true 2>/dev/null; then # sudo ne peut ni demander ni passer sans mot de passe : rien à poser
         info "$(t "Pas de terminal pour sudo : à faire dans un terminal : nc-maj" "No terminal for sudo: do this in a terminal: nc-maj")"
-      elif ask "$(t "L'installer ?" "Install it?")" o; then
+      elif NC_QID=interrupteur-batterie ask "$(t "L'installer ?" "Install it?")" o; then
         t="$(mktemp)"; printf '# noctalia-config : interrupteur « Protéger la batterie » de l'"'"'île\n%s\n' "$ligne" > "$t"
         if pose_regle "$t" "$regle" "$REPO/system/nc-limite-charge" /usr/local/bin/nc-limite-charge; then
           ok "$(t "Interrupteur de protection de la batterie installé." "Battery protection switch installed.")"
@@ -2649,12 +2799,10 @@ if [ "$MODE" = full ]; then
 
   # Bouton d'arrêt : un appui fait une petite animation (nc-anim bouton, raccourci XF86PowerOff ; laquelle : nc-reglages) au lieu
   # d'éteindre ; logind doit donc laisser la touche à Hyprland. Le garder appuyé éteint toujours proprement, et
-  # Super + F4 éteint aussi. 50-legion-powerkey.conf : ancien nom de ce réglage, remplacé.
-  bouton=/etc/systemd/logind.conf.d/50-nc-bouton.conf
-  contenu=$'# noctalia-config : un appui sur le bouton d\'arrêt fait apparaître les doigts (nc-finger) au lieu d\'éteindre.\n# Le garder appuyé éteint ; Super + F4 aussi. Pour revenir à l\'arrêt normal : sudo rm '"$bouton"$'\n[Login]\nHandlePowerKey=ignore\nHandlePowerKeyLongPress=poweroff'
+  # Super + F4 éteint aussi. 50-legion-powerkey.conf : ancien nom de ce réglage, remplacé. $bouton et $contenu : plus haut.
   if [ "$(cat "$bouton" 2>/dev/null)" = "$contenu" ] && [ ! -f /etc/systemd/logind.conf.d/50-legion-powerkey.conf ]; then
     ok "$(t "Bouton d'arrêt (les doigts) : déjà en place." "Power button (the fingers): already set up.")"
-  elif ask "$(t "Bouton d'arrêt : un appui fait apparaître des doigts au lieu d'éteindre (le garder appuyé éteint) ?" "Power button: a press shows fingers instead of shutting down (holding it still shuts down)?")" o sensible; then
+  elif NC_QID=bouton-arret ask "$(t "Bouton d'arrêt : un appui fait apparaître des doigts au lieu d'éteindre (le garder appuyé éteint) ?" "Power button: a press shows fingers instead of shutting down (holding it still shuts down)?")" o sensible; then
     if printf '%s\n' "$contenu" | sudo install -Dm0644 /dev/stdin "$bouton"; then
       sudo rm -f /etc/systemd/logind.conf.d/50-legion-powerkey.conf
       # Relecture de la config par logind sans le redémarrer (un redémarrage fermerait la session)
@@ -2673,7 +2821,7 @@ if [ "$MODE" = full ]; then
     ok "$(t "Déjà réglé (pays : $cc)." "Already set (country: $cc).")"
   elif [ "$FAMILY" = arch ] && [ -f /etc/conf.d/wireless-regdom ]; then
     info "$(t "Sans pays, le Wi-Fi reste bridé (canaux et puissance au minimum mondial)." "Without a country, Wi-Fi stays restricted (channels and power at the worldwide minimum).")"
-    if ask "$(t "Régler le pays du Wi-Fi ?" "Set the Wi-Fi country?")" o sensible; then
+    if NC_QID=wifi-pays ask "$(t "Régler le pays du Wi-Fi ?" "Set the Wi-Fi country?")" o sensible; then
       dflt="$(echo "${LANG:-fr_FR}" | sed -nE 's/^[a-z]+_([A-Z]{2}).*/\1/p')"; dflt="${dflt:-FR}"
       cc=""
       if [ "${NC_UI:-0}" = 1 ]; then
@@ -2767,7 +2915,7 @@ if [ "$MODE" = full ]; then
   elif [ "$plym_done" = 1 ]; then
     say "$(t "5c. Démarrage : thème GRUB « nc » (« $BOOT_TITLE »)" "5c. Boot: “nc” GRUB theme (“$BOOT_TITLE”)")"
     info "$(t "Le logo animé est déjà en place ; seul le thème GRUB est à installer ou à mettre à jour." "The animated logo is already set up; only the GRUB theme needs installing or updating.")"
-    if ask "$(t "Mettre à jour le thème GRUB ?" "Update the GRUB theme?")" o sensible; then
+    if NC_QID=grub ask "$(t "Mettre à jour le thème GRUB ?" "Update the GRUB theme?")" o sensible; then
       sbackup /etc/default/grub
       grub_nc
     fi
@@ -2775,7 +2923,7 @@ if [ "$MODE" = full ]; then
     say "$(t "5c. Démarrage : logo animé (Plymouth)$([ -n "$GRUBDIR" ] && echo " + thème GRUB « nc » (« $BOOT_TITLE »)")" "5c. Boot: animated logo (Plymouth)$([ -n "$GRUBDIR" ] && echo " + “nc” GRUB theme (“$BOOT_TITLE”)")")"
     warn "$(t "Cette étape modifie le démarrage (initramfs$([ -n "$GRUBDIR" ] && echo ", GRUB")). Tout est sauvegardé avant." "This step changes the boot (initramfs$([ -n "$GRUBDIR" ] && echo ", GRUB")). Everything is backed up first.")"
     info "$(t "Secours si l'écran reste noir au démarrage : dans GRUB, touche « e », retirer « splash », Ctrl+X." "If the screen stays black at boot: in GRUB, press “e”, remove “splash”, then Ctrl+X.")"
-    if ask "$(t "Installer l'écran de démarrage ?" "Install the boot screen?")" n sensible; then
+    if NC_QID=demarrage ask "$(t "Installer l'écran de démarrage ?" "Install the boot screen?")" n sensible; then
       sbackup /etc/default/grub /etc/mkinitcpio.conf /etc/plymouth /etc/kernel/cmdline
       pkg_installed plymouth || pkg_install plymouth || warn "$(t "Plymouth n'a pas pu être installé." "Plymouth couldn't be installed.")"
       if have plymouth || [ -x /usr/sbin/plymouthd ]; then
@@ -2829,7 +2977,7 @@ if [ "$MODE" = full ]; then
       ok "$(t "Déjà en place." "Already set up.")"
     elif [ ! -d "$T" ]; then
       info "$(t "Il s'appuie sur le thème libre sddm-astronaut-theme, absent : https://github.com/Keyitdev/sddm-astronaut-theme" "It builds on the free sddm-astronaut-theme, which is missing: https://github.com/Keyitdev/sddm-astronaut-theme")"
-      if ask "$(t "Le télécharger (et ses modules Qt) ?" "Download it (and its Qt modules)?")" o sensible; then
+      if NC_QID=sddm ask "$(t "Le télécharger (et ses modules Qt) ?" "Download it (and its Qt modules)?")" o sensible; then
         case "$FAMILY" in
           arch) pkg_try qt6-svg qt6-virtualkeyboard qt6-multimedia-ffmpeg ;;
           fedora) pkg_try qt6-qtsvg qt6-qtvirtualkeyboard qt6-qtmultimedia ;;
@@ -2848,7 +2996,7 @@ if [ "$MODE" = full ]; then
         fi
       fi
     fi
-    if [ -d "$T" ] && ! sddm_done && ask "$(t "Installer l'écran de connexion ?" "Install the login screen?")" o sensible; then
+    if [ -d "$T" ] && ! sddm_done && NC_QID=sddm ask "$(t "Installer l'écran de connexion ?" "Install the login screen?")" o sensible; then
       sbackup "$T/metadata.desktop" /etc/sddm.conf.d/theme.conf
       sudo install -Dm0644 "$tmp" "$T/Themes/nc.conf"
       sudo install -Dm0644 "$REPO/system/sddm/nc.jpg" "$T/Backgrounds/nc.jpg"
@@ -2900,7 +3048,7 @@ if [ "$MODE" = full ]; then
       pk=(nvidia-utils)
       if [ "${kernels[*]}" = linux ]; then pk+=(nvidia-open); else pk+=(nvidia-open-dkms); for k in "${kernels[@]}"; do pk+=("$k-headers"); done; fi
       pacman -Sl multilib >/dev/null 2>&1 && pk+=(lib32-nvidia-utils)   # jeux 32 bits (Steam)
-      if ask "$(t "Installer le pilote officiel de NVIDIA (${pk[*]}) ?" "Install NVIDIA's official driver (${pk[*]})?")" o sensible; then
+      if NC_QID=nvidia ask "$(t "Installer le pilote officiel de NVIDIA (${pk[*]}) ?" "Install NVIDIA's official driver (${pk[*]})?")" o sensible; then
         if pacman_s "${pk[@]}"; then ok "$(t "Pilote NVIDIA installé : redémarre le PC pour l'utiliser." "NVIDIA driver installed: restart the PC to use it.")"; else warn "$(t "Installation du pilote NVIDIA impossible." "Couldn't install the NVIDIA driver.")"; fi
       fi
     elif [ "$FAMILY" = debian ] && [ "$BLACKWELL" = 1 ]; then
@@ -2934,7 +3082,7 @@ if [ "$MODE" = full ]; then
     say "$(t "5f. Entretien : nettoyage automatique du cache des paquets" "5f. Maintenance: automatic package cache cleanup")"
     if systemctl is-enabled --quiet paccache.timer 2>/dev/null; then
       ok "$(t "Déjà en place (paccache.timer)." "Already set up (paccache.timer).")"
-    elif ask "$(t "Garder seulement les 2 dernières versions de chaque paquet en cache (chaque semaine) ?" "Keep only the last 2 versions of each package in the cache (weekly)?")" o; then
+    elif NC_QID=paccache ask "$(t "Garder seulement les 2 dernières versions de chaque paquet en cache (chaque semaine) ?" "Keep only the last 2 versions of each package in the cache (weekly)?")" o; then
       pkg_installed pacman-contrib || pacman_s pacman-contrib
       sudo systemctl enable --now paccache.timer >/dev/null && ok "$(t "paccache.timer actif." "paccache.timer active.")"
     fi
