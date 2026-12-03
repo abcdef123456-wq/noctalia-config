@@ -174,6 +174,10 @@ ShellRoot {
         outil.running = true
     }
     Connections {
+        target: ModeGraphique
+        function onDemandeChanged() { if (ModeGraphique.demande && Agents.panneauOuvert) Agents.fermerPanneau(false) }
+    }
+    Connections {
         target: Etat
         function onVueFenetresChanged() {
             racine.vues.forEach(v => v.destroy())
@@ -404,6 +408,10 @@ ShellRoot {
         }
     }
     Connections {
+        target: ModeGraphique
+        function onDemandeChanged() { if (ModeGraphique.demande && Agents.panneauOuvert) Agents.fermerPanneau(false) }
+    }
+    Connections {
         target: Etat
         function onControleOuvertChanged() { if (Etat.controleOuvert && Agents.panneauOuvert) Agents.fermerPanneau(false) }
         function onEcranOuvertChanged() { if (Etat.ecranOuvert !== "" && Agents.panneauOuvert) Agents.fermerPanneau(false) }
@@ -556,7 +564,7 @@ ShellRoot {
         function precedente(): void { racine.retenirIle(); Etat.changerVue(-1) }
         // Mode graphique (nc-reglages → Énergie, nc-gpu-mode) : la carte de confirmation, vers l'autre mode ou vers
         // celui-ci (hybride, dediee) ; rien ne redémarre avant son bouton
-        function gpuMode(): void { Etat.fermer(); Agents.fermerPanneau(false); ModeGraphique.demander("") }
+        function gpuMode(): void { Etat.fermer(); ModeGraphique.demander("") }
         function gpuModeVers(cible: string): void { Etat.fermer(); Agents.fermerPanneau(false); ModeGraphique.demander(cible) }
         // JARVIS veut agir sur ce PC (nc-noeud) : la demande est relue, la carte de confirmation s'ouvre (ou se ferme si
         // la demande est partie) ; « oui » dit à nc-noeud que l'île est là pour répondre
@@ -612,6 +620,7 @@ ShellRoot {
         // « non » : page des agents coupée dans les réglages, nc-claude va alors sur le terminal
         function agent(session: string): string {
             if (Reglages.iaCoupee) return "non"
+            if (session !== "" && Agents.brut !== "" && !Agents.sessionActiveOuVisible(session)) return "non"
             if (Reglages.pageActive("claude") && Etat.ecranOuvert !== "") {
                 racine.retenirIle()
                 Agents.montrer(session)

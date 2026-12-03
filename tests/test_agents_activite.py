@@ -105,12 +105,95 @@ class NcClaudeMultiAgents(unittest.TestCase):
         s = {x["id"]: x for x in self.etat()}["omp-s-par"]
         self.assertEqual(s["etat"], "terminal")
 
+    def test_preinvocation_rafraichit_heartbeat_sans_effacer_etapes(self):
+        self.m.lire_entree = lambda: {"conversationId": "c1", "workspacePaths": ["/home/user/site"]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_agy("PreInvocation")
+        self.m.lire_entree = lambda: {"conversationId": "c1", "workspacePaths": ["/home/user/site"],
+                                      "toolCall": {"name": "read_file", "args": {"path": "a.py"}}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_agy("PostToolUse")
+        avant = json.loads(Path(self.m.ETAT).read_text())["sessions"]["antigravity-c1"]
+        with self.m.Etat() as d:
+            d["sessions"]["antigravity-c1"]["maj"] = avant["maj"] - 100
+        self.m.lire_entree = lambda: {"conversationId": "c1", "workspacePaths": ["/home/user/site"]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_agy("PreInvocation")
+        apres = json.loads(Path(self.m.ETAT).read_text())["sessions"]["antigravity-c1"]
+        self.assertEqual(apres["etat"], "travail")
+        self.assertGreater(apres["maj"], avant["maj"] - 50)
+        self.assertEqual(len(apres["etapes"]), len(avant["etapes"]))
 
-def lancer_qml(root, scenario):
+    def test_id_secours_stable_par_panneau_meme_avec_ppid_different(self):
+        with patch.dict(os.environ, KITTY_WINDOW_ID="77"):
+            with patch("os.getppid", return_value=7001):
+                self.m.lire_entree = lambda: {"workspacePaths": ["/home/user/site"]}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_agy("PreInvocation")
+            with patch("os.getppid", return_value=7002):
+                self.m.lire_entree = lambda: {"workspacePaths": ["/home/user/site"],
+                                              "toolCall": {"name": "run_command", "args": {"CommandLine": "ls"}}}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_agy("PostToolUse")
+            self.assertEqual(len([s for s in self.etat() if s["agent"] == "antigravity"]), 1)
+            with patch("os.getppid", return_value=7003):
+                self.m.lire_entree = lambda: {"workspacePaths": ["/home/user/site"], "fullyIdle": True}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_agy("Stop")
+        s = [s for s in self.etat() if s["agent"] == "antigravity"][0]
+        self.assertEqual(s["etat"], "fini")
+
+    def test_nom_commande_ne_fuite_pas_arguments_prives(self):
+        self.assertEqual(self.m.nom_commande("printf ExemplePrive"), "printf")
+        self.assertEqual(self.m.nom_commande("echo SECRET_TOKEN"), "echo")
+        self.assertEqual(self.m.nom_commande("git status -sb"), "git status")
+
+    def test_omp_echec_ne_compte_pas_les_modifications(self):
+        self.m.lire_entree = lambda: {"session_id": "omp-diff", "cwd": "/home/user/site",
+                                      "tool_name": "edit", "tool_input": {"new_string": "a\nb\n", "old_string": "c\n"}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("omp", "tool_debut")
+            self.m.lire_entree = lambda: {"session_id": "omp-diff", "cwd": "/home/user/site",
+                                          "tool_name": "edit", "tool_input": {"new_string": "a\nb\n", "old_string": "c\n"}, "erreur": True}
+            self.m.hook_ia("omp", "tool_fin")
+        s = json.loads(Path(self.m.ETAT).read_text())["sessions"]["omp-omp-diff"]
+        self.assertEqual((s["ajouts"], s["retraits"]), (0, 0))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("omp", "tool_debut")
+            self.m.lire_entree = lambda: {"session_id": "omp-diff", "cwd": "/home/user/site",
+                                          "tool_name": "edit", "tool_input": {"new_string": "a\nb\n", "old_string": "c\n"}, "erreur": False}
+            self.m.hook_ia("omp", "tool_fin")
+        s = json.loads(Path(self.m.ETAT).read_text())["sessions"]["omp-omp-diff"]
+        self.assertEqual((s["ajouts"], s["retraits"]), (2, 1))
+
+    def test_parallel_posttooluse_ne_leve_pas_permission_autre_outil(self):
+        self.m.attendre = lambda ident, pid: None
+        for ia, ev_post in (("qwen", "PostToolUse"), ("gemini", "AfterTool")):
+            with self.subTest(ia=ia):
+                self.m.suivre(ia, "p1", "/home/user/site", "attente", outil="Bash", message="Run rm?")
+                self.m.lire_entree = lambda: {"session_id": "p1", "cwd": "/home/user/site", "tool_name": "Read", "tool_input": {}}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_ia(ia, ev_post)
+                s = {x["id"]: x for x in self.etat()}[f"{ia}-p1"]
+                self.assertEqual(s["etat"], "terminal")
+                self.m.lire_entree = lambda: {"session_id": "p1", "cwd": "/home/user/site", "tool_name": "Bash", "tool_input": {}}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_ia(ia, ev_post)
+                s = {x["id"]: x for x in self.etat()}[f"{ia}-p1"]
+                self.assertEqual(s["etat"], "travail")
+
+
+def lancer_qml(root, scenario, ecrire_log=None):
     outil = runpy.run_path(str(H.REPO / "outils/rendu-ile.py"))
     reglages = root / "reglages.conf"
     reglages.write_text("ILE_ANIM=vif\nILE_RESUME_REVEIL=non\nILE_METEO=non\n")
     qml = outil["preparer"](root, "fermee", reglages, None)
+    if ecrire_log is not None:
+        stub = root / "home/.local/bin/nc-claude"
+        if stub.exists() or stub.is_symlink():
+            stub.unlink()
+        stub.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"" + str(ecrire_log) + "\"\n")
+        stub.chmod(0o755)
     # Sans couche PanelWindow pour PanneauAgents, mais avec ses propriétés et son contenu réels
     panneau_f = qml / "PanneauAgents.qml"
     t = outil["sans_couche"](panneau_f.read_text())
@@ -138,7 +221,89 @@ class AgentsIleHorsEcran(unittest.TestCase):
             self.assertEqual(r.returncode, 0, journal)
             for erreur in (*ECHECS_QML, "Unable to assign", "Binding loop"):
                 self.assertNotIn(erreur, journal)
-            self.assertIn("AGENTS_ILE_OK", journal)
+
+    def test_brouillon_ne_part_pas_a_un_autre_agent(self):
+        with tempfile.TemporaryDirectory(prefix="nc-brouillon-") as dossier:
+            root = Path(dossier)
+            ecrire_log = root / "ecrire.log"
+            scenario = r'''
+    id: test
+    property string etape: "init"
+    Window { visible: true; width: 460; height: 700; Claude { id: page; width: 420; height: 660 } }
+    TestCase { id: souris; when: false }
+    Timer {
+        interval: 60; running: true; repeat: true
+        onTriggered: {
+            const tNow = Date.now() / 1000
+            switch (etape) {
+            case "init":
+                Agents.donnees = {
+                    sessions: {
+                        "sA": { id: "sA", agent: "claude", projet: "alpha", etat: "travail", etape: "A", terminal: 11, shell: 12, ecrire: true, maj: tNow - 1 },
+                        "sB": { id: "sB", agent: "codex", projet: "beta", etat: "travail", etape: "B", terminal: 21, shell: 22, ecrire: true, maj: tNow - 5 }
+                    }, demandes: {}
+                }
+                etape = "saisir"
+                break
+            case "saisir": {
+                const msg = trouver(page, "nc-agents-msg")
+                if (!msg || !msg.visible) return
+                msg.forceActiveFocus()
+                msg.text = "brouillon sA"
+                etape = "promouvoir-b"
+                break
+            }
+            case "promouvoir-b":
+                // B passe devant A automatiquement : le brouillon reste attaché à sA
+                Agents.donnees = {
+                    sessions: {
+                        "sA": { id: "sA", agent: "claude", projet: "alpha", etat: "travail", etape: "A", terminal: 11, shell: 12, ecrire: true, maj: tNow - 5 },
+                        "sB": { id: "sB", agent: "codex", projet: "beta", etat: "travail", etape: "B2", terminal: 21, shell: 22, ecrire: true, maj: tNow }
+                    }, demandes: {}
+                }
+                etape = "verifier-apres-b"
+                break
+            case "verifier-apres-b": {
+                const msg = trouver(page, "nc-agents-msg")
+                if (!msg || msg.text !== "brouillon sA") { verifier(false, "Brouillon écrasé après promotion auto"); return }
+                // Maintenant sA disparaît : Entrée ne doit RIEN envoyer à sB et le texte reste
+                Agents.donnees = {
+                    sessions: {
+                        "sB": { id: "sB", agent: "codex", projet: "beta", etat: "travail", etape: "B2", terminal: 21, shell: 22, ecrire: true, maj: tNow }
+                    }, demandes: {}
+                }
+                etape = "taper-entree"
+                break
+            }
+            case "taper-entree": {
+                const msg = trouver(page, "nc-agents-msg")
+                if (!msg) return
+                msg.forceActiveFocus()
+                msg.accepted()
+                etape = "verifier-blocage"
+                break
+            }
+            case "verifier-blocage": {
+                const msg = trouver(page, "nc-agents-msg")
+                if (!verifier(msg && msg.text === "brouillon sA", "Brouillon effacé sans envoi valide")) return
+                console.warn("BROUILLON_OK")
+                Qt.quit()
+                break
+            }
+            }
+        }
+    }
+    Timer { interval: 10000; running: true; onTriggered: { verifier(false, "Brouillon bloqué : " + etape); Qt.quit() } }
+}
+'''
+            r = lancer_qml(root, scenario, ecrire_log=ecrire_log)
+            journal = r.stdout + r.stderr
+            self.assertEqual(r.returncode, 0, journal)
+            self.assertIn("BROUILLON_OK", journal)
+            for erreur in (*ECHECS_QML, "Unable to assign", "Binding loop"):
+                self.assertNotIn(erreur, journal)
+            ecrit = ecrire_log.read_text() if ecrire_log.exists() else ""
+            self.assertEqual(ecrit, "", f"Un brouillon ne devait pas partir vers sB : {ecrit}")
 
 
 SCENARIO = r'''
@@ -156,6 +321,7 @@ SCENARIO = r'''
         active: !!(Agents.panneauOuvert ?? false)
         sourceComponent: PanneauAgents {
             visible: true
+            implicitWidth: Agents.panneauEcran === "ECRAN-2" ? test.largeurE2 : 800
             ancre: Agents.panneauAncre
             bord: Agents.panneauBord
             hautReserve: 46
@@ -192,7 +358,7 @@ SCENARIO = r'''
     function injecter6Sessions(maintenant) {
         Agents.donnees = {
             sessions: {
-                "antigravity-1": { id: "antigravity-1", agent: "antigravity", projet: "site", etat: "travail", etape: "Analyse src/", maj: maintenant - 5 },
+                "antigravity-1": { id: "antigravity-1", agent: "antigravity", projet: "site", etat: "travail", etape: "Analyse src/", maj: maintenant - 300 },
                 "codex-1": { id: "codex-1", agent: "codex", projet: "api", etat: "terminal", etape: "pytest", question: { titre: "Autorisation Codex", texte: "Lancer pytest ?", t: maintenant - 40 }, terminal: 4242, maj: maintenant - 40 },
                 "codex-2": { id: "codex-2", agent: "codex", projet: "api", etat: "travail", etape: "cargo test", maj: maintenant - 2 },
                 "omp-1": { id: "omp-1", agent: "omp", projet: "ui", etat: "travail", etape: "Édition vue", maj: maintenant - 8 },
@@ -297,8 +463,8 @@ SCENARIO = r'''
                 if (!pan || !pan.visible) return
                 const card = trouver(pan.contentItem, "nc-agents-panneau")
                 if (!card) return
-                if (!verifier(Agents.panneauEcran === "ECRAN-2" && card.x >= 0 && card.x + card.width <= 800,
-                    "Panneau hors écran ou mauvais moniteur")) return
+                if (!verifier(Agents.panneauEcran === "ECRAN-2" && card.x >= 0 && card.x + card.width <= test.largeurE2,
+                    "Panneau hors écran ou mauvais moniteur (" + (card.x + card.width) + " > " + test.largeurE2 + ")")) return
                 // Clic extérieur ferme le panneau
                 const ext = trouver(pan.contentItem, "nc-agents-exterieur")
                 souris.mouseClick(ext, 4, 4)

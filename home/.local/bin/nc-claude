@@ -179,8 +179,13 @@ class Etat:
     def __exit__(self, *_):
         maintenant = time.time()
         purger_demandes(self.d, maintenant)
-        for sid in [s for s, v in self.d["sessions"].items() if maintenant - v.get("maj", 0) > GARDER]:
+        for sid in [s for s, v in self.d["sessions"].items()
+                    if maintenant - v.get("maj", 0) > GARDER
+                    or (v.get("shell", 0) > 0 and v.get("shell_debut")
+                        and not pid_notre(int(v["shell"]), v["shell_debut"]))]:
             del self.d["sessions"][sid]
+            for k in [x for x, dv in self.d["demandes"].items() if dv.get("session") == sid]:
+                del self.d["demandes"][k]
         tmp = ETAT + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.d, f, ensure_ascii=False)
@@ -206,8 +211,32 @@ _MOTIF_SENSIBLE = re.compile(r"(?i)(?:bearer\s+\S+|token[=:\s]|password[=:\s]|se
 _WRAPPER_CMD = {"env", "sudo", "doas", "command", "nohup", "nice", "ionice", "time", "stdbuf"}
 
 
-def _id_secours(ia="claude"):
-    """Identifiant de secours stable pour le processus appelant (jamais un « ? » global partagé)."""
+_OUTILS_SOUS_CMD = {
+    "git", "cargo", "npm", "pnpm", "yarn", "bun", "uv", "pip", "pip3", "poetry",
+    "docker", "podman", "kubectl", "systemctl", "journalctl", "hyprctl", "gh",
+    "go", "dotnet", "apt", "apt-get", "dnf", "pacman", "zypper", "nix", "flatpak",
+    "nmcli", "bluetoothctl", "wpctl", "pactl", "nc-claude", "nc-agents", "nc-reglages",
+}
+_SOUS_CMD_SURES = {
+    "status", "diff", "log", "commit", "push", "pull", "fetch", "checkout",
+    "switch", "branch", "merge", "rebase", "add", "reset", "stash", "test",
+    "build", "run", "check", "clippy", "fmt", "install", "update", "upgrade",
+    "remove", "uninstall", "list", "search", "show", "info", "view", "edit",
+    "create", "delete", "start", "stop", "restart", "reload", "enable", "disable",
+    "is-active", "pr", "issue", "exec", "ps", "images", "logs", "lint", "dev",
+    "serve", "init", "sync", "clean", "diag", "etat", "clients", "monitors",
+    "activewindow", "dispatch", "up", "down", "ls",
+}
+
+
+def _id_secours(ia="claude", cwd=""):
+    """Identifiant de secours stable pour le panneau de terminal, sinon le processus parent."""
+    for cle in ("KITTY_WINDOW_ID", "TMUX_PANE", "WEZTERM_PANE", "TERM_SESSION_ID"):
+        v = str(os.environ.get(cle) or "").strip()
+        if v:
+            safe = re.sub(r"[^A-Za-z0-9._-]", "_", v)[:40]
+            if safe:
+                return f"pane-{cle.split('_')[0].lower()}-{safe}"
     ppid = os.getppid()
     return f"pid-{ppid}" if ppid > 1 else f"proc-{os.getpid()}"
 
@@ -250,9 +279,9 @@ def nom_commande(cmd):
         exe = re.sub(r"[^A-Za-z0-9._+-]", "", base)[:32]
         if not exe:
             return T("commande", "command")
-        if idx + 1 < len(tokens):
+        if exe in _OUTILS_SOUS_CMD and idx + 1 < len(tokens):
             sub = tokens[idx + 1].strip("\"'")
-            if re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,20}", sub) and not sub.startswith("-"):
+            if sub in _SOUS_CMD_SURES:
                 return f"{exe} {sub}"
         return exe
     return T("commande", "command")
@@ -376,6 +405,8 @@ def reperer_terminal(s):
         connues = fenetres()
         s["terminal"], s["shell"] = terminal_et_shell(connues)
         s["classe"] = next((w.get("class", "") for w in connues if w.get("pid") == s["terminal"]), "")
+    if s.get("shell") and not s.get("shell_debut"):
+        s["shell_debut"] = debut_pid(int(s["shell"])) or ""
     s["ecrire"] = bool(s.get("shell") and socket_kitty(s.get("terminal"))) or (s.get("agent") == "opencode" and bool(shutil.which("opencode")))
 
 
@@ -434,6 +465,7 @@ def oublier_question(s):
     """Plus de question une fois que l'agent est reparti (ou a fini)."""
     if s.get("etat") not in ATTEND:
         s.pop("question", None)
+        s.pop("attente_outil", None)
 
 
 def alerte_telegram(s, avant):
@@ -537,6 +569,8 @@ def demande(ev, genre, ia="claude"):
                 # page de l'agent) jusqu'à ce que l'agent reparte
                 if not r or r == "terminal":
                     s["etat"] = "terminal"
+                    if outil:
+                        s["attente_outil"] = str(outil).lower()
                     if genre == "question":
                         q = e["questions"][0]
                         poser_question(s, T("Te pose une question", "Asks you a question"),
@@ -885,21 +919,26 @@ def diff_generique(e):
 
 def journal(agent, nom, detail=""):
     """Les 60 derniers événements reçus des IA (pour nc-claude diag)."""
-    os.makedirs(RUN, mode=0o700, exist_ok=True)
     try:
-        with open(JOURNAL, encoding="utf-8") as f:
-            l = f.read().splitlines()[-59:]
+        os.makedirs(RUN, mode=0o700, exist_ok=True)
+        try:
+            with open(JOURNAL, encoding="utf-8") as f:
+                l = f.read().splitlines()[-59:]
+        except OSError:
+            l = []
+        l.append(f"{time.strftime('%H:%M:%S')} {agent} {nom} {detail}".strip())
+        tmp = f"{JOURNAL}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write("\n".join(l) + "\n")
+        os.replace(tmp, JOURNAL)
     except OSError:
-        l = []
-    l.append(f"{time.strftime('%H:%M:%S')} {agent} {nom} {detail}".strip())
-    with open(JOURNAL, "w", encoding="utf-8") as f:
-        f.write("\n".join(l) + "\n")
+        pass
 
 
-def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="", terminal_cwd=None, terminal=True, fin_outil=False):
+def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="", terminal_cwd=None, terminal=True, fin_outil=False, debut_outil=False, post_outil=False):
     """Met à jour la session d'une IA. quoi : debut (nouvelle demande), etape (un outil), attente (t'attend dans son
     terminal), fini (a fini sa réponse), fin (session fermée)."""
-    sid_val = _sid_valide(sid) or _id_secours(agent)
+    sid_val = _sid_valide(sid) or _id_secours(agent, cwd)
     sid = f"{agent}-{sid_val}"
     cwd = str(cwd or "")
     if cwd.startswith("file://"):
@@ -933,23 +972,38 @@ def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="",
             s.update(etat="travail", etapes=[], ajouts=0, retraits=0, depart=time.time(), message="")
             ajouter_etape(s, "neurology", T("Réfléchit…", "Thinking…"))
         if quoi == "etape" and outil:
+            attente_outil = str(s.get("attente_outil") or "").lower()
+            outil_norm = str(outil).lower()
             if demande_session and s.get("etat") == "demande":
                 pass
             elif fin_outil and s.get("etat") == "terminal":
+                pass
+            elif post_outil and s.get("etat") == "terminal" and attente_outil and outil_norm != attente_outil:
                 pass
             elif fin_outil and not args and s.get("etat") == "travail" and s.get("etapes"):
                 pass
             else:
                 s["etat"] = "travail"
-                ajouter_etape(s, *etape_generique(outil, args))
-                if not erreur and str(outil).lower() in MODIF + ECRIT:
+                ico_etape, txt_etape = etape_generique(outil, args)
+                derniere = s.get("etapes")[-1] if s.get("etapes") else None
+                if fin_outil and derniere and derniere.get("icone") == ico_etape and derniere.get("texte") == txt_etape:
+                    s["icone"], s["etape"] = ico_etape, txt_etape
+                    derniere["t"] = time.time()
+                else:
+                    ajouter_etape(s, ico_etape, txt_etape)
+                if not debut_outil and not erreur and outil_norm in MODIF + ECRIT:
                     a, r = diff_generique(args)
                     if a or r:
                         s["ajouts"] = s.get("ajouts", 0) + a
                         s["retraits"] = s.get("retraits", 0) + r
-                        s["etapes"][-1]["diff"] = f"+{a} −{r}"
+                        if s.get("etapes"):
+                            s["etapes"][-1]["diff"] = f"+{a} −{r}"
         elif quoi == "attente":
             s["etat"] = "terminal"
+            if outil:
+                s["attente_outil"] = str(outil).lower()
+            else:
+                s.pop("attente_outil", None)
             poser_question(s, T("T'attend dans le terminal", "Waiting in the terminal"), message)
             alerte_telegram(s, avant)
             # Sans notification à elle (OpenCode…), notre « Voir » la remplace ; les autres ont déjà la leur (doublon)
@@ -999,20 +1053,37 @@ def hook_agy(nom):
     sys.stdout.flush()
     ev = lire_entree()
     tc = ev.get("toolCall") or {}
-    journal("antigravity", nom, (tc.get("name") or "") + " " + str(ev.get("conversationId", ""))[:8])
+    outil = tc.get("name") or ev.get("toolName") or ev.get("tool_name") or ""
+    journal("antigravity", nom, outil + " " + str(ev.get("conversationId", ""))[:8])
     if reglage("ANTIGRAVITY_ILE", "oui") == "non" or nom not in AGY_EVENEMENTS or not ev:
         return
-    sid = _sid_valide(ev.get("conversationId")) or _id_secours("antigravity")
     ws = (ev.get("workspacePaths") or [""])[0]
+    sid = _sid_valide(ev.get("conversationId")) or _id_secours("antigravity", ws)
     if nom == "PreInvocation":
+        en_cours = False
         with Etat() as d:
-            en_cours = d["sessions"].get(f"antigravity-{sid}", {}).get("etat") == "travail"
+            s = d["sessions"].get(f"antigravity-{sid}")
+            if s and s.get("etat") == "travail":
+                en_cours = True
+                s["maj"] = time.time()
         if not en_cours:
             suivre("antigravity", sid, ws, "debut")
-    elif nom == "PostToolUse" and tc.get("name"):
-        suivre("antigravity", sid, ws, "etape", tc["name"], tc.get("args"), bool(ev.get("error")), fin_outil=True)
-    elif nom == "Stop" and ev.get("fullyIdle", True):
-        suivre("antigravity", sid, ws, "fini")
+    elif nom == "PostToolUse":
+        if outil:
+            suivre("antigravity", sid, ws, "etape", outil, tc.get("args"), bool(ev.get("error")), fin_outil=True)
+        else:
+            with Etat() as d:
+                s = d["sessions"].get(f"antigravity-{sid}")
+                if s and s.get("etat") == "travail":
+                    s["maj"] = time.time()
+    elif nom == "Stop":
+        if ev.get("fullyIdle", True):
+            suivre("antigravity", sid, ws, "fini")
+        else:
+            with Etat() as d:
+                s = d["sessions"].get(f"antigravity-{sid}")
+                if s and s.get("etat") == "travail":
+                    s["maj"] = time.time()
 
 
 def lire_json(chemin):
@@ -1428,10 +1499,11 @@ def hook_ia(ia, nom):
     journal(ia, nom, outil)
     if reglage(ia.upper() + "_ILE", "oui") == "non" or not ev:
         return
-    sid = _sid_valide(ev.get("session_id") or ev.get("sessionId") or ev.get("conversation_id") or ev.get("conversationId")) or _id_secours(ia)
     cwd = ev.get("cwd") or (ev.get("workspace_roots") or [""])[0] or ev.get("directory") or ""
-    def suivre_evenement(quoi, outil="", args=None, erreur=False, message="", fin_outil=False):
-        suivre(ia, sid, cwd, quoi, outil, args, erreur, message, terminal_cwd=ev.get("terminal_cwd"), fin_outil=fin_outil)
+    sid = _sid_valide(ev.get("session_id") or ev.get("sessionId") or ev.get("conversation_id") or ev.get("conversationId")) or _id_secours(ia, cwd)
+    def suivre_evenement(quoi, outil="", args=None, erreur=False, message="", fin_outil=False, debut_outil=False, post_outil=False):
+        suivre(ia, sid, cwd, quoi, outil, args, erreur, message, terminal_cwd=ev.get("terminal_cwd"),
+               fin_outil=fin_outil, debut_outil=debut_outil, post_outil=post_outil)
     if n == "permissionrequest" and ia in DEMANDES_ILE:
         ev.setdefault("session_id", sid)
         demande(ev, "permission", ia)          # attend ta réponse dans l'île (ou ton retour sur son terminal)
@@ -1446,11 +1518,13 @@ def hook_ia(ia, nom):
                 args = json.loads(args)
             except ValueError:
                 args = {"command": args}
-        suivre_evenement("etape", outil, args, bool(ev.get("erreur") or ev.get("error")), fin_outil=(n in FIN_OUTIL))
+        suivre_evenement("etape", outil, args, bool(ev.get("erreur") or ev.get("error")),
+                         fin_outil=(n in FIN_OUTIL), debut_outil=(n == "tool_debut"),
+                         post_outil=(n in ("posttooluse", "aftertool")))
     elif n in ATTENTE or (n == "notification" and str(ev.get("notification_type") or "").lower()
                           in ("permission_prompt", "toolpermission", "elicitation_dialog")):
         # Le texte de la question quand l'IA le donne (Gemini, Copilot : message ; Qwen : message ou détails)
-        suivre_evenement("attente", message=ev.get("message") or ev.get("details") or "")
+        suivre_evenement("attente", outil=outil, message=ev.get("message") or ev.get("details") or "")
     elif n == "reprise":
         cle = f"{ia}-{sid}"
         with Etat() as d:

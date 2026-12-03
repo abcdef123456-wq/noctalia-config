@@ -421,6 +421,7 @@ class Ile(unittest.TestCase):
                 import QtQuick
                 QtObject {
                  property var maintenant: new Date()
+                 property bool ecranVu: true
                  property var lecteur: null
                  property var dernierLecteur: null
                  property string titre: ""

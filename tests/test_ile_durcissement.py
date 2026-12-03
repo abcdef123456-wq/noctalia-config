@@ -46,10 +46,8 @@ class TextePlat(unittest.TestCase):
 
     def test_claude(self):
         src = lire("VueAgents.qml")
-        self.assertIn("text: ligne.s.projet", src)
-        self.assertIn("text: detailCarte.texteDetail", src)
-        self.assertIn("text: parent.modelData.texte", src)
-        self.assertIn("textFormat: Text.PlainText", src)
+        for expr in (r"ligne\.s\.projet", r"detailCarte\.texteDetail", r"parent\.modelData\.texte"):
+            self.assertRegex(src, r"Text\s*\{[^}]*\btext:\s*" + expr + r"[^}]*textFormat:\s*Text\.PlainText", expr)
 
     def test_jarvis_unit_en_chaine(self):
         self.assertNotIn("unit:carte.item.unit}", lire("JarvisResultat.qml"))

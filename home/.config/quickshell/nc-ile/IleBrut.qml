@@ -34,7 +34,7 @@ CapsuleIle {
     readonly property Item zoneContexte: socle && !agrandie && activites ? activite : null
     readonly property Item zoneCarte: socle && !repliee && carte.height > 0 ? carte : null
 
-    badgeAgentsIntegre: pastilleAgents.visible
+    badgeAgentsIntegre: pastilleAgents.visible && activite.width >= activiteContenu.implicitWidth - 1
     ancreAgents: pastilleAgents
 
     objectName: "nc-brut-" + variante

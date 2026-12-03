@@ -190,7 +190,7 @@ PanelWindow {
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
         ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique")
         : !banniere && !enCarte && Couleurs.forme !== "point"
-           && (compact.mode === "repos" || compact.mode === "musique" || compact.mode === "appel" || (compact.mode === "terminal" && !brut && !noctalia)))
+           && (compact.mode === "repos" || compact.mode === "musique" || (compact.mode === "appel" && largeurCapsuleMax >= 220) || (compact.mode === "terminal" && !brut && !noctalia)))
     readonly property bool capsuleOuverte: ouverte && capsuleActive
     readonly property bool carteDetachee: capsuleActive && (ilotsSepares || (neutre && variante === "galerie") || (kanagawa && variante === "ecume"))
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumePetale
@@ -932,7 +932,7 @@ PanelWindow {
             function onReplier() { Etat.fermer() }
             function onOuvrirControle() { Etat.ouvrirControle(fen.modelData.name, "accueil") }
             function onBasculerAgents(source) { fen.basculerPanneauAgents(source) }
-            function onOuvrirAppel() { Etat.ouvrirSur(fen.modelData.name, "appel") }
+            function onOuvrirAppel() { if (!Etat.ouvrirSur(fen.modelData.name, "appel")) Etat.ouvrirControle(fen.modelData.name, "son") }
         }
         Binding {
             target: capsule.item

@@ -53,22 +53,32 @@ Singleton {
     readonly property var sessionsVisibles: sessions.filter(s => s.etat !== "fini")
     // Celles de la page : la session voulue d'abord
     readonly property var sessionsPage: sessionsVisibles.filter(s => s.id === cible).concat(sessionsVisibles.filter(s => s.id !== cible))
-    readonly property int borneTravail: 120
+    readonly property int borneTravail: 900
     readonly property int borneAttenteDemande: 600
     readonly property int borneAttenteTerminal: 900
     readonly property int borneQuestion: 6 * 3600
 
-    readonly property var sessionsActives: {
-        if (Reglages.iaCoupee) return []
+    property var sessionsActives: []
+    property string _signatureActives: ""
+
+    function calculerSessionsActives() {
+        if (Reglages.iaCoupee) return { liste: [], sig: "" }
+        var brutSessions = (a.donnees && a.donnees.sessions) || {}
+        var brutDemandes = (a.donnees && a.donnees.demandes) || {}
         var maintenant = Etat.maintenant.getTime() / 1000
+        var listeDemandes = Object.values(brutDemandes).filter(d =>
+            d && suivie(brutSessions[d.session] || d) && maintenant - (d.t || 0) < 600
+        ).sort((x, y) => (x.t || 0) - (y.t || 0))
+        var listeSessions = Object.values(brutSessions).filter(s => suivie(s))
+        listeSessions.sort((x, y) => (y.maj || 0) - (x.maj || 0))
         var parId = {}
         var demandesParSession = {}
-        for (let i = 0; i < demandes.length; i++) {
-            let d = demandes[i]
+        for (let i = 0; i < listeDemandes.length; i++) {
+            let d = listeDemandes[i]
             if (d && d.session && !demandesParSession[d.session]) demandesParSession[d.session] = d
         }
-        for (let i = 0; i < sessions.length; i++) {
-            let s = sessions[i]
+        for (let i = 0; i < listeSessions.length; i++) {
+            let s = listeSessions[i]
             if (!s || !s.id || s.etat === "fini" || s.etat === "pret") continue
             let k = agent(s), info = ias[k]
             let dem = demandesParSession[s.id] || null
@@ -113,8 +123,8 @@ Singleton {
                 session: s
             }
         }
-        for (let i = 0; i < demandes.length; i++) {
-            let d = demandes[i]
+        for (let i = 0; i < listeDemandes.length; i++) {
+            let d = listeDemandes[i]
             let sid = d && d.session ? String(d.session) : ""
             if (!sid || parId[sid]) continue
             let k = agent(d), info = ias[k]
@@ -155,7 +165,42 @@ Singleton {
             }
             return String(x.id).localeCompare(String(y.id))
         })
-        return liste
+        var sig = liste.map(x => [
+            x.id, x.agent, x.projet, x.statut, x.etatBrut, x.etape, x.etapeIcone,
+            x.etapeTemps, x.horodatageAttente, x.questionTitre, x.questionTexte,
+            x.demande ? x.demande.id : "", x.terminal, x.shell, x.classe, x.ecrire,
+            x.ajouts, x.retraits, x.etapes.map(e => (e.texte || "") + ":" + (e.diff || "")).join("\x1d")
+        ].join("\x1f")).join("\x1e")
+        return { liste: liste, sig: sig }
+    }
+
+    function synchroniserSessionsActives() {
+        var res = calculerSessionsActives()
+        if (res.sig !== _signatureActives) {
+            _signatureActives = res.sig
+            sessionsActives = res.liste
+        }
+    }
+
+    function sessionActiveOuVisible(sid) {
+        if (!sid) return false
+        return sessionsActives.some(s => s.id === sid)
+            || Object.values((a.donnees && a.donnees.sessions) || {}).some(s => s && s.id === sid && s.etat !== "fini" && suivie(s))
+    }
+
+    Component.onCompleted: synchroniserSessionsActives()
+    onDonneesChanged: synchroniserSessionsActives()
+    onDemandesChanged: synchroniserSessionsActives()
+    Connections {
+        target: Reglages
+        ignoreUnknownSignals: true
+        function onValeursChanged() { a.synchroniserSessionsActives() }
+        function onIaCoupeeChanged() { a.synchroniserSessionsActives() }
+    }
+    Connections {
+        target: Etat
+        ignoreUnknownSignals: true
+        function onMaintenantChanged() { a.synchroniserSessionsActives() }
     }
     readonly property bool aActivite: !Reglages.iaCoupee && sessionsActives.length > 0
     readonly property int nbActives: sessionsActives.length
@@ -257,7 +302,7 @@ Singleton {
     function sessionActive(s) {
         if (!s || s.agent === "assistant") return false
         var age = Etat.maintenant.getTime() / 1000 - (s.maj || 0)
-        if (s.etat === "travail") return age < 120
+        if (s.etat === "travail") return age < borneTravail
         if (s.etat === "demande" || s.etat === "terminal") return age < 900
         return false
     }
@@ -284,6 +329,12 @@ Singleton {
             if (t === a.brut) return                     // inchangé : rien à redessiner (texte en cours de saisie gardé)
             a.brut = t
             try { a.donnees = JSON.parse(t) } catch (e) {}
+            Qt.callLater(() => {
+                if (lecture.watchChanges) {
+                    lecture.watchChanges = false
+                    lecture.watchChanges = true
+                }
+            })
             Qt.callLater(a.versCible)
         }
     }
@@ -291,7 +342,7 @@ Singleton {
     // Le fichier est remplacé d'un coup à chaque étape, et la surveillance de Quickshell finit par le perdre (l'île ne
     // voyait plus du tout Claude) : relu aussi régulièrement, vite pendant le travail
     // Écran éteint ou verrouillé : suspendu (relu dès le réveil) ; au repos, un filet lent suffit (la surveillance voit les changements)
-    Timer { interval: a.travaille || a.demande !== null ? 1200 : 10000; repeat: true; running: Etat.ecranVu; triggeredOnStart: true; onTriggered: lecture.reload() }
+    Timer { interval: a.travaille || a.aActivite || a.demande !== null ? 1200 : 10000; repeat: true; running: Etat.ecranVu; triggeredOnStart: true; onTriggered: lecture.reload() }
 
     // Fin d'une session (« Claude a terminé ») et demande dans le terminal : réaction de la pilule
     property var avant: ({})

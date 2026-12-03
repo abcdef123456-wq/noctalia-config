@@ -7,8 +7,42 @@ Item {
     property bool dansPanneau: true
     property real largeurContenu: 320
     property bool focusListe: false
+    property var brouillons: ({})
+    property string sessionSaisieId: ""
+    property bool _syncBrouillon: false
+    readonly property bool cibleSaisieValide: sessionSaisieId !== "" && vue.sessions.some(x => x.id === sessionSaisieId && x.ecrire === true)
     signal fermerDemande()
     signal ouvrirTerminalDemande()
+
+    function choisirSession(sid) {
+        if (!sid) return
+        var suivant = String(sid)
+        if (vue.sessionSaisieId !== "" && vue.sessionSaisieId !== suivant) {
+            var copie = Object.assign({}, vue.brouillons)
+            if (msg.text !== "") copie[vue.sessionSaisieId] = msg.text
+            else delete copie[vue.sessionSaisieId]
+            vue.brouillons = copie
+        }
+        Agents.selectionnerSession(suivant)
+        vue.sessionSaisieId = suivant
+        vue._syncBrouillon = true
+        msg.text = vue.brouillons[suivant] || ""
+        vue._syncBrouillon = false
+    }
+
+    function envoyerBrouillon() {
+        if (!vue.cibleSaisieValide || msg.text.trim() === "") return
+        var cible = vue.sessionSaisieId
+        var texte = msg.text
+        var copie = Object.assign({}, vue.brouillons)
+        delete copie[cible]
+        vue.brouillons = copie
+        vue._syncBrouillon = true
+        msg.text = ""
+        vue._syncBrouillon = false
+        vue.sessionSaisieId = detailCarte.s ? detailCarte.s.id : ""
+        Agents.ecrire(cible, texte)
+    }
 
     onSessionsChanged: {
         if (!focusListe || boutonFermer.activeFocus || boutonTerminal.activeFocus) return
@@ -22,7 +56,7 @@ Item {
     }
 
     readonly property bool etendue: PetalePanneaux.actif
-    readonly property bool animer: !Reglages.sobre && !Notifs.enPause
+    readonly property bool animer: !Reglages.sobre
     readonly property color papier: etendue ? PetalePanneaux.papier : Couleurs.fond
     readonly property color fondDoux: etendue ? PetalePanneaux.fondDoux : Couleurs.carte
     readonly property color filet: etendue ? PetalePanneaux.filet : Couleurs.bordureSubtile
@@ -127,7 +161,7 @@ Item {
         var idx = liste.findIndex(s => s.id === (vue.sessionCourante ? vue.sessionCourante.id : ""))
         if (idx < 0) idx = 0
         var suivant = Math.max(0, Math.min(liste.length - 1, idx + delta))
-        Agents.selectionnerSession(liste[suivant].id)
+        vue.choisirSession(liste[suivant].id)
         var item = repSessions.itemAt(suivant)
         if (item) item.forceActiveFocus(Qt.TabFocusReason)
     }
@@ -272,7 +306,7 @@ Item {
                     Accessible.name: s.marque + ", " + s.projet + ", " + libelleStatut
                         + (s.etape ? " : " + s.etape : "")
 
-                    onClicked: Agents.selectionnerSession(s.id)
+                    onClicked: vue.choisirSession(s.id)
                     onActiveFocusChanged: if (activeFocus) vue.focusListe = true
                     Keys.onUpPressed: event => { vue.deplacerSelection(-1); event.accepted = true }
                     Keys.onDownPressed: event => { vue.deplacerSelection(1); event.accepted = true }
@@ -380,7 +414,17 @@ Item {
             return s.etape || Reglages.t("Session en cours", "Session working")
         }
 
-        visible: s !== null
+        visible: s !== null || (!vue.dansPanneau && msg.text !== "")
+        onSChanged: {
+            if (msg.text !== "") return
+            var sid = s ? String(s.id) : ""
+            vue.sessionSaisieId = sid
+            if (sid !== "" && vue.brouillons[sid]) {
+                vue._syncBrouillon = true
+                msg.text = vue.brouillons[sid]
+                vue._syncBrouillon = false
+            }
+        }
         x: 12
         y: listeDefil.y + listeDefil.height + 6
         width: Math.max(0, vue.width - 24)
@@ -589,7 +633,7 @@ Item {
 
             // Envoi direct uniquement dans la page complète de l'île (jamais dans la pastille/panneau d'activité)
             Rectangle {
-                visible: !vue.dansPanneau && detailCarte.s !== null && detailCarte.s.ecrire === true
+                visible: !vue.dansPanneau && ((detailCarte.s !== null && detailCarte.s.ecrire === true) || msg.text !== "")
                 width: parent.width
                 height: 34
                 radius: Math.min(17, vue.rayonPanneau)
@@ -599,6 +643,7 @@ Item {
 
                 TextInput {
                     id: msg
+                    objectName: "nc-agents-msg"
                     anchors.left: parent.left
                     anchors.leftMargin: 10
                     anchors.right: envoi.left
@@ -609,11 +654,24 @@ Item {
                     font.family: vue.police
                     font.pixelSize: 12
                     clip: true
-                    onAccepted: {
-                        if (detailCarte.s) Agents.ecrire(detailCarte.s.id, text)
-                        text = ""
+                    onTextChanged: {
+                        if (vue._syncBrouillon) return
+                        if (vue.sessionSaisieId === "" && detailCarte.s)
+                            vue.sessionSaisieId = String(detailCarte.s.id)
+                        if (vue.sessionSaisieId !== "") {
+                            var copie = Object.assign({}, vue.brouillons)
+                            if (text !== "") copie[vue.sessionSaisieId] = text
+                            else delete copie[vue.sessionSaisieId]
+                            vue.brouillons = copie
+                            if (text === "") vue.sessionSaisieId = detailCarte.s ? String(detailCarte.s.id) : ""
+                        }
                     }
-                    Keys.onEscapePressed: { text = ""; focus = false }
+                    onAccepted: vue.envoyerBrouillon()
+                    Keys.onEscapePressed: {
+                        text = ""
+                        vue.sessionSaisieId = detailCarte.s ? String(detailCarte.s.id) : ""
+                        focus = false
+                    }
                     Text {
                         visible: msg.text === ""
                         anchors.verticalCenter: parent.verticalCenter
@@ -626,28 +684,27 @@ Item {
                 }
                 ControleAction {
                     id: envoi
+                    objectName: "nc-agents-envoi"
                     anchors.right: parent.right
                     anchors.rightMargin: 3
                     anchors.verticalCenter: parent.verticalCenter
                     width: 26
                     height: 26
                     padding: 0
+                    enabled: vue.cibleSaisieValide && msg.text.trim() !== ""
                     text: Reglages.t("Envoyer", "Send")
                     onActiveFocusChanged: if (activeFocus) vue.focusListe = false
-                    onClicked: {
-                        if (detailCarte.s) Agents.ecrire(detailCarte.s.id, msg.text)
-                        msg.text = ""
-                    }
+                    onClicked: vue.envoyerBrouillon()
                     background: Rectangle {
                         radius: 13
-                        color: msg.text !== "" ? vue.accent : vue.filet
+                        color: (msg.text !== "" && vue.cibleSaisieValide) ? vue.accent : vue.filet
                     }
                     contentItem: Item {
                         Ico {
                             anchors.centerIn: parent
                             nom: "arrow_upward"
                             taille: 14
-                            color: msg.text !== "" ? vue.papier : vue.encre
+                            color: (msg.text !== "" && vue.cibleSaisieValide) ? vue.papier : vue.encre
                         }
                     }
                 }
