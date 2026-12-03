@@ -131,9 +131,9 @@ class NixosTest(unittest.TestCase):
         for u in UNITES:
             texte = (b.home / ".config/systemd/user" / u).read_text()
             self.assertNotIn("/usr/bin/", texte, u)
-        self.assertIn("ExecStart=/run/current-system/sw/bin/env noctalia",
-                      (b.home / ".config/systemd/user/noctalia.service").read_text(),
-                      "noctalia trouvé par le PATH : il peut venir d'un environnement Nix de l'utilisateur")
+        self.assertIn("ExecStart=%h/.local/bin/nc-noctalia-session",
+                      (b.home / ".config/systemd/user/noctalia.service").read_text())
+        self.assertTrue((b.home / ".local/bin/nc-noctalia-session").stat().st_mode & stat.S_IXUSR)
 
     def test_sources_en_lecture_seule_fichiers_modifiables(self):
         # Comme lancé depuis /nix/store : une copie du dépôt sans droit d'écriture
@@ -180,7 +180,7 @@ class NixosTest(unittest.TestCase):
                 r = b.lance("--oui", "--files-only")
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 texte = (b.home / ".config/systemd/user/noctalia.service").read_text()
-                self.assertIn("ExecStart=/usr/bin/env noctalia", texte)
+                self.assertIn("ExecStart=%h/.local/bin/nc-noctalia-session", texte)
                 self.assertNotIn("/run/current-system", texte)
 
     def _existants(self, b):
