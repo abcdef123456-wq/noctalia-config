@@ -13,7 +13,37 @@ Singleton {
     id: r
     property var valeurs: ({})
     property var style: ({})
+    // Entiers lus par l'île : bornes et défauts du catalogue nc-reglages (R.valider / valeur_sure).
+    // Les choix réellement décimaux, comme ANIMATIONS_VITESSE, ne passent pas par cette validation.
+    readonly property var entiers: ({
+        ILE_CONTOUR_EPAISSEUR: [0, 4, "2"],
+        ILE_VERRE: [85, 100, "100"],
+        ILE_ANIM_VITESSE: [50, 200, "100"],
+        ILE_BANNIERE_DUREE: [3, 5, "4"],
+        SPOTLIGHT_RESULTATS: [3, 10, "6"],
+        BATTERIE_ALERTE: [0, 50, "20"],
+        CHALEUR_ALERTE: [0, 110, "95"],
+        VUE_DUREE: [150, 1500, "320"],
+        FENETRES_ARRONDI: [0, 20, "14"],
+        FONDS_JOUR_DE: [0, 22, "7"],
+        FONDS_NUIT_DE: [1, 23, "19"],
+        BAT_RAPPEL_SEUIL: [50, 100, "80"],
+        CODE_NVIM_PART: [30, 80, "62"]
+    })
+    function entierValide(v, bornes) {
+        if (v === undefined) return false
+        const texte = String(v).trim()
+        if (!/^-?[0-9]{1,5}$/.test(texte)) return false
+        const nombre = Number(texte)
+        return nombre >= bornes[0] && nombre <= bornes[1]
+    }
     function val(cle, defaut) {
+        const bornes = entiers[cle]
+        if (bornes) {
+            if (entierValide(valeurs[cle], bornes)) return valeurs[cle]
+            if (entierValide(style[cle], bornes)) return style[cle]
+            return bornes[2]
+        }
         if (valeurs[cle] !== undefined && valeurs[cle] !== "") return valeurs[cle]
         if (style[cle] !== undefined && style[cle] !== "") return style[cle]
         return defaut

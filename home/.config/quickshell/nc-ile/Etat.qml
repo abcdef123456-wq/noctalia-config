@@ -77,8 +77,25 @@ Singleton {
     property var pilules: ({})
     property string lanceurFondu: ""
     property var lanceurProprio: null
-    function enregistrerPilule(nom, pilule) { pilules[nom] = pilule }
-    function oublierPilule(nom, pilule) { if (pilules[nom] === pilule) delete pilules[nom] }
+    function enregistrerPilule(nom, pilule) { pilules = Object.assign({}, pilules, { [nom]: pilule }) }
+    function oublierPilule(nom, pilule) {
+        if (pilules[nom] !== pilule) return
+        const copie = Object.assign({}, pilules)
+        delete copie[nom]
+        pilules = copie
+    }
+    readonly property bool piluleTelVisible: {
+        if (!ecranVu) return false
+        for (let nom in pilules) if (pilules[nom].peutAnnoncerTel) return true
+        return false
+    }
+    onPiluleTelVisibleChanged: {
+        if (!piluleTelVisible && activiteType === "telechargement-fini") {
+            finActivite.stop()
+            activiteType = ""
+        }
+        if (piluleTelVisible) Qt.callLater(annoncerFinTel)
+    }
     // Emprises de surfaces externes issues de la pilule (JarvisChat, Code) par écran : lues par Ile.qml pour empriseLive
     property var emprisesExternes: ({})
     function definirEmpriseExterne(nom, rect) {
@@ -383,28 +400,62 @@ Singleton {
     // ── Téléchargements du navigateur (fichiers .part de Firefox, .crdownload des Chrome) : taille, vitesse, fin ──
     property var telechargements: []          // { nom, taille, vitesse } (octets, octets/s)
     property string telechargeFini: ""
+    property var finsTel: []
+    // Garder la tête jusqu'à la fin de son affichage ; une autre activité peut l'interrompre, pas la perdre.
+    function annoncerFinTel() {
+        if (!pret || ecranOuvert !== "" || activiteType !== "" || !piluleTelVisible || !finsTel.length) return
+        if (Partage.silence || Reglages.val("ILE_TELECHARGEMENTS", "oui") === "non") { finsTel = []; return }
+        telechargeFini = finsTel[0]
+        activite("telechargement-fini", CloudEtat.telechargementEnvoyable(dossierTel, telechargeFini) ? 8000 : 4500)
+    }
+    onPretChanged: annoncerFinTel()
+    onEcranOuvertChanged: if (ecranOuvert === "") Qt.callLater(annoncerFinTel)
+    onActiviteTypeChanged: if (activiteType === "") Qt.callLater(annoncerFinTel)
     property string dossierTel: ""            // le dossier Téléchargements (vu par le relevé) : un clic sur « téléchargé » l'ouvre
     property var tailles: ({})
     readonly property string sansNom: Reglages.t("Téléchargement", "Download")    // fichier Chrome pas encore nommé
     readonly property bool telecharge: telechargements.length > 0 && Reglages.val("ILE_TELECHARGEMENTS", "oui") !== "non"
+    onEcranVuChanged: if (!ecranVu) { lecteurTel.reprise = true; lecteurTel.elargi = false }
     Process {
         id: lecteurTel
+        property bool reprise: false
+        property bool elargi: false
         command: ["sh", "-c", "d=$(xdg-user-dir DOWNLOAD 2>/dev/null); [ -d \"$d\" ] || d=$HOME/Downloads; "
-                  + "find \"$d\" -maxdepth 1 -type f \\( -name '*.part' -o -name '*.crdownload' -o -name '*.tmp' \\) -printf '%s\\t%f\\n' 2>/dev/null; echo \"#$d\""]
+                  // Le ctime suit le renommage final d'un « Unconfirmed N », même si sa dernière écriture est ancienne :
+                  // jamais tout le dossier toutes les 6 s.
+                  + "find \"$d\" -maxdepth 1 -type f " + (lecteurTel.elargi ? "" : "\\( -name '*.part' -o -name '*.crdownload' -o -name '*.tmp' -o -cmin -2 \\) ")
+                  + "-printf '%s\\t%i\\t%f\\n' 2>/dev/null; echo \"#$d\""]
         stdout: StdioCollector {
             onStreamFinished: {
-                var l = [], vu = {}, dossier = ""
+                if (!etat.ecranVu) return
+                var l = [], vu = {}, finaux = {}, dossier = ""
                 text.split("\n").forEach(x => {
                     if (x.startsWith("#")) { dossier = x.slice(1); return }
                     var p = x.split("\t")
-                    if (p.length < 2) return
-                    var nom = p[1].replace(/\.(part|crdownload|tmp)$/, "").replace(/^Unconfirmed \d+$/, etat.sansNom)
-                    var taille = parseInt(p[0]) || 0, avant = etat.tailles[p[1]]
-                    vu[p[1]] = { taille: taille, nom: nom }
+                    if (p.length < 3) return
+                    if (!/\.(part|crdownload|tmp)$/.test(p[2])) { finaux[p[1]] = p[2]; return }
+                    var nom = p[2].replace(/\.(part|crdownload|tmp)$/, "").replace(/^Unconfirmed \d+$/, etat.sansNom)
+                    var taille = parseInt(p[0]) || 0, avant = etat.tailles[p[2]]
+                    vu[p[2]] = { taille: taille, nom: nom, inode: p[1] }
                     l.push({ nom: nom, taille: taille, vitesse: avant !== undefined ? Math.max(0, (taille - avant.taille) / 2) : 0 })
                 })
+                // Après une interruption seulement, chercher une fois l'inode anonyme hors de la fenêtre courte,
+                // avant de perdre son suivi ; une annulation n'élargit jamais les relevés suivants.
+                if (lecteurTel.reprise) {
+                    lecteurTel.reprise = false
+                    for (let k in etat.tailles) if (!vu[k] && etat.tailles[k].nom === etat.sansNom && !finaux[etat.tailles[k].inode]) {
+                        lecteurTel.elargi = true
+                        relectureTel.restart()
+                        return
+                    }
+                }
+                lecteurTel.elargi = false
                 // Un fichier temporaire disparu : téléchargement fini (si le vrai fichier est là, pas annulé)
-                for (let k in etat.tailles) if (!vu[k] && etat.tailles[k].nom !== etat.sansNom) verifFin.verifier(dossier, etat.tailles[k].nom)
+                for (let k in etat.tailles) if (!vu[k]) {
+                    // L'inode suit le renommage Chromium sans confondre deux fichiers de même taille.
+                    var ancien = etat.tailles[k], fini = ancien.nom === etat.sansNom ? finaux[ancien.inode] : ancien.nom
+                    if (fini) verifFin.verifier(dossier, fini)
+                }
                 if (dossier.charAt(0) === "/") etat.dossierTel = dossier
                 etat.tailles = vu
                 etat.telechargements = l
@@ -414,10 +465,23 @@ Singleton {
     Process {
         id: verifFin
         property string nom: ""
-        function verifier(dossier, n) { nom = n; command = ["test", "-s", dossier + "/" + n]; running = true }
-        // 8 s au lieu de 4,5 quand « Envoyer au cloud » est proposé : le temps de cliquer
-        onExited: code => { if (code === 0 && Reglages.val("ILE_TELECHARGEMENTS", "oui") !== "non" && !Partage.silence) { etat.telechargeFini = nom
-                            etat.activite("telechargement-fini", CloudEtat.telechargementEnvoyable(etat.dossierTel, nom) ? 8000 : 4500) } }
+        property var file: []
+        function verifier(dossier, n) {
+            // Sérialiser garde le nom associé au processus jusqu'à son résultat.
+            file.push({ dossier: dossier, nom: n })
+            suivante()
+        }
+        function suivante() {
+            if (nom !== "" || !file.length) return
+            var f = file.shift()
+            nom = f.nom
+            command = ["test", "-s", f.dossier + "/" + f.nom]
+            running = true
+        }
+        // La vérification suivante n'attend pas l'affichage : seules les annonces restent en file.
+        onExited: code => { if (code === 0 && Reglages.val("ILE_TELECHARGEMENTS", "oui") !== "non" && !Partage.silence) {
+                            etat.finsTel.push(nom); etat.annoncerFinTel() }
+                            nom = ""; Qt.callLater(suivante) }
     }
     // Fin d'un téléchargement vue par inotify (inotifywait, du paquet inotify-tools, s'il est installé) : le dossier Téléchargements
     // est surveillé, et le relevé ci-dessus ne se fait qu'à l'apparition ou à la disparition d'un .part, .crdownload ou .tmp. Au
@@ -861,7 +925,10 @@ Singleton {
     property string activiteType: ""
     property bool pret: false
     Timer { interval: 2000; running: true; onTriggered: etat.pret = true }   // pas de réaction au démarrage
-    Timer { id: finActivite; onTriggered: etat.activiteType = "" }
+    Timer { id: finActivite; onTriggered: {
+        if (etat.activiteType === "telechargement-fini") etat.finsTel.shift()
+        etat.activiteType = ""
+    } }
     function activite(t, duree) {
         if (!pret || ecranOuvert !== "") return
         activiteType = t
