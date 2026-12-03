@@ -4,8 +4,8 @@
 //   vitesse += (raideur × écart − amorti × vitesse) / masse ; position += vitesse × 16 / 1000 ;
 //   arrêt (valeur posée sur la cible) quand vitesse et écart passent tous deux sous epsilon.
 // Pendant un pas, la vitesse est constante : entre deux pas, la position avance donc en ligne droite, au temps réel de
-// chaque image (FrameAnimation, Qt 6.4 et plus). Elle repasse exactement par les valeurs de SpringAnimation à chaque pas,
-// quel que soit le rythme de l'écran (60, 165 ou 240 Hz). Comme le Behavior :
+// chaque image (FrameAnimation, Qt 6.4 et plus). Elle repasse exactement par les valeurs de SpringAnimation à chaque pas
+// (8 ms plus tard au départ, le retard moyen de SpringAnimation), quel que soit le rythme de l'écran. Comme le Behavior :
 // - nouvelle cible en plein mouvement : départ de la position affichée, avec la vitesse en cours (inversion sans saut) ;
 // - cible changée quand « actif » est faux : valeur posée d'un coup, mouvement arrêté (décidé en fin de tour, voir plus bas) ;
 // - au repos, la FrameAnimation est arrêtée : plus aucune image n'est demandée.
@@ -35,6 +35,11 @@ QtObject {
     // Intervalle entre deux images (ms), appris pendant les mouvements
     property real intervalle: 0
     property bool premiereImage: false
+    // SpringAnimation garde chaque pas affiché 16 ms : il montre la courbe avec 0 à 16 ms de retard, 8 en moyenne, à tout
+    // rythme d'écran. Départ décalé d'autant, pour garder ses temps (90 % de la course) au lieu d'arriver jusqu'à 16 ms
+    // plus tôt. Sauf à l'arrêt : SpringAnimation pose la cible à l'instant même du dernier pas, ici aussi (écart < epsilon)
+    readonly property real retard: 8
+    property real decalage: 0
 
     readonly property FrameAnimation horloge: FrameAnimation {
         // Temps réel écoulé depuis l'image précédente ; borné après un long arrêt (fenêtre cachée, mise en veille).
@@ -76,12 +81,15 @@ QtObject {
                 return
             vitesseAvant = 0
             premiereImage = true
+            decalage = retard
+            dansLePas = -retard
         } else {
-            // Vitesse au point affiché : celle du début du pas, tendant vers celle du pas
-            vitesseAvant += (vitessePas - vitesseAvant) * dansLePas / 16
+            // Vitesse au point affiché : celle du début du pas, tendant vers celle du pas ; sans décalage, pas d'arrêt
+            vitesseAvant += (vitessePas - vitesseAvant) * Math.max(0, dansLePas) / 16
+            dansLePas = 0
+            decalage = 0
         }
         depart = valeur
-        dansLePas = 0
         if (raideur <= 0) {
             poser()
             return
@@ -95,18 +103,18 @@ QtObject {
         if (!horloge.running || !(ms > 0))
             return
         let t = dansLePas + ms
-        while (t >= 16) {
-            t -= 16
+        while (t + (dernierPas ? decalage : 0) >= 16) {
             if (dernierPas) {
                 poser()
                 return
             }
+            t -= 16
             depart = arrivee
             vitesseAvant = vitessePas
             calculerPas()
         }
         dansLePas = t
-        valeur = depart + (arrivee - depart) * t / 16
+        valeur = depart + (arrivee - depart) * Math.max(0, t) / 16
     }
 
     // La cible et « actif » changent souvent dans le même tour de liaisons (ouverture : la capsule cède la place au ressort,

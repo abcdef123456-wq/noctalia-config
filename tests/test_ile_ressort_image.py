@@ -41,11 +41,13 @@ ShellRoot {
     }
 %(outils)s
     // Le composant piloté à la main : « pas » est une liste de durées d'image (ms), répétée ; inversion : [n, cible]
-    // pour viser « cible » au n-ième pas de 16 ms (au bord du pas, comme SpringAnimation qui repart du pas affiché)
+    // pour viser « cible » au n-ième pas de 16 ms (au bord du pas, comme SpringAnimation qui repart du pas affiché).
+    // Temps noté : celui du modèle, sans le décalage de départ (res.retard, 8 ms), passé d'un bloc au premier appel
     function piloter(k, d, depart, cible, pas, inversion) {
         res.raideur = k; res.amorti = d
         res.actif = false; res.cible = depart; res.appliquer(); res.actif = true
         res.cible = cible; res.appliquer()
+        res.avancer(res.retard)
         var t = 0, i = 0, l = [], fait = false
         while (res.enMouvement && i < 100000) {
             if (inversion && !fait && t >= inversion[0] * 16 - 1e-9) { res.cible = inversion[1]; res.appliquer(); fait = true }
@@ -63,6 +65,11 @@ ShellRoot {
         var irr = [6.1, 5.2, 7.4, 6.0, 4.1, 8.5, 6.06, 5.9, 6.3, 5.5]
         s.rythmes = profils.map(p => [16, 4, 6, 0].map(r => piloter(p[0], p[1], 200, 432, r ? [r] : irr, null)))
         // 2. Arrêt : actif faux, la cible est posée d'un coup ; au repos, plus d'image
+        // Départ : immobile pendant le décalage de 8 ms, comme SpringAnimation avant son premier pas
+        res.raideur = 3.4; res.amorti = 0.34
+        res.actif = false; res.cible = 200; res.appliquer(); res.actif = true; res.cible = 432; res.appliquer()
+        var d0 = [res.valeur]; res.avancer(6); d0.push(res.valeur); res.avancer(6); d0.push(res.valeur)
+        s.depart = d0
         res.actif = false; res.cible = 300; res.appliquer()
         s.inactif = [res.valeur, res.enMouvement]
         // en plein mouvement, « actif » passe à faux puis la cible change : posée d'un coup
@@ -207,11 +214,12 @@ class HorsEcran(unittest.TestCase):
                     for t, v, en in l:
                         if en:
                             self.assertAlmostEqual(v, au_temps(xs, t), delta=1e-6, msg="t=%s" % t)
-                    # arrêt au même pas que le modèle, posé exactement sur la cible
+                    # arrêt au même pas que le modèle, posé exactement sur la cible, à l'instant du pas : sans le décalage
+                    # de départ (8 ms), comme SpringAnimation qui pose la cible dès son dernier pas
                     self.assertEqual(l[-1][1], 432)
                     arret = next(t for t, v, en in l if not en)
-                    self.assertGreaterEqual(arret, (len(xs) - 1) * 16 - 1e-6)
-                    self.assertLess(arret, (len(xs) - 1) * 16 + 16)
+                    self.assertGreaterEqual(arret, (len(xs) - 1) * 16 - 8 - 1e-6)
+                    self.assertLess(arret, (len(xs) - 1) * 16 - 8 + 16)
 
     def test_meme_trajectoire_que_spring_animation(self):
         for n, (k, d) in enumerate(PROFILS):
@@ -261,6 +269,11 @@ class HorsEcran(unittest.TestCase):
             self.assertGreater(ap[0], av[-1], "l'inversion casse l'élan")
             pas_max = max(abs(av[i] - av[i - 1]) for i in range(1, len(av)))
             self.assertLessEqual(abs(ap[0] - av[-1]), pas_max, "saut à l'inversion")
+
+    def test_depart_decale_de_8_ms(self):
+        d0 = self.r["depart"]
+        self.assertEqual(d0[:2], [200, 200], "bouge avant 8 ms")
+        self.assertAlmostEqual(d0[2], au_temps(modele(200, 432, 3.4, 0.34), 4), delta=1e-6)
 
     def test_inactif_pose_d_un_coup(self):
         self.assertEqual(self.r["inactif"], [300, False])
