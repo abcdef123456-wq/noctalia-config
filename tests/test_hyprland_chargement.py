@@ -167,6 +167,28 @@ print("a", last["HDMI-A-1"] ~= nil)
         s = self.spec_hdmi(self.PERSO_HW % "HDMI-A-1", "ECRAN\tpc\tdroite\tb\n")
         self.assertEqual(s[4:], ["nil", "true", "HDMI-A-1"], "éteint : plus de matériel")
 
+    def test_projection_repli_selon_le_mode_de_perso(self):
+        apres = r'''
+local m = hl.get_monitors()[2]
+m.width = 4096
+m.available_modes = { "1920x1080@60.00Hz", "4096x2160@24.00Hz" }
+'''
+        ecrans = "ECRAN\tetendre\tgauche\tb\n"
+        cas = [
+            ("scale = 1.2", ("1920x1080@60.00", 1.2, "nil", "auto-left")),
+            ("transform = 1", ("1920x1080@60.00", 1, "1", "auto-left")),
+            ('mode = "4096x2160@24.00"', ("4096x2160@24.00", 1.6, "nil", "auto-left")),
+        ]
+        for reglage, attendu in cas:
+            with self.subTest(perso=reglage):
+                perso = 'hl.monitor({ output = "HDMI-A-1", ' + reglage + ' })\n'
+                s = self.spec_hdmi(perso, ecrans, apres)
+                self.assertEqual((s[0], float(s[1]), s[2], s[3]), attendu)
+
+    def test_echelle_avec_largeur_sans_hauteur(self):
+        out = self.lancer('print(nc.echelle(hl.get_monitors()[1], 1920))')
+        self.assertEqual(float(out.strip().splitlines()[-1]), 1.5)
+
     def test_projection_reconnait_nom_et_desc_dans_les_deux_sens(self):
         for sortie in ("HDMI-A-1", "desc:b"):
             with self.subTest(sortie=sortie):    # ecrans.conf retient par description (b)

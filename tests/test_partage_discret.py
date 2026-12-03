@@ -95,7 +95,7 @@ class Source(unittest.TestCase):
         """En partage, chaque changement de page ou de taille passe par le même Behavior qu'hors partage (un cadre qui
         sautait faisait une île « trop brute » en stream) ; seule la bannière est retirée sans attendre."""
         ile = (QML / "Ile.qml").read_text()
-        self.assertIn("garderBanniere.running && !Notifs.enPause && !Partage.silence", ile)
+        self.assertIn("(garde && !Notifs.enPause && !Partage.silence)", ile)
         for f in sorted(QML.glob("*.qml")):
             for l in f.read_text().splitlines():
                 if "Behavior on" in l or re.search(r"\b(enabled|running):", l) and "Animation" in l:
