@@ -194,6 +194,26 @@ end
         r = self.regles([ecran])["HDMI-A-1"]
         self.assertEqual((r["mode"], r["echelle"]), ("1920x1080@60.00", 1))
 
+    def test_repli_garde_la_definition_preferee_si_un_autre_mode_y_est_fluide(self):
+        ecran = dict(EPSON, available_modes=["1920x1080@24.00Hz", "4096x2160@24.00Hz",
+                                           "2560x1080@59.94Hz", "1920x1080@60.00Hz"])
+        r = self.regles([ecran])["HDMI-A-1"]
+        self.assertEqual((r["mode"], r["echelle"]), ("1920x1080@60.00", 1))
+
+    def test_pas_de_repli_si_le_mode_natif_est_arrondi_a_50hz(self):
+        for hz in ("49.94", "49.98"):
+            with self.subTest(hz=hz):
+                ecran = dict(UHD, available_modes=[f"3840x2160@{hz}Hz", "1920x1080@60.00Hz"])
+                r = self.regles([ecran])["DP-1"]
+                self.assertEqual((r["mode"], r["echelle"]), (f"3840x2160@{hz}", 1.5))
+
+    def test_repli_accepte_les_frequences_arrondies_a_50hz(self):
+        for hz in ("49.94", "49.98"):
+            with self.subTest(hz=hz):
+                ecran = dict(UHD, available_modes=["3840x2160@24.00Hz", f"1920x1080@{hz}Hz", "1280x720@60.00Hz"])
+                r = self.regles([ecran])["DP-1"]
+                self.assertEqual((r["mode"], r["echelle"]), (f"1920x1080@{hz}", 1))
+
     def test_repli_si_le_mode_prefere_est_sous_50hz(self):
         ecran = dict(UHD, available_modes=["3840x2160@30.00Hz", "1920x1080@60.00Hz", "1280x720@60.00Hz"])
         r = self.regles([ecran])["DP-1"]

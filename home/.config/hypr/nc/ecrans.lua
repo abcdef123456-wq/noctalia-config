@@ -58,7 +58,7 @@ local function propre(w, h, k)
 end
 
 function nc.echelle(m, w, h)
-    if not w then w, h = native(m, modes(m)) end
+    if not (w and h) then w, h = native(m, modes(m)) end
     if w <= 0 or h <= 0 then return 1 end
     local voulu = 1
     local infos = nc.ecrans_infos[m.name] or {}
@@ -99,21 +99,25 @@ local function mode_hz(m, voulu, externe)
         end
     end
     if not choix then return "preferred" end
-    if externe and voulu == "max" and choix.hz < 50 then
+    if externe and voulu == "max" and math.floor(choix.hz + 0.5) < 50 then
         -- Certains projecteurs et téléviseurs annoncent un mode cinéma à 24/30 Hz.
-        -- Garder la définition préférée si son mode atteint 50 Hz, sinon chercher la plus grande définition fluide.
+        -- Chercher un mode fluide dans la définition préférée, sinon dans la plus grande définition possible.
         local prefere = liste[1]
-        local fluide
+        local fluide_prefere, fluide
         for _, md in ipairs(liste) do
-            if md.hz >= 50 and (prefere.hz < 50 or (md.w == prefere.w and md.h == prefere.h)) then
-                local pixels = md.w * md.h
-                local max_pixels = fluide and fluide.w * fluide.h
-                if not fluide or pixels > max_pixels or (pixels == max_pixels and md.hz > fluide.hz) then
-                    fluide = md
+            if math.floor(md.hz + 0.5) >= 50 then
+                if md.w == prefere.w and md.h == prefere.h then
+                    if not fluide_prefere or md.hz > fluide_prefere.hz then fluide_prefere = md end
+                else
+                    local pixels = md.w * md.h
+                    local max_pixels = fluide and fluide.w * fluide.h
+                    if not fluide or pixels > max_pixels or (pixels == max_pixels and md.hz > fluide.hz) then
+                        fluide = md
+                    end
                 end
             end
         end
-        choix = fluide or choix
+        choix = fluide_prefere or fluide or choix
     end
     return string.format("%dx%d@%.2f", choix.w, choix.h, choix.hz), choix.w, choix.h
 end
@@ -250,7 +254,8 @@ local function regle(m)
        and not (est_interne(m) and couvercle_ferme() and externe_allume(m.name)) then return end
     local interne = est_interne(m)
     local p = principal()
-    local mode, w, h = mode_hz(m, interne and nc.profil.hz or "max", not interne and not perso and not virtuel(m))
+    local repli = not interne and not (perso and perso.mode) and not virtuel(m)
+    local mode, w, h = mode_hz(m, interne and nc.profil.hz or "max", repli)
     local spec = {
         output   = m.name,
         mode     = mode,
