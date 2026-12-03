@@ -245,6 +245,7 @@ class Fenetre(Isole):
         app = M.Adw.Application(application_id="org.noctalia.config.installeur.test")
         ui = M.Interface(app, ["--files-only", "--en"], {"NC_OS_RELEASE": "/nulle/part", "LANG": "fr_FR.UTF-8"})
         self.assertEqual((ui.mode, ui.langue), ("files-only", "en"))
+        self.assertEqual(ui.win.get_title(), "Installation")     # « Update » seulement avec --maj
         ui._evenement({"type": "etape", "n": 1, "titre": "<b>x</b>"})
         ui._evenement({"type": "progres", "x": 1, "y": 2})
         self.assertEqual(len(ui.lignes_etapes), 1)

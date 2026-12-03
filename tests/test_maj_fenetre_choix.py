@@ -147,6 +147,12 @@ class Pur(unittest.TestCase):
         self.assertEqual(c[2]["titre"], "Titre rouge")
         self.assertEqual(M.lire_choix(""), [])
 
+    def test_titre_de_la_fenetre(self):
+        self.assertEqual(M.titre_fenetre(M.T["fr"], True), "Mise à jour")
+        self.assertEqual(M.titre_fenetre(M.T["en"], True), "Update")
+        self.assertEqual(M.titre_fenetre(M.T["fr"], False), "Installation")
+        self.assertEqual(M.titre_fenetre(M.T["en"], False), "Installation")
+
     def test_reponses(self):
         c = M.lire_choix("a\tplus\to\t0\tA\t\nb\tsysteme\to\t1\tB\t\nc\tplus\tn\t0\tC\t\n")
         self.assertEqual(M.reponses_choix(c, ["b", "c", "pas-affiche"]), "a=n b=o c=o")
@@ -364,6 +370,7 @@ class Fenetre(unittest.TestCase):
             app = M.Adw.Application(application_id="org.noctalia.config.installeur.testchoix")
             ui = M.Interface(app, ["--maj", "--fr"], {"NC_OS_RELEASE": "/nulle/part", "NC_INSTALLEUR_SCRIPT": str(faux),
                                                       "PATH": os.environ.get("PATH", "/usr/bin"), "HOME": d})
+            self.assertEqual(ui.win.get_title(), "Mise à jour")
             self.assertTrue(ui._choix_prets.wait(20))
             ui._suite_maj()
             self.assertEqual(ui.pile.get_visible_child_name(), "accepter")
