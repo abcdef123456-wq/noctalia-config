@@ -37,6 +37,28 @@ assert(#lancements == 1 and lancements[1][1] == "kitty --class dropterm"
                            input=harness, text=True, capture_output=True, timeout=5)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_la_regle_de_classe_garde_le_terminal_sur_son_bureau(self):
+        # Sans elle, un kitty lancé par un intermédiaire (autre numéro de processus) s'ouvre sur le bureau courant :
+        # special:term reste vide, donc chaque appui en lance un nouveau.
+        harness = r'''
+local regles = {}
+hl = {
+    window_rule = function(r) regles[r.name or ""] = r end,
+    layer_rule = function() end,
+    workspace_rule = function() end,
+    on = function() end,
+    exec_cmd = function() end,
+}
+nc = { reglage = function(_, defaut) return defaut end }
+dofile(arg[1])
+local r = assert(regles["terminal-deroulant"], "règle absente")
+assert(r.match.class == "^(dropterm)$", "classe")
+assert(r.workspace == "special:term silent", "bureau du terminal absent de la règle de classe")
+'''
+        r = subprocess.run(["lua", "-", str(REPO / "home/.config/hypr/nc/regles.lua")],
+                           input=harness, text=True, capture_output=True, timeout=5)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_range_quand_on_va_ailleurs(self):
         source = (REPO / "home/.config/hypr/nc/automatismes.lua").read_text()
         debut = source.index("-- Terminal déroulant (Super + touche sous Échap")
