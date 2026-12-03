@@ -75,10 +75,13 @@ PanelWindow {
     readonly property bool ligneAtlas: atlas && !ouverte && capsuleActive
     readonly property bool terminalAtlas: brut && !ouverte && !banniere && !enCarte
         && Couleurs.forme !== "point" && compact.mode === "terminal"
-    // Le retour vers la pilule est le même, que le Spotlight ait été ouvert depuis la pilule, une page ou une bannière
-    readonly property bool transitionAtlas: atlas && !lanceurTailleFixe && Couleurs.forme !== "point"
+    // Capsule du thème entre le Spotlight et la pilule : seulement si la pilule fermée est une capsule (pas le décompte d'un
+    // minuteur, un téléchargement…, que Compact montre). Retour identique depuis la pilule, une page ou une bannière
+    readonly property bool transitionAtlas: atlas && !lanceurTailleFixe && capsuleAuRepos
         && ((recherche && spotDepuisPilule) || ile.retourSpot)
+    // Fond et filet du lanceur gardés tant que son contenu se voit au retour, quelle que soit la pilule qui revient
     readonly property bool fondAtlas: ligneAtlas || terminalAtlas || transitionAtlas || (lanceurAtlas && recherche)
+        || (atlas && ile.fondRetour)
     readonly property int margeIle: bandeIle ? 6
         : placeBrut ? reserveHauteBrut + 8 : (Number.parseInt(Reglages.val("ILE_Y", "9")) || 9)
     readonly property real yRepos: !atlas && Couleurs.forme === "encoche" ? 0 : margeIle
@@ -184,8 +187,10 @@ PanelWindow {
     // Garder la même capsule lorsqu'on ouvre ou replie sa carte.
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
         ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique")
-        : !banniere && !enCarte && Couleurs.forme !== "point"
-           && (compact.mode === "repos" || compact.mode === "musique" || (compact.mode === "terminal" && !brut && !noctalia)))
+        : capsuleAuRepos)
+    // La pilule fermée est-elle une capsule du thème ? Lu aussi île ouverte (Spotlight : quelle pilule revient)
+    readonly property bool capsuleAuRepos: PetalePanneaux.actif && !banniere && !enCarte && Couleurs.forme !== "point"
+        && (compact.mode === "repos" || compact.mode === "musique" || (compact.mode === "terminal" && !brut && !noctalia))
     readonly property bool capsuleOuverte: ouverte && capsuleActive
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumePetale
     readonly property bool surfaceThematique: volumeThematique || (PetalePanneaux.actif && banniere)
@@ -679,8 +684,8 @@ PanelWindow {
             : fen.nord && (fen.recherche || retourSpot)
             || (fen.kanagawa || fen.gruvbox || fen.dracula || fen.catppuccin || fen.nord || fen.oled) && fen.ligneAtlas && !fondRetour
             || fen.lanceurTailleFixe && (fen.recherche || fen.capsuleActive) ? "transparent"
-            : fen.dracula && (fen.recherche || retourSpot) ? PetalePanneaux.fondCour
-            : fen.gruvbox && (fen.recherche || retourSpot) ? PetalePanneaux.fondAtelier
+            : fen.dracula && (fen.recherche || fondRetour) ? PetalePanneaux.fondCour
+            : fen.gruvbox && (fen.recherche || fondRetour) ? PetalePanneaux.fondAtelier
             : fen.brut && (fen.recherche || retourSpot) ? PetalePanneaux.fondLanceurBrut
             : fen.fondAtlas || fen.surfaceThematique ? PetalePanneaux.papier : fondAnime
         property color fondAnime: fen.surfaceThematique ? PetalePanneaux.papier
