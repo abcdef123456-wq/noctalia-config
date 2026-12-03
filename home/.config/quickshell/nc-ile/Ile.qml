@@ -72,14 +72,12 @@ PanelWindow {
     readonly property real origineY: basAtlas ? Math.max(0, modelData.height - height) : 0
     readonly property real largeurDisponible: Math.max(1, modelData.width - 2 * bordBrut)
     function gaucheIle(largeur) { return placeBrut ? bordBrut : (modelData.width - largeur) / 2 }
-    // Pas pendant le retour du Spotlight vers la pilule (transitionAtlas) : l'île y garde le fond et le filet du lanceur,
-    // comme à l'ouverture. Sans cela, le fond devenait transparent dès Entrée ou Échap, le lanceur et l'heure se
-    // croisaient sur le bureau, sans fond, pendant deux à quatre images
-    readonly property bool ligneAtlas: atlas && !ouverte && capsuleActive && !transitionAtlas
+    readonly property bool ligneAtlas: atlas && !ouverte && capsuleActive
     readonly property bool terminalAtlas: brut && !ouverte && !banniere && !enCarte
         && Couleurs.forme !== "point" && compact.mode === "terminal"
-    readonly property bool transitionAtlas: atlas && !lanceurTailleFixe && spotDepuisPilule && Couleurs.forme !== "point"
-        && (recherche || ile.retourSpot)
+    // Le retour vers la pilule est le même, que le Spotlight ait été ouvert depuis la pilule, une page ou une bannière
+    readonly property bool transitionAtlas: atlas && !lanceurTailleFixe && Couleurs.forme !== "point"
+        && ((recherche && spotDepuisPilule) || ile.retourSpot)
     readonly property bool fondAtlas: ligneAtlas || terminalAtlas || transitionAtlas || (lanceurAtlas && recherche)
     readonly property int margeIle: bandeIle ? 6
         : placeBrut ? reserveHauteBrut + 8 : (Number.parseInt(Reglages.val("ILE_Y", "9")) || 9)
@@ -679,7 +677,7 @@ PanelWindow {
             : fen.ouverte && !fen.recherche ? Math.min(rayonTheme, 16 / (1 - Math.SQRT1_2)) : rayonTheme
         color: spotOled ? Qt.alpha(PetalePanneaux.papier, contenuSpotOled)
             : fen.nord && (fen.recherche || retourSpot)
-            || (fen.kanagawa || fen.gruvbox || fen.dracula || fen.catppuccin || fen.nord || fen.oled) && fen.ligneAtlas
+            || (fen.kanagawa || fen.gruvbox || fen.dracula || fen.catppuccin || fen.nord || fen.oled) && fen.ligneAtlas && !fondRetour
             || fen.lanceurTailleFixe && (fen.recherche || fen.capsuleActive) ? "transparent"
             : fen.dracula && (fen.recherche || retourSpot) ? PetalePanneaux.fondCour
             : fen.gruvbox && (fen.recherche || retourSpot) ? PetalePanneaux.fondAtelier
@@ -692,7 +690,7 @@ PanelWindow {
         border.width: fen.lanceurTailleFixe ? (fen.capsuleActive || fen.recherche || pointFerme ? 0 : 1)
             : fen.oled ? (fen.recherche || (retourSpot && contenuSpotOled > .01) || fen.surfaceThematique ? 1 : 0)
             : fen.nord && (fen.recherche || retourSpot)
-            || (fen.kanagawa || fen.gruvbox || fen.dracula || fen.catppuccin || fen.nord) && fen.ligneAtlas ? 0
+            || (fen.kanagawa || fen.gruvbox || fen.dracula || fen.catppuccin || fen.nord) && fen.ligneAtlas && !fondRetour ? 0
             : fen.fondAtlas ? (fen.kanagawa || fen.recherche || retourSpot ? 1 : 0)
             : fen.surfaceThematique || (!fen.capsuleActive && Couleurs.forme === "cadre") ? 1 : 0
         border.color: fen.oled || fen.lanceurTailleFixe || fen.fondAtlas || fen.surfaceThematique ? PetalePanneaux.filet : Couleurs.accent
@@ -804,10 +802,16 @@ PanelWindow {
         // 90 ms et le lanceur n'apparaissait qu'au-delà de sa taille). Suit le ressort image par image : rien de plus lent.
         // Géométrie pure, aussi à la fermeture : la pilule et le lanceur suivent la largeur dans les deux sens
         readonly property real etirementRecherche: (fen.lanceurAtlas || fen.largeurRecherche < 400)
-            ? Math.max(0, Math.min(1, (width - fen.largeurRecherche * .65) / Math.max(1, fen.largeurRecherche * .35)))
+            ? Math.max(0, Math.min(1, (width - debutEtirement) / Math.max(1, fen.largeurRecherche - debutEtirement)))
             : Math.max(0, Math.min(1, (width - 260) / 140))
+        // Retour vers la pilule (atlas) : le lanceur finit de s'effacer à l'arrivée, même quand la pilule est plus large que
+        // 65 % du lanceur (Gruvbox, Dracula, OLED) ; sinon son texte restait à 7-26 % sur la pilule jusqu'au repos
+        readonly property real debutEtirement: Math.max(fen.largeurRecherche * .65, retourSpot && fen.atlas ? cibleLargeur : 0)
         // Retour du Spotlight vers la pilule (pas vers une page : alors l'île reste ouverte)
         readonly property bool retourSpot: retourRecherche.running && !fen.ouverte && !fen.banniere && !fen.enCarte
+        // L'île garde le fond et le filet du lanceur tant que son contenu est dessiné (opacité > 0,01, voir Recherche plus
+        // bas), puis plus rien sous la capsule, sans attendre le minuteur « repos » ; ligneAtlas (survol, appui) n'en dépend pas
+        readonly property bool fondRetour: retourSpot && etirementRecherche > .01
         // Relief nocturne : premier temps au filet seul, sans déplacement du contenu.
         readonly property real contenuSpotOled: fen.oled ? etirementRecherche * Math.max(0, (fen.fonduSpot - .45) / .55) : 0
 

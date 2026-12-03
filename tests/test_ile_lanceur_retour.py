@@ -1,12 +1,18 @@
 """Retour du lanceur (Super + R) vers la pilule, après Entrée ou Échap : l'île garde le fond et le filet du lanceur tant
-que son contenu est encore visible, comme à l'ouverture.
-- Thèmes de l'atlas à capsule (Kanagawa, Dracula…) : dès la fermeture, l'île se croyait déjà « ligne de l'atlas » au
-  repos (ligneAtlas) et perdait son fond et son filet. Pendant deux à quatre images, le texte du lanceur et l'heure de la
-  pilule se croisaient sur le bureau, sans fond (Kanagawa : fond à 46 % ; Dracula : texte sans aucun fond).
-- Une fois l'île revenue à la pilule, elle redevient transparente sous la capsule (rien ne change à l'image).
+que son contenu est encore visible, comme à l'ouverture, puis redevient transparente sous la capsule.
+- Thèmes de l'atlas à capsule (Kanagawa, Dracula, Gruvbox, Catppuccin) : dès la fermeture, l'île se croyait déjà « ligne
+  de l'atlas » au repos (ligneAtlas) et perdait son fond et son filet. Pendant deux à quatre images, le texte du lanceur et
+  l'heure de la pilule se croisaient sur le bureau, sans fond (Kanagawa : fond à 46 % ; Dracula : texte sans aucun fond).
+- Même chose quand le lanceur a été ouvert depuis une page ou une bannière (spotDepuisPilule faux) : le retour vers la
+  pilule est le même.
+- Le fond et le filet partent dès que le contenu du lanceur a disparu (etirementRecherche à 0), pas 120 ms plus tard quand
+  le minuteur « repos » constate la fin du ressort. Sinon un fond opaque et un filet restaient sous la capsule (îlots
+  séparés de Dracula « velours » et Catppuccin « confettis » remplis, cadre carré sur Gruvbox), aussi avec EFFETS=aucun.
+- Le survol, l'appui sur la capsule et la loupe de la pilule (tous liés à ligneAtlas) ne sont pas coupés pendant le retour.
 Entrée et Échap passent tous deux par Etat.fermer() : le test l'appelle directement.
 Hors écran, dans une copie de l'île (outils/rendu-ile.py) ; aucune vraie session n'est touchée."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
 from pathlib import Path
@@ -17,28 +23,76 @@ import unittest
 
 DEPOT = Path(__file__).resolve().parents[1]
 
-# Pilote : à chaque changement de la forme pendant le retour, la couleur du fond, son filet et l'étirement (le contenu du
-# lanceur est à cette opacité) ; un minuteur manquerait l'état d'un seul tour
+# Pilote : le lanceur s'ouvre depuis la pilule, une page ou une bannière, puis se ferme. À chaque image rendue pendant le
+# retour : couleur du fond, filet, étirement, opacités de la pilule et du contenu du lanceur, et ce qui dépend de
+# ligneAtlas (survol, appui sur la capsule, loupe).
 SCENARIO = """
-    var f = vs.instances[0], i = f.ilot, r = { retour: [] }
+    var f = vs.instances[0], i = f.ilot, r = { depart: "%(depart)s", retour: [] }, actif = false, t0 = 0
     function plus(ms, fn) { Qt.createQmlObject('import QtQuick; Timer { interval: ' + ms + '; running: true }', racine).triggered.connect(fn) }
-    function noter() {
-        if (f.recherche || !i.retourSpot) return
-        r.retour.push({ a: +i.color.a.toFixed(3), bord: i.border.width, etir: +i.etirementRecherche.toFixed(3), w: Math.round(i.width) })
+    var survol = null, appui = null
+    for (var k = 0; k < i.resources.length; k++) {
+        var o = String(i.resources[k])
+        if (!survol && o.indexOf("QQuickHoverHandler") === 0) survol = i.resources[k]
+        else if (!appui && o.indexOf("QQuickPointHandler") === 0) appui = i.resources[k]    // appuiCapsule : le premier
     }
-    Etat.saisie = "fir"; Etat.chercher(nom)
-    plus(1500, function() {
-        r.ouvert = { a: i.color.a, bord: i.border.width, recherche: f.recherche }
-        i.colorChanged.connect(noter); i.widthChanged.connect(noter); i.heightChanged.connect(noter)
-        i.border.widthChanged.connect(noter)
+    var loupe = i.children.find(x => x.montre !== undefined && x.atlas !== undefined && x.largeurRepos !== undefined)
+    function chercher(item, ok) { if (ok(item)) return item; for (var n = 0; n < item.children.length; n++) { var x = chercher(item.children[n], ok); if (x) return x } return null }
+    function noter() {
+        if (!actif || !i.retourSpot) return
+        // pilule du thème (Loader de la capsule : son objet a une hauteur de repos) et contenu du lanceur (Recherche.qml)
+        var pilule = i.children.find(x => x.sourceComponent !== undefined && x.active && x.item && x.item.hauteurRepos !== undefined)
+        var contenu = chercher(i, x => x.ongletsEnLigne !== undefined)
+        r.retour.push({ t: Date.now() - t0, a: +i.color.a.toFixed(3), bord: i.border.width, etir: +i.etirementRecherche.toFixed(3),
+                        w: +i.width.toFixed(1), cible: i.cibleLargeur, ligne: f.ligneAtlas, capsule: f.capsuleActive && !f.ouverte,
+                        survol: survol.enabled, appui: appui.enabled, loupe: loupe.atlas,
+                        pilule: pilule ? +pilule.opacity.toFixed(3) : -1,
+                        contenu: contenu && contenu.visible ? +contenu.opacity.toFixed(3) : 0 })
+    }
+    function notif(id) {
+        return { id: id, synthetique: true, appName: "Messagerie", summary: "Rappel", body: "On se retrouve à 18 h ?",
+                 image: "", appIcon: "", desktopEntry: "", urgency: 1, resident: false, hasInlineReply: false, hints: {}, actions: [] }
+    }
+    var fenetre = Qt.createQmlObject('import QtQuick; import QtQuick.Window; Item { property var w: Window.window }', i)
+    // Une ligne par image rendue (rendu logiciel hors écran : synchrone, l'état lu ici est celui de l'image). Les signaux de
+    // changement montreraient aussi des états intermédiaires d'un même tour (fond déjà mis à jour, filet pas encore).
+    fenetre.w.frameSwapped.connect(noter)
+    r.trouve = { survol: !!survol, appui: !!appui, loupe: !!loupe }
+    if (r.depart === "page") ouvrirPage(nom, "systeme")
+    if (r.depart === "banniere") Notifs.montrer(notif("lanceur"))
+    plus(700, function() { Etat.saisie = "fir"; Etat.chercher(nom) })
+    // La bannière part pendant que le lanceur est ouvert : sinon la fermeture reviendrait à la bannière, pas à la pilule
+    plus(1300, function() { Notifs.banniere = null })
+    plus(2200, function() {
+        r.ouvert = { a: i.color.a, bord: i.border.width, recherche: f.recherche, depuisPilule: f.spotDepuisPilule }
+        actif = true; t0 = Date.now()
         Etat.fermer()
         noter()
     })
-    plus(3200, function() {
-        r.repos = { a: i.color.a, ligne: f.ligneAtlas, w: Math.round(i.width), h: Math.round(i.height), cible: Math.round(i.cibleLargeur) }
+    plus(3900, function() {
+        actif = false
+        r.repos = { a: i.color.a, bord: i.border.width, ligne: f.ligneAtlas, survol: survol.enabled, appui: appui.enabled,
+                    w: Math.round(i.width), h: Math.round(i.height), cible: Math.round(i.cibleLargeur) }
         console.log("RETOUR " + JSON.stringify(r))
     })
 """
+
+# nom -> (réglages, départ). ILE_SURVOL=ouvrir : l'appui sur la capsule n'est observé qu'avec ce réglage (sans souris, rien
+# ne s'ouvre hors écran). Réglages d'animation de l'utilisateur (ILE_ANIM=doux, 150 %).
+ANIM = "ILE_ANIM=doux\nILE_ANIM_VITESSE=150\n"
+CAS = {
+    "kanagawa": ("STYLE=kanagawa\n" + ANIM, "pilule"),
+    "dracula": ("STYLE=dracula\n" + ANIM, "pilule"),
+    "gruvbox": ("STYLE=gruvbox\n" + ANIM, "pilule"),
+    "catppuccin": ("STYLE=catppuccin\n" + ANIM, "pilule"),
+    "kanagawa-page": ("STYLE=kanagawa\nILE_PAGE_SYSTEME=oui\n" + ANIM, "page"),
+    "gruvbox-page": ("STYLE=gruvbox\nILE_PAGE_SYSTEME=oui\n" + ANIM, "page"),
+    "dracula-banniere": ("STYLE=dracula\n" + ANIM, "banniere"),
+    "dracula-velours": ("STYLE=dracula\nILE_DRACULA_VARIANTE=velours\n" + ANIM, "pilule"),
+    "catppuccin-confettis": ("STYLE=catppuccin\nILE_CATPPUCCIN_VARIANTE=confettis\n" + ANIM, "pilule"),
+    "gruvbox-sans-effets": ("STYLE=gruvbox\nEFFETS=aucun\n", "pilule"),
+    "dracula-velours-sans-effets": ("STYLE=dracula\nILE_DRACULA_VARIANTE=velours\nEFFETS=aucun\n", "pilule"),
+}
+SANS_EFFETS = {nom for nom, (conf, _) in CAS.items() if "EFFETS=aucun" in conf}
 
 
 def charger_rendu():
@@ -48,51 +102,104 @@ def charger_rendu():
     return m
 
 
+def jouer(nom):
+    conf_texte, depart = CAS[nom]
+    m = charger_rendu()
+    m.ACTIONS["fermee"] = SCENARIO % {"depart": depart}
+    m.ATTENTE = 4200
+    with tempfile.TemporaryDirectory(prefix="nct-lanceur-retour-") as d:
+        conf = Path(d) / "reglages.conf"
+        conf.write_text(conf_texte + "ILE_SURVOL=ouvrir\nILE_RESUME_REVEIL=non\n")
+        png, journal = m.rendre("fermee", d, str(conf), None)
+    t = re.search(r"RETOUR (\{.*\})", journal)
+    return nom, (json.loads(t.group(1)) if png and t else None), journal
+
+
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
 class RetourDuLanceur(unittest.TestCase):
-    """Kanagawa (réglages de l'utilisateur : ILE_ANIM=doux, 150 %) et Dracula, deux capsules différentes."""
     resultats = {}
     journaux = {}
 
     @classmethod
     def setUpClass(cls):
-        for nom in ("kanagawa", "dracula"):
-            m = charger_rendu()
-            m.ACTIONS["fermee"] = SCENARIO
-            m.ATTENTE = 3500
-            with tempfile.TemporaryDirectory(prefix="nct-lanceur-retour-") as d:
-                conf = Path(d) / "reglages.conf"
-                conf.write_text("STYLE=%s\nILE_ANIM=doux\nILE_ANIM_VITESSE=150\nILE_RESUME_REVEIL=non\n" % nom)
-                png, journal = m.rendre("fermee", d, str(conf), None)
-            t = re.search(r"RETOUR (\{.*\})", journal)
-            cls.journaux[nom] = journal
-            cls.resultats[nom] = json.loads(t.group(1)) if png and t else None
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            for nom, r, journal in ex.map(jouer, CAS):
+                cls.resultats[nom], cls.journaux[nom] = r, journal
 
     def lire(self, nom):
         r = self.resultats[nom]
         self.assertIsNotNone(r, self.journaux[nom][-2000:])
         for erreur in ("ReferenceError", "TypeError", "Binding loop"):
             self.assertNotIn(erreur, self.journaux[nom])
+        self.assertEqual(r["trouve"], {"survol": True, "appui": True, "loupe": True}, "pilote : poignées introuvables")
         self.assertTrue(r["ouvert"]["recherche"], "le lanceur ne s'est pas ouvert")
+        if nom not in SANS_EFFETS:    # sans animation, l'île est déjà au format du lanceur quand spotDepuisPilule est lu
+            self.assertEqual(r["ouvert"]["depuisPilule"], r["depart"] == "pilule", r["ouvert"])
         self.assertTrue(r["retour"], "aucune image du retour notée")
         return r
 
     def test_fond_opaque_tant_que_le_lanceur_se_voit(self):
-        for nom in self.resultats:
-            with self.subTest(theme=nom):
+        for nom in CAS:
+            if nom in SANS_EFFETS:
+                continue
+            with self.subTest(cas=nom):
                 r = self.lire(nom)
                 self.assertEqual(r["ouvert"]["a"], 1, "fond du lanceur ouvert pas opaque : %s" % r["ouvert"])
-                visibles = [e for e in r["retour"] if e["etir"] > 0]
+                visibles = [e for e in r["retour"] if e["contenu"] > 0.01]
                 self.assertTrue(visibles, "le contenu du lanceur ne s'est jamais vu pendant le retour : %s" % r["retour"])
                 sans_fond = [e for e in visibles if e["a"] < 1 or e["bord"] < r["ouvert"]["bord"]]
                 self.assertFalse(sans_fond, "l'île perd son fond ou son filet pendant que le lanceur s'efface : %s" % sans_fond[:4])
 
+    def test_pilule_et_lanceur_se_croisent(self):
+        """Depuis la pilule, une page ou une bannière, le retour est le même : la pilule revient à mesure que le lanceur
+        s'efface (son heure ne se pose pas, pleine, sur le texte du lanceur)."""
+        for nom in CAS:
+            with self.subTest(cas=nom):
+                r = self.lire(nom)
+                ecarts = [e for e in r["retour"] if e["pilule"] >= 0 and abs(e["pilule"] - (1 - e["etir"])) > 0.01]
+                self.assertFalse(ecarts, "pilule et lanceur ne se croisent pas : %s" % ecarts[:3])
+
+    def test_lanceur_efface_a_l_arrivee(self):
+        """Pilule plus large que 65 % du lanceur (Gruvbox, Dracula) : le contenu du lanceur restait à 12-26 % sur la pilule
+        revenue jusqu'au repos, puis s'effaçait sur le bureau. Il doit être parti quand l'île arrive à la taille de la pilule."""
+        for nom in CAS:
+            with self.subTest(cas=nom):
+                r = self.lire(nom)
+                arrives = [e for e in r["retour"] if abs(e["w"] - e["cible"]) < 0.5]
+                self.assertTrue(arrives, "l'île n'est jamais arrivée à la taille de la pilule : %s" % r["retour"][-3:])
+                reste = [e for e in arrives if e["contenu"] > 0.01]
+                self.assertFalse(reste, "lanceur encore visible sur la pilule revenue : %s" % reste[:3])
+
+    def test_ni_fond_ni_filet_sous_la_pilule_revenue(self):
+        """Dès que le contenu du lanceur n'est plus dessiné (etirementRecherche à 0 ou presque), plus rien sous la capsule :
+        ni fond ni filet, sans attendre que le minuteur « repos » constate la fin du ressort (120 ms de plus)."""
+        for nom in CAS:
+            with self.subTest(cas=nom):
+                r = self.lire(nom)
+                revenus = [e for e in r["retour"] if e["contenu"] <= 0.01]
+                self.assertTrue(revenus, "le contenu du lanceur ne disparaît jamais : %s" % r["retour"][-3:])
+                reste = [e for e in revenus if e["a"] > 0 or e["bord"] > 0]
+                self.assertFalse(reste, "fond ou filet encore sous la pilule revenue (%d relevés, jusqu'à %d ms) : %s"
+                                 % (len(reste), max((e["t"] for e in reste), default=0), reste[:3]))
+
+    def test_survol_et_appui_pas_coupes_pendant_le_retour(self):
+        """Comme avant le correctif du fond : ligneAtlas suit « fermée et capsule active », le survol et l'appui aussi."""
+        for nom in CAS:
+            with self.subTest(cas=nom):
+                r = self.lire(nom)
+                coupes = [e for e in r["retour"] if e["capsule"]
+                          and not (e["ligne"] and e["survol"] and e["appui"] and e["loupe"])]
+                self.assertFalse(coupes, "survol, appui ou loupe coupés pendant le retour (jusqu'à %d ms) : %s"
+                                 % (max((e["t"] for e in coupes), default=0), coupes[:3]))
+
     def test_pilule_transparente_une_fois_revenue(self):
-        for nom in self.resultats:
-            with self.subTest(theme=nom):
+        for nom in CAS:
+            with self.subTest(cas=nom):
                 r = self.lire(nom)
                 self.assertTrue(r["repos"]["ligne"], "la pilule n'est pas redevenue la ligne de l'atlas : %s" % r["repos"])
                 self.assertEqual(r["repos"]["a"], 0, "fond de l'île resté sous la capsule au repos : %s" % r["repos"])
+                self.assertEqual(r["repos"]["bord"], 0, "filet resté sous la capsule au repos : %s" % r["repos"])
+                self.assertTrue(r["repos"]["survol"] and r["repos"]["appui"], r["repos"])
                 self.assertEqual(r["repos"]["w"], r["repos"]["cible"], r["repos"])
 
 
