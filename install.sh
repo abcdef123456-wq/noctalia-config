@@ -750,6 +750,12 @@ if [ "$LISTER" = 1 ]; then
     [ -n "$nvv" ] && [ "$(printf '%s\n%s\n' 0.11.2 "$nvv" | sort -V | head -1)" = 0.11.2 ] || fait=0
     [ "$fait" = 1 ] || lc neovim plus o 0 "$(t "Config Neovim (LazyVim)" "Neovim config (LazyVim)")" "$(t "Seulement ce qui manque : outils, Neovim récent dans ~/.local si besoin" "Only what's missing: tools, a recent Neovim in ~/.local if needed")"
   fi
+  # Plugin nc-gestes : seulement s'il peut être compilé ici (même test qu'à la fin de l'installation) et tant que le
+  # réglage PLUGIN_GESTES n'a jamais été choisi ; ensuite, c'est nc-reglages (Animations) qui le change
+  if have pkg-config && pkg-config --exists hyprland 2>/dev/null &&
+     ! grep -qE '^[[:space:]]*PLUGIN_GESTES[[:space:]]*=' "$HOME/.config/nc/reglages.conf" 2>/dev/null; then
+    lc plugin-gestes plus o 0 "$(t "Plugin Hyprland des gestes du thème" "Hyprland plugin for the theme's gestures")" "$(t "Compilé sur ce PC ; sans lui, animations natives d'Hyprland" "Built on this PC; without it, Hyprland's native animations")"
+  fi
   if [ "$MODE" != files ]; then
     if "$HOME/.local/bin/nc-firefox" profil >/dev/null 2>&1 && ! "$HOME/.local/bin/nc-firefox" etat >/dev/null 2>&1; then
       lc firefox plus n 0 "$(t "Config Firefox (préférences, style de l'île)" "Firefox config (preferences, island style)")" "$(t "Dans ton profil ; nc-firefox desinstaller l'enlève" "In your profile; nc-firefox uninstall removes it")"
@@ -1918,10 +1924,30 @@ while IFS= read -r -d '' src; do
 done < <(find "$root" -type f -print0)
 relancer_noctalia   # la copie est finie : Noctalia repart tout de suite (le reste de l'install ne la gêne plus)
 fournir_jeux        # gamemode.ini et MangoHud.conf : hors de la boucle de copie, rien n'y est écrasé
+# Plugin nc-gestes oui ou non : réglage PLUGIN_GESTES de nc-reglages (oui par défaut). La case « plugin-gestes » de la
+# fenêtre de mise à jour l'écrit (même « oui » : la case n'est plus reproposée), sous le verrou de nc-reglages ; sans
+# fenêtre, aucune question : le réglage tel qu'il est
+case "${NC_UI:-0}: ${NC_REPONSES:-} " in
+  "1:"*" plugin-gestes=n "*) pg=non ;;
+  "1:"*" plugin-gestes=o "*) pg=oui ;;
+  *) pg="" ;;
+esac
+if [ -n "$pg" ] && mkdir -p "$HOME/.config/nc"; then
+  RC="$HOME/.config/nc/reglages.conf"
+  if ( { command -v flock >/dev/null 2>&1 && flock -w 10 9; } || true
+       { grep -v '^[[:space:]]*PLUGIN_GESTES[[:space:]]*=' "$RC" 2>/dev/null || true; echo "PLUGIN_GESTES=$pg"; } > "$RC.nc-new" &&
+       mv -f "$RC.nc-new" "$RC" ) 9>"$RC.lock"; then
+    info "$(t "Plugin des gestes du thème : $pg (réglage PLUGIN_GESTES de nc-reglages)." "Theme gestures plugin: $([ "$pg" = oui ] && echo yes || echo no) (nc-reglages setting PLUGIN_GESTES).")"
+  else
+    rm -f "$RC.nc-new"; warn "$(t "Réglage PLUGIN_GESTES non écrit." "PLUGIN_GESTES setting not written.")"
+  fi
+fi
+plugin_gestes_non() { grep -qE '^[[:space:]]*PLUGIN_GESTES[[:space:]]*=[[:space:]]*"?non"?[[:space:]]*$' "$HOME/.config/nc/reglages.conf" 2>/dev/null; }
 # Sources du plugin Hyprland nc-gestes (gestes d'ouverture du thème) : nc-plugin-sync les recompile pour chaque nouvel
-# Hyprland. Copiées d'un bloc (dossier temporaire puis mv), jamais à moitié
+# Hyprland. Copiées d'un bloc (dossier temporaire puis mv), jamais à moitié ; pas copiées avec PLUGIN_GESTES=non
 PG="$HOME/.local/share/nc/plugins/nc-gestes"
-if ! diff -r "$REPO/plugins/nc-gestes/src" "$PG/src" >/dev/null 2>&1 || ! cmp -s "$REPO/plugins/nc-gestes/Makefile" "$PG/Makefile"; then
+if plugin_gestes_non; then :
+elif ! diff -r "$REPO/plugins/nc-gestes/src" "$PG/src" >/dev/null 2>&1 || ! cmp -s "$REPO/plugins/nc-gestes/Makefile" "$PG/Makefile"; then
   { rm -rf "$PG.nc-new" && mkdir -p "$PG.nc-new" && cp -R "$REPO/plugins/nc-gestes/Makefile" "$REPO/plugins/nc-gestes/src" "$PG.nc-new/" \
       && chmod -R u+w "$PG.nc-new" && rm -rf "$PG" && mv "$PG.nc-new" "$PG"; } \
     || warn "$(t "Sources du plugin nc-gestes non copiées : gestes d'ouverture natifs." "nc-gestes plugin sources not copied: native opening gestures.")"
@@ -2157,7 +2183,8 @@ fi
 [ "$MODE" = files ] && { noter_version; say "$(t "Terminé (fichiers seulement)." "Done (files only).")"; info "$(t "Les configs du terminal (zsh) et de Neovim n'ont pas été touchées : relance sans --files-only pour les installer." "The terminal (zsh) and Neovim configs weren't touched: run again without --files-only to install them.")"; info "$(t "Assistant distant facultatif : nc-assistant configurer (URL et clé du serveur)." "Optional remote assistant: nc-assistant configurer (server URL and key).")"; exit 0; }
 
 # Plugin nc-gestes compilé et chargé tout de suite s'il y a les en-têtes d'Hyprland (sinon rien : gestes natifs) ;
-# ensuite nc-plugin-sync le refait au démarrage de la session, seulement quand Hyprland change
+# ensuite nc-plugin-sync le refait au démarrage de la session, seulement quand Hyprland change. Avec PLUGIN_GESTES=non,
+# nc-plugin-sync ne compile ni ne charge rien, et décharge le plugin s'il l'était
 if have pkg-config && pkg-config --exists hyprland 2>/dev/null; then "$HOME/.local/bin/nc-plugin-sync" || true; fi
 
 if [ "$FAMILY" = nixos ]; then

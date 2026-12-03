@@ -154,6 +154,56 @@ class PluginSync(unittest.TestCase):
         self.assertEqual(self.compte(j, "hyprctl plugin load"), 0)
         self.assertEqual([p.name for p in self.lib.iterdir() if p.name.startswith(".nc-gestes")], [])   # pas de reste
 
+    def reglage(self, ligne):
+        rc = self.home / ".config/nc/reglages.conf"
+        rc.parent.mkdir(parents=True, exist_ok=True)
+        rc.write_text("STYLE=nord\n" + ligne + "\n")
+
+    def test_reglage_non_ni_compile_ni_charge(self):
+        """PLUGIN_GESTES=non (nc-reglages, ou case décochée dans la fenêtre de mise à jour) : rien du tout."""
+        for ligne in ("PLUGIN_GESTES=non", 'PLUGIN_GESTES = "non"'):
+            with self.subTest(ligne=ligne):
+                self.reglage(ligne)
+                r, j = self.lancer()
+                self.assertEqual((r.stdout, r.stderr), ("", ""))
+                self.assertEqual(self.compte(j, "make"), 0)
+                self.assertEqual(self.compte(j, "hyprctl plugin load"), 0)
+                self.assertEqual(self.compte(j, "hyprctl eval"), 0)
+                self.assertFalse((self.lib / "nc-gestes.so").exists())
+
+    def test_reglage_non_decharge_le_plugin_deja_charge(self):
+        self.lancer()                                              # chargé (réglage par défaut : oui)
+        self.assertTrue((self.etat / "charge").exists())
+        self.reglage("PLUGIN_GESTES=non")
+        _, j = self.lancer()
+        so = self.lib / "nc-gestes.so"
+        self.assertIn(f"hyprctl plugin unload {so}", j)
+        self.assertFalse((self.etat / "charge").exists())
+        self.assertEqual(self.compte(j, "make") + self.compte(j, "hyprctl plugin load"), 0)
+        _, j = self.lancer()                                       # déjà déchargé : seulement « plugin list »
+        self.assertEqual([l for l in j if l.startswith("hyprctl plugin")], ["hyprctl plugin list -j"])
+
+    def test_reglage_oui_comme_avant(self):
+        self.reglage("PLUGIN_GESTES=oui")
+        _, j = self.lancer()
+        self.assertEqual(self.compte(j, "make"), 1)
+        self.assertIn(f"hyprctl plugin load {self.lib / 'nc-gestes.so'}", j)
+
+
+class Reglage(unittest.TestCase):
+    """nc-reglages : PLUGIN_GESTES (oui par défaut) relance nc-plugin-sync, qui compile et charge ou décharge."""
+
+    def test_reglage_et_application(self):
+        import runpy
+        from unittest import mock
+        with tempfile.TemporaryDirectory(dir=_isolation.dossier_court()) as d, mock.patch.dict(os.environ, HOME=d):
+            m = runpy.run_path(str(REPO / "home/.local/bin/nc-reglages"))
+            r = m["PAR_CLE"]["PLUGIN_GESTES"]
+            self.assertEqual((r.genre, r.defaut, r.groupe), ("ouinon", "oui", "plugin-gestes"))
+            with mock.patch.object(m["subprocess"], "Popen") as popen:
+                m["appliquer_groupe"]("plugin-gestes", {})
+            self.assertEqual(popen.call_args.args[0], [os.path.join(d, ".local/bin/nc-plugin-sync")])
+
 
 if __name__ == "__main__":
     unittest.main()

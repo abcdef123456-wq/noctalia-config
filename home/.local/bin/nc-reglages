@@ -1032,6 +1032,14 @@ REGLAGES = [
        ("vhs", L("Bande qui défile", "Rolling tape")),
        ("page", L("Page qui tourne (plugin)", "Page turn (plugin)")), ("pluie", L("Pluie de colonnes (plugin)", "Column rain (plugin)")),
        ("paravent", L("Paravent qui se replie (plugin)", "Folding screen (plugin)"))], groupe="hypr"),
+    # Lu aussi par nc-plugin-sync et install.sh (ligne « PLUGIN_GESTES=non » de reglages.conf) ; la fenêtre de
+    # mise à jour le propose tant qu'il n'a jamais été choisi (aucune ligne PLUGIN_GESTES=)
+    R("PLUGIN_GESTES", "Animations", L("Plugin Hyprland des gestes du thème", "Hyprland plugin for the theme's gestures"),
+      "ouinon", "oui",
+      L("Compilé sur ce PC, il dessine les gestes et passages « (plugin) ». Non : il est déchargé, les animations "
+        "natives d'Hyprland prennent le relais.",
+        "Built on this PC, it draws the \"(plugin)\" gestures and transitions. No: it is unloaded, Hyprland's native "
+        "animations take over."), groupe="plugin-gestes"),
     R("VUE_BUREAUX", "Animations", L("Vue des fenêtres : changer de bureau", "Window overview: switching desktops"), "choix", "cube",
       L("Dans la vue des fenêtres (Super + A, trois doigts vers le haut) : flèches, deux doigts à l'horizontale, clic sur un "
         "bureau. Le vrai bureau ne change qu'en validant (Entrée, clic sur le bureau ou une fenêtre).",
@@ -4195,6 +4203,10 @@ def appliquer_groupe(g, vals):
         subprocess.run(["hyprctl", "reload"], capture_output=True)      # effets de l'Économie (nc/energie.lua)
     elif g == "veille":
         appliquer_veille(vals)
+    elif g == "plugin-gestes":
+        # Compile et charge, ou décharge (PLUGIN_GESTES=non) : en arrière-plan, une compilation prend du temps
+        subprocess.Popen([os.path.join(HOME, ".local/bin/nc-plugin-sync")], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
     elif g == "terminal":
         appliquer_terminal(vals)
     elif g == "noctalia":

@@ -9,6 +9,7 @@
 #      n'est jamais à moitié écrit, et celui qu'Hyprland a déjà chargé reste intact.
 #   3. Le charge (rechargé s'il vient d'être recompilé), lui donne le geste du thème (nc.gestes_sync, nc/energie.lua)
 #      et demande à l'île la place de sa pilule.
+# Réglage PLUGIN_GESTES=non : rien de tout ça, et le plugin est déchargé s'il était chargé.
 # Rien de tout ça possible (pas de session Hyprland, pas d'en-têtes ni de compilateur : Debian, Fedora, Nobara…) :
 # sortie 0 en silence, les gestes natifs de nc/apparence.lua restent. Un échec ne bloque jamais la session.
 set -euo pipefail
@@ -24,6 +25,16 @@ SRC="$HOME/.local/share/nc/plugins/nc-gestes"
 LIB="$HOME/.local/lib/noctalia-config"
 SO="$LIB/nc-gestes.so"
 ABI="$LIB/nc-gestes.abi"
+
+# Réglage PLUGIN_GESTES=non (nc-reglages, ou case décochée dans la fenêtre de mise à jour) : rien n'est compilé ni
+# chargé ; un plugin déjà chargé est déchargé (même appel que pour un rechargement), les gestes natifs reprennent
+if grep -qE '^[[:space:]]*PLUGIN_GESTES[[:space:]]*=[[:space:]]*"?non"?[[:space:]]*$' "$HOME/.config/nc/reglages.conf" 2>/dev/null; then
+  if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 &&
+     hyprctl plugin list -j 2>/dev/null | jq -e 'any(.[]?; .name == "nc-gestes")' >/dev/null 2>&1; then
+    hyprctl plugin unload "$SO" >/dev/null 2>&1 || true
+  fi
+  exit 0
+fi
 
 [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -f "$SRC/Makefile" ] || exit 0
 for outil in hyprctl jq pkg-config make "${CXX:-g++}" sha256sum; do command -v "$outil" >/dev/null 2>&1 || exit 0; done

@@ -680,7 +680,9 @@ nc-claude     # les IA dans l'île (étapes, fin, demandes, lui écrire) : Claud
 nc-diag       # vérifie toute l'installation ; nc-diag rapport : le bilan copié, à envoyer pour avoir de l'aide
 nc-maj        # récupère la dernière version depuis GitHub, puis ne refait que ce qui a changé ; dans une session
               # graphique, dans la fenêtre de l'installeur, qui demande d'abord ce que tu acceptes (cases à cocher :
-              # éléments en plus, étapes système) ; les autres questions, s'il y en a, viennent pendant la mise à jour
+              # éléments en plus, étapes système) ; les autres questions, s'il y en a, viennent pendant la mise à jour.
+              # Le plugin Hyprland des gestes du thème (nc-gestes, compilé sur ce PC) y est proposé une fois ; ensuite :
+              # nc-reglages, Animations (PLUGIN_GESTES=non : ni compilé ni chargé, animations natives d'Hyprland)
 nc-maj --terminal # la même mise à jour ici, dans le terminal (sans fenêtre aussi : --no-system, --files-only,
               # ou lancé par un script, un service ou un agent)
 nc-reglages   # tes réglages, dans la fenêtre (aux flèches par SSH, sans île, ou nc-reglages terminal) : île et

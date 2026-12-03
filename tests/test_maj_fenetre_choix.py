@@ -338,8 +338,83 @@ class Lister(unittest.TestCase):
         bloc = src[src.index('if [ "$LISTER" = 1 ]; then'):src.index("# ── Retour arrière")]
         listes = set(re.findall(r"\blc ([a-z0-9-]+) (?:plus|systeme) [on] [01] ", bloc))
         poses = set(re.findall(r"NC_QID=([a-z0-9-]+) ask \"", src))
+        # Choix sans question en mode terminal (aucune question nouvelle) : réponse lue directement dans NC_REPONSES
+        lus = set(re.findall(r'"1:"\*" ([a-z0-9-]+)=n "\*\)', src))
+        self.assertEqual(lus, {"plugin-gestes"})
         self.assertTrue(listes)
-        self.assertEqual(listes, poses)
+        self.assertEqual(listes, poses | lus)
+
+
+PG = ".local/share/nc/plugins/nc-gestes"
+
+
+class PluginGestes(unittest.TestCase):
+    """Case « plugin-gestes » : vrai install.sh (banc), faux pkg-config ; rien n'est compilé ni chargé ici."""
+
+    def setUp(self):
+        self.b = Banc()
+        self.addCleanup(self.b.fin)
+        # faux pkg-config : en-têtes d'Hyprland présents tant que le fichier « entetes » existe
+        (self.b.d / "entetes").touch()
+        p = self.b.bin / "pkg-config"
+        p.write_text(f'#!/bin/sh\necho "pkg-config $*" >> "{self.b.d}/pkg"\n[ -e "{self.b.d}/entetes" ]\n')
+        p.chmod(0o755)
+        self.rc = self.b.home / ".config/nc/reglages.conf"
+
+    def oui(self, ev):
+        return f"{ev['id']} o" if ev["type"] == "question" else None
+
+    def questions_plugin(self, evs):
+        return [e for e in evs if e["type"] == "question" and "plugin" in e["question"].lower()]
+
+    def test_listee_seulement_si_compilable_et_jamais_choisie(self):
+        lister = Lister.lister.__get__(self)
+        c = [c for c in lister("--files-only") if c["id"] == "plugin-gestes"]
+        self.assertEqual(len(c), 1)
+        self.assertEqual((c[0]["groupe"], c[0]["defaut"], c[0]["sensible"]), ("plus", "o", False))
+        self.assertIn("Plugin Hyprland", c[0]["titre"])
+        self.assertIn("pkg-config --exists hyprland", (self.b.d / "pkg").read_text())
+        self.rc.parent.mkdir(parents=True)
+        for ligne in ("PLUGIN_GESTES=oui", "PLUGIN_GESTES=non"):          # déjà choisi : plus proposé
+            self.rc.write_text("STYLE=nord\n" + ligne + "\n")
+            self.assertNotIn("plugin-gestes", [c["id"] for c in lister("--files-only")], ligne)
+        self.rc.write_text("STYLE=nord\n")
+        (self.b.d / "entetes").unlink()                                   # pas compilable ici : pas proposé
+        self.assertNotIn("plugin-gestes", [c["id"] for c in lister("--files-only")])
+
+    def test_decochee_ecrit_non_et_ne_copie_rien(self):
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("# à moi\nSTYLE=nord\n")
+        code, sortie, evs = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(self.rc.read_text(), "# à moi\nSTYLE=nord\nPLUGIN_GESTES=non\n")
+        self.assertFalse((self.b.home / PG).exists(), "sources copiées malgré la case décochée")
+        self.assertEqual(self.questions_plugin(evs), [])
+
+    def test_cochee_ecrit_oui_et_copie(self):
+        code, sortie, evs = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=o"})
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(self.rc.read_text().splitlines().count("PLUGIN_GESTES=oui"), 1)
+        self.assertTrue((self.b.home / PG / "Makefile").is_file())
+        self.assertEqual(self.questions_plugin(evs), [])
+
+    def test_terminal_ni_question_ni_reglage(self):
+        """Mode terminal (et NC_REPONSES hors fenêtre ignoré) : comme avant, sources copiées, réglage pas touché."""
+        code, sortie, evs = self.b.lance("--files-only", ui=False, entree=None,
+                                         env_plus={"NC_REPONSES": "plugin-gestes=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertTrue((self.b.home / PG / "Makefile").is_file())
+        self.assertNotIn("PLUGIN_GESTES", self.rc.read_text() if self.rc.exists() else "")
+        # sans terminal, chaque question posée laisse « -> réponse par défaut » : aucune sur le plugin
+        self.assertEqual([l for l in sortie.splitlines() if "réponse par défaut" in l and "plugin" in l.lower()], [])
+
+    def test_reglage_non_existant_respecte_sans_fenetre(self):
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("PLUGIN_GESTES=non\n")
+        code, sortie, _ = self.b.lance("--files-only", ui=False, entree=None)
+        self.assertEqual(code, 0, sortie)
+        self.assertFalse((self.b.home / PG).exists())
+        self.assertEqual(self.rc.read_text(), "PLUGIN_GESTES=non\n")
 
 
 def _gtk_ok():
