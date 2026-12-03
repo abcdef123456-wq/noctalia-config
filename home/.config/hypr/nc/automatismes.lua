@@ -258,8 +258,12 @@ local function memoire()
     local m, ordre = {}, {}
     -- Une fenêtre dépassant à gauche ou en haut garde des coordonnées négatives.
     for k, x, y, l, h in (lire(MEMOIRE) or ""):gmatch("([^\n]-)=(-?[%d.]+),(-?[%d.]+),([%d.]+),([%d.]+)") do
-        if not m[k] then ordre[#ordre + 1] = k end
-        m[k] = { tonumber(x), tonumber(y), tonumber(l), tonumber(h) }
+        local v = { tonumber(x), tonumber(y), tonumber(l), tonumber(h) }
+        -- Un champ comme « . » passe le motif mais ne donne pas un nombre : ignorer la ligne abîmée.
+        if v[1] and v[2] and v[3] and v[4] then
+            if not m[k] then ordre[#ordre + 1] = k end
+            m[k] = v
+        end
     end
     return m, ordre
 end

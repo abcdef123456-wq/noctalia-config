@@ -41,6 +41,33 @@ emettre("window.close", { class = "app", initial_title = "portrait", floating = 
             note = (Path(d) / "etat/noctalia-config/fenetres-flottantes").read_text()
             self.assertEqual(note, "app|portrait=0.1000,0.1000,0.4000,0.3000")
 
+    def test_memoire_illisible_ignoree_sans_perdre_les_autres_fenetres(self):
+        """Une coordonnée abîmée ne doit bloquer ni la réouverture ni la sauvegarde suivante."""
+        for indice in range(4):
+            for mauvais in (".", "0..1"):
+                with self.subTest(indice=indice, mauvais=mauvais), tempfile.TemporaryDirectory() as d:
+                    dossier = Path(d) / "etat/noctalia-config"
+                    dossier.mkdir(parents=True)
+                    valeurs = ["0.1", "0.1", "0.4", "0.3"]
+                    valeurs[indice] = mauvais
+                    note = dossier / "fenetres-flottantes"
+                    note.write_text("app|abime=" + ",".join(valeurs) + "\ntemoin|t=0.1,0.1,0.4,0.3\n")
+                    sortie = self.lancer('''
+local appels = 0
+hl.dispatch = function() appels = appels + 1 end
+emettre("window.open", { class = "app", initial_title = "abime", floating = true, address = "0x1" })
+print("abime", appels)
+emettre("window.open", { class = "temoin", initial_title = "t", floating = true, address = "0x2" })
+print("temoin", appels)
+emettre("window.close", { class = "nouvelle", initial_title = "t", floating = true, address = "0x3",
+    at = { x = 100, y = 100 }, size = { x = 400, y = 300 } })
+''', d)
+                    self.assertEqual(sortie.splitlines(), ["abime\t0", "temoin\t2"])
+                    self.assertEqual(note.read_text().splitlines(), [
+                        "temoin|t=0.1000,0.1000,0.4000,0.3000",
+                        "nouvelle|t=0.0500,0.1000,0.2000,0.3000",
+                    ])
+
 
 if __name__ == "__main__":
     unittest.main()
