@@ -42,5 +42,5 @@ ppm_couleur() {   # ppm_couleur HEX : écrit les 6 chiffres du premier pixel, ou
 }
 rvb="$(ppm_couleur "$hex")" || { dire "$(t "Couleur illisible" "Could not read the color")" "$(t "La capture du point a échoué." "Capturing the point failed.")"; exit 1; }
 couleur="#$rvb"
-printf '%s' "$couleur" | wl-copy
+printf '%s' "$couleur" | wl-copy || { ICONE=dialog-warning dire "$(t "Copie impossible" "Could not copy")" "$(t "Le presse-papiers a refusé la couleur." "The clipboard refused the color.")"; exit 1; }
 ICONE=color-select dire "$couleur" "$(t "Couleur copiée." "Color copied.")"

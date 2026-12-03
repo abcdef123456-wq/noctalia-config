@@ -69,6 +69,11 @@ for i in range(10):
     KEYCODES[67 + i] = f"F{i + 1}"
 KEYCODES[95], KEYCODES[96] = "F11", "F12"
 
+# Les noms littéraux de Hyprland doivent être aussi lisibles que les touches par code.
+KEY_NAMES = {"Return": KEYCODES[36], "BackSpace": KEYCODES[22], "Escape": KEYCODES[9],
+             "space": KEYCODES[65], "Home": KEYCODES[110], "End": KEYCODES[115],
+             "Prior": KEYCODES[112], "Next": KEYCODES[117], "Insert": KEYCODES[118], "Delete": KEYCODES[119]}
+
 # Lettres (et ponctuation de lettres) qui changent de place par rapport au US : touche US -> ce qu'elle porte
 _AZERTY = {"A": "Q", "Q": "A", "W": "Z", "Z": "W", "M": ",", ";": "M", ",": ";", ".": ":"}
 _QWERTZ = {"Y": "Z", "Z": "Y"}
@@ -228,7 +233,7 @@ def key_label(raw):
         return MOUSE[last]
     if last == "Print":
         return T("Impr. écran", "Print Screen")
-    return KEYCODES.get(last, last.capitalize() if len(last) > 1 else last.upper())
+    return KEY_NAMES.get(last, last.capitalize() if len(last) > 1 else last.upper())
 
 
 def collect(exiger=False):

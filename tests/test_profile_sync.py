@@ -95,6 +95,32 @@ class ProfileSync(unittest.TestCase):
     def rechargements(self):
         return self.journal.read_text().count("noctalia msg config-reload")
 
+    def test_economie_auto_reessaie_apres_echec_du_profil(self):
+        self.reglages("ECO_AUTO=20\n")
+        self.secteur(False)
+        (self.alim / "BAT0/capacity").write_text("15\n")
+        for nom in ("noctalia", "gdbus"):
+            outil = self.faux / nom
+            original = outil.read_text()
+            outil.write_text('#!/bin/sh\ncase "$*" in *power-set*|*Properties.Set*) exit 1 ;; esac\n' + original)
+        self.lancer("balanced")
+        marque = self.run_dir / "nc-eco-auto"
+        self.assertFalse(marque.exists())
+        self.assertIn('profil = "balanced"', (self.home / ".config/hypr/nc/profil.lua").read_text())
+        profil = self.home / "profil-service"
+        profil.write_text("balanced\n")
+        self.env_plus = {"NC_TEST_FICHIER": str(profil)}
+        (self.faux / "gdbus").write_text(
+            '#!/bin/sh\n'
+            'case "$*" in\n'
+            '  *Properties.Set*) echo power-saver > "$NC_TEST_FICHIER" ;;\n'
+            '  *Properties.Get*) echo "(<\'$(cat "$NC_TEST_FICHIER")\'>,)" ;;\n'
+            'esac\nexit 0\n'
+        )
+        self.lancer("balanced")
+        self.assertEqual(marque.read_text(), "balanced\n")
+        self.assertIn('profil = "power-saver"', (self.home / ".config/hypr/nc/profil.lua").read_text())
+
     def test_equilibre_sur_batterie_releves_espaces(self):
         self.secteur(False)
         self.lancer("balanced")
@@ -196,6 +222,57 @@ class ProfileSync(unittest.TestCase):
         self.assertEqual(self.clavier(), 0)
         self.lancer("balanced")
         self.assertEqual(self.clavier(), 3)
+
+    def test_economie_auto_noctalia_ok_sans_changement_refuse(self):
+        self.reglages("ECO_AUTO=90\n")
+        self.secteur(False)
+        profil = self.home / "profil-service"
+        profil.write_text("balanced\n")
+        self.env_plus = {"NC_TEST_FICHIER": str(profil)}
+        for code in (0, 1):
+            with self.subTest(code=code):
+                (self.faux / "gdbus").write_text(
+                    '#!/bin/sh\n'
+                    'echo "gdbus $*" >> "$JOURNAL"\n'
+                    'case "$*" in\n'
+                    '  *Properties.Get*) echo "(<\'$(cat "$NC_TEST_FICHIER")\'>,)" ;;\n'
+                    f'  *Properties.Set*) exit {code} ;;\n'
+                    'esac\nexit 0\n'
+                )
+                r = self.lancer("balanced")
+                journal = self.journal.read_text()
+                self.assertIn("Properties.Set", journal)
+                self.assertNotIn("powerprofilesctl", journal)
+                self.assertNotIn("noctalia msg power-set", journal)
+                self.assertNotIn("profil automatique", r.stdout)
+                self.assertFalse((self.run_dir / "nc-eco-auto").exists())
+                self.assertIn('profil = "balanced"', (self.home / ".config/hypr/nc/profil.lua").read_text())
+                self.assertFalse(self.eco.exists())
+
+    def test_economie_auto_confirmee_apres_latence(self):
+        self.reglages("ECO_AUTO=90\n")
+        self.secteur(False)
+        profil = self.home / "profil-service"
+        profil.write_text("balanced\n")
+        lectures = self.home / "lectures"
+        lectures.write_text("0\n")
+        (self.faux / "gdbus").write_text(
+            '#!/bin/sh\n'
+            'echo "gdbus $*" >> "$JOURNAL"\n'
+            'case "$*" in\n'
+            '  *Properties.Set*) echo power-saver > "$NC_TEST_ATTENTE"; exit 0 ;;\n'
+            '  *Properties.Get*) n=$(cat "$NC_TEST_LECTURES"); n=$((n + 1)); echo "$n" > "$NC_TEST_LECTURES";\n'
+            '    [ "$n" -ge 3 ] && cat "$NC_TEST_ATTENTE" > "$NC_TEST_FICHIER";\n'
+            '    echo "(<\'$(cat "$NC_TEST_FICHIER")\'>,)" ;;\n'
+            'esac\nexit 0\n'
+        )
+        self.env_plus = {"NC_TEST_FICHIER": str(profil), "NC_TEST_LECTURES": str(lectures),
+                         "NC_TEST_ATTENTE": str(self.home / "attente")}
+        r = self.lancer("balanced")
+        self.assertIn("profil automatique : power-saver", r.stdout)
+        self.assertEqual((self.run_dir / "nc-eco-auto").read_text().strip(), "balanced")
+        self.assertIn('profil = "power-saver"', (self.home / ".config/hypr/nc/profil.lua").read_text())
+        self.assertTrue(self.eco.exists())
 
     def service_ouvert(self, secours):
         """Lance le service avec un flux D-Bus qui reste ouvert sans événement ; le profil se lit dans un fichier."""
