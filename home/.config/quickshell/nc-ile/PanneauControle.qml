@@ -710,7 +710,7 @@ PanelWindow {
                             Rectangle {
                                 width: 30; height: 30; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(fen.estBrut ? 2 : 15, width, height)
                                 color: fen.petale ? PetalePanneaux.accent : Couleurs.accent
-                                Ico { anchors.centerIn: parent; nom: Etat.joue ? "pause" : "play_arrow"; taille: 17; color: fen.petale ? PetalePanneaux.papier : Couleurs.surAccent }
+                                Ico { anchors.centerIn: parent; nom: Etat.joue ? "pause" : "play_arrow"; taille: 17; color: fen.petale ? PetalePanneaux.surAccent : Couleurs.surAccent }
                                 ControleAction {
                                     anchors.fill: parent
                                     text: Etat.joue ? Reglages.t("Pause", "Pause") : Reglages.t("Lecture", "Play")

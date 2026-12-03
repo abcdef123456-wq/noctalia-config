@@ -12,7 +12,7 @@ Rectangle {
     property bool numerote: false
     readonly property QtObject paletteAtlas: PetalePanneaux.paletteLanceur
     readonly property bool selectionJaune: atlas && choisi && !confirme && (PetalePanneaux.cyberJaune || PetalePanneaux.brut)
-    readonly property color encre: atlas ? (selectionJaune ? paletteAtlas.papier : paletteAtlas.encre) : Couleurs.texte
+    readonly property color encre: atlas ? (selectionJaune ? PetalePanneaux.surAccent : paletteAtlas.encre) : Couleurs.texte
     readonly property color secondaire: atlas ? (selectionJaune ? encre : paletteAtlas.secondaire) : Couleurs.texteSec
     readonly property color erreur: atlas ? paletteAtlas.danger : Couleurs.rouge
     readonly property string corps: atlas ? PetalePanneaux.corps : Couleurs.police
