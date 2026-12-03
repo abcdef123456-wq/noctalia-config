@@ -55,6 +55,7 @@ QtObject {
  property var dernierLecteur: null
  property string titre: ""
  property bool joue: false
+ property bool ecranVu: true
  property real finLecture: 0
  property real minuteurFin: 0
  property bool enCharge: false
