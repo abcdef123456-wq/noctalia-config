@@ -277,9 +277,11 @@ local function ecran(w)
     local mon = w.monitor or hl.get_active_monitor()
     if not mon then return nil end
     local l, h = mon.width, mon.height
+    if not (l and h and l > 0 and h > 0) then return nil end
+    local s = (mon.scale and mon.scale > 0) and mon.scale or 1
     -- Comme l'aimant : les dimensions sont données avant la rotation de l'écran.
     if (tonumber(mon.transform) or 0) % 2 == 1 then l, h = h, l end
-    return mon.x or 0, mon.y or 0, l / mon.scale, h / mon.scale
+    return mon.x or 0, mon.y or 0, l / s, h / s
 end
 
 local function xy(v)
