@@ -857,12 +857,15 @@ Singleton {
     function lire() { if (pageSys) Qt.callLater(lireSiVisible) }
     function lireSiVisible() { if (pageSys) lecteurEtat.demander() }
     Timer { interval: 2000; repeat: true; running: etat.pageSys && etat.ecranVu; onTriggered: { etat.lire(); etat.lirePage() } }
-    onPageSysChanged: lire()
+    // Page cachée (île fermée, Spotlight, page sans relevé comme Météo) : la demande en file pour l'ancienne page est
+    // oubliée (lecteurPage.actif la retire) et sa commande effacée, rien n'est relancé à la fin du relevé en cours
+    onPageSysChanged: { lire(); if (!pageSys) lecteurPage.commande = [] }
 
     // Listes des pages Wi-Fi, Bluetooth, et mesures de la page Système
     property var liste: []
     LectureFile {
         id: lecteurPage
+        actif: etat.pageSys
         onLu: texte => {
             var l = []
             var lignes = texte.split("\n")
@@ -874,7 +877,10 @@ Singleton {
             reac.confirmer()
         }
     }
+    // Comme lire() : rien pour une page qui n'est pas affichée (île refermée avant la relecture qui suit une commande,
+    // fin d'une recherche Wi-Fi, Spotlight). Le relevé reprend à l'ouverture de la page et toutes les 2 s ensuite.
     function lirePage() {
+        if (!pageSys) return
         var quoi = ({ reseau: "wifi", bluetooth: "bt", systeme: "systeme" })[vueSysActive]
         lecteurPage.commande = !quoi ? [] : quoi === "systeme" ? [bin + "nc-ile-etat", quoi, limiteBin] : [bin + "nc-ile-etat", quoi]
         lecteurPage.demander()
