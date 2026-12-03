@@ -694,6 +694,11 @@ PanelWindow {
         // Pilule au repos, fermée et à sa taille : le lanceur peut partir d'elle (LanceurFondu.qml)
         readonly property bool auRepos: !fen.ouverte && !fen.banniere && !fen.enCarte && Math.abs(width - cibleLargeur) < 1
                                         && Math.abs(height - cibleHauteur) < 1 && cibleHauteur === fen.hauteurPilule
+        // Au repos, une capsule de thème peut céder la place à Compact dès l’annonce.
+        // Attendre tout de même la fin du fondu si une carte ou le lanceur cachait la pilule.
+        readonly property bool peutAnnoncerTel: visible && !pointFerme && !fen.transitionAtlas && !spotFixe
+            && compact.opacity >= 0.99 && opacity >= 0.99
+            && !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
         Component.onCompleted: Etat.enregistrerPilule(fen.modelData.name, ile)
         Component.onDestruction: Etat.oublierPilule(fen.modelData.name, ile)
 
