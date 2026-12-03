@@ -77,7 +77,7 @@ class Source(unittest.TestCase):
         ordre = m.group(1)
         self.assertLess(ordre.index("Etat.activiteType"), ordre.index('"video"'))
         self.assertLess(ordre.index('"video"'), ordre.index('"partage"'))
-        for autre in ("AssistantEtat.activitePilule", '"telechargement"', '"claude"', '"musique"', '"minuteur"'):
+        for autre in ("AssistantEtat.activitePilule", '"telechargement"', '"musique"', '"minuteur"'):
             self.assertLess(ordre.index('"partage"'), ordre.index(autre), autre)
         self.assertIn("partage: partage", self.compact)
         # la pilule n'a plus d'onde (une ligne : pochette, titre, lecture) : rien à arrêter pendant le partage

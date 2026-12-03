@@ -174,7 +174,7 @@ class Sources(unittest.TestCase):
         self.assertIn('objectName: "nc-cloud-pill"', compact)
         self.assertIn("visible: CloudEtat.actif && CloudEtat.associe", compact)
         self.assertIn('nom: CloudEtat.envoie ? "cloud_upload" : "cloud"', compact)          # activité discrète pendant un envoi
-        self.assertIn("color: CloudEtat.envoie ? Couleurs.accentClair : Couleurs.texteSec", compact)
+        self.assertIn("color: CloudEtat.envoie ? c.accentClair : c.encreSec", compact)
         self.assertIn("(compact.surCloud(e.x, e.y) ? CloudEtat.basculerPanneau()", ile)
         m = re.search(r"DropArea \{\n\s*id: depotCloud(.*?)\n        \}\n", ile, re.S)
         self.assertIsNotNone(m)
