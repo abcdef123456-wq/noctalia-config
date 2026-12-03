@@ -84,6 +84,31 @@ class Repos(unittest.TestCase):
         apres = appels("APRES")
         self.assertEqual(apres.count("sans-media"), 2, apres)
 
+    def test_page_systeme_refermee_sans_releve(self):
+        # Une commande lancée depuis la page Système (interrupteur), puis l'île refermée : la relecture qui suit la
+        # commande (tout de suite, puis 1,5 s après) ne relance pas « nc-ile-etat systeme » pour une page cachée
+        m = charger_rendu()
+        m.FAUX["nc-ile-etat"] = m.FAUX["nc-ile-etat"].replace("#!/bin/sh\n", '#!/bin/sh\necho "$1" >> "$HOME/appels"\n', 1)
+        mesurer = ('var f = Qt.createQmlObject("import Quickshell.Io; FileView { blockLoading: true }", racine);'
+                   ' f.path = Quickshell.env("HOME") + "/appels"; console.log("%s " + JSON.stringify(f.text()));')
+        m.ACTIONS["page"] = (m.ACTIONS["page"] + "; "
+                             + plus_tard(1000, mesurer % "OUVERTE" + ' Etat.faire(["true"], "protection"); Etat.fermer();'
+                                         ' Etat.lirePage()') + "; "
+                             + plus_tard(3500, mesurer % "FERMEE"))
+        m.ATTENTE = 4000
+        j = self.rendre(m, "page")
+
+        def appels(marque):
+            trouve = re.search(rf'{marque} (".*?")\n', j)
+            if trouve is None:
+                self.fail(j[-1500:])
+            return json.loads(trouve.group(1)).split()
+
+        ouverte = appels("OUVERTE")
+        self.assertGreaterEqual(ouverte.count("systeme"), 1, ouverte)     # la page ouverte est bien relevée
+        fermee = appels("FERMEE")
+        self.assertEqual(fermee.count("systeme"), ouverte.count("systeme"), fermee)
+
 
 if __name__ == "__main__":
     unittest.main()

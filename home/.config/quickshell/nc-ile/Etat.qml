@@ -810,7 +810,10 @@ Singleton {
             reac.confirmer()
         }
     }
+    // Comme lire() : rien pour une page qui n'est pas affichée (île refermée avant la relecture qui suit une commande,
+    // fin d'une recherche Wi-Fi, Spotlight). Le relevé reprend à l'ouverture de la page et toutes les 2 s ensuite.
     function lirePage() {
+        if (!pageSys) return
         var quoi = ({ reseau: "wifi", bluetooth: "bt", systeme: "systeme" })[vueSysActive]
         lecteurPage.commande = !quoi ? [] : quoi === "systeme" ? [bin + "nc-ile-etat", quoi, limiteBin] : [bin + "nc-ile-etat", quoi]
         lecteurPage.demander()
