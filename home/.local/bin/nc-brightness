@@ -35,27 +35,31 @@ for type in firmware platform raw; do
   for d in "$SYS"/class/backlight/*; do
     n=${d##*/}
     case "$n" in nvidia_[0-9]*|'*') continue ;; esac
-    [ "$(cat "$d/type" 2>/dev/null)" = "$type" ] && { dev=$n; break 2; }
+    t=""; { read -r t < "$d/type"; } 2>/dev/null        # sans cat : l'île relit la luminosité toutes les 2 s
+    [ "$t" = "$type" ] && { dev=$n; break 2; }
   done
 done
 # En dernier recours, celui du pilote NVIDIA, seulement si l'écran interne branché est sur cette même carte (mode
 # carte dédiée, MUX : c'est alors le seul qui pilote l'écran). En hybride, l'eDP est sur la carte intégrée : ignoré.
+# Sans readlink ni cat (l'île relit la luminosité toutes les 2 s) : -ef dit si les deux liens mènent à la même carte.
 if [ -z "$dev" ]; then
   for d in "$SYS"/class/backlight/nvidia_[0-9]*; do
     [ -e "$d/device" ] || continue
-    carte="$(readlink -f "$d/device")"
     for s in "$SYS"/class/drm/card*-eDP-*/status; do
-      [ "$(cat "$s" 2>/dev/null)" = connected ] || continue
+      t=""; { read -r t < "$s"; } 2>/dev/null
+      [ "$t" = connected ] || continue
       c="${s%/status}"; c="${c##*/}"; c="${c%%-*}"
-      [ "$(readlink -f "$SYS/class/drm/$c/device")" = "$carte" ] && { dev=${d##*/}; break 2; }
+      [ "$d/device" -ef "$SYS/class/drm/$c/device" ] && { dev=${d##*/}; break 2; }
     done
   done
 fi
 [ -n "$dev" ] || exit 0
 # Le rétroéclairage choisi (nc-profile-sync s'en sert : le même que les touches et l'île)
 [ "${1:-}" = appareil ] || [ "${1:-}" = device ] && { echo "$dev"; exit 0; }
-pas="$(sed -n 's/^LUMINOSITE_PAS=//p' "$HOME/.config/nc/reglages.conf" 2>/dev/null | tail -1 | tr -dc 0-9)"
-[ -n "$pas" ] && [ "$pas" -ge 1 ] && [ "$pas" -le 25 ] || pas=5
+if [ "${1:-}" = up ] || [ "${1:-}" = down ]; then      # le pas ne sert qu'à eux (get : trois processus de moins)
+  pas="$(sed -n 's/^LUMINOSITE_PAS=//p' "$HOME/.config/nc/reglages.conf" 2>/dev/null | tail -1 | tr -dc 0-9)"
+  [ -n "$pas" ] && [ "$pas" -ge 1 ] && [ "$pas" -le 25 ] || pas=5
+fi
 # Le rétroéclairage du pilote NVIDIA écrit la valeur puis répond « Protocol error » (vu sur une Legion en mode carte
 # dédiée : le niveau change bien) : ce faux échec n'est ni affiché ni compté. Toute autre erreur reste visible.
 ecrire() {
@@ -74,7 +78,9 @@ case "${1:-}" in
            b=$(brightnessctl -d "$dev" -m | cut -d, -f4 | tr -d %)
            [ "${b:-0}" -gt 20 ] 2>/dev/null && ecrire -q -d "$dev" set 20% ; exit 0 ;;
   restore) ecrire -r -q -d "$dev"; exit ;;
-  get)     brightnessctl -d "$dev" -e2 -m | cut -d, -f4 | tr -d % ; exit 0 ;;
+  get)     # 4e champ de « nvidia_0,backlight,25,50%,100 », sans cut ni tr
+           b=""; { IFS=, read -r _ _ _ b _ || [ -n "$b" ]; } < <(brightnessctl -d "$dev" -e2 -m) && echo "${b//%/}"
+           exit 0 ;;
   set)     ecrire -q -d "$dev" -e2 -n2 set "${2:-50}%"; exit ;;
   *) aide; exit 1 ;;
 esac

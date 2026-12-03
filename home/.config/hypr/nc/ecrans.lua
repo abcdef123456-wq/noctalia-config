@@ -3,9 +3,8 @@
 -- Échelle : mêmes seuils que Hyprland (densité de pixels), mais sans jamais descendre sous 1600 x 900 points
 -- utiles. Sans cette limite, un portable 15" en 1920 x 1080 passe à 1,5 : tout paraît zoomé et les panneaux
 -- (recherche, fonds d'écran) débordent de l'écran.
--- Fréquence : écran interne d'un portable selon le profil énergétique (voir nc-profile-sync) ; écran externe
--- (bureau, écran 144 Hz branché au portable) : sa fréquence la plus haute dans sa définition native. Le mode
--- « preferred » de l'écran le laisse souvent à 60 Hz.
+-- Fréquence : écran interne selon le profil énergétique (voir nc-profile-sync) ; écran externe à la fréquence
+-- la plus haute dans la définition retenue. Le mode « preferred » de l'écran le laisse souvent à 60 Hz.
 --
 -- Forcer une échelle ou un mode : dans ~/.config/hypr/perso.lua, par exemple
 --   hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "auto", scale = 1 })
@@ -58,9 +57,8 @@ local function propre(w, h, k)
     return (w * 120) % k == 0 and (h * 120) % k == 0
 end
 
-function nc.echelle(m)
-    local liste = modes(m)
-    local w, h = native(m, liste)
+function nc.echelle(m, w, h)
+    if not (w and h) then w, h = native(m, modes(m)) end
     if w <= 0 or h <= 0 then return 1 end
     local voulu = 1
     local infos = nc.ecrans_infos[m.name] or {}
@@ -80,8 +78,8 @@ function nc.echelle(m)
     return 1
 end
 
--- Mode dans la définition native : « max » (fréquence la plus haute), « low » (60 Hz) ou un nombre
-local function mode_hz(m, voulu)
+-- Mode dans la définition native (avec un repli pour les écrans externes) : « max », « low » (60 Hz) ou un nombre
+local function mode_hz(m, voulu, externe)
     local liste = modes(m)
     if not voulu or #liste == 0 then return "preferred" end
     local w, h = native(m, liste)
@@ -101,7 +99,27 @@ local function mode_hz(m, voulu)
         end
     end
     if not choix then return "preferred" end
-    return string.format("%dx%d@%.2f", choix.w, choix.h, choix.hz)
+    if externe and voulu == "max" and math.floor(choix.hz + 0.5) < 50 then
+        -- Certains projecteurs et téléviseurs annoncent un mode cinéma à 24/30 Hz.
+        -- Chercher un mode fluide dans la définition préférée, sinon dans la plus grande définition possible.
+        local prefere = liste[1]
+        local fluide_prefere, fluide
+        for _, md in ipairs(liste) do
+            if math.floor(md.hz + 0.5) >= 50 then
+                if md.w == prefere.w and md.h == prefere.h then
+                    if not fluide_prefere or md.hz > fluide_prefere.hz then fluide_prefere = md end
+                else
+                    local pixels = md.w * md.h
+                    local max_pixels = fluide and fluide.w * fluide.h
+                    if not fluide or pixels > max_pixels or (pixels == max_pixels and md.hz > fluide.hz) then
+                        fluide = md
+                    end
+                end
+            end
+        end
+        choix = fluide_prefere or fluide or choix
+    end
+    return string.format("%dx%d@%.2f", choix.w, choix.h, choix.hz), choix.w, choix.h
 end
 
 -- ── Projection, comme Windows + P (fenêtre : Super + O, commande nc-ecrans) ──
@@ -173,15 +191,15 @@ local function echelles_gardees()
     f:close()
     return t
 end
-local function echelle_retenue(m)
-    if m.available_modes ~= nil then return nc.echelle(m) end            -- Hyprland 0.56 : tout est connu
+local function echelle_retenue(m, w, h)
+    if m.available_modes ~= nil then return nc.echelle(m, w, h) end      -- Hyprland 0.56 : tout est connu
     local desc = (m.description or ""):gsub("[\t\n]", " ")
     if not nc.ecrans_infos[m.name] then                                  -- 0.55, infos pas encore arrivées
         local g = echelles_gardees()[m.name]
         if g and g.desc == desc and g.echelle >= 1 then return g.echelle end
-        return nc.echelle(m)
+        return nc.echelle(m, w, h)
     end
-    local e = nc.echelle(m)
+    local e = nc.echelle(m, w, h)
     local gardees = echelles_gardees()
     if not (gardees[m.name] and gardees[m.name].desc == desc and gardees[m.name].echelle == e) then
         gardees[m.name] = { desc = desc, echelle = e }
@@ -236,11 +254,13 @@ local function regle(m)
        and not (est_interne(m) and couvercle_ferme() and externe_allume(m.name)) then return end
     local interne = est_interne(m)
     local p = principal()
+    local repli = not interne and not (perso and perso.mode) and not virtuel(m)
+    local mode, w, h = mode_hz(m, interne and nc.profil.hz or "max", repli)
     local spec = {
         output   = m.name,
-        mode     = mode_hz(m, interne and nc.profil.hz or "max"),
+        mode     = mode,
         position = "auto",
-        scale    = echelle_retenue(m),
+        scale    = echelle_retenue(m, w, h),
     }
     if virtuel(m) or not p then
         -- écran virtuel (partage de bureau…) : placé automatiquement
