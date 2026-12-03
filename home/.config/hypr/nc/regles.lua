@@ -67,6 +67,9 @@ end)
 hl.window_rule({
     name   = "terminal-deroulant",
     match  = { class = "^(dropterm)$" },
+    -- Le bureau est aussi donné ici, par la classe : la règle passée à exec_cmd suit le numéro du processus lancé et
+    -- se perd quand kitty passe par un lanceur (vu sur Ubuntu : terminal sur le bureau courant, un de plus à chaque appui)
+    workspace = "special:term silent",
     float  = true,
     size   = { "monitor_w*0.72", "monitor_h*0.62" },
     center = true,
