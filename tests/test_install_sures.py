@@ -78,6 +78,11 @@ class Restauration(Base):
         (self.home / "dossier-ajoute/sous").mkdir(parents=True)
         (self.home / "dossier-ajoute/sous/a.txt").write_text("a\n")
         (self.sauv / ".created").write_text(".config/nc/travail.conf\ndossier-ajoute\n../dehors\n/etc/passwd\n.config/inexistant\n")
+        (self.sauv / ".config/nvim").mkdir()
+        (self.sauv / ".config/nvim/init.lua").write_text("ancienne config\n")
+        (self.home / ".config/nvim").mkdir()
+        (self.home / ".config/nvim/init.lua").write_text("nouvelle config\n")
+        (self.home / ".config/nvim/ajoute.lua").write_text("ajout local\n")
         (self.r / "dehors").write_text("ne pas toucher\n")
 
     def lance(self):
@@ -99,6 +104,9 @@ class Restauration(Base):
         # l'ancien fichier est remis, la sauvegarde reste intacte
         self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), "ancien\n")
         self.assertEqual((self.sauv / ".config/hypr/hyprland.lua").read_text(), "ancien\n")
+        self.assertEqual((self.home / ".config/nvim/init.lua").read_text(), "ancienne config\n")
+        self.assertFalse((self.home / ".config/nvim/ajoute.lua").exists())
+        self.assertEqual((ecartes[0] / ".config/nvim/ajoute.lua").read_text(), "ajout local\n")
         # les chemins dangereux sont ignorés
         self.assertEqual((self.r / "dehors").read_text(), "ne pas toucher\n")
         self.assertIn("chemin ignoré", r.stdout)
@@ -107,6 +115,40 @@ class Restauration(Base):
         self.assertFalse((self.home / "system").exists())
         self.assertFalse((self.home / "silencieux").exists())
         self.assertIn("mis de côté (pas supprimés)", r.stdout)
+
+    def test_echec_mise_de_cote_nvim_interrompt_avant_la_copie(self):
+        self.prepare()
+        script = (PREAMBULE + f'STATE="{self.state}"; OLD_STATE="{self.home}/.local/state/legion-dotfiles"; ANNULE=10; MODE=restore\n'
+                  'ask() { return 0; }; say() { :; }\n'
+                  'mv() { if [ "$1" = -- ] && [ "$2" = "$HOME/.config/nvim" ]; then return 1; fi; command mv "$@"; }\n'
+                  + self.BLOC)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("restauration interrompue", r.stderr)
+        self.assertNotIn("Fichiers restaurés", r.stdout)
+        self.assertEqual((self.home / ".config/nvim/init.lua").read_text(), "nouvelle config\n")
+        self.assertEqual((self.home / ".config/nvim/ajoute.lua").read_text(), "ajout local\n")
+        self.assertEqual((self.sauv / ".config/nvim/init.lua").read_text(), "ancienne config\n")
+        self.assertEqual(self.log().splitlines(), ["systemctl --user stop noctalia.service",
+                                                  "systemctl --user daemon-reload",
+                                                  "systemctl --user start noctalia.service"])
+
+    def test_echec_mise_de_cote_creation_relance_noctalia(self):
+        self.prepare()
+        script = (PREAMBULE + f'STATE="{self.state}"; OLD_STATE="{self.home}/.local/state/legion-dotfiles"; ANNULE=10; MODE=restore\n'
+                  'ask() { return 0; }; say() { :; }\n'
+                  'mv() { if [ "$2" = "$HOME/.config/nc/travail.conf" ]; then return 1; fi; command mv "$@"; }\n'
+                  + self.BLOC)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("restauration interrompue", r.stderr)
+        self.assertNotIn("Fichiers restaurés", r.stdout)
+        self.assertEqual((self.home / ".config/nc/travail.conf").read_text(), "mon travail\n")
+        self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), "nouveau\n")
+        self.assertEqual(self.log().splitlines(), ["systemctl --user stop noctalia.service",
+                                                  "systemctl --user daemon-reload",
+                                                  "systemctl --user start noctalia.service"])
+
 
     def test_aucun_rm_rf_dans_la_restauration(self):
         self.assertNotIn("rm -rf", self.BLOC)
@@ -119,6 +161,214 @@ class Restauration(Base):
         self.assertEqual(r.returncode, 10)
         self.assertEqual((self.home / ".config/nc/travail.conf").read_text(), "mon travail\n")
         self.assertFalse(list(self.sauv.glob("ecarte-*")))
+
+
+class SauvegardesUniques(Base):
+    BLOC = entre("declare -A SAUVEGARDES_FAITES=()", "# Écriture d'un seul coup")
+
+    def test_deux_migrations_gardent_la_premiere_version(self):
+        cible = self.home / ".local/state/noctalia/settings.toml"
+        cible.parent.mkdir(parents=True)
+        cible.write_text("original\n")
+        bk = self.r / "backup"
+        script = (PREAMBULE + f'BK="{bk}"\n' + self.BLOC +
+                  '\nbackup .local/state/noctalia/settings.toml\n'
+                  f'printf "modifie\\n" > "{cible}"\n'
+                  'backup .local/state/noctalia/settings.toml\n')
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((bk / ".local/state/noctalia/settings.toml").read_text(), "original\n")
+
+    def test_copie_ratee_ne_marque_pas_la_sauvegarde(self):
+        cible = self.home / ".config/gtk-3.0/bookmarks"
+        cible.parent.mkdir(parents=True)
+        cible.write_text("signet personnel\n")
+        bk = self.r / "backup"
+        script = (PREAMBULE + f'BK="{bk}"\n' + self.BLOC +
+                  'cp() { if [ "$ECHEC" = 1 ]; then return 1; fi; command cp "$@"; }\n'
+                  'ECHEC=1\nif backup .config/gtk-3.0/bookmarks; then exit 7; fi\n'
+                  'ECHEC=0\nbackup .config/gtk-3.0/bookmarks\n')
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((bk / ".config/gtk-3.0/bookmarks").read_text(), "signet personnel\n")
+
+    def test_signets_non_sauvegardes_ne_sont_ni_modifies_ni_crees(self):
+        cible = self.home / ".config/gtk-3.0/bookmarks"
+        cible.parent.mkdir(parents=True)
+        cible.write_text("signet personnel\n")
+        bk = self.r / "backup"
+        bloc = entre("# Barre latérale de Nautilus", "# Icônes sobres")
+        script = (PREAMBULE + f'BK="{bk}"; mkdir -p "$BK"\n'
+                  + self.BLOC + 'cp() { return 1; }\n' + bloc)
+        r = self.bash(script)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Sauvegarde des signets impossible", r.stderr)
+        self.assertEqual(cible.read_text(), "signet personnel\n")
+        self.assertFalse((bk / ".created").exists())
+
+
+
+class DepotsTerminal(Base):
+
+    def remplace_parent(self):
+        debut = SOURCE.index("ZSH_DIR=")
+        detection = SOURCE[debut:SOURCE.index("has_font()", debut)]
+        clone = entre('    if [ ${#need[@]} -gt 0 ]; then', '    for f in .zshrc .p10k.zsh; do')
+        self.state = self.home / ".local/state/noctalia-config"
+        self.sauv = self.state / "backup-20260101-000000"
+        self.sauv.mkdir(parents=True)
+        script = (PREAMBULE + f'BK="{self.sauv}"\n'
+                  'ask() { return 0; }\n'
+                  'avec_progres() { local cible="${@: -1}"; mkdir -p "$cible/.git/objects"; '
+                  'printf "clone prêt\\n" > "$cible/clone.txt"; '
+                  'printf "nouvel index\\n" > "$cible/.git/index"; }\n'
+                  + detection + clone)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.home / ".oh-my-zsh/clone.txt").exists())
+
+    def test_restore_remet_depot_remplace_sans_fichiers_du_clone(self):
+        incomplet = self.home / ".oh-my-zsh"
+        subprocess.run(["git", "init", "-q", str(incomplet)], check=True, env=self.env)
+        (incomplet / "custom/vide").mkdir(parents=True)
+        (incomplet / "custom/mon-plugin.zsh").write_text("mon plugin\n")
+        self.remplace_parent()
+        r = self.bash(PREAMBULE + f'STATE="{self.state}"; OLD_STATE="{self.home}/.local/state/legion-dotfiles"; ANNULE=10; MODE=restore\n'
+                      'ask() { return 0; }; say() { :; }\n' + Restauration.BLOC)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse((incomplet / "clone.txt").exists())
+        self.assertFalse((incomplet / ".git/index").exists())
+        self.assertTrue((incomplet / "custom/vide").is_dir())
+        self.assertEqual((incomplet / "custom/mon-plugin.zsh").read_text(), "mon plugin\n")
+        self.assertEqual((self.sauv / ".oh-my-zsh/custom/mon-plugin.zsh").read_text(), "mon plugin\n")
+        ecartes = list(self.sauv.glob("ecarte-*"))
+        self.assertEqual(len(ecartes), 1)
+        self.assertTrue((ecartes[0] / ".oh-my-zsh/clone.txt").is_file())
+        self.assertFalse((self.home / ".remplaces").exists())
+
+    def test_parent_remplace_conserve_theme_valide_et_modifications_locales(self):
+        incomplet = self.home / ".oh-my-zsh"
+        subprocess.run(["git", "init", "-q", str(incomplet)], check=True, env=self.env)
+        theme = incomplet / "custom/themes/powerlevel10k"
+        subprocess.run(["git", "init", "-q", str(theme)], check=True, env=self.env)
+        subprocess.run(["git", "-C", str(theme), "-c", "user.name=Essai", "-c", "user.email=",
+                        "commit", "--allow-empty", "-qm", "Créer le thème témoin"], check=True, env=self.env)
+        (theme / "personnel.zsh").write_text("réglage local\n")
+        self.remplace_parent()
+        self.assertTrue((theme / "personnel.zsh").is_file())
+        self.assertEqual((theme / "personnel.zsh").read_text(), "réglage local\n")
+        self.assertEqual(subprocess.run(["git", "-C", str(theme), "rev-parse", "--verify", "HEAD"],
+                                       env=self.env, capture_output=True).returncode, 0)
+        sauvegarde = self.sauv / ".oh-my-zsh/custom/themes/powerlevel10k/personnel.zsh"
+        self.assertEqual(sauvegarde.read_text(), "réglage local\n")
+        (theme / "personnel.zsh").write_text("réglage après installation\n")
+        self.assertEqual(sauvegarde.read_text(), "réglage local\n")
+        self.assertNotIn(".oh-my-zsh/custom/themes/powerlevel10k",
+                         (self.sauv / ".created").read_text().splitlines())
+
+    def test_refus_terminal_garde_depot_sans_commit_et_fichier_local(self):
+        bloc = entre("ZSH_DIR=", "# ── 3b. Neovim")
+        incomplet = self.home / ".oh-my-zsh"
+        subprocess.run(["git", "init", "-q", str(incomplet)], check=True)
+        (incomplet / "custom").mkdir()
+        (incomplet / "custom/mon-plugin.zsh").write_text("mon plugin\n")
+        script = (PREAMBULE + 'FAMILY=other; REPO="$HOME"; BK="$HOME/backup"; OUI=0\n'
+                  'say() { :; }; ask() { return 1; }; pkg_try() { :; }; '
+                  'avec_progres() { return 1; }; sans_tty() { return 0; }\n' + bloc)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((incomplet / "custom/mon-plugin.zsh").read_text(), "mon plugin\n")
+
+    def test_clone_rate_apres_accord_garde_fichier_local(self):
+        debut = SOURCE.index("ZSH_DIR=")
+        fin = SOURCE.index("has_font()", debut)
+        detection = SOURCE[debut:fin]
+        clone = entre('    if [ ${#need[@]} -gt 0 ]; then', '    for f in .zshrc .p10k.zsh; do')
+        incomplet = self.home / ".oh-my-zsh"
+        subprocess.run(["git", "init", "-q", str(incomplet)], check=True)
+        (incomplet / "custom").mkdir()
+        (incomplet / "custom/mon-plugin.zsh").write_text("mon plugin\n")
+        script = (PREAMBULE + 'BK="$HOME/backup"; mkdir -p "$BK"\n'
+                  'ask() { return 0; }; avec_progres() { return 1; }\n'
+                  + detection + clone)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((incomplet / "custom/mon-plugin.zsh").read_text(), "mon plugin\n")
+        self.assertFalse((self.home / "backup/.oh-my-zsh").exists())
+
+    def test_clone_pret_avant_mise_de_cote_du_depot_local(self):
+        debut = SOURCE.index("ZSH_DIR=")
+        detection = SOURCE[debut:SOURCE.index("has_font()", debut)]
+        clone = entre('    if [ ${#need[@]} -gt 0 ]; then', '    for f in .zshrc .p10k.zsh; do')
+        incomplet = self.home / ".oh-my-zsh"
+        subprocess.run(["git", "init", "-q", str(incomplet)], check=True)
+        (incomplet / "custom").mkdir()
+        (incomplet / "custom/mon-plugin.zsh").write_text("mon plugin\n")
+        script = (PREAMBULE + 'BK="$HOME/backup"; mkdir -p "$BK"\n'
+                  'ask() { return 0; }\n'
+                  'avec_progres() { [ -f "$HOME/.oh-my-zsh/custom/mon-plugin.zsh" ] || return 1; '
+                  'local cible="${@: -1}"; mkdir -p "$cible"; printf "clone prêt\\n" > "$cible/clone.txt"; }\n'
+                  + detection + clone)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((incomplet / "clone.txt").read_text(), "clone prêt\n")
+        self.assertEqual((self.home / "backup/.oh-my-zsh/custom/mon-plugin.zsh").read_text(), "mon plugin\n")
+        self.assertFalse((self.home / "backup/.created").exists() and
+                         ".oh-my-zsh" in (self.home / "backup/.created").read_text().splitlines())
+
+
+
+class ArchiveNeovim(Base):
+    def test_extraction_ratee_garde_la_version_precedente(self):
+        bloc = entre('    if [ -n "$na" ] && have curl && ask', '    if [ -z "$nv" ] || ! ver_ge')
+        na = "nvim-linux-x86_64"
+        ancien = self.home / ".local/opt" / na / "bin/nvim"
+        ancien.parent.mkdir(parents=True)
+        ancien.write_text("ancienne version\n")
+        ancien.chmod(0o755)
+        archive = self.r / "invalide.tar.gz"
+        archive.write_text("pas une archive\n")
+        script = (PREAMBULE + f'na="{na}"; url=test; ARCHIVE="{archive}"; nv="0.10.0"\n'
+                  'ask() { return 0; }\n'
+                  'curl() { local sortie=""; while [ "$#" -gt 0 ]; do '
+                  'if [ "$1" = -o ]; then sortie="$2"; shift 2; else shift; fi; done; cp "$ARCHIVE" "$sortie"; }\n'
+                  'nv_ver() { printf "0.10.0"; }\n' + bloc)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(ancien.read_text(), "ancienne version\n")
+
+    def test_echec_bascule_apres_extraction_garde_binaire_precedent(self):
+        bloc = entre('    if [ -n "$na" ] && have curl && ask', '    if [ -z "$nv" ] || ! ver_ge')
+        na = "nvim-linux-x86_64"
+        ancien = self.home / ".local/opt" / na / "bin/nvim"
+        ancien.parent.mkdir(parents=True)
+        ancien.write_text("ancienne version\n")
+        ancien.chmod(0o755)
+        lien = self.home / ".local/bin/nvim"
+        lien.parent.mkdir(parents=True)
+        lien.symlink_to(ancien)
+        livraison = self.r / na / "bin"
+        livraison.mkdir(parents=True)
+        nouveau = livraison / "nvim"
+        nouveau.write_text("nouvelle version\n")
+        nouveau.chmod(0o755)
+        archive = self.r / "valide.tar.gz"
+        subprocess.run(["tar", "-czf", str(archive), "-C", str(self.r), na], check=True)
+        script = (PREAMBULE + f'na="{na}"; url=test; ARCHIVE="{archive}"; nv="0.10.0"\n'
+                  'curl() { local sortie=""; while [ "$#" -gt 0 ]; do '
+                  'if [ "$1" = -o ]; then sortie="$2"; shift 2; else shift; fi; done; cp "$ARCHIVE" "$sortie"; }\n'
+                  'ask() { return 0; }\n'
+                  'mv() { local src="${@: -2:1}" dest="${@: -1}"; '
+                  'if [ "$dest" = "$HOME/.local/opt/$na" ] && [[ "$src" == */nvim-linux-x86_64 ]] '
+                  '&& [[ "$src" != */.nvim-ancien-*/nvim-linux-x86_64 ]]; '
+                  'then return 1; fi; command mv "$@"; }\n'
+                  'nv_ver() { printf "0.10.0"; }\n' + bloc)
+        r = self.bash(script)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(ancien.read_text(), "ancienne version\n")
+        self.assertEqual(lien.read_text(), "ancienne version\n")
+        self.assertIn("Mise en service de Neovim impossible", r.stdout)
+        self.assertFalse(list((self.home / ".local/opt").glob(".nvim-*")))
 
 
 class CommitsEpingles(Base):
