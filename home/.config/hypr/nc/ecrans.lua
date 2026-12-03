@@ -99,27 +99,17 @@ local function mode_hz(m, voulu, externe)
         end
     end
     if not choix then return "preferred" end
-    if externe and voulu == "max" then
-        local prefere = liste[1]
-        if prefere.w == 3840 and prefere.h == 2160 and prefere.hz >= 50
-            and choix.w == 1920 and choix.h == 1080 and choix.hz <= 120 then
-            -- Le 1080p jusqu'à 120 Hz ne remplace pas un 4K fluide annoncé comme préféré.
-            choix = prefere
-            for _, md in ipairs(liste) do
-                if md.w == choix.w and md.h == choix.h and md.hz > choix.hz then choix = md end
+    if externe and voulu == "max" and choix.hz < 50 then
+        -- Certains projecteurs et téléviseurs annoncent un mode cinéma à 24/30 Hz.
+        local fluide
+        for _, md in ipairs(liste) do
+            local pixels = md.w * md.h
+            local max_pixels = fluide and fluide.w * fluide.h
+            if md.hz >= 50 and (not fluide or pixels > max_pixels or (pixels == max_pixels and md.hz > fluide.hz)) then
+                fluide = md
             end
-        elseif choix.hz < 50 then
-            -- Certains projecteurs et téléviseurs annoncent un mode cinéma à 24/30 Hz.
-            local fluide
-            for _, md in ipairs(liste) do
-                local pixels = md.w * md.h
-                local max_pixels = fluide and fluide.w * fluide.h
-                if md.hz >= 50 and (not fluide or pixels > max_pixels or (pixels == max_pixels and md.hz > fluide.hz)) then
-                    fluide = md
-                end
-            end
-            choix = fluide or choix
         end
+        choix = fluide or choix
     end
     return string.format("%dx%d@%.2f", choix.w, choix.h, choix.hz), choix.w, choix.h
 end

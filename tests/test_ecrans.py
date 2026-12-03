@@ -195,11 +195,17 @@ end
         r = self.regles([ecran])["HDMI-A-1"]
         self.assertEqual(r["echelle"], 1, "le 2560x1080 ne doit pas recevoir l'échelle du 4096x2160")
 
-    def test_4k_60hz_prefere_avec_1080p_120hz(self):
-        ecran = dict(UHD, available_modes=["3840x2160@60.00Hz", "1920x1080@120.00Hz"])
-        r = self.regles([ecran])["DP-1"]
-        self.assertEqual(r["mode"], "3840x2160@60.00")
-        self.assertEqual(r["echelle"], 1.5)
+    def test_mode_et_echelle_inchanges_si_la_definition_native_est_fluide(self):
+        cas = [
+            ("4K à 60 Hz", UHD, "3840x2160@60.00", 1.5),
+            ("1440p à 144 Hz avec 4K de compatibilité", ASUS, "2560x1440@143.97", 1),
+            ("1080p à 120 Hz avec 4K de compatibilité en tête",
+             dict(UHD, available_modes=["3840x2160@60.00Hz", "1920x1080@120.00Hz"]), "1920x1080@120.00", 1),
+        ]
+        for nom, ecran, mode, echelle in cas:
+            with self.subTest(ecran=nom):
+                r = self.regles([ecran])[ecran["name"]]
+                self.assertEqual((r["mode"], r["echelle"]), (mode, echelle))
 
     def test_interne_max_garde_la_definition_native_sous_50hz(self):
         interne = dict(EPSON, name="eDP-1")
