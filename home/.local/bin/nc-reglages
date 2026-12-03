@@ -343,7 +343,7 @@ class R:
                                    "1 to 4 font names separated by commas (letters, digits, spaces, hyphens)"))
             raise ValueError(T("valeurs possibles : ", "possible values: ") + ", ".join(vals))
         if self.genre == "entier":
-            if not re.fullmatch(r"-?\d{1,5}", v) or not self.mini <= int(v) <= self.maxi:
+            if not re.fullmatch(r"-?[0-9]{1,5}", v) or not self.mini <= int(v) <= self.maxi:
                 raise ValueError(T(f"un nombre de {self.mini} à {self.maxi}", f"a number from {self.mini} to {self.maxi}"))
             return str(int(v))
         if self.genre == "hz":
@@ -3169,17 +3169,21 @@ def valeur_sure(vals, cle):
     """(valeur, invalide) : une valeur écrite à la main qui n'a pas de sens (HZ_ECO=abc) est ignorée, le défaut reste."""
     v = valeur(vals, cle)
     r = PAR_CLE[cle]
-    if cle in vals and r.genre in ("ouinon", "hz", "entier"):
-        if r.genre == "entier":
-            ok = re.fullmatch(r"-?\d+(\.\d+)?", v) is not None
-        else:
-            try:
-                r.valider(v)
-                ok = True
-            except ValueError:
-                ok = False
+    if r.genre == "entier" or (cle in vals and r.genre in ("ouinon", "hz")):
+        # Même validation qu'à la saisie : un décimal n'est pas un entier valide.
+        try:
+            r.valider(v)
+            ok = True
+        except ValueError:
+            ok = False
         if not ok:
-            base = style_vals().get(cle, r.defaut) if cle != "STYLE" else r.defaut
+            base = style_vals().get(cle, r.defaut) if cle in vals and cle != "STYLE" else r.defaut
+            if r.genre == "entier":
+                # Même repli que Reglages.qml : le style doit lui aussi contenir un entier valide.
+                try:
+                    r.valider(base)
+                except ValueError:
+                    base = r.defaut
             return base, True
     return v, False
 

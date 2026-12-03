@@ -372,11 +372,22 @@ des applications restent comme avant. L’état (lus, reports, applications masq
 
 L’historique est gardé d’une session à l’autre (`~/.local/state/nc/ile/presse.json`, les images en fichiers privés
 0600 dans `~/.local/state/nc/ile/images`, écrits d’un bloc par `nc-ile-memo`) : 50 textes et 12 images au plus, 64 Mio
-d’images en tout ; les plus anciens non épinglés partent, leurs fichiers aussi. La capture (`nc-presse-capture`, lancé
-par `wl-paste --watch`) ignore toujours ce qu’un gestionnaire de mots de passe marque comme secret
-(`x-kde-passwordManagerHint`, `x-nc-secret`) et ne journalise jamais le contenu. Ce qui est déjà dans le
-presse-papiers quand la veille démarre (île relancée) n'entre pas : c'est déjà dans l'historique, ou exclu exprès ;
-seule une copie faite pendant que l'île était arrêtée manque. Dans la page : recherche, filtre
+d’images en tout ; les plus anciens non épinglés partent, leurs fichiers aussi. La capture (`nc-presse-capture`) passe
+par deux veilles typées, `wl-paste --type text --watch` et `wl-paste --type image/png --watch` : les octets et l’état
+de chaque copie viennent de la même offre, sans relire la sélection courante. Elle ignore toujours ce qui est marqué
+sensible (`x-kde-passwordManagerHint` : gestionnaires de mots de passe, `wl-copy --sensitive`), les copies sans texte
+ni PNG (JPEG seul, type inconnu), et ne journalise jamais le contenu. Une image qui vient aussi en texte (navigateur)
+donne deux entrées, image et texte : rien ne relie les deux appels de `wl-paste`, et les fondre ferait perdre des copies
+distinctes faites coup sur coup. wl-clipboard 2.3 ou plus est requis : avant (Debian 13 sans trixie-backports : 2.2.1),
+`wl-paste` ne signale pas les copies sensibles et l’historique reste désactivé. Chaque veille lit la sélection de son
+type juste avant de lancer `wl-paste` (2 s au plus) pour ne pas remettre dans l’historique ce qui est déjà dans le
+presse-papiers. Elle écarte son premier appel s’il apporte exactement ces octets (empreinte sha256) : c’est le
+contenu qui est comparé, pas l’offre. Limite : recopier exactement le même texte ou la même image entre cette lecture
+et le départ de `wl-paste` n’entre pas (même si tu viens de supprimer cette entrée de l’historique) ; une copie aux
+octets différents entre. Si la sélection de départ n’est pas livrée en 2 s, la veille démarre sans empreinte et traite
+le premier appel comme les suivants : la sélection de départ peut donc entrer si elle finit par être livrée à temps.
+Toute copie qui n’est pas livrée en 10 s est abandonnée, puis la veille passe à la suivante.
+Dans la page : recherche, filtre
 Tout / Textes / Images, épinglés en tête (épingle sur la carte), suppression d’une carte (croix ou Suppr), aperçu
 complet d’un texte long (flèche), « Coller en texte brut » (recopie en `text/plain`, ferme l’île et envoie Ctrl + V
 à la fenêtre active par le dispatcher `send_shortcut` de Hyprland), « Effacer » (les épinglés restent). Clavier : ↑ ↓ choisir,

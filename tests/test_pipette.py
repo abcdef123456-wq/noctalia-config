@@ -57,6 +57,14 @@ class Pipette(unittest.TestCase):
         self.assertIn("grim -s 1 -g 10,20 1x1 -t ppm -", self.notifs())
         self.assertIn("#aabbcc", self.notifs())
 
+    def test_copie_refusee_ne_se_declare_pas_reussie(self):
+        self.faux_prog("wl-copy", "cat > /dev/null; exit 1")
+        r = self.lancer()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Copie impossible", self.notifs())
+        self.assertNotIn("Couleur copiée.", self.notifs())
+        self.assertFalse(self.copie.exists())
+
     def test_annulation_de_slurp(self):
         self.faux_prog("slurp", "exit 1")
         r = self.lancer()

@@ -219,6 +219,9 @@ class EtatReel(unittest.TestCase):
             for f in b.iterdir():
                 f.chmod(0o755)
             (root / "wifi").write_text("on\n")
+            # La page Réseau de l'île est coupée par défaut ; l'activer dans le HOME du test.
+            (root / ".config/nc").mkdir(parents=True)
+            (root / ".config/nc/reglages.conf").write_text("ILE_PAGE_RESEAU=oui\n")
             if casse:
                 (root / "casse").write_text("")
             (q / "shell.qml").write_text(textwrap.dedent('''\
@@ -242,6 +245,7 @@ class EtatReel(unittest.TestCase):
                         interval: 25; running: true; repeat: true
                         onTriggered: {
                             if (t.etape >= t.pas.length) { console.log("FINI"); Qt.quit(); return }
+                            if (t.etape === 0 && Reglages.val("ILE_PAGE_RESEAU", "non") !== "oui") return
                             if (Date.now() - t.depuis < t.pas[t.etape].d) return
                             var f = t.pas[t.etape].f; t.etape++; t.depuis = Date.now(); f()
                         }
