@@ -696,28 +696,60 @@ if [ "$MODE" = restore ]; then
   [ -n "$last" ] || die "$(t "aucune sauvegarde trouvée dans $STATE" "no backup found in $STATE")"
   say "$(t "Restauration de $last" "Restoring $last")"
   ask "$(t "Remettre tes anciens fichiers et mettre de côté ceux ajoutés par l'installation (rien n'est supprimé) ?" "Put your old files back and move aside the ones added by the install (nothing is deleted)?")" n || exit "$ANNULE"
-  have systemctl && systemctl --user stop noctalia.service 2>/dev/null || true
+  # Toute sortie après l'arrêt de la barre doit la relancer, sans masquer l'échec de la restauration.
+  noctalia_arrete=0
+  fin_restauration() {
+    local code=$?
+    trap - EXIT INT TERM
+    if [ "$noctalia_arrete" = 1 ]; then
+      systemctl --user daemon-reload 2>/dev/null || true
+      systemctl --user start noctalia.service 2>/dev/null || true
+    fi
+    exit "$code"
+  }
+  trap fin_restauration EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  if have systemctl && systemctl --user stop noctalia.service 2>/dev/null; then noctalia_arrete=1; fi
   # Un fichier ajouté par l'installation peut avoir été modifié depuis (tes réglages, ton travail) : il est déplacé, avec
   # son chemin, dans un dossier horodaté de la sauvegarde ; rien n'est supprimé. Pour le récupérer : le remettre à sa place.
   ECARTE="$last/ecarte-$(date +%Y%m%d-%H%M%S)"
+  ecartes=0
+  # Les arbres remplacés sont remis en bloc, comme Neovim dans les anciennes sauvegardes.
+  blocs=()
+  while IFS= read -r rel; do
+    [ -n "$rel" ] || continue
+    case "$rel" in /*|..|../*|*/..|*/../*) warn "$(t "chemin ignoré : $rel" "path ignored: $rel")"; continue ;; esac
+    [ -e "$last/$rel" ] || [ -L "$last/$rel" ] || continue
+    blocs+=("$rel")
+    if [ -e "$HOME/$rel" ] || [ -L "$HOME/$rel" ]; then
+      mkdir -p "$ECARTE/$(dirname "$rel")"
+      mv -- "$HOME/$rel" "$ECARTE/$rel" || die "$(t "impossible de mettre de côté : ~/$rel ; restauration interrompue." "couldn't move aside: ~/$rel; restore stopped.")"
+      ecartes=$((ecartes + 1))
+    fi
+  done < <({ [ ! -f "$last/.remplaces" ] || cat "$last/.remplaces"; [ ! -d "$last/.config/nvim" ] || printf '%s\n' .config/nvim; } | sort -u)
   if [ -f "$last/.created" ]; then
-    ecartes=0
     while IFS= read -r rel; do
       [ -n "$rel" ] || continue
       case "$rel" in /*|..|../*|*/..|*/../*) warn "$(t "chemin ignoré : $rel" "path ignored: $rel")"; continue ;; esac
       [ -e "${HOME:?}/$rel" ] || [ -L "${HOME:?}/$rel" ] || continue
       mkdir -p "$ECARTE/$(dirname "$rel")"
-      if mv -- "${HOME:?}/$rel" "$ECARTE/$rel"; then ecartes=$((ecartes + 1)); else warn "$(t "impossible de mettre de côté : ~/$rel" "couldn't move aside: ~/$rel")"; fi
+      if mv -- "${HOME:?}/$rel" "$ECARTE/$rel"; then ecartes=$((ecartes + 1)); else die "$(t "impossible de mettre de côté : ~/$rel ; restauration interrompue." "couldn't move aside: ~/$rel; restore stopped.")"; fi
     done < "$last/.created"
-    [ "$ecartes" -eq 0 ] || info "$(t "$ecartes élément(s) mis de côté (pas supprimés) : $ECARTE" "$ecartes item(s) moved aside (not deleted): $ECARTE")"
   fi
-  (cd "$last" && find . -path ./system -prune -o -path ./silencieux -prune -o -path './ecarte-*' -prune -o \( -type f -o -type l \) ! -name .created -print0 |
-    while IFS= read -r -d '' f; do mkdir -p "$HOME/$(dirname "$f")"; cp -a "$last/$f" "$HOME/$f"; done)
+  [ "$ecartes" -eq 0 ] || info "$(t "$ecartes élément(s) mis de côté (pas supprimés) : $ECARTE" "$ecartes item(s) moved aside (not deleted): $ECARTE")"
+  for rel in "${blocs[@]}"; do
+    mkdir -p "$HOME/$(dirname "$rel")"
+    cp -a -- "$last/$rel" "$HOME/$rel"
+  done
+  (cd "$last" && find . -path ./system -prune -o -path ./silencieux -prune -o -path './ecarte-*' -prune -o \( -type f -o -type l \) ! -name .created ! -path ./.remplaces -print0 |
+    while IFS= read -r -d '' f; do
+      for rel in "${blocs[@]}"; do
+        [[ "$f" != "./$rel" && "$f" != "./$rel/"* ]] || continue 2
+      done
+      mkdir -p "$HOME/$(dirname "$f")"; cp -a "$last/$f" "$HOME/$f"
+    done)
   [ -d "$last/system" ] && warn "$(t "Fichiers système sauvegardés dans $last/system : à remettre à la main avec sudo si besoin." "System files backed up in $last/system: put them back by hand with sudo if needed.")"
-  if have systemctl; then
-    systemctl --user daemon-reload 2>/dev/null || true
-    systemctl --user start noctalia.service 2>/dev/null || true
-  fi
   ok "$(t "Fichiers restaurés. Ferme puis rouvre ta session." "Files restored. Log out and back in.")"
   exit 0
 fi
@@ -1224,11 +1256,16 @@ trap 'sortie_install 143' TERM
 trap sortie_install EXIT
 
 # Sauvegarde d'un fichier ou dossier de ta session avant de le remplacer ou de le supprimer
+declare -A SAUVEGARDES_FAITES=()
 backup() { # backup CHEMIN_RELATIF_À_HOME
   local rel="$1"
+  declare -gA SAUVEGARDES_FAITES
   [ -e "$HOME/$rel" ] || [ -L "$HOME/$rel" ] || return 0
-  mkdir -p "$BK/$(dirname "$rel")"
-  cp -a "$HOME/$rel" "$BK/$rel" 2>/dev/null || cp -aL "$HOME/$rel" "$BK/$rel"
+  # La première copie reste l'état d'avant l'installation, même si plusieurs migrations touchent le même chemin.
+  [ -z "${SAUVEGARDES_FAITES[$rel]+x}" ] || return 0
+  mkdir -p "$BK/$(dirname "$rel")" || return 1
+  cp -a "$HOME/$rel" "$BK/$rel" 2>/dev/null || cp -aL "$HOME/$rel" "$BK/$rel" || return 1
+  SAUVEGARDES_FAITES["$rel"]=1
 }
 
 # Écriture d'un seul coup : le contenu arrive sur l'entrée standard, va dans un fichier temporaire du MÊME dossier, puis
@@ -1322,6 +1359,16 @@ elif [ "$MODE" != files ]; then
   for g in "${GENERIC[@]}"; do
     p="$(pname "$g")"
     if [ -z "$p" ]; then manual+=("$g"); continue; fi
+    # Debian 13 : même déjà installé en 2.2.1, wl-clipboard doit passer en 2.3+ pour --sensitive et pour que wl-paste
+    # signale les copies sensibles (CLIPBOARD_STATE). Sans backports, le paquet stable (2.2.1) reste installé :
+    # copier une image, recopier depuis l'île et le reste en ont besoin.
+    if [ "$OSID" = debian ] && [ "$OSCODE" = trixie ] && [ "$g" = wl-clipboard ]; then
+      if bpo_on && bpo_install "$p"; then
+        info "$(t "installé depuis trixie-backports : $p" "installed from trixie-backports: $p")"
+        continue
+      fi
+      warn "$(t "wl-clipboard 2.3 ou plus absent : copie OCR protégée et historique du presse-papiers de l'île indisponibles. Installe « sudo apt install -t trixie-backports wl-clipboard »." "wl-clipboard 2.3 or later missing: protected OCR copy and the island's clipboard history are unavailable. Install “sudo apt install -t trixie-backports wl-clipboard”.")"
+    fi
     pkg_installed "$p" && continue
     [ "$g" = enregistreur ] && { have pw-record || have parec || have arecord; } && continue
     # Arch : libva-mesa-driver n'est plus un paquet à part (dans mesa) ; ne pas le croire « introuvable »
@@ -1830,7 +1877,11 @@ if [ -f "$BK/.config/user-dirs.dirs" ]; then
     noter_silencieux "dossiers utilisateur (~/.config/user-dirs.dirs : dossiers vides inutiles retirés)" "ancienne version : $BK/.config/user-dirs.dirs"
   fi
 fi
-[ -e "$HOME/.config/gtk-3.0/bookmarks" ] && backup .config/gtk-3.0/bookmarks || echo ".config/gtk-3.0/bookmarks" >> "$BK/.created"
+if [ -e "$HOME/.config/gtk-3.0/bookmarks" ] || [ -L "$HOME/.config/gtk-3.0/bookmarks" ]; then
+  backup .config/gtk-3.0/bookmarks || die "$(t "Sauvegarde des signets impossible : fichier laissé intact." "Couldn't back up bookmarks: file left untouched.")"
+else
+  echo ".config/gtk-3.0/bookmarks" >> "$BK/.created"
+fi
 python3 -I - "$HOME/.config/gtk-3.0/bookmarks" <<'PYEOF' 2>/dev/null || true
 import os, subprocess, sys, urllib.parse
 fichier = sys.argv[1]
@@ -1974,7 +2025,8 @@ declare -A REPOS=(
 )
 need=()
 for d in "$ZSH_DIR" "$ZC/themes/powerlevel10k" "$ZC/plugins/zsh-autosuggestions" "$ZC/plugins/zsh-syntax-highlighting" "$ZC/plugins/fzf-tab"; do
-  [ -e "$d" ] || need+=("$d")
+  # Détecter un dépôt sans HEAD sans y toucher : il peut contenir des fichiers locaux.
+  if [ ! -e "$d" ] && [ ! -L "$d" ] || { have git && [ -d "$d/.git" ] && ! git -C "$d" rev-parse --verify HEAD >/dev/null 2>&1; }; then need+=("$d"); fi
 done
 has_font() { fc-list : family 2>/dev/null | grep -i "CaskaydiaCove Nerd Font" >/dev/null; }
 term_done=1
@@ -2002,7 +2054,40 @@ elif ask "$(t "Installer la config du terminal (seulement ce qui manque) ?" "Ins
       for d in "${need[@]}"; do info "  ${REPOS[$d]}"; done
       if ask "$(t "Les télécharger ?" "Download them?")" o; then
         for d in "${need[@]}"; do
-          avec_progres "$(t "Téléchargement de $(basename "$d")" "Downloading $(basename "$d")")" /dev/null git clone -q --depth 1 "${REPOS[$d]}" "$d" && echo "${d#"$HOME/"}" >> "$BK/.created" || warn "$(t "téléchargement impossible : ${REPOS[$d]}" "download failed: ${REPOS[$d]}")"
+          rel="${d#"$HOME/"}"
+          if mkdir -p "$(dirname "$d")" && zd="$(mktemp -d "$d.nc-XXXXXX")"; then
+            if avec_progres "$(t "Téléchargement de $(basename "$d")" "Downloading $(basename "$d")")" /dev/null git clone -q --depth 1 "${REPOS[$d]}" "$zd/depot"; then
+              # Garder les thèmes et plugins présents sous le parent remplacé, sans déplacer leur sauvegarde.
+              for enfant in "${!REPOS[@]}"; do
+                [[ "$enfant" == "$d/"* ]] || continue
+                [ -e "$enfant" ] || [ -L "$enfant" ] || continue
+                if [ -d "$enfant/.git" ] && ! git -C "$enfant" rev-parse --verify HEAD >/dev/null 2>&1; then continue; fi
+                cible="$zd/depot/${enfant#"$d/"}"
+                mkdir -p "$(dirname "$cible")"
+                cp -aT -- "$enfant" "$cible" || die "$(t "Copie impossible de $enfant : dépôt existant laissé intact." "Couldn't copy $enfant: existing repository left intact.")"
+              done
+              if [ -e "$d" ] || [ -L "$d" ]; then
+                # Noter le remplacement avant le déplacement : même une interruption laisse un retour arrière sûr.
+                if mkdir -p "$BK/$(dirname "$rel")" && printf '%s\n' "$rel" >> "$BK/.remplaces" && mv -T -- "$d" "$BK/$rel"; then
+                  if ! mv -T -- "$zd/depot" "$d"; then
+                    mv -T -- "$BK/$rel" "$d" || die "$(t "Restauration impossible de ~/$rel : ancienne version dans $BK/$rel." "Couldn't restore ~/$rel: previous version in $BK/$rel.")"
+                    warn "$(t "mise en service impossible : $d" "couldn't activate: $d")"
+                  fi
+                else
+                  warn "$(t "mise de côté impossible : $d" "couldn't move aside: $d")"
+                fi
+              elif mv -T -- "$zd/depot" "$d"; then
+                echo "$rel" >> "$BK/.created"
+              else
+                warn "$(t "mise en service impossible : $d" "couldn't activate: $d")"
+              fi
+            else
+              warn "$(t "téléchargement impossible : ${REPOS[$d]}" "download failed: ${REPOS[$d]}")"
+            fi
+            rm -rf -- "$zd"
+          else
+            warn "$(t "préparation impossible : $d" "couldn't prepare: $d")"
+          fi
         done
       fi
     fi
@@ -2092,15 +2177,40 @@ elif ask "$nv_q" o; then
     url="https://github.com/neovim/neovim/releases/latest/download/$na.tar.gz"
     info "$(t "Neovim ${nv:-absent}$([ -n "$nv" ] && echo " (trop ancien)") : LazyVim demande la 0.11.2 ou plus." "Neovim ${nv:-missing}$([ -n "$nv" ] && echo " (too old)"): LazyVim needs 0.11.2 or later.")"
     if [ -n "$na" ] && have curl && ask "$(t "Installer la version officielle de Neovim dans ~/.local (depuis $url) ?" "Install the official Neovim release in ~/.local (from $url)?")" o; then
-      zd="$(mktemp -d)"
-      if curl -fsSL --retry 3 --connect-timeout 30 --max-time 900 -o "$zd/nvim.tar.gz" "$url" && mkdir -p "$HOME/.local/opt" "$HOME/.local/bin" &&
-         rm -rf "$HOME/.local/opt/$na" && tar -xzf "$zd/nvim.tar.gz" -C "$HOME/.local/opt"; then
-        ln -sfn "$HOME/.local/opt/$na/bin/nvim" "$HOME/.local/bin/nvim"
-        nv="$(nv_ver)"; ok "$(t "Neovim $nv installé (~/.local/bin/nvim)." "Neovim $nv installed (~/.local/bin/nvim).")"
+      if mkdir -p "$HOME/.local/opt" "$HOME/.local/bin" && zd="$(mktemp -d "$HOME/.local/opt/.nvim-XXXXXX")"; then
+        # L'extraction se fait sur le système de fichiers de la cible, avant de déplacer l'ancienne version.
+        if curl -fsSL --retry 3 --connect-timeout 30 --max-time 900 -o "$zd/nvim.tar.gz" "$url" &&
+           tar -xzf "$zd/nvim.tar.gz" -C "$zd" && [ -x "$zd/$na/bin/nvim" ]; then
+          ancien=""
+          if [ -e "$HOME/.local/opt/$na" ] || [ -L "$HOME/.local/opt/$na" ]; then
+            ancien="$(mktemp -d "$HOME/.local/opt/.nvim-ancien-XXXXXX")" || ancien=""
+            if [ -n "$ancien" ] && ! mv -T -- "$HOME/.local/opt/$na" "$ancien/$na"; then
+              rmdir "$ancien"; ancien=""
+            fi
+            if [ -z "$ancien" ]; then warn "$(t "Ancienne version de Neovim impossible à mettre de côté." "Couldn't move aside the previous Neovim version.")"; fi
+          fi
+          if { [ -n "$ancien" ] || { [ ! -e "$HOME/.local/opt/$na" ] && [ ! -L "$HOME/.local/opt/$na" ]; }; } &&
+             mv -T -- "$zd/$na" "$HOME/.local/opt/$na"; then
+            if ln -sfn "$HOME/.local/opt/$na/bin/nvim" "$HOME/.local/bin/nvim"; then
+              [ -z "$ancien" ] || rm -rf -- "$ancien"
+              nv="$(nv_ver)"; ok "$(t "Neovim $nv installé (~/.local/bin/nvim)." "Neovim $nv installed (~/.local/bin/nvim).")"
+            else
+              rm -rf -- "$HOME/.local/opt/$na"
+              [ -z "$ancien" ] || mv -T -- "$ancien/$na" "$HOME/.local/opt/$na" || die "$(t "Restauration de Neovim impossible : ancienne version dans $ancien." "Couldn't restore Neovim: previous version in $ancien.")"
+              warn "$(t "Mise en service de Neovim impossible." "Couldn't activate Neovim.")"
+            fi
+          else
+            [ -z "$ancien" ] || mv -T -- "$ancien/$na" "$HOME/.local/opt/$na" || die "$(t "Restauration de Neovim impossible : ancienne version dans $ancien." "Couldn't restore Neovim: previous version in $ancien.")"
+            warn "$(t "Mise en service de Neovim impossible." "Couldn't activate Neovim.")"
+          fi
+          [ -z "$ancien" ] || rmdir "$ancien" 2>/dev/null || true
+        else
+          warn "$(t "Téléchargement de Neovim impossible." "Couldn't download Neovim.")"
+        fi
+        rm -rf -- "$zd"
       else
-        warn "$(t "Téléchargement de Neovim impossible." "Couldn't download Neovim.")"
+        warn "$(t "Préparation de Neovim impossible." "Couldn't prepare Neovim.")"
       fi
-      rm -rf "$zd"
     fi
     if [ -z "$nv" ] || ! ver_ge "$nv" 0.11.2; then
       warn "$(t "Neovim 0.11.2 ou plus manquant : config copiée quand même, elle servira dès qu'il sera installé." "Neovim 0.11.2 or later missing: config copied anyway; it will be used once Neovim is installed.")"

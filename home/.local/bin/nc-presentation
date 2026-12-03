@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # nc-presentation : mode Présentation en un geste (Spotlight : « Mode Présentation »).
-# L'écran ne s'éteint pas (café) et les notifications se taisent (concentration) ; couper remet chaque élément comme avant.
+# L'écran reste allumé grâce à un inhibiteur indépendant du Café ; la concentration revient à son état d'avant.
 # usage : nc-presentation activer | couper | basculer | etat
 set -uo pipefail
 . "$HOME/.local/bin/nc-langue" 2>/dev/null || t() { printf '%s' "$1"; }
+. "${BASH_SOURCE[0]%/*}/nc-pid" || exit 1
 
 # Seulement dans le dossier privé de la session : jamais un fichier au nom prévisible dans /tmp
 RUN="${XDG_RUNTIME_DIR:-}"
@@ -12,44 +13,132 @@ if [ -z "$RUN" ] || [ ! -d "$RUN" ]; then
   exit 1
 fi
 FICHIER="$RUN/nc-presentation"
+PRET="$FICHIER.pret"
 dire() { notify-send -a "$(t "Mode Présentation" "Presentation Mode")" -i video-display "$@" 2>/dev/null || true; }
 ile() { timeout 2 qs -c nc-ile ipc call ile "$@" 2>/dev/null; }   # île absente ou muette : échec
 
+# Le premier champ sauvegardé est désormais « pid:début », jamais le cache Café de l'île.
+# Les anciens « oui/non » sont ignorés : ils ne permettent pas de restaurer le Café réel.
+inhibition_active() {
+  [[ "$1" = *:* ]] && [ -n "${1#*:}" ] && nc_pid_notre "${1%%:*}" "${1#*:}"
+}
+
+liberer_inhibition() {
+  inhibition_active "$1" || return 0
+  local pid="${1%%:*}" essai
+  pkill -TERM -P "$pid" 2>/dev/null || true
+  kill "$pid" 2>/dev/null || true
+  for ((essai=0; essai<100; essai++)); do
+    inhibition_active "$1" || return 0
+    sleep 0.02
+  done
+  return 1
+}
+
+sauvegarder() {
+  printf '%s %s %s\n' "$@" > "$FICHIER.$$" && mv -f "$FICHIER.$$" "$FICHIER" || { rm -f "$FICHIER.$$"; return 1; }
+}
+
+est_actif() {
+  local inhibition dnd phase
+  [ -e "$FICHIER" ] && read -r inhibition dnd phase < "$FICHIER" &&
+    [ "$phase" = actif ] && inhibition_active "$inhibition"
+}
+
+restauration_echouee() {
+  echo "$(t "Restauration du mode Présentation échouée." "Could not restore Presentation mode.")" >&2
+  dire -u critical "$(t "Restauration échouée" "Restoration failed")" "$(t "Réessaie de couper le mode Présentation." "Try turning off Presentation mode again.")"
+}
+
 activer() {
-  [ -e "$FICHIER" ] && return 0     # déjà actif : on ne touche pas à l'état d'avant
+  est_actif && return 0     # seule une activation complète peut court-circuiter l'IPC
   if [ -e "$RUN/nc-mode-jeu" ]; then
     echo "$(t "Le mode jeu est actif : quitte-le d'abord." "Game mode is on: leave it first.")" >&2
     dire "$(t "Mode jeu actif" "Game mode is on")" "$(t "Quitte le mode jeu avant la présentation." "Leave game mode before presenting.")"
     return 1
   fi
-  local cafe="" dnd=""
-  cafe="$(ile cafeEtat)" && dnd="$(ile concentrationEtat)" || cafe=""
-  case "$cafe/$dnd" in
-    oui/oui|oui/non|non/oui|non/non) ;;
-    *) echo "$(t "L'île ne répond pas : mode Présentation impossible." "The island does not answer: presentation mode is not possible.")" >&2
-       dire "$(t "L'île ne répond pas" "The island does not answer")" "$(t "Le mode Présentation a besoin de l'île." "Presentation mode needs the island.")"
-       return 1 ;;
-  esac
-  printf '%s %s\n' "$cafe" "$dnd" > "$FICHIER.$$" && mv -f "$FICHIER.$$" "$FICHIER" || { rm -f "$FICHIER.$$"; return 1; }
-  ile cafeRegler true >/dev/null; ile concentrationRegler true >/dev/null
+  local inhibition=aucune dnd="" phase="" pid essai
+  if [ -e "$FICHIER" ]; then
+    # Activation partielle ou restauration échouée : garder la concentration d'avant.
+    read -r inhibition dnd phase < "$FICHIER" || return 1
+  else
+    dnd="$(ile concentrationEtat)" || dnd=""
+    case "$dnd" in
+      oui|non) ;;
+      *) echo "$(t "L'île ne répond pas : mode Présentation impossible." "The island does not answer: presentation mode is not possible.")" >&2
+         dire "$(t "L'île ne répond pas" "The island does not answer")" "$(t "Le mode Présentation a besoin de l'île." "Presentation mode needs the island.")"
+         return 1 ;;
+    esac
+    sauvegarder "$inhibition" "$dnd" restauration || return 1
+  fi
+  if ! inhibition_active "$inhibition"; then
+    rm -f "$PRET"
+    # Le témoin n'est écrit qu'après l'acquisition logind. Ne pas transmettre le verrou flock.
+    setsid systemd-inhibit --what=idle --who=nc-presentation --mode=block \
+      --why="Mode Présentation" sh -c 'printf "%s\n" pret > "$1" && exec sleep infinity' sh "$PRET" \
+      9>&- </dev/null >/dev/null 2>&1 &
+    pid=$!
+    inhibition="$pid:$(nc_pid_debut "$pid")"
+    if ! sauvegarder "$inhibition" "$dnd" restauration; then
+      liberer_inhibition "$inhibition" || restauration_echouee
+      return 1
+    fi
+    for ((essai=0; essai<100; essai++)); do
+      inhibition_active "$inhibition" || break
+      [ -e "$PRET" ] && break
+      sleep 0.02
+    done
+  fi
+  if ! inhibition_active "$inhibition" || [ ! -e "$PRET" ] ||
+     ! ile concentrationRegler true >/dev/null || ! sauvegarder "$inhibition" "$dnd" actif; then
+    restaurer || restauration_echouee
+    echo "$(t "Activation du mode Présentation échouée." "Could not turn on Presentation mode.")" >&2
+    dire "$(t "Activation échouée" "Activation failed")" "$(t "Le mode Présentation n'a pas pu être activé." "Presentation mode could not be turned on.")"
+    return 1
+  fi
   dire "$(t "Mode Présentation activé" "Presentation mode on")" "$(t "L'écran reste allumé, notifications en pause." "The screen stays on, notifications are paused.")"
+}
+
+restaurer() {
+  [ -e "$FICHIER" ] || return 0
+  local inhibition dnd phase
+  read -r inhibition dnd phase < "$FICHIER" || return 1
+  sauvegarder "$inhibition" "$dnd" restauration || return 1
+  [ "$dnd" = oui ] && dnd=true || dnd=false
+  local echec=0
+  liberer_inhibition "$inhibition" || echec=1
+  ile concentrationRegler "$dnd" >/dev/null || echec=1
+  [ "$echec" = 0 ] || return 1
+  rm -f "$FICHIER" "$PRET"
 }
 
 couper() {
   [ -e "$FICHIER" ] || return 0
-  local cafe dnd
-  read -r cafe dnd < "$FICHIER"
-  [ "$cafe" = oui ] && cafe=true || cafe=false
-  [ "$dnd" = oui ] && dnd=true || dnd=false
-  ile cafeRegler "$cafe" >/dev/null; ile concentrationRegler "$dnd" >/dev/null
-  rm -f "$FICHIER"
-  dire "$(t "Mode Présentation désactivé" "Presentation mode off")" "$(t "Tout est comme avant." "Everything is back as before.")"
+  local inhibition dnd phase message
+  read -r inhibition dnd phase < "$FICHIER" || return 1
+  if ! restaurer; then
+    restauration_echouee
+    return 1
+  fi
+  case "$inhibition" in
+    oui|non)
+      # L'ancien script touchait au Café : son état sauvegardé ne prouve plus le choix utilisateur.
+      message="$(t "Vérifie manuellement le Café : cette présentation a commencé avant la mise à jour. La concentration est rétablie, le Café n'a pas été modifié." "Check Caffeine manually: this presentation started before the update. Do Not Disturb was restored, Caffeine was left unchanged.")"
+      echo "$message" >&2
+      dire -u critical "$(t "Café à vérifier" "Check Caffeine")" "$message"
+      ;;
+    *) dire "$(t "Mode Présentation désactivé" "Presentation mode off")" "$(t "Tout est comme avant." "Everything is back as before.")" ;;
+  esac
 }
+
+# Une seule transition à la fois, depuis la décision de bascule jusqu'au dernier IPC et à la sauvegarde.
+exec 9>"$RUN/nc-presentation.verrou" || exit 1
+flock -x 9 || exit 1
 
 case "${1:-basculer}" in
   activer) activer ;;
   couper) couper ;;
   basculer) if [ -e "$FICHIER" ]; then couper; else activer; fi ;;
-  etat) [ -e "$FICHIER" ] && echo oui || echo non ;;
+  etat) est_actif && echo oui || echo non ;;
   *) echo "usage : nc-presentation activer | couper | basculer | etat" >&2; exit 2 ;;
 esac
