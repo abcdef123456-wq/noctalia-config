@@ -503,8 +503,10 @@ PanelWindow {
     readonly property bool enCarte: demandeClaude || confirmGpu || confirmNoeud || sessionNoeud
     readonly property bool banniere: !ouverte && !enCarte && Notifs.banniere !== null
         && (!Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === modelData.name)
-    readonly property int hauteurBanniere: (Notifs.banniere && Notifs.banniere.body !== "" ? 92 : 74)
-                                           + (Notifs.boutons(Notifs.banniere).length > 0 ? 36 : 0)
+    // Taille de la bannière ; son contenu (plus bas) se pose à cette taille dès son arrivée et la garde en partant
+    readonly property int hauteurBanniere: hauteurBanniereDe(Notifs.banniere)
+    function hauteurBanniereDe(n) { return (n && n.body !== "" ? 92 : 74) + (Notifs.boutons(n).length > 0 ? 36 : 0) }
+    readonly property real largeurBanniere: (PetalePanneaux.angulaire || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord || oled || lanceurTailleFixe) ? Math.min(440, modelData.width) : 440
 
     // Point d'activité du micro (orange) ou de la caméra (vert), à droite de la pilule, comme sur iPhone
     // Spotlight : clic n'importe où à côté = fermer (sous l'île, qui garde ses propres clics)
@@ -630,7 +632,7 @@ PanelWindow {
         // l'île s'ouvre, fen.taille vaut encore la page (432 x 330 pour Météo) : l'île sautait à cette taille, vide, puis
         // rétrécissait jusqu'au Spotlight
         readonly property real cibleLargeur: fen.ouverte ? (Etat.recherche ? fen.tailleRecherche.width : fen.taille.width)
-            : fen.enCarte ? 460 : fen.banniere ? ((PetalePanneaux.angulaire || fen.themePapier || fen.ocean || fen.foret || fen.neutre || fen.kanagawa || fen.dracula || fen.catppuccin || fen.nord || fen.oled || fen.lanceurTailleFixe) ? Math.min(440, fen.modelData.width) : 440) : pointFerme ? 10
+            : fen.enCarte ? 460 : fen.banniere ? fen.largeurBanniere : pointFerme ? 10
             : fen.largeurRepos + (fen.survolee ? survolIle.largeurEnPlus : 0)
         readonly property real cibleHauteur: fen.ouverte ? (Etat.recherche ? fen.tailleRecherche.height : fen.taille.height) : fen.confirmGpu ? fen.hauteurGpu
             : fen.confirmNoeud ? fen.hauteurNoeud : fen.demandeClaude ? fen.hauteurDemande : fen.sessionNoeud ? fen.hauteurSession
@@ -654,8 +656,9 @@ PanelWindow {
         }
         readonly property real rayonTheme: Couleurs.rayon(fen.ouverte ? (fen.recherche ? 28 : 42) : (fen.banniere || fen.enCarte ? 32 : (pointFerme ? 100 : fen.hauteurPilule / 2)), cibleLargeur, cibleHauteur)
         radius: fen.kanagawa && (fen.fondAtlas || fen.surfaceThematique)
-            ? Math.min(width / 2, height / 2, fen.banniere ? PetalePanneaux.rayonChenal
-                : fen.hauteurPilule / 2 + (PetalePanneaux.rayonChenal - fen.hauteurPilule / 2) * ((fen.recherche || retourSpot) ? etirementRecherche : 0))
+            // Bannière : le rayon passe de celui de la pilule à celui du chenal avec la forme (il sautait à l'arrivée et au départ)
+            ? Math.min(width / 2, height / 2, fen.hauteurPilule / 2 + (PetalePanneaux.rayonChenal - fen.hauteurPilule / 2)
+                * Math.max(chargeurBanniere.item ? chargeurBanniere.item.forme : 0, (fen.recherche || retourSpot) ? etirementRecherche : 0))
             : fen.dracula && (fen.recherche || retourSpot || fen.surfaceThematique) ? Math.min(width / 2, height / 2, 23)
             : fen.catppuccin && (fen.recherche || retourSpot || fen.surfaceThematique) ? Math.min(width / 2, height / 2, 19)
             : fen.nord && fen.surfaceThematique ? Math.min(width / 2, height / 2, 7)
@@ -815,14 +818,21 @@ PanelWindow {
             visible: !ile.pointFerme && !fen.capsuleActive && !fen.transitionAtlas && !ile.spotFixe
             opacity: fen.recherche ? (fen.spotDepuisPilule ? 1 - ile.etirementRecherche : 0)
                      : (ile.retourSpot ? 1 - ile.etirementRecherche : (fen.ouverte || fen.banniere || fen.enCarte ? 0 : 1))
-            Behavior on opacity { enabled: !Notifs.enPause && !fen.recherche && !ile.retourSpot; NumberAnimation { duration: fen.ouverte || fen.banniere || fen.enCarte ? 90 : 220; easing.type: Easing.OutCubic } }
+            // Durée relue au départ du fondu (targetValue) : liée à fen.banniere, elle gardait 220 ms à l'arrivée d'une
+            // bannière, et l'heure de la pilule restait par-dessus son contenu
+            Behavior on opacity {
+                id: fonduCompact
+                enabled: !Notifs.enPause && !fen.recherche && !ile.retourSpot
+                NumberAnimation { duration: fonduCompact.targetValue < 0.5 ? 90 : 220; easing.type: Easing.OutCubic }
+            }
         }
         Loader {
             id: capsule
             anchors.fill: parent
             active: fen.capsuleActive || fen.transitionAtlas
             enabled: !fen.pilCachee && !fen.recherche
-            opacity: fen.transitionAtlas ? (fen.oled && fen.recherche ? 0 : 1 - ile.etirementRecherche) : 1
+            // Départ d'une bannière : la pilule du thème revient à mesure que la bannière s'efface (sinon les deux se superposent)
+            opacity: fen.transitionAtlas ? (fen.oled && fen.recherche ? 0 : 1 - ile.etirementRecherche) : 1 - (chargeurBanniere.item ? chargeurBanniere.item.forme : 0)
             z: fen.nord && fen.transitionAtlas ? 1 : 0
             sourceComponent: fen.soleil ? capsuleSoleil : fen.synthwave ? capsuleSynthwave : fen.tokyo ? capsuleTokyo : fen.vapeur ? capsuleVapeur : fen.noctalia ? capsuleNoctalia : fen.apple ? capsuleApple : fen.oled ? capsuleOled : fen.nord ? capsuleNord : fen.catppuccin ? capsuleCatppuccin : fen.dracula ? capsuleDracula : fen.gruvbox ? capsuleGruvbox
                 : fen.ligneAtlas || fen.transitionAtlas ? (fen.kanagawa ? piluleKanagawa : capsuleAtlas)
@@ -1171,19 +1181,29 @@ PanelWindow {
             function onOccupeChanged() { spot.occupe = spot.item ? spot.item.occupe : false }
         }
 
+        // Bannière : contenu posé à sa taille finale (le texte n'est pas remis en page à chaque image), qui grandit et
+        // apparaît avec l'île, image par image : échelle et opacité suivent la forme (0 : pilule, 1 : bannière), dans les
+        // deux sens, sans fondu ni durée à part. Il n'apparaissait qu'à 70 % de la hauteur, puis en 180 ms : l'île restait
+        // une forme vide près de 200 ms (ILE_ANIM=doux). Sans animation, la forme est atteinte d'un coup : contenu aussi
         Loader {
-            anchors.fill: parent
-            active: fen.banniere || (garderBanniere.running && !Notifs.enPause && !Partage.silence)    // en pause ou écran partagé : retirée tout de suite
+            id: chargeurBanniere
+            anchors.centerIn: parent
+            // Gardée 400 ms après le départ, le temps que le contenu s'efface avec l'île : « garde » est posée dès l'arrivée.
+            // Un minuteur relancé au départ l'était parfois après la mise à jour de « active » : la bannière disparaissait
+            // d'un coup, puis était recréée, vide et invisible, pour rien
+            property bool garde: false
+            Component.onCompleted: garde = fen.banniere
+            active: fen.banniere || (garde && !Notifs.enPause && !Partage.silence)    // en pause ou écran partagé : retirée tout de suite
             sourceComponent: Banniere {
-                opacity: fen.banniere && ile.height > fen.hauteurBanniere * 0.7 ? 1 : 0
+                width: fen.placeBrut ? Math.min(fen.largeurDisponible, fen.largeurBanniere) : fen.largeurBanniere
+                height: fen.hauteurBanniereDe(vue)                  // vue : la dernière notification, gardée pendant la sortie
+                readonly property real forme: Math.max(0, Math.min(1, 1 - Math.abs(ile.height - height) / Math.max(20, height - fen.hauteurPilule)))
+                scale: Math.min(1, ile.width / width, ile.height / height)
+                opacity: fen.enCarte ? 0 : Math.max(0, Math.min(1, (forme - .15) / .45))    // une carte prend la place : partie tout de suite
                 visible: opacity > 0.01
-                Behavior on opacity {
-                    enabled: !PetalePanneaux.angulaire || ile.animer
-                    NumberAnimation { duration: fen.banniere ? 180 : 90; easing.type: Easing.OutCubic }
-                }
             }
         }
-        Timer { id: garderBanniere; interval: 400 }
+        Timer { id: garderBanniere; interval: 400; onTriggered: if (!fen.banniere) chargeurBanniere.garde = false }
         Loader {
             anchors.fill: parent
             active: fen.demandeClaude || garderDemande.running
@@ -1234,7 +1254,7 @@ PanelWindow {
         Connections { target: fen; function onConfirmNoeudChanged() { if (!fen.confirmNoeud) garderNoeud.restart() } }
         Connections { target: fen; function onConfirmGpuChanged() { if (!fen.confirmGpu) garderGpu.restart() } }
         Connections { target: fen; function onDemandeClaudeChanged() { if (!fen.demandeClaude) garderDemande.restart() } }
-        Connections { target: fen; function onBanniereChanged() { if (!fen.banniere) garderBanniere.restart() } }
+        Connections { target: fen; function onBanniereChanged() { if (fen.banniere) chargeurBanniere.garde = true; else garderBanniere.restart() } }
 
         MouseArea {
             id: appuiPilule
