@@ -491,8 +491,9 @@ Chaque écran reçoit sa définition native et une échelle choisie d'après sa 
 jamais descendre sous 1600 x 900 points utiles : un portable 15" en 1920 x 1080 est à 1,2 (et non 1,5, où tout paraît zoomé).
 Sur un écran à haute fréquence, la définition native est le mode que l'écran dit préférer : un écran 1440p à 144 Hz branché
 en HDMI annonce aussi un 3840 x 2160 à 60 Hz (compatibilité consoles) qui n'est pas sa dalle ; il reste en 1440p à 144 Hz.
-Si la définition native d'un écran externe ne propose rien à 50 Hz ou plus, le réglage automatique prend, si elle existe,
-la plus grande définition qui atteint 50 Hz, à sa fréquence la plus haute, et calcule l'échelle sur cette définition.
+Si la définition native d'un écran externe reste sous 50 Hz, le réglage automatique retient la définition du mode préféré
+s'il atteint 50 Hz ou plus, sinon la plus grande définition qui atteint ce seuil, si elle existe ; il prend la fréquence la plus
+haute et calcule l'échelle dans la définition retenue.
 La recherche, la fiche des raccourcis et le carrousel se dessinent à la taille de l'écran et restent centrés.
 
 Pour forcer une échelle, dans `~/.config/hypr/perso.lua` :

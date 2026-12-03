@@ -184,16 +184,25 @@ end
         self.assertEqual(r["mode"], "3840x2160@60.00")
         self.assertEqual(r["echelle"], 1.5, "27 pouces en 4K : 163 points par pouce, échelle 1,5")
 
-    def test_projecteur_epson_choisit_la_plus_grande_definition_fluide(self):
+    def test_projecteur_epson_choisit_sa_definition_preferee(self):
         r = self.regles([EPSON])["HDMI-A-1"]
-        # Le 2560x1080 a plus de pixels que le 1920x1200 et le 1920x1080.
-        self.assertEqual(r["mode"], "2560x1080@59.94")
-        self.assertEqual(r["echelle"], 1)
+        self.assertEqual((r["mode"], r["echelle"]), ("1920x1080@60.00", 1))
+
+    def test_repli_choisit_la_frequence_maximale_dans_la_definition_preferee(self):
+        ecran = dict(EPSON, available_modes=["1920x1080@50.00Hz", "4096x2160@24.00Hz",
+                                           "2560x1080@59.94Hz", "1920x1080@60.00Hz"])
+        r = self.regles([ecran])["HDMI-A-1"]
+        self.assertEqual((r["mode"], r["echelle"]), ("1920x1080@60.00", 1))
+
+    def test_repli_si_le_mode_prefere_est_sous_50hz(self):
+        ecran = dict(UHD, available_modes=["3840x2160@30.00Hz", "1920x1080@60.00Hz", "1280x720@60.00Hz"])
+        r = self.regles([ecran])["DP-1"]
+        self.assertEqual((r["mode"], r["echelle"]), ("1920x1080@60.00", 1))
 
     def test_echelle_calculee_sur_le_mode_de_repli(self):
         ecran = dict(EPSON, physical_width=600, physical_height=340)
         r = self.regles([ecran])["HDMI-A-1"]
-        self.assertEqual(r["echelle"], 1, "le 2560x1080 ne doit pas recevoir l'échelle du 4096x2160")
+        self.assertEqual(r["echelle"], 1, "le 1920x1080 ne doit pas recevoir l'échelle du 4096x2160")
 
     def test_mode_et_echelle_inchanges_si_la_definition_native_est_fluide(self):
         cas = [
