@@ -250,12 +250,49 @@ sante() {
   [ -n "$t" ] && echo "profil_firmware=$t"
 }
 
+# Charge du processeur (%) entre deux lectures de /proc/stat. La page Système relit toutes les 2 s : la lecture
+# précédente est gardée dans la session ($XDG_RUNTIME_DIR/nc-ile-etat-cpu : instant en µs, total, repos) et sert de
+# point de départ, sans attendre ; la charge est alors celle des ~2 s écoulées (comme la sonde de la barre, sur 1,5 s)
+# au lieu des 0,4 s d'avant. Repli, deux lectures à 0,4 s d'écart comme avant : pas de lecture de 0,4 à 10 s d'âge (page
+# qui s'ouvre, deux relectures trop proches), fichier abîmé ou incohérent (compteurs qui reculent, repos qui avance plus
+# que le total), pas de dossier de session, ou bash sans EPOCHREALTIME (avant la version 5 : le fichier n'est alors ni
+# lu ni écrit). Résultat toujours de 0 à 100 (iowait du noyau n'est pas monotone). NC_PROC_STAT : autre /proc/stat (tests).
+charge_cpu() {
+  local u n s i w x y z v t1=0 i1=0 t2 i2 q=0 c tmp maintenant stat="${NC_PROC_STAT:-/proc/stat}" prec=""
+  maintenant=${EPOCHREALTIME//[!0-9]/}
+  [ -n "$maintenant" ] && [ -d "${XDG_RUNTIME_DIR:-}" ] && prec="$XDG_RUNTIME_DIR/nc-ile-etat-cpu"
+  read -r _ u n s i w x y z _ < "$stat"; t2=$((u + n + s + i + w + x + y + z)); i2=$((i + w))
+  if [ -n "$prec" ] && [ ! -L "$prec" ]; then
+    { read -r q t1 i1 < "$prec"; } 2>/dev/null
+    for v in "$q" "$t1" "$i1"; do case "$v" in ''|*[!0-9]*) q=0 ;; esac; done
+    # 10# : « 09 » n'est pas de l'octal
+    if [ "$q" = 0 ]; then t1=0; i1=0; else q=$((10#$q)); t1=$((10#$t1)); i1=$((10#$i1)); fi
+  fi
+  if [ "$q" -eq 0 ] || [ $((maintenant - q)) -lt 400000 ] || [ $((maintenant - q)) -gt 10000000 ] ||
+     [ "$t2" -le "$t1" ] || [ "$i2" -lt "$i1" ] || [ $((i2 - i1)) -gt $((t2 - t1)) ]; then
+    t1=$t2; i1=$i2
+    sleep 0.4
+    maintenant=${EPOCHREALTIME//[!0-9]/}
+    read -r _ u n s i w x y z _ < "$stat"; t2=$((u + n + s + i + w + x + y + z)); i2=$((i + w))
+  fi
+  # Écrite à côté (mktemp : nom imprévisible, création exclusive, 0600) puis renommée (mv -T : atomique ; un lien posé
+  # à la place est remplacé, jamais suivi). Deux relevés simultanés : le dernier renommé gagne, aucun n'est lu tronqué.
+  # Échec (disque plein, droits) : le temporaire est retiré, la lecture suivante fera le repli.
+  # (2>/dev/null hors de $(…) : dedans, bash ne remplace plus son sous-shell par mktemp, un processus de plus)
+  if [ -n "$prec" ] && { tmp=$(mktemp "$XDG_RUNTIME_DIR/nc-ile-etat-cpu-tmp.XXXXXX"); } 2>/dev/null; then
+    { printf '%s %s %s\n' "$maintenant" "$t2" "$i2" > "$tmp" && mv -fT "$tmp" "$prec"; } 2>/dev/null || rm -f "$tmp"
+  fi
+  if [ "$t2" -gt "$t1" ]; then
+    c=$(( (100 * ((t2 - t1) - (i2 - i1))) / (t2 - t1) ))
+    [ "$c" -lt 0 ] && c=0
+    [ "$c" -gt 100 ] && c=100
+    echo "cpu=$c"
+  fi
+}
+
 systeme() {
-  local u n s i w x y z t1 i1 t2 i2 temp=""
-  read -r _ u n s i w x y z _ < /proc/stat; t1=$((u + n + s + i + w + x + y + z)); i1=$((i + w))
-  sleep 0.4
-  read -r _ u n s i w x y z _ < /proc/stat; t2=$((u + n + s + i + w + x + y + z)); i2=$((i + w))
-  [ "$t2" -gt "$t1" ] && echo "cpu=$(( (100 * ((t2 - t1) - (i2 - i1))) / (t2 - t1) ))"
+  local temp=""
+  charge_cpu
   echo "cpu_nom=$(sed -n 's/^model name\s*:\s*//p' /proc/cpuinfo | head -1 | sed -E 's/ with .*//; s/\(R\)|\(TM\)//g; s/ +/ /g')"
   awk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} END{ if (t) printf "ram=%d\nram_utilisee=%.1f\nram_totale=%.1f\n", (t-a)*100/t, (t-a)/1048576, t/1048576 }' /proc/meminfo
   temp="$(temperature_cpu)"
@@ -338,14 +375,50 @@ case "${1:-}" in
   son|sound|audio) son; exit 0 ;;
 esac
 
-v="$(timeout 3 wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)"
-echo "volume=$(awk '{ printf "%d", $2 * 100 + 0.5 }' <<<"$v")"
+# Le centre relit tout ceci toutes les 2 s. Les commandes lentes (PipeWire, Noctalia, D-Bus, nc-brightness) partent
+# toutes ensemble, chacune dans son tube : la lecture dure le temps de la plus lente, pas la somme. Leurs sorties sont
+# lues plus bas, dans le même ordre qu'avant, et reçues comme par $(…) : même texte.
+exec {f_sortie}< <(timeout 3 wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+exec {f_entree}< <(timeout 3 wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null)
+exec {f_lum}< <("$HOME/.local/bin/nc-brightness" get 2>/dev/null)
+exec {f_wifi}< <(noctalia msg wifi-status 2>/dev/null)
+exec {f_bt}< <(noctalia msg bluetooth-status 2>/dev/null)
+exec {f_dnd}< <(noctalia msg notification-dnd-status 2>/dev/null)
+exec {f_profil}< <(gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles \
+  --method org.freedesktop.DBus.Properties.Get net.hadess.PowerProfiles ActiveProfile 2>/dev/null)
+# recevoir descripteur variable : toute la sortie, comme $(…) (octets nuls ignorés, retours à la ligne finaux retirés),
+# puis le tube est fermé
+recevoir() {
+  local __fd=$1 __s="" __p=""
+  while IFS= read -r -d '' __p <&"$__fd"; do __s+=$__p; done
+  __s+=$__p
+  exec {__fd}<&-
+  while [[ $__s == *$'\n' ]]; do __s=${__s%$'\n'}; done
+  printf -v "$2" '%s' "$__s"
+}
+
+recevoir "$f_sortie" v
+# « Volume: 0.45 [MUTED] » (deux décimales, ce qu'écrit wpctl) : calcul direct ; toute autre forme passe par awk,
+# comme avant (même arrondi : partie entière de volume × 100 + 0,5)
+re_volume=$'^Volume: ([0-9]+)\\.([0-9][0-9])( [^\n]*)?$'
+if [[ $v =~ $re_volume ]]; then
+  echo "volume=$((10#${BASH_REMATCH[1]} * 100 + 10#${BASH_REMATCH[2]}))"
+else
+  echo "volume=$(awk '{ printf "%d", $2 * 100 + 0.5 }' <<<"$v")"
+fi
 case "$v" in *MUTED*) echo "muet=1" ;; *) echo "muet=0" ;; esac
-case "$(timeout 3 wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null)" in *MUTED*) echo "micro_muet=1" ;; *) echo "micro_muet=0" ;; esac
-echo "luminosite=$("$HOME/.local/bin/nc-brightness" get 2>/dev/null)"
-echo "wifi=$(noctalia msg wifi-status 2>/dev/null)"
+recevoir "$f_entree" v
+case "$v" in *MUTED*) echo "micro_muet=1" ;; *) echo "micro_muet=0" ;; esac
+recevoir "$f_lum" v; echo "luminosite=$v"
+recevoir "$f_wifi" v; echo "wifi=$v"
 nm="$(timeout 3 nmcli -t -f NAME,TYPE con show --active 2>/dev/null)"; nm_code=$?
-echo "reseau=$(grep -v -e ':loopback' -e ':bridge' <<<"$nm" | head -1 | cut -d: -f1)"
+# La première connexion active hors boucle locale et pont, sans grep, head ni cut
+reseau=""
+while IFS= read -r l; do
+  case "$l" in *:loopback*|*:bridge*) continue ;; esac
+  reseau=${l%%:*}; break
+done <<<"$nm"
+echo "reseau=$reseau"
 # Sans NetworkManager (nmcli : 8 = NetworkManager arrêté ; timeout : 127 = nmcli absent), aucun appel de plus :
 # filaire=1 si la route par défaut passe par une carte filaire, 0 sans route ; par une carte Wi-Fi (iwd seul) : rien
 case "$nm_code" in
@@ -354,18 +427,23 @@ case "$nm_code" in
     if [ -z "$if_route" ]; then echo "filaire=0"
     elif [ ! -d "${NC_SYSFS:-/sys}/class/net/$if_route/wireless" ]; then echo "filaire=1"; fi ;;
 esac
-echo "bluetooth=$(noctalia msg bluetooth-status 2>/dev/null)"
-echo "dnd=$(noctalia msg notification-dnd-status 2>/dev/null)"
-echo "profil=$(gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles \
-  --method org.freedesktop.DBus.Properties.Get net.hadess.PowerProfiles ActiveProfile 2>/dev/null | sed -nE "s/^\(<'([a-z-]+)'>,\)$/\1/p")"
+recevoir "$f_bt" v; echo "bluetooth=$v"
+recevoir "$f_dnd" v; echo "dnd=$v"
+# « (<'balanced'>,) » : le nom du profil, sans sed ; une réponse sur plusieurs lignes passe par sed, comme avant
+recevoir "$f_profil" v
+re_profil="^\\(<'([a-z-]+)'>,\\)\$"
+case "$v" in
+  *$'\n'*) echo "profil=$(sed -nE "s/^\(<'([a-z-]+)'>,\)$/\1/p" <<<"$v")" ;;
+  *) [[ $v =~ $re_profil ]] && echo "profil=${BASH_REMATCH[1]}" || echo "profil=" ;;
+esac
 [ -e "${XDG_RUNTIME_DIR:-/tmp}/nc-mode-jeu" ] && echo "jeu=1" || echo "jeu=0"
 systemctl --user is-active --quiet nc-pouls && echo "halo=1" || echo "halo=0"
-# Éclairage du clavier : niveau/maximum (absent s'il n'y en a pas)
+# Éclairage du clavier : niveau/maximum (absent s'il n'y en a pas). Fichiers d'une ligne du noyau : lus sans cat.
 for d in /sys/class/leds/*kbd_backlight*; do
-  [ -r "$d/brightness" ] && { echo "clavier=$(cat "$d/brightness")/$(cat "$d/max_brightness")"; break; }
+  [ -r "$d/brightness" ] && { k=""; m=""; lire "$d/brightness" k; lire "$d/max_brightness" m; echo "clavier=$k/$m"; break; }
 done
 for b in /sys/class/power_supply/BAT*; do
   [ -r "$b/capacity" ] || continue
-  echo "batterie=$(cat "$b/capacity")"; echo "batterie_etat=$(cat "$b/status")"; break
+  k=""; m=""; lire "$b/capacity" k; lire "$b/status" m; echo "batterie=$k"; echo "batterie_etat=$m"; break
 done
 [ -n "${sans_media:-}" ] || media

@@ -1148,7 +1148,7 @@ FloatingWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 20; height: 20
                                         radius: PetalePanneaux.angulaire ? 2 : PetalePanneaux.actif ? width / 2 : Math.min(Couleurs.rayonBouton, width / 2)
-                                        color: PetalePanneaux.actif ? (parent.oui ? PetalePanneaux.papier : PetalePanneaux.secondaire)
+                                        color: PetalePanneaux.actif ? (parent.oui ? PetalePanneaux.surAccent : PetalePanneaux.secondaire)
                                             : parent.oui ? Couleurs.surAccent : Couleurs.texte
                                         Behavior on x { enabled: !Reglages.sobre; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                                     }
@@ -1184,7 +1184,7 @@ FloatingWindow {
                                                     id: segTxt; anchors.centerIn: parent
                                                     text: seg.modelData[1]
                                                     font.pixelSize: 12; font.weight: seg.estActif ? Font.DemiBold : Font.Medium
-                                                    color: seg.estActif ? (PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.texteSurSurfaceActive) : fen.texteSecondaire
+                                                    color: seg.estActif ? (PetalePanneaux.actif ? PetalePanneaux.surAccent : Couleurs.texteSurSurfaceActive) : fen.texteSecondaire
                                                 }
                                                 MouseArea {
                                                     id: zSeg; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -1572,7 +1572,7 @@ FloatingWindow {
                         textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
                         font.family: fen.policeReglages; font.pixelSize: 13
                         color: fen.encreReglages
-                        selectionColor: fen.accentReglages; selectedTextColor: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.surAccent
+                        selectionColor: fen.accentReglages; selectedTextColor: PetalePanneaux.actif ? PetalePanneaux.surAccent : Couleurs.surAccent
                         background: null
                     }
                 }

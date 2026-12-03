@@ -125,7 +125,7 @@ SCENARIO = r'''
             }
             case "survol-loupe": {
                 const loupe = trouver(fen.contentItem, "nc-ile-loupe")
-                if (!loupe?.visible) return
+                if (!loupe?.visible || loupe.opacity < 0.5) return
                 if (cliquer(loupe)) etape = "lanceur"
                 break
             }

@@ -70,8 +70,7 @@ PanelWindow {
     readonly property bool placeBrut: false
     readonly property bool basAtlas: (nord || synthwave) && !bandeIle
     readonly property int bordBrut: placeBrut ? Math.min(16, Math.floor(modelData.width / 16)) : 0
-    readonly property real origineX: placeBrut
-        ? (pleinEcran ? 0 : bordBrut) : (modelData.width - width) / 2
+    readonly property real origineX: placeBrut ? 0 : (modelData.width - width) / 2
     readonly property real origineY: basAtlas ? Math.max(0, modelData.height - height) : 0
     readonly property real largeurDisponible: Math.max(1, modelData.width - 2 * bordBrut)
     function gaucheIle(largeur) { return placeBrut ? bordBrut : (modelData.width - largeur) / 2 }
@@ -348,6 +347,7 @@ PanelWindow {
         if (recherche && Agents.panneauOuvert) Agents.fermerPanneau(false)
         entreeSpot.stop(); fonduSpot = 1
         if (recherche) {
+            pageMontree = false
             retourRecherche.stop()
             spotDepuisPilule = atlas ? ile.height <= hauteurPilule + survolIle.hauteurEnPlus + 1
                 : ile.width <= compact.largeur + survolIle.largeurEnPlus + 1
@@ -359,8 +359,9 @@ PanelWindow {
     // Hors recherche, la surface suit la taille utile de l'île, centrée en haut par Hyprland : Qt redessine toute la
     // fenêtre à chaque image, et Hyprland recompose toute la zone. Une surface de 1600 x 700 pour une pilule de
     // 200 x 30 coûtait les trois quarts de l'iGPU dès que quelque chose bougeait dans l'île (étincelle, onde, minuteur).
-    // Largeur fixe de 800 (le coût est par image, pas par pixel) : une couche centrée en haut qui change de largeur est
-    // recentrée par Hyprland avec une image de retard, et l'île faisait un saut de côté en se refermant (issue #13).
+    // Largeur fixe, celle de l'écran : une couche centrée en haut qui change de largeur est replacée par Hyprland avant
+    // que l'île ait redessiné. L'île faisait un saut de côté en se refermant (issue #13) ; avec 800 px au repos, elle
+    // apparaissait deux images à gauche (à 400 px du bord) quand le Spotlight passait la surface en plein écran.
     // Hyprland animait aussi la place et la taille du calque à chaque changement : règle no_anim dans hypr/nc/regles.lua.
     // Seule la hauteur change (56 pour la pilule, 700 ouverte, en bannière ou en demande) : le bord haut reste fixe.
     // À l'ouverture, la surface grandit dans le même tour ; à la fermeture, elle ne rapetisse qu'une fois les ressorts au
@@ -379,7 +380,7 @@ PanelWindow {
             retour.stop(); retourRecherche.stop()
         }
     }
-    implicitWidth: pleinEcran ? modelData.width : Math.min(largeurDisponible, 800)
+    implicitWidth: modelData.width
     implicitHeight: pleinEcran ? modelData.height : Math.min(modelData.height, grande ? 700 : hauteurCoucheRepos)
     readonly property int hauteurCoucheRepos: Math.max(56, margeIle + hauteurPilule + 5)
     color: "transparent"
@@ -498,9 +499,13 @@ PanelWindow {
     // clic extérieur et Échap le ferment après un clic dedans, qui le rend explicite
     onOuverteChanged: {
         attenteSurvol.stop()
+        pageMontree = false
         if (!ouverte) ouverteParSurvol = false
         else if (Agents.panneauOuvert) Agents.fermerPanneau(false)
     }
+    // Une page s'est montrée depuis l'ouverture (ou depuis le Spotlight) : avant, l'île s'étire encore depuis la pilule,
+    // la bannière ou le lanceur. Les points, le ⚙ et le glissement des pages attendent ce moment
+    property bool pageMontree: false
     // Dernier appui gauche sur la pilule ou sa bulle (ms ; position par rapport au milieu de la surface, centrée en haut
     // de l'écran : stable quand elle s'élargit pour le lanceur) : le second clic d'un double-clic, au même endroit, tombe
     // sur fondClic pendant que le lanceur s'élargit ; lui seul n'y ferme rien (plus bas)
@@ -526,8 +531,10 @@ PanelWindow {
         claude: adaptee("claude", 180), assistant: Qt.size(Math.min(480, modelData.width - 32), Math.min(620, modelData.height - 80)), meteo: Qt.size(432, 330), presse: adaptee("presse", 200),
         fenetres: adaptee("fenetres", 160), appel: adaptee("appel", 150), terminal: adaptee("terminal", 150), resume: adaptee("resume", 170), concentration: adaptee("concentration", 260)
     })
-    readonly property size taille: recherche ? Qt.size(largeurRecherche,
+    // À part de « taille » : la cible de l'île la lit directement à l'ouverture du Spotlight (voir cibleLargeur)
+    readonly property size tailleRecherche: Qt.size(largeurRecherche,
         Math.min(spot.hauteurVoulue, Math.max(1, modelData.height - margeIle - (synthwave || soleil ? margeIle : 5))))
+    readonly property size taille: recherche ? tailleRecherche
         : capsule.item ? Qt.size(capsule.item.implicitWidth, capsule.item.implicitHeight)
         : (tailles[Etat.vueActive] || tailles.centre)
     readonly property bool points: Etat.vues.length > 1 && !recherche
@@ -556,8 +563,10 @@ PanelWindow {
     readonly property bool enCarte: demandeClaude || confirmGpu || confirmNoeud || sessionNoeud
     readonly property bool banniere: !ouverte && !enCarte && Notifs.banniere !== null
         && (!Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === modelData.name)
-    readonly property int hauteurBanniere: (Notifs.banniere && Notifs.banniere.body !== "" ? 92 : 74)
-                                           + (Notifs.boutons(Notifs.banniere).length > 0 ? 36 : 0)
+    // Taille de la bannière ; son contenu (plus bas) se pose à cette taille dès son arrivée et la garde en partant
+    readonly property int hauteurBanniere: hauteurBanniereDe(Notifs.banniere)
+    function hauteurBanniereDe(n) { return (n && n.body !== "" ? 92 : 74) + (Notifs.boutons(n).length > 0 ? 36 : 0) }
+    readonly property real largeurBanniere: (PetalePanneaux.angulaire || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord || oled || lanceurTailleFixe) ? Math.min(440, modelData.width) : 440
 
     // Point d'activité du micro (orange) ou de la caméra (vert), à droite de la pilule, comme sur iPhone
     // Spotlight : clic n'importe où à côté = fermer (sous l'île, qui garde ses propres clics)
@@ -726,10 +735,13 @@ PanelWindow {
         // Survolé, le point redevient l'île d'une ligne, agrandie comme les autres formes
         readonly property bool pointFerme: Couleurs.forme === "point" && !fen.ouverte && !fen.enCarte && !fen.banniere && !fen.confirmGpu
                                            && !fen.confirmNoeud && !fen.demandeClaude && !fen.sessionNoeud && !fen.recherche && !fen.survolTenu
-        readonly property real cibleLargeur: fen.ouverte ? fen.taille.width
-            : fen.enCarte ? 460 : fen.banniere ? ((PetalePanneaux.angulaire || fen.themePapier || fen.ocean || fen.foret || fen.neutre || fen.kanagawa || fen.dracula || fen.catppuccin || fen.nord || fen.oled || fen.lanceurTailleFixe) ? Math.min(440, fen.modelData.width) : 440) : pointFerme ? 10
+        // Spotlight : la taille est lue à la source (Etat.recherche, posé avant l'ouverture), pas dans fen.taille. Au tour où
+        // l'île s'ouvre, fen.taille vaut encore la page (432 x 330 pour Météo) : l'île sautait à cette taille, vide, puis
+        // rétrécissait jusqu'au Spotlight
+        readonly property real cibleLargeur: fen.ouverte ? (Etat.recherche ? fen.tailleRecherche.width : fen.taille.width)
+            : fen.enCarte ? 460 : fen.banniere ? fen.largeurBanniere : pointFerme ? 10
             : fen.largeurRepos + (fen.survolee ? survolIle.largeurEnPlus : 0)
-        readonly property real cibleHauteur: fen.ouverte ? fen.taille.height : fen.confirmGpu ? fen.hauteurGpu
+        readonly property real cibleHauteur: fen.ouverte ? (Etat.recherche ? fen.tailleRecherche.height : fen.taille.height) : fen.confirmGpu ? fen.hauteurGpu
             : fen.confirmNoeud ? fen.hauteurNoeud : fen.demandeClaude ? fen.hauteurDemande : fen.sessionNoeud ? fen.hauteurSession
             : fen.banniere ? fen.hauteurBanniere : pointFerme ? 10 : fen.hauteurPilule + fen.hauteurSurvol
         property real largeurCapsule: cibleLargeur
@@ -751,8 +763,9 @@ PanelWindow {
         }
         readonly property real rayonTheme: Couleurs.rayon(fen.ouverte ? (fen.recherche ? 28 : 42) : (fen.banniere || fen.enCarte ? 32 : (pointFerme ? 100 : fen.hauteurPilule / 2)), cibleLargeur, cibleHauteur)
         radius: fen.kanagawa && (fen.fondAtlas || fen.surfaceThematique)
-            ? Math.min(width / 2, height / 2, fen.banniere ? PetalePanneaux.rayonChenal
-                : fen.hauteurPilule / 2 + (PetalePanneaux.rayonChenal - fen.hauteurPilule / 2) * ((fen.recherche || retourSpot) ? etirementRecherche : 0))
+            // Bannière : le rayon passe de celui de la pilule à celui du chenal avec la forme (il sautait à l'arrivée et au départ)
+            ? Math.min(width / 2, height / 2, fen.hauteurPilule / 2 + (PetalePanneaux.rayonChenal - fen.hauteurPilule / 2)
+                * Math.max(chargeurBanniere.item ? chargeurBanniere.item.presenceRayon : 0, (fen.recherche || retourSpot) ? etirementRecherche : 0))
             : fen.dracula && (fen.recherche || retourSpot || fen.surfaceThematique) ? Math.min(width / 2, height / 2, 23)
             : fen.catppuccin && (fen.recherche || retourSpot || fen.surfaceThematique) ? Math.min(width / 2, height / 2, 19)
             : fen.nord && fen.surfaceThematique ? Math.min(width / 2, height / 2, 7)
@@ -791,6 +804,11 @@ PanelWindow {
         // Pilule au repos, fermée et à sa taille : le lanceur peut partir d'elle (LanceurFondu.qml)
         readonly property bool auRepos: !fen.ouverte && !fen.banniere && !fen.enCarte && Math.abs(width - cibleLargeur) < 1
                                         && Math.abs(height - cibleHauteur) < 1 && cibleHauteur === fen.hauteurPilule
+        // Au repos, une capsule de thème peut céder la place à Compact dès l’annonce.
+        // Attendre tout de même la fin du fondu si une carte ou le lanceur cachait la pilule.
+        readonly property bool peutAnnoncerTel: visible && !pointFerme && !fen.transitionAtlas && !spotFixe
+            && compact.opacity >= 0.99 && opacity >= 0.99
+            && !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
         Component.onCompleted: Etat.enregistrerPilule(fen.modelData.name, ile)
         Component.onDestruction: Etat.oublierPilule(fen.modelData.name, ile)
 
@@ -871,8 +889,12 @@ PanelWindow {
         // chaque page faisait une île « trop brute » en stream
         readonly property bool animer: !Notifs.enPause && fen.mouv.actif
         readonly property int dureeCapsule: Math.round(fen.mouv.duree * (fen.capsuleOuverte ? .925 : .86))
-        Behavior on largeurCapsule { enabled: ile.animer && ile.dimensionAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
-        Behavior on hauteurCapsule { enabled: ile.animer && ile.dimensionAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
+        // Thèmes de l'atlas : la capsule suit toujours sa cible, même quand elle ne sert pas (page ouverte, au ressort).
+        // Activée seulement avec dimensionAnimee, elle dépendait de l'ordre des liaisons à l'ouverture du Spotlight : la cible
+        // changée avant dimensionAnimee, l'île prenait sa taille finale d'un coup
+        readonly property bool capsuleAnimee: animer && (dimensionAnimee || fen.atlas)
+        Behavior on largeurCapsule { enabled: ile.capsuleAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
+        Behavior on hauteurCapsule { enabled: ile.capsuleAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
         Behavior on width { enabled: ile.animer && !ile.dimensionAnimee; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiL; epsilon: fen.mouv.epsilonPx } }
         Behavior on height { enabled: ile.animer && !ile.dimensionAnimee; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
         Behavior on rayonAnime {
@@ -908,14 +930,23 @@ PanelWindow {
             visible: !ile.pointFerme && !fen.capsuleActive && !fen.transitionAtlas && !ile.spotFixe
             opacity: fen.recherche ? (fen.spotDepuisPilule ? 1 - ile.etirementRecherche : 0)
                      : (ile.retourSpot ? 1 - ile.etirementRecherche : (fen.ouverte || fen.banniere || fen.enCarte ? 0 : 1))
-            Behavior on opacity { enabled: !Notifs.enPause && !fen.recherche && !ile.retourSpot; NumberAnimation { duration: fen.ouverte || fen.banniere || fen.enCarte ? 90 : 220; easing.type: Easing.OutCubic } }
+            // Durée relue au départ du fondu (targetValue) : liée à fen.banniere, elle gardait 220 ms à l'arrivée d'une
+            // bannière, et l'heure de la pilule restait par-dessus son contenu
+            Behavior on opacity {
+                id: fonduCompact
+                enabled: !Notifs.enPause && !fen.recherche && !ile.retourSpot
+                NumberAnimation { duration: fonduCompact.targetValue < 0.5 ? 90 : 220; easing.type: Easing.OutCubic }
+            }
         }
         Loader {
             id: capsule
             anchors.fill: parent
             active: fen.capsuleActive || fen.transitionAtlas
             enabled: !fen.pilCachee && !fen.recherche
-            opacity: fen.transitionAtlas ? (fen.oled && fen.recherche ? 0 : 1 - ile.etirementRecherche) : 1
+            // Départ d'une bannière : la pilule du thème revient à mesure que la bannière s'efface (sur les thèmes de l'atlas,
+            // elle porte aussi le fond de l'île : la retarder laissait le texte sans fond). Ouverte (capsule Notifications
+            // ou Musique), la bannière n'est plus là (presence nulle) : pleine opacité
+            opacity: fen.transitionAtlas ? (fen.oled && fen.recherche ? 0 : 1 - ile.etirementRecherche) : 1 - (chargeurBanniere.item ? chargeurBanniere.item.presence : 0)
             z: fen.nord && fen.transitionAtlas ? 1 : 0
             sourceComponent: fen.soleil ? capsuleSoleil : fen.synthwave ? capsuleSynthwave : fen.tokyo ? capsuleTokyo : fen.vapeur ? capsuleVapeur : fen.noctalia ? capsuleNoctalia : fen.apple ? capsuleApple : fen.oled ? capsuleOled : fen.nord ? capsuleNord : fen.catppuccin ? capsuleCatppuccin : fen.dracula ? capsuleDracula : fen.gruvbox ? capsuleGruvbox
                 : fen.brut ? capsuleBrut
@@ -1194,6 +1225,7 @@ PanelWindow {
             z: fen.ligneAtlas ? 1 : 0
             onChercher: Etat.chercher(fen.modelData.name)
             mouv: fen.mouv
+            largeurRepos: fen.largeurRepos
         }
 
         // Régie vidéo : dévoiler l'écran à sa taille finale derrière un filet, sans fondu ni zoom.
@@ -1274,19 +1306,39 @@ PanelWindow {
             function onOccupeChanged() { spot.occupe = spot.item ? spot.item.occupe : false }
         }
 
+        // Bannière : contenu posé à sa taille finale (le texte n'est pas remis en page à chaque image), qui grandit et
+        // apparaît avec l'île, image par image : échelle et opacité suivent la forme (0 : pilule, 1 : bannière), dans les
+        // deux sens, sans fondu ni durée à part. Il n'apparaissait qu'à 70 % de la hauteur, puis en 180 ms : l'île restait
+        // une forme vide près de 200 ms (ILE_ANIM=doux). Sans animation, la forme est atteinte d'un coup : contenu aussi
         Loader {
-            anchors.fill: parent
-            active: fen.banniere || (garderBanniere.running && !Notifs.enPause && !Partage.silence)    // en pause ou écran partagé : retirée tout de suite
+            id: chargeurBanniere
+            anchors.centerIn: parent
+            // Gardée 400 ms après le départ, le temps que le contenu s'efface avec l'île : « garde » est posée dès l'arrivée.
+            // Un minuteur relancé au départ l'était parfois après la mise à jour de « active » : la bannière disparaissait
+            // d'un coup, puis était recréée, vide et invisible, pour rien
+            property bool garde: false
+            Component.onCompleted: garde = fen.banniere
+            active: fen.banniere || (garde && !Notifs.enPause && !Partage.silence)    // en pause ou écran partagé : retirée tout de suite
+            // Partie, elle ne reçoit plus ni clic ni survol : un clic tardif ouvrait une notification déjà fermée
+            enabled: fen.banniere
             sourceComponent: Banniere {
-                opacity: fen.banniere && ile.height > fen.hauteurBanniere * 0.7 ? 1 : 0
+                width: fen.placeBrut ? Math.min(fen.largeurDisponible, fen.largeurBanniere) : fen.largeurBanniere
+                height: fen.hauteurBanniereDe(vue)                  // vue : la dernière notification, gardée pendant la sortie
+                // Chemin fait depuis la pilule (0) jusqu'à la taille de cette bannière (1), plafonné : une notification
+                // remplacée par une plus petite (128 -> 74 px) ou un ressort qui dépasse ne l'effacent pas
+                readonly property real forme: Math.max(0, Math.min(1, (ile.height - fen.hauteurPilule) / Math.max(20, height - fen.hauteurPilule)))
+                // Nulle dès qu'une page, le Spotlight, une capsule ou une carte prend la place : rien par-dessus
+                readonly property real presence: fen.ouverte || fen.enCarte ? 0 : forme
+                // Rayon (Kanagawa) : chemin jusqu'à la plus petite bannière (74 px), pour qu'il ne bouge pas d'une
+                // notification à l'autre (74 -> 128 px : il repartait vers celui de la pilule)
+                readonly property real presenceRayon: fen.ouverte || fen.enCarte ? 0
+                    : Math.max(0, Math.min(1, (ile.height - fen.hauteurPilule) / Math.max(20, fen.hauteurBanniereDe(null) - fen.hauteurPilule)))
+                scale: Math.min(1, ile.width / width)               // la largeur seule : pas de saut quand la hauteur change
+                opacity: Math.max(0, Math.min(1, (presence - .15) / .45))
                 visible: opacity > 0.01
-                Behavior on opacity {
-                    enabled: !PetalePanneaux.angulaire || ile.animer
-                    NumberAnimation { duration: fen.banniere ? 180 : 90; easing.type: Easing.OutCubic }
-                }
             }
         }
-        Timer { id: garderBanniere; interval: 400 }
+        Timer { id: garderBanniere; interval: 400; onTriggered: if (!fen.banniere) chargeurBanniere.garde = false }
         Loader {
             anchors.fill: parent
             active: fen.demandeClaude || garderDemande.running
@@ -1337,7 +1389,7 @@ PanelWindow {
         Connections { target: fen; function onConfirmNoeudChanged() { if (!fen.confirmNoeud) garderNoeud.restart() } }
         Connections { target: fen; function onConfirmGpuChanged() { if (!fen.confirmGpu) garderGpu.restart() } }
         Connections { target: fen; function onDemandeClaudeChanged() { if (!fen.demandeClaude) garderDemande.restart() } }
-        Connections { target: fen; function onBanniereChanged() { if (!fen.banniere) garderBanniere.restart() } }
+        Connections { target: fen; function onBanniereChanged() { if (fen.banniere) chargeurBanniere.garde = true; else garderBanniere.restart() } }
 
         MouseArea {
             id: appuiPilule
@@ -1453,11 +1505,20 @@ PanelWindow {
                 width: Math.max(0, t.width - 32 - Math.max(fen.points ? 22 : 0, boutonPage.width + boutonPage.anchors.rightMargin - 12))
                 height: t.height - 32
                 y: 16 + (index - Etat.vue) * (ile.height * 0.6)
-                Behavior on y { enabled: fen.mouv.actif && !Notifs.enPause; SpringAnimation { spring: 3.6; damping: 0.4 } }
+                // Glissement seulement d'une page montrée à une autre : à l'ouverture (« page », Spotlight vers une page),
+                // la page arrivait d'une place périmée, celle de la dernière page vue, et remontait en apparaissant
+                Behavior on y { enabled: fen.pageMontree && fen.mouv.actif && !Notifs.enPause; SpringAnimation { spring: 3.6; damping: 0.4 } }
                 // Le contenu apparaît quand l'île a presque sa taille ; s'efface dès qu'elle se referme ou change de page
                 opacity: !fen.capsuleActive && fen.ouverte && !fen.recherche && active && ile.height > t.height * 0.72 && chargeur.status === Loader.Ready ? 1 : 0
                 visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: fen.ouverte && !fen.recherche ? 200 : 80; easing.type: Easing.OutCubic } }
+                onVisibleChanged: if (visible) fen.pageMontree = true
+                // Durée relue quand la cible change (targetValue), juste avant le départ du fondu : liée seulement à
+                // fen.ouverte et fen.recherche, elle gardait parfois l'ancienne valeur (200 ms au lieu de 80 : la page
+                // restait sous le Spotlight qui s'ouvrait par-dessus)
+                Behavior on opacity {
+                    id: fonduPage
+                    NumberAnimation { duration: fonduPage.targetValue > 0 || (fen.ouverte && !fen.recherche) ? 200 : 80; easing.type: Easing.OutCubic }
+                }
                 Loader {
                     id: chargeur
                     anchors.fill: parent
@@ -1491,24 +1552,36 @@ PanelWindow {
         Component { id: pPresse; Presse {} }
         Component { id: pFenetres; Fenetres {} }
 
-        // Points de page sur le bord droit (comme le Centre de contrôle de l'iPhone)
-        NavigationIle {
-            anchors.right: parent.right; anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            width: 18; height: Math.max(0, Math.min(parent.height - (ile.retraitCoin > 0 ? 2 * (boutonPage.height + boutonPage.anchors.bottomMargin + 2) : 64), Etat.vues.length * 14))
-            visible: !fen.capsuleActive && fen.ouverte && fen.points
-            pages: Etat.vues; courant: Etat.vue
-            onChoisir: nom => Etat.aller(nom)
-        }
+        // Points de page et ⚙ : ils apparaissent avec la page (pageMontree), en fondu ; dessinés dès l'ouverture, ils
+        // tombaient sur la pilule, la bannière ou le lanceur qui s'étiraient encore. Partis tout de suite à la fermeture
+        Item {
+            anchors.fill: parent
+            visible: opacity > 0.01
+            opacity: fen.pageMontree ? 1 : 0
+            Behavior on opacity {
+                id: fonduCommandes
+                NumberAnimation { duration: fonduCommandes.targetValue > 0 ? 200 : 0; easing.type: Easing.OutCubic }
+            }
 
-        // ⚙ : les réglages de la page affichée (fenêtre des réglages sur la bonne section)
-        ReglagesIle {
-            id: boutonPage
-            anchors.right: parent.right; anchors.rightMargin: Math.max(5, ile.retraitCoin)
-            anchors.bottom: parent.bottom; anchors.bottomMargin: Math.max(8, ile.retraitCoin)
-            visible: !fen.capsuleActive && fen.ouverte && !fen.recherche && ile.height > fen.taille.height * 0.8
-            vue: Etat.vueActive
-            onOuvert: Etat.fermer()
+            // Points de page sur le bord droit (comme le Centre de contrôle de l'iPhone)
+            NavigationIle {
+                anchors.right: parent.right; anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                width: 18; height: Math.max(0, Math.min(parent.height - (ile.retraitCoin > 0 ? 2 * (boutonPage.height + boutonPage.anchors.bottomMargin + 2) : 64), Etat.vues.length * 14))
+                visible: !fen.capsuleActive && fen.ouverte && fen.points
+                pages: Etat.vues; courant: Etat.vue
+                onChoisir: nom => Etat.aller(nom)
+            }
+
+            // ⚙ : les réglages de la page affichée (fenêtre des réglages sur la bonne section)
+            ReglagesIle {
+                id: boutonPage
+                anchors.right: parent.right; anchors.rightMargin: Math.max(5, ile.retraitCoin)
+                anchors.bottom: parent.bottom; anchors.bottomMargin: Math.max(8, ile.retraitCoin)
+                visible: !fen.capsuleActive && fen.ouverte && !fen.recherche && ile.height > fen.taille.height * 0.8
+                vue: Etat.vueActive
+                onOuvert: Etat.fermer()
+            }
         }
 
         focus: fen.ouverte

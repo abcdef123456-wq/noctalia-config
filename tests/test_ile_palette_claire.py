@@ -43,7 +43,9 @@ def contraste(a, b):
 class Source(unittest.TestCase):
     def test_couleurs_lit_sombre_de_la_palette(self):
         t = (QML / "Couleurs.qml").read_text()
-        self.assertIn("readonly property bool sombre: !(terminal && p.sombre === false)", t)
+        # paletteActive : le style terminal, ou ILE_COULEURS=fond (la palette du fond passe devant le thème)
+        self.assertIn("readonly property bool sombre: !(paletteActive && p.sombre === false)", t)
+        self.assertIn("readonly property bool paletteActive: terminal || (couleursFond && p.fond !== undefined)", t)
         self.assertIn("readonly property color voile: sombre", t)
 
     def test_blancs_traites_ne_sont_plus_en_dur(self):

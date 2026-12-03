@@ -202,10 +202,14 @@ class NcEcran(unittest.TestCase):
         self.ecran("off")
         self.assertFalse((self.b.run / "nc-ecran.etat").exists())
         self.assertEqual(len(self.b.journal()), 1)
+        self.assertFalse((self.b.run / "nc-ecran-eteint").exists())
+        self.assertEqual(self.b.evals(), [])
         h.write_text(ok)
         self.ecran("off")                              # sans garde de 5 s : le deuxième appel refait vraiment l'action
         self.assertEqual(self.b.journal(), ['hl.dsp.dpms({ action = "off" })'])
         self.assertTrue((self.b.run / "nc-ecran.etat").read_text().startswith("off "))
+        self.assertTrue((self.b.run / "nc-ecran-eteint").exists())
+        self.assertEqual(self.b.evals(), ["nc.bordure(true)"])
 
     def test_sans_variable_le_socket_le_plus_recent(self):
         import socket

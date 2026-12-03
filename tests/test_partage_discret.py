@@ -95,7 +95,7 @@ class Source(unittest.TestCase):
         """En partage, chaque changement de page ou de taille passe par le même Behavior qu'hors partage (un cadre qui
         sautait faisait une île « trop brute » en stream) ; seule la bannière est retirée sans attendre."""
         ile = (QML / "Ile.qml").read_text()
-        self.assertIn("garderBanniere.running && !Notifs.enPause && !Partage.silence", ile)
+        self.assertIn("(garde && !Notifs.enPause && !Partage.silence)", ile)
         for f in sorted(QML.glob("*.qml")):
             for l in f.read_text().splitlines():
                 if "Behavior on" in l or re.search(r"\b(enabled|running):", l) and "Animation" in l:
@@ -145,7 +145,7 @@ class ReglageSeulementAvecLIle(unittest.TestCase):
 
     def test_reglages_de_l_ile_aussi(self):
         """Ceux que le plugin Noctalia ne lit pas (pages, style, heure, bannières…) : cachés sans l'île Quickshell."""
-        cles = ["ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
+        cles = ["ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_MAJUSCULES", "ILE_COULEURS", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                 "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "ILE_APPEL", "ILE_TERMINAL"] + ["ILE_PAGE_" + x.upper() for x in (
                     "musique", "claude", "minuteur", "charge", "centre", "assistant", "notifications", "son", "reseau",
                     "bluetooth", "systeme", "sante", "calendrier", "meteo", "presse", "fenetres", "appel", "terminal")]

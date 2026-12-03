@@ -116,9 +116,17 @@ last_kbd=""                                     # état du clavier lumineux au d
 ECO_AUTO_FLAG="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nc-eco-auto"   # profil d'avant l'Économie automatique
 
 set_profile() {
-  noctalia msg power-set "$1" >/dev/null 2>&1 ||
-    gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles \
-      --method org.freedesktop.DBus.Properties.Set net.hadess.PowerProfiles ActiveProfile "<'$1'>" >/dev/null 2>&1
+  local actuel essai
+  # power-set répond avant que l'écriture D-Bus asynchrone soit terminée.
+  gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles \
+    --method org.freedesktop.DBus.Properties.Set net.hadess.PowerProfiles ActiveProfile "<'$1'>" >/dev/null 2>&1 || return 1
+  # N'annoncer le profil demandé qu'une fois confirmé par le service.
+  for essai in 1 2 3 4 5; do
+    actuel=$(get_profile)
+    [ "$actuel" = "$1" ] && return 0
+    [ "$essai" = 5 ] || sleep 0.1
+  done
+  return 1
 }
 
 batterie_pct() {
@@ -128,10 +136,9 @@ batterie_pct() {
 }
 
 # Profil choisi en branchant / débranchant le chargeur, et Économie automatique sous ECO_AUTO % (nc-reglages → Énergie).
-# Change « profile » de apply() (celui demandé, sans attendre que le service de profils l'ait annoncé) : pas de
-# sous-shell, last_bat doit survivre d'un appel à l'autre.
+# Change « profile » de apply() après confirmation du service ; last_bat survit d'un appel à l'autre.
 profil_auto() {
-  local voulu=""
+  local voulu="" avant_eco=""
   if [ -n "$last_bat" ] && [ "$bat" != "$last_bat" ]; then
     if [ "$bat" = 1 ]; then
       voulu=$PROFIL_BATTERIE
@@ -144,15 +151,18 @@ profil_auto() {
   fi
   if [ "$bat" = 1 ] && [ "$ECO_AUTO" -gt 0 ] && [ ! -e "$ECO_AUTO_FLAG" ] && [ "$profile" != power-saver ] &&
      [ "$(batterie_pct)" -le "$ECO_AUTO" ]; then
-    echo "$profile" > "$ECO_AUTO_FLAG"          # une fois par décharge : si tu repasses à un autre profil, il reste
+    avant_eco=$profile                       # attendre le succès avant de mémoriser et annoncer l'Économie
     voulu=power-saver
-    notify-send -a "$(t "Énergie" "Power")" -i battery-caution "$(t "Économie activée" "Power Saver on")" \
-      "$(t "Batterie à $(batterie_pct) % : le profil d'avant reviendra quand tu brancheras le chargeur." "Battery at $(batterie_pct)%: your previous profile will come back when you plug in the charger.")" 2>/dev/null &
   fi
   last_bat=$bat
   if [ -n "$voulu" ] && [ "$voulu" != garder ] && [ "$voulu" != "$profile" ] && set_profile "$voulu"; then
     log "$(t "profil automatique : $voulu" "automatic profile: $voulu")"
     profile=$voulu
+    if [ -n "$avant_eco" ]; then
+      printf '%s\n' "$avant_eco" > "$ECO_AUTO_FLAG"  # une fois par décharge, seulement après changement réussi
+      notify-send -a "$(t "Énergie" "Power")" -i battery-caution "$(t "Économie activée" "Power Saver on")" \
+        "$(t "Batterie à $(batterie_pct) % : le profil d'avant reviendra quand tu brancheras le chargeur." "Battery at $(batterie_pct)%: your previous profile will come back when you plug in the charger.")" 2>/dev/null &
+    fi
   fi
 }
 

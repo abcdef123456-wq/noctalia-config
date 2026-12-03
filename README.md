@@ -134,7 +134,7 @@ Les principaux : **Super + R** recherche · **Super + W** fonds d'écran · **Su
 | Historique du presse-papiers · émojis | **Super + Maj + V** · **Super + .** |
 | Lumière de nuit · ne pas déranger | **Super + N** · **Super + Maj + N** |
 | Loupe (zoom autour du curseur) | **Super + Ctrl + molette**, ou **Super + =** / **Super + -** |
-| Mode Présentation : l'écran ne s'éteint pas (café) et les notifications se taisent (concentration) ; refusé pendant le mode jeu | Spotlight (**Super + R**, « Mode Présentation ») ou `nc-presentation basculer` ; même geste pour tout remettre comme avant |
+| Mode Présentation : l'écran reste allumé grâce à sa propre inhibition, sans changer ton Café, et les notifications se taisent (concentration) ; refusé pendant le mode jeu. Une restauration échouée reste réessayable, sans annoncer le mode actif, et son erreur est critique | Spotlight (**Super + R**, « Mode Présentation ») ou `nc-presentation basculer` ; même geste pour tout remettre comme avant |
 | Mode jeu : effets coupés, image envoyée sans attendre l'écran, notifications en pause, pointeur sans accélération (réglage `JEU_SOURIS_PLATE`) | **Super + Alt + G** (même touche pour sortir ; « ne pas déranger » revient à l'état d'avant la partie, même si tu sors pendant le message d'activation) |
 | Thèmes : un carrousel dans l'île, un mini bureau par thème (fond, pilule, fenêtres, couleurs ; `←` `→` ou molette, `Entrée` applique, `Échap` ferme sans rien changer) ; aussi dans la recherche (« Thèmes ») ; en terminal : `nc-reglages themes --json` (liste en lecture seule) | **Super + Alt + T** |
 | VPN : les tunnels VPN et WireGuard de NetworkManager dans un panneau de l'île (plusieurs tunnels à la fois, « Déconnecter » par tunnel, « Tout déconnecter », import d'un `.ovpn` ou `.conf` refusé s'il fait exécuter un script) ; un bouclier et « Fournisseur · pays » dans la pilule quand un tunnel est monté ; en terminal : `nc-vpn` | **Super + Alt + V** |
@@ -491,6 +491,10 @@ Chaque écran reçoit sa définition native et une échelle choisie d'après sa 
 jamais descendre sous 1600 x 900 points utiles : un portable 15" en 1920 x 1080 est à 1,2 (et non 1,5, où tout paraît zoomé).
 Sur un écran à haute fréquence, la définition native est le mode que l'écran dit préférer : un écran 1440p à 144 Hz branché
 en HDMI annonce aussi un 3840 x 2160 à 60 Hz (compatibilité consoles) qui n'est pas sa dalle ; il reste en 1440p à 144 Hz.
+Pour un écran externe dont la meilleure fréquence dans la définition native s'arrondit à moins de 50 Hz, le réglage automatique
+choisit la fréquence la plus haute dans la définition préférée si elle atteint 50 Hz après arrondi, sinon dans la plus grande
+définition qui atteint ce seuil. En cas de repli, l'échelle suit la définition retenue, sauf si `perso.lua` fixe l'échelle.
+Si `perso.lua` fixe le mode, il n'y a pas de repli.
 La recherche, la fiche des raccourcis et le carrousel se dessinent à la taille de l'écran et restent centrés.
 
 Pour forcer une échelle, dans `~/.config/hypr/perso.lua` :

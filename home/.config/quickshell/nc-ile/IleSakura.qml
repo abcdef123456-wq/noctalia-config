@@ -22,12 +22,12 @@ CapsuleIle {
     readonly property bool aContexte: montreMusique || montreNotifs || sakura.montreAgents || sakura.montreAppel
     badgeAgentsIntegre: pastilleAgents.visible
     ancreAgents: pastilleAgents
-    readonly property color papier: ticket ? "#fff4e9" : "#fff8f5"
-    readonly property color encre: "#4a1f2c"
-    readonly property color secondaire: "#74505a"
-    readonly property color accent: "#a32f57"
-    readonly property color rose: "#fde4ec"
-    readonly property color filet: ticket ? "#dca7a7" : "#ebcad2"
+    readonly property color papier: Couleurs.couleursFond ? (ticket ? PetalePanneaux.fondDoux : PetalePanneaux.papier) : ticket ? "#fff4e9" : "#fff8f5"
+    readonly property color encre: Couleurs.couleursFond ? PetalePanneaux.encre : "#4a1f2c"
+    readonly property color secondaire: Couleurs.couleursFond ? PetalePanneaux.secondaire : "#74505a"
+    readonly property color accent: Couleurs.couleursFond ? PetalePanneaux.accent : "#a32f57"
+    readonly property color rose: Couleurs.couleursFond ? PetalePanneaux.rose : "#fde4ec"
+    readonly property color filet: Couleurs.couleursFond ? PetalePanneaux.filet : ticket ? "#dca7a7" : "#ebcad2"
 
     readonly property int marge: separee ? 12 : 14
     readonly property int dessusCarte: separee ? 38 : 51
@@ -119,7 +119,7 @@ CapsuleIle {
             Ico {
                 visible: !sakura.separee
                 anchors.verticalCenter: parent.verticalCenter
-                nom: "local_florist"; taille: 15; color: "#b84d71"
+                nom: "local_florist"; taille: 15; color: Couleurs.couleursFond ? sakura.accent : "#b84d71"
             }
             Texte {
                 objectName: "nc-sakura-heure"

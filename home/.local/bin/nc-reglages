@@ -343,7 +343,7 @@ class R:
                                    "1 to 4 font names separated by commas (letters, digits, spaces, hyphens)"))
             raise ValueError(T("valeurs possibles : ", "possible values: ") + ", ".join(vals))
         if self.genre == "entier":
-            if not re.fullmatch(r"-?\d{1,5}", v) or not self.mini <= int(v) <= self.maxi:
+            if not re.fullmatch(r"-?[0-9]{1,5}", v) or not self.mini <= int(v) <= self.maxi:
                 raise ValueError(T(f"un nombre de {self.mini} à {self.maxi}", f"a number from {self.mini} to {self.maxi}"))
             return str(int(v))
         if self.genre == "hz":
@@ -650,6 +650,10 @@ REGLAGES = [
         "bottom or on a side (themes with one turn it on themselves).")),
     R("ILE_MAJUSCULES", "Île", L("Textes en majuscules", "Uppercase texts"), "ouinon", "non",
       L("Les textes de l'île s'écrivent en majuscules.", "The island's texts are written in capitals.")),
+    R("ILE_COULEURS", "Île", L("Source des couleurs", "Color source"), "choix", "theme",
+      L("L’île, le lanceur et les panneaux gardent les couleurs du thème ou prennent celles du fond d’écran.",
+        "The island, launcher and panels keep the theme colors or use the wallpaper colors."),
+      [("theme", L("Thème", "Theme")), ("fond", L("Fond d’écran", "Wallpaper"))]),
     R("ILE_ACCENTS", "Île", L("Jauges et barres", "Gauges and bars"), "choix", "texte",
       L("Jauges, barres de la musique et du volume : couleur du texte, ou couleur d'accent du thème.",
         "Gauges, music and volume bars: text color, or the theme's accent color."),
@@ -2136,7 +2140,7 @@ MATERIEL = {
     "ILE_SYNTHWAVE_VARIANTE": "ile",
     "ILE_SOLEIL_VARIANTE": "ile",
     # Réglages que seule l'île Quickshell lit (le plugin Noctalia nc/ile n'en lit aucun) : cachés sans elle
-    **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
+    **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_COULEURS", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
                           "BARRE_REACTION", "BARRE_CONTENU")},
     **{"ILE_PAGE_" + x.upper(): "ile" for x in ("musique", "claude", "minuteur", "charge", "centre", "assistant", "notifications", "son",
@@ -3172,17 +3176,21 @@ def valeur_sure(vals, cle):
     """(valeur, invalide) : une valeur écrite à la main qui n'a pas de sens (HZ_ECO=abc) est ignorée, le défaut reste."""
     v = valeur(vals, cle)
     r = PAR_CLE[cle]
-    if cle in vals and r.genre in ("ouinon", "hz", "entier"):
-        if r.genre == "entier":
-            ok = re.fullmatch(r"-?\d+(\.\d+)?", v) is not None
-        else:
-            try:
-                r.valider(v)
-                ok = True
-            except ValueError:
-                ok = False
+    if r.genre == "entier" or (cle in vals and r.genre in ("ouinon", "hz")):
+        # Même validation qu'à la saisie : un décimal n'est pas un entier valide.
+        try:
+            r.valider(v)
+            ok = True
+        except ValueError:
+            ok = False
         if not ok:
-            base = style_vals().get(cle, r.defaut) if cle != "STYLE" else r.defaut
+            base = style_vals().get(cle, r.defaut) if cle in vals and cle != "STYLE" else r.defaut
+            if r.genre == "entier":
+                # Même repli que Reglages.qml : le style doit lui aussi contenir un entier valide.
+                try:
+                    r.valider(base)
+                except ValueError:
+                    base = r.defaut
             return base, True
     return v, False
 
