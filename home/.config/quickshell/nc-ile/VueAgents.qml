@@ -10,9 +10,30 @@ Item {
     property var brouillons: ({})
     property string sessionSaisieId: ""
     property bool _syncBrouillon: false
-    readonly property bool cibleSaisieValide: sessionSaisieId !== "" && vue.sessions.some(x => x.id === sessionSaisieId && x.ecrire === true)
+    readonly property bool brouillonOrphelin: msg.text !== "" && sessionSaisieId !== "" && !Agents.sessionActiveOuVisible(sessionSaisieId)
+    readonly property bool cibleSaisieValide: sessionSaisieId !== "" && detailCarte.s !== null && String(detailCarte.s.id) === sessionSaisieId && vue.sessions.some(x => x.id === sessionSaisieId && x.ecrire === true)
     signal fermerDemande()
     signal ouvrirTerminalDemande()
+
+    function synchroniserBrouillonCarte(force) {
+        var sid = detailCarte.s ? String(detailCarte.s.id) : ""
+        var prec = vue.sessionSaisieId
+        if (!force && sid === prec) return
+        if (!force && prec !== "" && !Agents.sessionActiveOuVisible(prec) && msg.text !== "") {
+            // Session disparue pendant la saisie : garder le texte affiché sans changer le destinataire ni permettre l'envoi.
+            return
+        }
+        if (prec !== "" && prec !== sid) {
+            var copie = Object.assign({}, vue.brouillons)
+            if (msg.text !== "") copie[prec] = msg.text
+            else delete copie[prec]
+            vue.brouillons = copie
+        }
+        vue.sessionSaisieId = sid
+        vue._syncBrouillon = true
+        msg.text = sid !== "" ? (vue.brouillons[sid] || "") : ""
+        vue._syncBrouillon = false
+    }
 
     function choisirSession(sid) {
         if (!sid) return
@@ -23,11 +44,11 @@ Item {
             else delete copie[vue.sessionSaisieId]
             vue.brouillons = copie
         }
-        Agents.selectionnerSession(suivant)
         vue.sessionSaisieId = suivant
         vue._syncBrouillon = true
         msg.text = vue.brouillons[suivant] || ""
         vue._syncBrouillon = false
+        Agents.selectionnerSession(suivant)
     }
 
     function envoyerBrouillon() {
@@ -40,7 +61,7 @@ Item {
         vue._syncBrouillon = true
         msg.text = ""
         vue._syncBrouillon = false
-        vue.sessionSaisieId = detailCarte.s ? detailCarte.s.id : ""
+        vue.sessionSaisieId = detailCarte.s ? String(detailCarte.s.id) : ""
         Agents.ecrire(cible, texte)
     }
 
@@ -415,16 +436,7 @@ Item {
         }
 
         visible: s !== null || (!vue.dansPanneau && msg.text !== "")
-        onSChanged: {
-            if (msg.text !== "") return
-            var sid = s ? String(s.id) : ""
-            vue.sessionSaisieId = sid
-            if (sid !== "" && vue.brouillons[sid]) {
-                vue._syncBrouillon = true
-                msg.text = vue.brouillons[sid]
-                vue._syncBrouillon = false
-            }
-        }
+        onSChanged: vue.synchroniserBrouillonCarte(false)
         x: 12
         y: listeDefil.y + listeDefil.height + 6
         width: Math.max(0, vue.width - 24)
@@ -632,6 +644,18 @@ Item {
             }
 
             // Envoi direct uniquement dans la page complète de l'île (jamais dans la pastille/panneau d'activité)
+            Text {
+                objectName: "nc-agents-brouillon-orphelin"
+                visible: !vue.dansPanneau && vue.brouillonOrphelin
+                width: parent.width
+                text: Reglages.t("Session terminée — brouillon conservé", "Session ended — draft kept")
+                textFormat: Text.PlainText
+                font.family: vue.police
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+                color: detailCarte.couleurLabel
+                elide: Text.ElideRight
+            }
             Rectangle {
                 visible: !vue.dansPanneau && ((detailCarte.s !== null && detailCarte.s.ecrire === true) || msg.text !== "")
                 width: parent.width

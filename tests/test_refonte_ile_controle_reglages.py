@@ -296,7 +296,7 @@ ShellRoot {
         ["brutaliste", "brut", "ILE_BRUT_VARIANTE", ["bloc", "double-filet", "socle"]]
     ]
     Ile { id: ile; modelData: ({ name: "ECRAN-2", width: 800, height: 680 })
-        reserveHauteBrut: 46; visible: true; implicitWidth: 800; implicitHeight: 680 }
+        visible: true; implicitWidth: 800; implicitHeight: 680 }
     TestCase { id: souris; when: false }
     function trouver(item, nom) {
         if (item.objectName === nom && item.visible) return item
@@ -334,7 +334,7 @@ ShellRoot {
                         const pilule = Etat.pilules["ECRAN-2"]
                         const x = pilule.xEcran
                         const y = pilule.yEcran
-                        verifier(Math.abs(x + pilule.width / 2 - 400) <= 1 && y < ile.reserveHauteBrut && x + pilule.width < 600,
+                        verifier(Math.abs(x + pilule.width / 2 - 400) <= 1 && y < 46 && x + pilule.width < 600,
                                  "Brut : la ligne n’est pas centrée dans la barre")
                         souris.mouseMove(pilule, pilule.width / 2, pilule.height / 2)
                         souris.wait(180)
@@ -393,7 +393,7 @@ ShellRoot {
                     }
                     if (style === "brutaliste") {
                         const pilule = Etat.pilules["ECRAN-2"]
-                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - 400) <= 1 && pilule.yEcran < ile.reserveHauteBrut,
+                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - 400) <= 1 && pilule.yEcran < 46,
                                  "Brut : la carte des notifications a perdu son centrage")
                         cliquer(prefixe + "notif-retirer-agenda")
                         souris.wait(40)

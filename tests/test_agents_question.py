@@ -130,9 +130,9 @@ class Claude(Module):
 
 class AutresAgents(Module):
     def test_attente_des_autres_ia_garde_leur_question(self):
-        for ia, nom, ev in (("gemini", "Notification", {"notification_type": "ToolPermission", "message": LONG}),
-                            ("copilot", "notification", {"notification_type": "permission_prompt", "message": LONG}),
-                            ("qwen", "Notification", {"notification_type": "permission_prompt", "details": LONG})):
+        for ia, nom, ev, fin in (("gemini", "Notification", {"notification_type": "ToolPermission", "message": LONG}, "AfterAgent"),
+                                 ("copilot", "notification", {"notification_type": "permission_prompt", "message": LONG}, "agentStop"),
+                                 ("qwen", "Notification", {"notification_type": "permission_prompt", "details": LONG}, "Stop")):
             with self.subTest(ia=ia):
                 self.m.lire_entree = lambda: {"session_id": "X", "cwd": "/p"}
                 with contextlib.redirect_stdout(io.StringIO()):
@@ -144,7 +144,15 @@ class AutresAgents(Module):
                 self.m.lire_entree = lambda: {"session_id": "X", "cwd": "/p", "tool_name": "read_file", "tool_input": {}}
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.m.hook_ia(ia, "PostToolUse" if ia != "gemini" else "AfterTool")
-                self.assertNotIn("question", self.session(ia + "-X"))
+                # Outil attendu inconnu : une fin d'outil ne lève pas l'attente, seule la fin de l'agent le fait
+                s = self.session(ia + "-X")
+                self.assertEqual((s["etat"], s["question"]["texte"]), ("terminal", LONG))
+                self.m.lire_entree = lambda: {"session_id": "X", "cwd": "/p"}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_ia(ia, fin)
+                s = self.session(ia + "-X")
+                self.assertEqual(s["etat"], "fini")
+                self.assertNotIn("question", s)
         self.assertEqual(self.notifs, [], "Gemini, Copilot et Qwen ont leur propre notification : pas de doublon")
 
     def evenements(self, ia, *noms, **ev):

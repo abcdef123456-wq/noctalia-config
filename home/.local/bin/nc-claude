@@ -31,6 +31,7 @@ question repasse dans le terminal. Sans l'île (ou nc-reglages → Agents IA), r
 """
 import fcntl
 import glob
+import hashlib
 import json
 import os
 import re
@@ -208,7 +209,19 @@ def nom_fichier(p):
 
 
 _MOTIF_SENSIBLE = re.compile(r"(?i)(?:bearer\s+\S+|token[=:\s]|password[=:\s]|secret[=:\s]|api[_-]?key[=:\s]|://\S+)")
-_WRAPPER_CMD = {"env", "sudo", "doas", "command", "nohup", "nice", "ionice", "time", "stdbuf"}
+_WRAPPER_OPTS_ARG = {
+    "env": {"-u", "--unset", "-C", "--chdir", "-S", "--split-string", "-a", "--argv0"},
+    "sudo": {"-u", "--user", "-g", "--group", "-C", "--close-from", "-h", "--host", "-p", "--prompt",
+             "-r", "--role", "-t", "--type", "-T", "--command-timeout", "-U", "--other-user", "-D", "--chdir", "-R", "--chroot"},
+    "doas": {"-u", "-C"},
+    "nice": {"-n", "--adjustment"},
+    "ionice": {"-c", "--class", "-n", "--classdata", "-p", "--pid", "-P", "--pgid", "-u", "--uid"},
+    "stdbuf": {"-i", "--input", "-o", "--output", "-e", "--error"},
+    "timeout": {"-k", "--kill-after", "-s", "--signal"},
+    "time": {"-f", "--format", "-o", "--output"},
+    "command": set(),
+    "nohup": set(),
+}
 
 
 _OUTILS_SOUS_CMD = {
@@ -229,9 +242,9 @@ _SOUS_CMD_SURES = {
 }
 
 
-def _id_secours(ia="claude", cwd=""):
+def _id_secours(ia="claude"):
     """Identifiant de secours stable pour le panneau de terminal, sinon le processus parent."""
-    for cle in ("KITTY_WINDOW_ID", "TMUX_PANE", "WEZTERM_PANE", "TERM_SESSION_ID"):
+    for cle in ("TMUX_PANE", "WEZTERM_PANE", "KITTY_WINDOW_ID", "TERM_SESSION_ID"):
         v = str(os.environ.get(cle) or "").strip()
         if v:
             safe = re.sub(r"[^A-Za-z0-9._-]", "_", v)[:40]
@@ -266,18 +279,38 @@ def nom_commande(cmd):
         if not tok:
             idx += 1
             continue
-        if "=" in tok and not tok.startswith("-"):
+        if tok.startswith("-"):
+            idx += 1
+            continue
+        if "=" in tok:
             idx += 1
             continue
         base = os.path.basename(tok)
-        if base in _WRAPPER_CMD:
+        if base in _WRAPPER_OPTS_ARG:
+            opts_arg = _WRAPPER_OPTS_ARG[base]
             idx += 1
-            continue
-        if base == "timeout" and idx + 1 < len(tokens):
-            idx += 2
+            while idx < len(tokens):
+                opt = tokens[idx].strip("\"'")
+                if not opt:
+                    idx += 1
+                    continue
+                if opt == "--":
+                    idx += 1
+                    break
+                if opt.startswith("-"):
+                    idx += 1
+                    if "=" not in opt and opt in opts_arg and idx < len(tokens):
+                        idx += 1
+                    continue
+                if base == "env" and "=" in opt:
+                    idx += 1
+                    continue
+                break
+            if base == "timeout" and idx < len(tokens):
+                idx += 1
             continue
         exe = re.sub(r"[^A-Za-z0-9._+-]", "", base)[:32]
-        if not exe:
+        if not exe or exe.startswith("-"):
             return T("commande", "command")
         if exe in _OUTILS_SOUS_CMD and idx + 1 < len(tokens):
             sub = tokens[idx + 1].strip("\"'")
@@ -461,11 +494,91 @@ def poser_question(s, titre, texte):
         s["question"] = {"titre": titre, "texte": texte[:QUESTION_MAX], "t": time.time()}
 
 
+def _decoder_args(brut):
+    if isinstance(brut, dict):
+        return brut
+    if isinstance(brut, str) and brut.strip():
+        try:
+            d = json.loads(brut)
+            return d if isinstance(d, dict) else {"command": brut}
+        except ValueError:
+            return {"command": brut}
+    return {}
+
+
+def _extraire_outil_attente(ev):
+    """Extrait (outil, args, call_id) au premier niveau ou depuis details (Gemini ToolPermission)."""
+    ev = ev if isinstance(ev, dict) else {}
+    details = ev.get("details") if isinstance(ev.get("details"), dict) else {}
+    outil = (ev.get("tool_name") or ev.get("toolName") or ev.get("tool")
+             or details.get("tool_name") or details.get("toolName") or details.get("tool") or "")
+    call_id = (ev.get("toolCallId") or ev.get("tool_call_id") or ev.get("tool_use_id") or ev.get("toolUseId")
+               or details.get("toolCallId") or details.get("tool_call_id") or details.get("tool_use_id") or details.get("toolUseId") or "")
+    brut_args = (ev.get("tool_input") or ev.get("toolArgs") or ev.get("args") or ev.get("input")
+                 or details.get("tool_input") or details.get("toolArgs") or details.get("args") or details.get("input"))
+    args = _decoder_args(brut_args)
+    if not args and details:
+        args = {k: details[k] for k in ("command", "cmd", "file_path", "filePath", "path", "url", "pattern", "directory")
+                if details.get(k)}
+    return str(outil or ""), args, str(call_id or "")
+
+
+def _empreinte_args(args):
+    if not isinstance(args, dict) or not args:
+        return ""
+    raw = json.dumps(args, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def _noter_attente_outil(s, outil, args=None, call_id=""):
+    if outil:
+        s["attente_outil"] = str(outil).lower()
+    else:
+        s.pop("attente_outil", None)
+    emp = _empreinte_args(args)
+    if emp:
+        s["attente_args"] = emp
+    else:
+        s.pop("attente_args", None)
+    if call_id:
+        s["attente_call_id"] = str(call_id)
+    else:
+        s.pop("attente_call_id", None)
+
+
+def _effacer_attente_outil(s):
+    s.pop("attente_outil", None)
+    s.pop("attente_args", None)
+    s.pop("attente_call_id", None)
+
+
+def _resolution_attente_outil(s, outil_norm, args, call_id=""):
+    att_outil = str(s.get("attente_outil") or "").lower()
+    if not att_outil or outil_norm != att_outil:
+        return False
+    att_cid = str(s.get("attente_call_id") or "")
+    if att_cid and call_id and str(call_id) != att_cid:
+        return False
+    att_args = str(s.get("attente_args") or "")
+    if att_args and _empreinte_args(args) != att_args:
+        return False
+    return True
+
+
+def _depiler_outil(en_cours, outil_norm, call_id=""):
+    if call_id and str(call_id) in en_cours:
+        return en_cours.pop(str(call_id))
+    for k in list(en_cours):
+        if isinstance(en_cours[k], dict) and en_cours[k].get("outil") == outil_norm:
+            return en_cours.pop(k)
+    return None
+
+
 def oublier_question(s):
     """Plus de question une fois que l'agent est reparti (ou a fini)."""
     if s.get("etat") not in ATTEND:
         s.pop("question", None)
-        s.pop("attente_outil", None)
+        _effacer_attente_outil(s)
 
 
 def alerte_telegram(s, avant):
@@ -525,12 +638,13 @@ def demande(ev, genre, ia="claude"):
     Claude, et les IA qui répondent de la même façon (Codex, Qwen Code)."""
     if reglage(ia.upper() + "_ILE", "oui") == "non":
         return
+    outil, e, call_id = _extraire_outil_attente(ev)
     if reglage("CLAUDE_DEMANDES", "ile") != "ile" or not ile_active():
         if ia != "claude":
-            titre, detail = demande_texte(ev.get("tool_name") or "", ev.get("tool_input") or {})
-            suivre(ia, ev.get("session_id"), ev.get("cwd"), "attente", message=titre + ("\n" + detail if detail else ""))
+            titre, detail = demande_texte(outil, e)
+            suivre(ia, ev.get("session_id"), ev.get("cwd"), "attente", outil=outil, args=e,
+                   message=titre + ("\n" + detail if detail else ""), call_id=call_id)
         return
-    outil, e = ev.get("tool_name") or "", ev.get("tool_input") or {}
     if genre == "question":
         qs = e.get("questions") or []
         # L'île sait répondre à une seule question à choix unique ; sinon, le terminal
@@ -544,6 +658,7 @@ def demande(ev, genre, ia="claude"):
         if terminal_actif(pid):
             if ia != "claude":
                 s["etat"] = "terminal"
+                _noter_attente_outil(s, outil, e, call_id)
             return
         alerte_telegram(s, s.get("etat"))
         s["etat"] = "demande"
@@ -569,8 +684,7 @@ def demande(ev, genre, ia="claude"):
                 # page de l'agent) jusqu'à ce que l'agent reparte
                 if not r or r == "terminal":
                     s["etat"] = "terminal"
-                    if outil:
-                        s["attente_outil"] = str(outil).lower()
+                    _noter_attente_outil(s, outil, e, call_id)
                     if genre == "question":
                         q = e["questions"][0]
                         poser_question(s, T("Te pose une question", "Asks you a question"),
@@ -630,14 +744,17 @@ def hook():
         avant = s.get("etat")
         if nom == "SessionStart":
             s["etat"] = "pret"
+            s["outil_actif"] = False
         elif nom == "UserPromptSubmit":
-            s.update(etat="travail", etapes=[], ajouts=0, retraits=0, depart=time.time(), message="")
+            s.update(etat="travail", etapes=[], ajouts=0, retraits=0, depart=time.time(), message="", outil_actif=False)
             ajouter_etape(s, "neurology", T("Réfléchit…", "Thinking…"))
         elif nom == "PreToolUse" and not ev.get("agent_id"):
             if s.get("etat") not in ("demande",):
                 s["etat"] = "travail"
+            s["outil_actif"] = True
             ajouter_etape(s, *etape(ev.get("tool_name") or "", ev.get("tool_input")))
         elif nom == "PostToolUse":
+            s["outil_actif"] = False
             a, r = diff(ev.get("tool_name") or "", ev.get("tool_input"))
             if a or r:
                 s["ajouts"] = s.get("ajouts", 0) + a
@@ -673,6 +790,7 @@ def hook():
                 notifier(s, titre, s["projet"] + T(" : ", ": ") + court(message, 120), voir=True)
         elif nom == "Stop":
             s["etat"] = "fini"
+            s["outil_actif"] = False
             s["fin"] = time.time()
             s["message"] = court(ev.get("last_assistant_message"), 160)
             s["reponse"] = str(ev.get("last_assistant_message") or "").strip()[:QUESTION_MAX]
@@ -935,10 +1053,10 @@ def journal(agent, nom, detail=""):
         pass
 
 
-def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="", terminal_cwd=None, terminal=True, fin_outil=False, debut_outil=False, post_outil=False):
+def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="", terminal_cwd=None, terminal=True, fin_outil=False, debut_outil=False, post_outil=False, pre_outil=False, call_id=""):
     """Met à jour la session d'une IA. quoi : debut (nouvelle demande), etape (un outil), attente (t'attend dans son
     terminal), fini (a fini sa réponse), fin (session fermée)."""
-    sid_val = _sid_valide(sid) or _id_secours(agent, cwd)
+    sid_val = _sid_valide(sid) or _id_secours(agent)
     sid = f"{agent}-{sid_val}"
     cwd = str(cwd or "")
     if cwd.startswith("file://"):
@@ -968,21 +1086,48 @@ def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="",
         else:
             reperer_terminal(s)
         demande_session = any(x.get("session") == sid for x in d["demandes"].values())
+        if quoi == "pret":
+            s["outil_actif"] = False
+            s.pop("outils_en_cours", None)
         if quoi == "debut" or (quoi == "etape" and not demande_session and s.get("etat") in ("pret", "fini", "attente", "demande")):
-            s.update(etat="travail", etapes=[], ajouts=0, retraits=0, depart=time.time(), message="")
+            s.update(etat="travail", etapes=[], ajouts=0, retraits=0, depart=time.time(), message="", outil_actif=False)
+            s.pop("outils_en_cours", None)
+            _effacer_attente_outil(s)
             ajouter_etape(s, "neurology", T("Réfléchit…", "Thinking…"))
         if quoi == "etape" and outil:
-            attente_outil = str(s.get("attente_outil") or "").lower()
             outil_norm = str(outil).lower()
+            en_cours = {k: v for k, v in (s.get("outils_en_cours") or {}).items()
+                        if isinstance(v, dict) and time.time() - v.get("t", 0) <= 900}
+            entree_outil = None
+            if debut_outil or pre_outil:
+                a_pre, r_pre = diff_generique(args) if outil_norm in MODIF + ECRIT else (0, 0)
+                cle_outil = str(call_id) if call_id else f"__outil__:{outil_norm}:{len(en_cours)}"
+                en_cours[cle_outil] = {"outil": outil_norm, "a": a_pre, "r": r_pre, "t": time.time()}
+                s["outils_en_cours"] = en_cours
+                s["outil_actif"] = True
+            elif fin_outil or post_outil:
+                entree_outil = _depiler_outil(en_cours, outil_norm, call_id)
+                if en_cours:
+                    s["outils_en_cours"] = en_cours
+                else:
+                    s.pop("outils_en_cours", None)
+                s["outil_actif"] = bool(en_cours)
             if demande_session and s.get("etat") == "demande":
                 pass
             elif fin_outil and s.get("etat") == "terminal":
                 pass
-            elif post_outil and s.get("etat") == "terminal" and attente_outil and outil_norm != attente_outil:
+            elif post_outil and s.get("etat") == "terminal" and not _resolution_attente_outil(s, outil_norm, args, call_id):
                 pass
             elif fin_outil and not args and s.get("etat") == "travail" and s.get("etapes"):
-                pass
+                if not erreur and outil_norm in MODIF + ECRIT and entree_outil:
+                    a, r = entree_outil.get("a", 0), entree_outil.get("r", 0)
+                    if a or r:
+                        s["ajouts"] = s.get("ajouts", 0) + a
+                        s["retraits"] = s.get("retraits", 0) + r
+                        s["etapes"][-1]["diff"] = f"+{a} −{r}"
             else:
+                if s.get("etat") == "terminal":
+                    _effacer_attente_outil(s)
                 s["etat"] = "travail"
                 ico_etape, txt_etape = etape_generique(outil, args)
                 derniere = s.get("etapes")[-1] if s.get("etapes") else None
@@ -993,6 +1138,8 @@ def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="",
                     ajouter_etape(s, ico_etape, txt_etape)
                 if not debut_outil and not erreur and outil_norm in MODIF + ECRIT:
                     a, r = diff_generique(args)
+                    if not (a or r) and entree_outil:
+                        a, r = entree_outil.get("a", 0), entree_outil.get("r", 0)
                     if a or r:
                         s["ajouts"] = s.get("ajouts", 0) + a
                         s["retraits"] = s.get("retraits", 0) + r
@@ -1000,10 +1147,7 @@ def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="",
                             s["etapes"][-1]["diff"] = f"+{a} −{r}"
         elif quoi == "attente":
             s["etat"] = "terminal"
-            if outil:
-                s["attente_outil"] = str(outil).lower()
-            else:
-                s.pop("attente_outil", None)
+            _noter_attente_outil(s, outil, args, call_id)
             poser_question(s, T("T'attend dans le terminal", "Waiting in the terminal"), message)
             alerte_telegram(s, avant)
             # Sans notification à elle (OpenCode…), notre « Voir » la remplace ; les autres ont déjà la leur (doublon)
@@ -1013,6 +1157,9 @@ def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="",
                                                           else T("à toi de répondre", "your turn to answer")), voir=True)
         elif quoi == "fini" and s.get("etat") in ("travail", "terminal"):
             s["etat"] = "fini"
+            s["outil_actif"] = False
+            s.pop("outils_en_cours", None)
+            _effacer_attente_outil(s)
             s["fin"] = time.time()
             if message:
                 s["message"] = court(message, 160)
@@ -1058,7 +1205,7 @@ def hook_agy(nom):
     if reglage("ANTIGRAVITY_ILE", "oui") == "non" or nom not in AGY_EVENEMENTS or not ev:
         return
     ws = (ev.get("workspacePaths") or [""])[0]
-    sid = _sid_valide(ev.get("conversationId")) or _id_secours("antigravity", ws)
+    sid = _sid_valide(ev.get("conversationId")) or _id_secours("antigravity")
     if nom == "PreInvocation":
         en_cours = False
         with Etat() as d:
@@ -1380,10 +1527,11 @@ const dossier = (c) => (c && c.cwd) || process.cwd()
 export default function (pi) {
   const sur = (nom, f) => { try { pi.on(nom, async (e, c) => { try { f(e || {}, c || {}) } catch {} }) } catch {} }
   sur("agent_start", (e, c) => envoyer("prompt", { session_id: sid(c), cwd: dossier(c) }))
-  sur("tool_execution_start", (e, c) => envoyer("tool_debut", { session_id: sid(c), cwd: dossier(c), tool: e.toolName || e.tool, args: e.args || e.input }))
-  sur("tool_execution_end", (e, c) => envoyer("tool_fin", { session_id: sid(c), cwd: dossier(c), tool: e.toolName || e.tool, args: e.args || e.input, erreur: e.isError === true }))
+  sur("tool_execution_start", (e, c) => envoyer("tool_debut", { session_id: sid(c), cwd: dossier(c), tool: e.toolName || e.tool, toolCallId: e.toolCallId || e.id || "", args: e.args || e.input }))
+  sur("tool_execution_end", (e, c) => envoyer("tool_fin", { session_id: sid(c), cwd: dossier(c), tool: e.toolName || e.tool, toolCallId: e.toolCallId || e.id || "", args: e.args || e.input, erreur: e.isError === true }))
   sur("tool_approval_requested", (e, c) => envoyer("permission", {
     session_id: sid(c), cwd: dossier(c),
+    tool: e.toolName || e.tool || "", toolCallId: e.toolCallId || e.id || "", args: e.args || e.input,
     message: (e.reason && String(e.reason)) || (e.toolName ? ("Autorisation : " + String(e.toolName)) : "")
   }))
   sur("tool_approval_resolved", (e, c) => envoyer("reprise", { session_id: sid(c), cwd: dossier(c) }))
@@ -1500,10 +1648,10 @@ def hook_ia(ia, nom):
     if reglage(ia.upper() + "_ILE", "oui") == "non" or not ev:
         return
     cwd = ev.get("cwd") or (ev.get("workspace_roots") or [""])[0] or ev.get("directory") or ""
-    sid = _sid_valide(ev.get("session_id") or ev.get("sessionId") or ev.get("conversation_id") or ev.get("conversationId")) or _id_secours(ia, cwd)
-    def suivre_evenement(quoi, outil="", args=None, erreur=False, message="", fin_outil=False, debut_outil=False, post_outil=False):
+    sid = _sid_valide(ev.get("session_id") or ev.get("sessionId") or ev.get("conversation_id") or ev.get("conversationId")) or _id_secours(ia)
+    def suivre_evenement(quoi, outil="", args=None, erreur=False, message="", fin_outil=False, debut_outil=False, post_outil=False, pre_outil=False, call_id=""):
         suivre(ia, sid, cwd, quoi, outil, args, erreur, message, terminal_cwd=ev.get("terminal_cwd"),
-               fin_outil=fin_outil, debut_outil=debut_outil, post_outil=post_outil)
+               fin_outil=fin_outil, debut_outil=debut_outil, post_outil=post_outil, pre_outil=pre_outil, call_id=call_id)
     if n == "permissionrequest" and ia in DEMANDES_ILE:
         ev.setdefault("session_id", sid)
         demande(ev, "permission", ia)          # attend ta réponse dans l'île (ou ton retour sur son terminal)
@@ -1512,19 +1660,22 @@ def hook_ia(ia, nom):
     elif n in DEBUT:
         suivre_evenement("debut")
     elif n in ETAPE and outil:
-        args = ev.get("tool_input") or ev.get("toolArgs") or ev.get("args") or ev.get("input") or {}
-        if isinstance(args, str):
-            try:
-                args = json.loads(args)
-            except ValueError:
-                args = {"command": args}
+        args = _decoder_args(ev.get("tool_input") or ev.get("toolArgs") or ev.get("args") or ev.get("input"))
+        call_id = str(ev.get("toolCallId") or ev.get("tool_call_id") or ev.get("tool_use_id") or ev.get("toolUseId") or "")
         suivre_evenement("etape", outil, args, bool(ev.get("erreur") or ev.get("error")),
                          fin_outil=(n in FIN_OUTIL), debut_outil=(n == "tool_debut"),
-                         post_outil=(n in ("posttooluse", "aftertool")))
+                         post_outil=(n in ("posttooluse", "aftertool", "tool")), pre_outil=(n == "pretooluse"),
+                         call_id=call_id)
     elif n in ATTENTE or (n == "notification" and str(ev.get("notification_type") or "").lower()
                           in ("permission_prompt", "toolpermission", "elicitation_dialog")):
         # Le texte de la question quand l'IA le donne (Gemini, Copilot : message ; Qwen : message ou détails)
-        suivre_evenement("attente", outil=outil, message=ev.get("message") or ev.get("details") or "")
+        att_outil, att_args, att_cid = _extraire_outil_attente(ev)
+        details = ev.get("details")
+        if isinstance(details, dict):
+            msg_details = details.get("message") or details.get("title") or details.get("command") or ""
+        else:
+            msg_details = details or ""
+        suivre_evenement("attente", outil=att_outil, args=att_args, message=ev.get("message") or msg_details, call_id=att_cid)
     elif n == "reprise":
         cle = f"{ia}-{sid}"
         with Etat() as d:
@@ -1533,6 +1684,7 @@ def hook_ia(ia, nom):
                       or (s.get("etat") == "demande" and not any(x.get("session") == cle for x in d["demandes"].values()))):
                 s["etat"] = "travail"
                 s["maj"] = time.time()                 # notre notification « Voir » s'en va (notification())
+                _effacer_attente_outil(s)
                 oublier_question(s)
     elif n in FINI:
         suivre_evenement("fini", message=ev.get("last_assistant_message") or ev.get("prompt_response") or "")

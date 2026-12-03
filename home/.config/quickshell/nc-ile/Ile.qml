@@ -63,25 +63,21 @@ PanelWindow {
     }
     readonly property bool lanceurAtlas: atlas || formatLanceurAtlas.width > 0
     // Béton franc : centré dans la barre du haut comme les autres thèmes.
-    property int reserveHauteBrut: 0
     property real limiteBarreGauche: 0
     property real limiteBarreDroite: 0
     readonly property bool bandeIle: Reglages.val("ILE_BANDE", "non") === "oui"
-    readonly property bool placeBrut: false
     readonly property bool basAtlas: (nord || synthwave) && !bandeIle
-    readonly property int bordBrut: placeBrut ? Math.min(16, Math.floor(modelData.width / 16)) : 0
-    readonly property real origineX: placeBrut ? 0 : (modelData.width - width) / 2
+    readonly property real origineX: (modelData.width - width) / 2
     readonly property real origineY: basAtlas ? Math.max(0, modelData.height - height) : 0
-    readonly property real largeurDisponible: Math.max(1, modelData.width - 2 * bordBrut)
-    function gaucheIle(largeur) { return placeBrut ? bordBrut : (modelData.width - largeur) / 2 }
+    readonly property real largeurDisponible: Math.max(1, modelData.width)
+    function gaucheIle(largeur) { return (modelData.width - largeur) / 2 }
     readonly property bool ligneAtlas: atlas && !ouverte && capsuleActive
     readonly property bool terminalAtlas: brut && !ouverte && !banniere && !enCarte
         && Couleurs.forme !== "point" && compact.mode === "terminal"
     readonly property bool transitionAtlas: atlas && !lanceurTailleFixe && spotDepuisPilule && Couleurs.forme !== "point"
         && (recherche || ile.retourSpot)
     readonly property bool fondAtlas: ligneAtlas || terminalAtlas || transitionAtlas || (lanceurAtlas && recherche)
-    readonly property int margeIle: bandeIle ? 6
-        : placeBrut ? reserveHauteBrut + 8 : (Number.parseInt(Reglages.val("ILE_Y", "9")) || 9)
+    readonly property int margeIle: bandeIle ? 6 : (Number.parseInt(Reglages.val("ILE_Y", "9")) || 9)
     readonly property real yRepos: !atlas && Couleurs.forme === "encoche" ? 0 : margeIle
     readonly property real largeurRecherche: Math.min(largeurDisponible, formatLanceurAtlas.width
         || (brut ? 338 : kanagawa ? 326 : gruvbox ? 314 : dracula ? 306 : catppuccin ? 348 : nord ? 358 : oled ? 350 : apple ? 380 : noctalia ? 344 : vapeur ? 374 : tokyo ? 356 : synthwave ? 360 : soleil ? 334 : 438))
@@ -195,7 +191,7 @@ PanelWindow {
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumePetale
     readonly property bool piluleThematique: !ouverte && !banniere && !enCarte && !capsuleActive && compact.thematique
     readonly property real margeDroiteLibre: !basAtlas && limiteBarreDroite > 0 ? Math.max(0, limiteBarreDroite - 14 - modelData.width / 2) : modelData.width / 2
-    readonly property bool agentsEnSatelliteForce: !placeBrut && (Appel.enCours || (limiteBarreDroite > 0 && (Etat.aMusique || margeDroiteLibre < (ilotsSepares ? 245 : 195))))
+    readonly property bool agentsEnSatelliteForce: Appel.enCours || (limiteBarreDroite > 0 && (Etat.aMusique || margeDroiteLibre < (ilotsSepares ? 245 : 195)))
     readonly property bool surfaceThematique: volumeThematique || piluleThematique || (PetalePanneaux.actif && banniere)
     readonly property int hauteurAtlas: Math.min(ligne, brut || kanagawa ? 28 : 32)
     readonly property int hauteurPilule: terminalAtlas ? hauteurAtlas
@@ -328,10 +324,6 @@ PanelWindow {
     anchors {
         top: !fen.basAtlas
         bottom: fen.basAtlas
-        left: fen.placeBrut
-    }
-    margins {
-        left: fen.placeBrut ? fen.origineX : 0
     }
     readonly property bool pleinEcran: recherche || retourRecherche.running
     // Super + R sur une page déjà ouverte : la pilule n'est pas là, son heure ne doit pas clignoter (largeur lue, pas l'opacité).
@@ -444,7 +436,7 @@ PanelWindow {
         return Qt.rect(fen.origineX + p.x, fen.origineY + p.y, cible.width, cible.height)
     }
     function bordPourPanneauAgents() {
-        return fen.basAtlas ? "bottom" : (fen.placeBrut ? "left" : "top")
+        return fen.basAtlas ? "bottom" : "top"
     }
     function basculerPanneauAgents(source) {
         Agents.basculerPanneau(fen.modelData.name, ancrePourPanneauAgents(source), bordPourPanneauAgents())
@@ -462,7 +454,6 @@ PanelWindow {
         }
     }
     onBasAtlasChanged: synchroniserAncreAgents()
-    onPlaceBrutChanged: synchroniserAncreAgents()
     onVarianteChanged: Qt.callLater(synchroniserAncreAgents)
     Connections {
         target: Agents
@@ -513,7 +504,7 @@ PanelWindow {
     property point appuiP: Qt.point(-1e6, -1e6)
     function pointStable(item, e) {
         const p = item.mapToItem(null, e.x, e.y)
-        return Qt.point(fen.placeBrut ? p.x + fen.origineX : p.x - fen.width / 2, fen.basAtlas ? p.y - fen.height : p.y)
+        return Qt.point(p.x - fen.width / 2, fen.basAtlas ? p.y - fen.height : p.y)
     }
     function noterAppui(item, e) { if (e.button === Qt.LeftButton) { appuiT = Date.now(); appuiP = pointStable(item, e) } }
     function secondClic(item, e) {
@@ -609,7 +600,6 @@ PanelWindow {
         readonly property real bordDroitBarre: !fen.basAtlas && fen.limiteBarreDroite > 0 ? fen.limiteBarreDroite - 14 : (fen.origineX + fen.width - 6)
         readonly property real bordGaucheBarre: !fen.basAtlas && fen.limiteBarreGauche > 0 ? fen.limiteBarreGauche + 14 : (fen.origineX + 6)
         readonly property real bordGauchePilule: {
-            if (fen.placeBrut) return ile.x
             if (fen.capsuleActive && capsule.item?.zonePrincipale
                 && (fen.variante === "bourgeons" || fen.variante === "medaillon" || fen.variante === "archipel" || fen.variante === "noeuds")) {
                 return (fen.width - capsule.item.zonePrincipale.width) / 2
@@ -618,13 +608,12 @@ PanelWindow {
             return ile.x
         }
         readonly property real bordDroitPilule: {
-            if (fen.placeBrut) return ile.x + (fen.carteDetachee ? fen.largeurRepos : ile.width)
             if (fen.carteDetachee) return (fen.width + fen.largeurRepos) / 2
             return ile.x + ile.width
         }
         readonly property real espaceDroite: Math.max(0, Math.min(fen.origineX + fen.width - 6, bordDroitBarre) - (fen.origineX + bordDroitPilule + 8))
         readonly property real espaceGauche: Math.max(0, (fen.origineX + bordGauchePilule - 8) - Math.max(fen.origineX + 6, bordGaucheBarre))
-        readonly property bool aGauche: !fen.placeBrut && (espaceGauche >= 96 || espaceGauche >= espaceDroite)
+        readonly property bool aGauche: espaceGauche >= 96 || espaceGauche >= espaceDroite
         readonly property real placeActive: aGauche ? espaceGauche : espaceDroite
         compacte: Couleurs.forme === "point" || placeActive < 96 || fen.modelData.width < 260
         hauteur: Math.max(24, Math.min(34, fen.hauteurPilule))
@@ -722,9 +711,7 @@ PanelWindow {
     Rectangle {
         id: ile
         objectName: "nc-ile-fond-compact"
-        anchors.left: fen.placeBrut ? parent.left : undefined
-        anchors.leftMargin: fen.bordBrut - fen.origineX
-        anchors.horizontalCenter: fen.placeBrut ? undefined : parent.horizontalCenter
+        anchors.horizontalCenter: parent.horizontalCenter
         anchors.alignWhenCentered: !fen.capsuleActive || !fen.ilotsSepares
         y: fen.basAtlas ? parent.height - height - fen.margeIle
             : !fen.oled && !fen.lanceurTailleFixe && !fen.fondAtlas && !fen.capsuleActive && !fen.surfaceThematique && Couleurs.forme === "encoche" ? 0 : fen.margeIle
@@ -751,7 +738,7 @@ PanelWindow {
         // Ces lanceurs révèlent une surface déjà à sa taille finale.
         readonly property bool spotFixe: fen.lanceurTailleFixe && fen.recherche
         width: spotFixe ? cibleLargeur : dimensionAnimee ? Math.min(fen.largeurDisponible, spotOled ? Math.round(largeurCapsule) : largeurCapsule)
-            : fen.placeBrut ? Math.min(fen.largeurDisponible, cibleLargeur) : cibleLargeur
+            : cibleLargeur
         height: spotFixe ? cibleHauteur : dimensionAnimee ? (spotOled ? Math.round(hauteurCapsule) : hauteurCapsule) : cibleHauteur
         // La page a 16 px de marge. Dans un quart de cercle, le retrait diagonal
         // minimal vaut r × (1 − 1/√2). Garder ses quatre coins dans le fond.
@@ -1322,7 +1309,7 @@ PanelWindow {
             // Partie, elle ne reçoit plus ni clic ni survol : un clic tardif ouvrait une notification déjà fermée
             enabled: fen.banniere
             sourceComponent: Banniere {
-                width: fen.placeBrut ? Math.min(fen.largeurDisponible, fen.largeurBanniere) : fen.largeurBanniere
+                width: fen.largeurBanniere
                 height: fen.hauteurBanniereDe(vue)                  // vue : la dernière notification, gardée pendant la sortie
                 // Chemin fait depuis la pilule (0) jusqu'à la taille de cette bannière (1), plafonné : une notification
                 // remplacée par une plus petite (128 -> 74 px) ou un ressort qui dépasse ne l'effacent pas

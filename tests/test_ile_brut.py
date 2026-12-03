@@ -65,7 +65,7 @@ SCENARIO = r'''
     property string etape: "reglages"
     property real xNoyauSocle: 0
 
-    Ile { id: fen; visible: true; reserveHauteBrut: 46
+    Ile { id: fen; visible: true
         modelData: ({ name: "BRUT", width: test.largeurEcran, height: 680 }) }
     Parametres { id: prefs; ileOuverte: fen.ouverte }
     TestCase { id: souris; when: false }
@@ -108,7 +108,7 @@ SCENARIO = r'''
                 break
             case "repliee": {
                 if (!stable(ile) || !element("ouvrir-notifications")?.visible) return
-                if (!verifier(pilule && Math.abs(pilule.xEcran + pilule.width / 2 - test.largeurEcran / 2) <= 1 && pilule.yEcran < fen.reserveHauteBrut,
+                if (!verifier(pilule && Math.abs(pilule.xEcran + pilule.width / 2 - test.largeurEcran / 2) <= 1 && pilule.yEcran < 46,
                     "Centrage dans la barre perdu en " + variante)) return
                 if (variante === "socle") {
                     if (!verifier(ile.zonePrincipale && ile.zoneContexte && !ile.zoneCarte,
@@ -125,7 +125,7 @@ SCENARIO = r'''
             }
             case "survol-loupe": {
                 const loupe = trouver(fen.contentItem, "nc-ile-loupe")
-                if (!loupe?.visible || loupe.opacity < 0.5) return
+                if (!loupe?.visible || loupe.opacity < 0.5 || (loupe.parent?.opacity ?? 1) < 0.5) return
                 if (cliquer(loupe)) etape = "lanceur"
                 break
             }

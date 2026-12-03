@@ -149,11 +149,7 @@ PanelWindow {
             visible: implicitWidth > 0 && !!place && !place.occulteRepos && reaction.opacite > 0.005
             opacity: reaction.opacite
             enabled: !!place && !place.occulteRepos && reaction.opacite > 0.15
-            Behavior on opacity { enabled: !Notifs.enPause && (fen.mouv ? (fen.mouv.actif && fen.mouv.reactionBarre !== "instantane") : true); NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            transform: Translate {
-                x: itemStart.reaction.dx
-                Behavior on x { enabled: !Notifs.enPause && (fen.mouv ? (fen.mouv.actif && fen.mouv.reactionBarre !== "instantane") : true); NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            }
+            transform: Translate { x: itemStart.reaction.dx }
         }
     }
 
@@ -184,11 +180,7 @@ PanelWindow {
             visible: implicitWidth > 0 && !!place && !place.occulteRepos && reaction.opacite > 0.005
             opacity: reaction.opacite
             enabled: !!place && !place.occulteRepos && reaction.opacite > 0.15
-            Behavior on opacity { enabled: !Notifs.enPause && (fen.mouv ? (fen.mouv.actif && fen.mouv.reactionBarre !== "instantane") : true); NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            transform: Translate {
-                x: itemCenter.reaction.dx
-                Behavior on x { enabled: !Notifs.enPause && (fen.mouv ? (fen.mouv.actif && fen.mouv.reactionBarre !== "instantane") : true); NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            }
+            transform: Translate { x: itemCenter.reaction.dx }
         }
     }
 
@@ -220,11 +212,7 @@ PanelWindow {
             visible: implicitWidth > 0 && !!place && !place.occulteRepos && reaction.opacite > 0.005
             opacity: reaction.opacite
             enabled: !!place && !place.occulteRepos && reaction.opacite > 0.15
-            Behavior on opacity { enabled: !Notifs.enPause && (fen.mouv ? (fen.mouv.actif && fen.mouv.reactionBarre !== "instantane") : true); NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            transform: Translate {
-                x: itemEnd.reaction.dx
-                Behavior on x { enabled: !Notifs.enPause && (fen.mouv ? (fen.mouv.actif && fen.mouv.reactionBarre !== "instantane") : true); NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            }
+            transform: Translate { x: itemEnd.reaction.dx }
         }
     }
 }

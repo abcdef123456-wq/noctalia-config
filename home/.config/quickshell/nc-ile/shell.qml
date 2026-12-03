@@ -58,7 +58,6 @@ ShellRoot {
         model: Quickshell.screens
         Ile {
             id: ile
-            reserveHauteBrut: placeBrut ? racine.reservesPourEcran(modelData).haut : 0
             lanceurOuvert: racine.codeOuvert
             limiteBarreGauche: panneaux.limiteGaucheLibre
             limiteBarreDroite: panneaux.limiteDroiteLibre
@@ -172,10 +171,6 @@ ShellRoot {
         outil.fenetre = fenetre
         outil.command = [Quickshell.env("HOME") + "/.local/bin/nc-fenetre", "outil", titre]
         outil.running = true
-    }
-    Connections {
-        target: ModeGraphique
-        function onDemandeChanged() { if (ModeGraphique.demande && Agents.panneauOuvert) Agents.fermerPanneau(false) }
     }
     Connections {
         target: Etat

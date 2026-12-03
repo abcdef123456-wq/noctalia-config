@@ -53,10 +53,15 @@ Singleton {
     readonly property var sessionsVisibles: sessions.filter(s => s.etat !== "fini")
     // Celles de la page : la session voulue d'abord
     readonly property var sessionsPage: sessionsVisibles.filter(s => s.id === cible).concat(sessionsVisibles.filter(s => s.id !== cible))
-    readonly property int borneTravail: 900
+    readonly property int borneTravail: 120
+    readonly property int borneTravailOutil: 900
     readonly property int borneAttenteDemande: 600
     readonly property int borneAttenteTerminal: 900
     readonly property int borneQuestion: 6 * 3600
+
+    function borneTravailPour(s) {
+        return s && s.outil_actif === true ? borneTravailOutil : borneTravail
+    }
 
     property var sessionsActives: []
     property string _signatureActives: ""
@@ -92,7 +97,7 @@ Singleton {
             else if (s.etat === "demande" && maj > 0 && age < borneAttenteDemande) statut = "waiting"
             else if ((s.etat === "terminal" || s.etat === "attente") && maj > 0
                      && (age < borneAttenteTerminal || (aQuestion && age < borneQuestion))) statut = "waiting"
-            else if (s.etat === "travail" && maj > 0 && age < borneTravail) statut = "working"
+            else if (s.etat === "travail" && maj > 0 && age < borneTravailPour(s)) statut = "working"
             if (statut === "") continue
             let etapes = Array.isArray(s.etapes) ? s.etapes : []
             let derniere = etapes.length ? etapes[etapes.length - 1] : null
@@ -286,6 +291,7 @@ Singleton {
     }
     function selectionnerSession(sid) {
         if (!sid) return
+        cible = ""
         selectionId = String(sid)
         selectionManuelle = true
     }
@@ -302,7 +308,7 @@ Singleton {
     function sessionActive(s) {
         if (!s || s.agent === "assistant") return false
         var age = Etat.maintenant.getTime() / 1000 - (s.maj || 0)
-        if (s.etat === "travail") return age < borneTravail
+        if (s.etat === "travail") return age < borneTravailPour(s)
         if (s.etat === "demande" || s.etat === "terminal") return age < 900
         return false
     }

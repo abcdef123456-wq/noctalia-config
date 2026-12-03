@@ -147,40 +147,119 @@ class NcClaudeMultiAgents(unittest.TestCase):
         self.assertEqual(self.m.nom_commande("printf ExemplePrive"), "printf")
         self.assertEqual(self.m.nom_commande("echo SECRET_TOKEN"), "echo")
         self.assertEqual(self.m.nom_commande("git status -sb"), "git status")
+        self.assertEqual(self.m.nom_commande("sudo --user=ComptePrive true"), "true")
+        self.assertEqual(self.m.nom_commande("sudo -u ComptePrive true"), "true")
+        self.assertEqual(self.m.nom_commande("env -u NOM_PRIVE printf ok"), "printf")
+        self.assertEqual(self.m.nom_commande("nice -n 5 make"), "make")
+        self.assertEqual(self.m.nom_commande("timeout -k 5 30s pytest"), "pytest")
+        self.assertEqual(self.m.nom_commande("sudo --user=ComptePrive"), self.m.T("commande", "command"))
+
+    def test_id_secours_distingue_tmux_dans_meme_fenetre_kitty(self):
+        with patch.dict(os.environ, KITTY_WINDOW_ID="99", TMUX_PANE="%1"), patch("os.getppid", return_value=5001):
+            self.m.lire_entree = lambda: {"cwd": "/home/user/site", "tool_name": "Bash", "tool_input": {"command": "ls"}}
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.m.hook_ia("codex", "tool")
+        with patch.dict(os.environ, KITTY_WINDOW_ID="99", TMUX_PANE="%2"), patch("os.getppid", return_value=5001):
+            self.m.lire_entree = lambda: {"cwd": "/home/user/site", "tool_name": "Bash", "tool_input": {"command": "pwd"}}
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.m.hook_ia("codex", "tool")
+        codex = [s for s in self.etat() if s.get("agent") == "codex"]
+        self.assertEqual(len(codex), 2, codex)
 
     def test_omp_echec_ne_compte_pas_les_modifications(self):
         self.m.lire_entree = lambda: {"session_id": "omp-diff", "cwd": "/home/user/site",
-                                      "tool_name": "edit", "tool_input": {"new_string": "a\nb\n", "old_string": "c\n"}}
+                                      "tool_name": "edit", "toolCallId": "c1",
+                                      "tool_input": {"new_string": "a\nb\n", "old_string": "c\n"}}
         with contextlib.redirect_stdout(io.StringIO()):
             self.m.hook_ia("omp", "tool_debut")
+            s_deb = json.loads(Path(self.m.ETAT).read_text())["sessions"]["omp-omp-diff"]
+            self.assertTrue(s_deb.get("outil_actif"))
             self.m.lire_entree = lambda: {"session_id": "omp-diff", "cwd": "/home/user/site",
-                                          "tool_name": "edit", "tool_input": {"new_string": "a\nb\n", "old_string": "c\n"}, "erreur": True}
+                                          "tool_name": "edit", "toolCallId": "c1", "erreur": True}
             self.m.hook_ia("omp", "tool_fin")
         s = json.loads(Path(self.m.ETAT).read_text())["sessions"]["omp-omp-diff"]
         self.assertEqual((s["ajouts"], s["retraits"]), (0, 0))
+        self.assertFalse(s.get("outil_actif"))
         with contextlib.redirect_stdout(io.StringIO()):
+            self.m.lire_entree = lambda: {"session_id": "omp-diff", "cwd": "/home/user/site",
+                                          "tool_name": "edit", "toolCallId": "c2",
+                                          "tool_input": {"new_string": "a\nb\n", "old_string": "c\n"}}
             self.m.hook_ia("omp", "tool_debut")
             self.m.lire_entree = lambda: {"session_id": "omp-diff", "cwd": "/home/user/site",
-                                          "tool_name": "edit", "tool_input": {"new_string": "a\nb\n", "old_string": "c\n"}, "erreur": False}
+                                          "tool_name": "edit", "toolCallId": "c2", "erreur": False}
             self.m.hook_ia("omp", "tool_fin")
         s = json.loads(Path(self.m.ETAT).read_text())["sessions"]["omp-omp-diff"]
         self.assertEqual((s["ajouts"], s["retraits"]), (2, 1))
+        self.assertFalse(s.get("outil_actif"))
 
     def test_parallel_posttooluse_ne_leve_pas_permission_autre_outil(self):
-        self.m.attendre = lambda ident, pid: None
-        for ia, ev_post in (("qwen", "PostToolUse"), ("gemini", "AfterTool")):
-            with self.subTest(ia=ia):
-                self.m.suivre(ia, "p1", "/home/user/site", "attente", outil="Bash", message="Run rm?")
-                self.m.lire_entree = lambda: {"session_id": "p1", "cwd": "/home/user/site", "tool_name": "Read", "tool_input": {}}
+        # Gemini ToolPermission avec outil dans details + collision même nom d'outil
+        self.m.lire_entree = lambda: {
+            "session_id": "g1", "cwd": "/home/user/site", "notification_type": "ToolPermission",
+            "message": "Confirm bash", "details": {"tool_name": "run_shell_command", "command": "rm -rf build"},
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("gemini", "Notification")
+        for ev_faux in (
+            {"session_id": "g1", "cwd": "/home/user/site", "tool_name": "read_file", "tool_input": {"path": "a.py"}},
+            {"session_id": "g1", "cwd": "/home/user/site", "tool_name": "run_shell_command", "tool_input": {"command": "ls"}},
+        ):
+            self.m.lire_entree = lambda ev=ev_faux: ev
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.m.hook_ia("gemini", "AfterTool")
+            self.assertEqual({x["id"]: x for x in self.etat()}["gemini-g1"]["etat"], "terminal")
+        self.m.lire_entree = lambda: {
+            "session_id": "g1", "cwd": "/home/user/site",
+            "tool_name": "run_shell_command", "tool_input": {"command": "rm -rf build"},
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("gemini", "AfterTool")
+        self.assertEqual({x["id"]: x for x in self.etat()}["gemini-g1"]["etat"], "travail")
+
+        # Attente sans outil connu (Notification) : aucune fin d'outil ne la lève, seul AfterAgent/Stop la clôt
+        for ia, ntype, ev_post, ev_fin in (
+            ("gemini", "ToolPermission", "AfterTool", "AfterAgent"),
+            ("qwen", "permission_prompt", "PostToolUse", "Stop"),
+        ):
+            with self.subTest(sans_outil=ia):
+                self.m.lire_entree = lambda nt=ntype: {"session_id": "s0", "cwd": "/home/user/site",
+                                                       "notification_type": nt, "message": "Approve"}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_ia(ia, "Notification")
+                self.m.lire_entree = lambda: {"session_id": "s0", "cwd": "/home/user/site",
+                                              "tool_name": "run_shell_command", "tool_input": {"command": "ls"}}
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.m.hook_ia(ia, ev_post)
-                s = {x["id"]: x for x in self.etat()}[f"{ia}-p1"]
-                self.assertEqual(s["etat"], "terminal")
-                self.m.lire_entree = lambda: {"session_id": "p1", "cwd": "/home/user/site", "tool_name": "Bash", "tool_input": {}}
+                self.assertEqual({x["id"]: x for x in self.etat()}[f"{ia}-s0"]["etat"], "terminal")
+                self.m.lire_entree = lambda: {"session_id": "s0", "cwd": "/home/user/site"}
                 with contextlib.redirect_stdout(io.StringIO()):
-                    self.m.hook_ia(ia, ev_post)
-                s = {x["id"]: x for x in self.etat()}[f"{ia}-p1"]
-                self.assertEqual(s["etat"], "travail")
+                    self.m.hook_ia(ia, ev_fin)
+                self.assertEqual({x["id"]: x for x in self.etat()}[f"{ia}-s0"]["etat"], "fini")
+
+        # Qwen PermissionRequest quand l'île n'est pas active
+        self.m.ile_active = lambda: False
+        self.m.lire_entree = lambda: {
+            "session_id": "q1", "cwd": "/home/user/site",
+            "tool_name": "Bash", "tool_input": {"command": "rm -rf build"},
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("qwen", "PermissionRequest")
+        self.assertEqual({x["id"]: x for x in self.etat()}["qwen-q1"]["etat"], "terminal")
+        for ev_faux in (
+            {"session_id": "q1", "cwd": "/home/user/site", "tool_name": "Read", "tool_input": {}},
+            {"session_id": "q1", "cwd": "/home/user/site", "tool_name": "Bash", "tool_input": {"command": "ls"}},
+        ):
+            self.m.lire_entree = lambda ev=ev_faux: ev
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.m.hook_ia("qwen", "PostToolUse")
+            self.assertEqual({x["id"]: x for x in self.etat()}["qwen-q1"]["etat"], "terminal")
+        self.m.lire_entree = lambda: {
+            "session_id": "q1", "cwd": "/home/user/site",
+            "tool_name": "Bash", "tool_input": {"command": "rm -rf build"},
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("qwen", "PostToolUse")
+        self.assertEqual({x["id"]: x for x in self.etat()}["qwen-q1"]["etat"], "travail")
 
 
 def lancer_qml(root, scenario, ecrire_log=None):
@@ -219,6 +298,7 @@ class AgentsIleHorsEcran(unittest.TestCase):
             r = lancer_qml(root, SCENARIO)
             journal = r.stdout + r.stderr
             self.assertEqual(r.returncode, 0, journal)
+            self.assertIn("AGENTS_ILE_OK", journal)
             for erreur in (*ECHECS_QML, "Unable to assign", "Binding loop"):
                 self.assertNotIn(erreur, journal)
 
@@ -254,22 +334,35 @@ class AgentsIleHorsEcran(unittest.TestCase):
                 break
             }
             case "promouvoir-b":
-                // B passe devant A automatiquement : le brouillon reste attaché à sA
+                // B passe devant A automatiquement : la carte passe à sB, le champ est vidé et Entrée n'envoie rien
                 Agents.donnees = {
                     sessions: {
                         "sA": { id: "sA", agent: "claude", projet: "alpha", etat: "travail", etape: "A", terminal: 11, shell: 12, ecrire: true, maj: tNow - 5 },
-                        "sB": { id: "sB", agent: "codex", projet: "beta", etat: "travail", etape: "B2", terminal: 21, shell: 22, ecrire: true, maj: tNow }
+                        "sB": { id: "sB", agent: "codex", projet: "beta", etat: "travail", etape: "B2", terminal: 21, shell: 22, ecrire: true, maj: tNow + 1 }
                     }, demandes: {}
                 }
                 etape = "verifier-apres-b"
                 break
             case "verifier-apres-b": {
                 const msg = trouver(page, "nc-agents-msg")
-                if (!msg || msg.text !== "brouillon sA") { verifier(false, "Brouillon écrasé après promotion auto"); return }
+                if (!verifier(Agents.selectionId === "sB" && msg && msg.text === "",
+                    "La carte sB doit vider le brouillon de sA")) return
+                msg.forceActiveFocus()
+                msg.accepted()
+                // Retour sur sA : le brouillon de sA revient
+                const ligneA = trouver(page, "nc-agents-ligne-sA")
+                if (!verifier(!!ligneA, "Ligne sA introuvable")) return
+                souris.mouseClick(ligneA, ligneA.width / 2, ligneA.height / 2)
+                etape = "verifier-retour-a"
+                break
+            }
+            case "verifier-retour-a": {
+                const msg = trouver(page, "nc-agents-msg")
+                if (!msg || msg.text !== "brouillon sA") { verifier(false, "Brouillon de sA perdu au retour sur sA"); return }
                 // Maintenant sA disparaît : Entrée ne doit RIEN envoyer à sB et le texte reste
                 Agents.donnees = {
                     sessions: {
-                        "sB": { id: "sB", agent: "codex", projet: "beta", etat: "travail", etape: "B2", terminal: 21, shell: 22, ecrire: true, maj: tNow }
+                        "sB": { id: "sB", agent: "codex", projet: "beta", etat: "travail", etape: "B2", terminal: 21, shell: 22, ecrire: true, maj: tNow + 2 }
                     }, demandes: {}
                 }
                 etape = "taper-entree"
@@ -285,7 +378,9 @@ class AgentsIleHorsEcran(unittest.TestCase):
             }
             case "verifier-blocage": {
                 const msg = trouver(page, "nc-agents-msg")
-                if (!verifier(msg && msg.text === "brouillon sA", "Brouillon effacé sans envoi valide")) return
+                const orph = trouver(page, "nc-agents-brouillon-orphelin")
+                if (!verifier(msg && msg.text === "brouillon sA" && orph && orph.visible,
+                    "Brouillon orphelin ou avis absent")) return
                 console.warn("BROUILLON_OK")
                 Qt.quit()
                 break
@@ -358,7 +453,8 @@ SCENARIO = r'''
     function injecter6Sessions(maintenant) {
         Agents.donnees = {
             sessions: {
-                "antigravity-1": { id: "antigravity-1", agent: "antigravity", projet: "site", etat: "travail", etape: "Analyse src/", maj: maintenant - 300 },
+                "antigravity-1": { id: "antigravity-1", agent: "antigravity", projet: "site", etat: "travail", etape: "Analyse src/", outil_actif: true, maj: maintenant - 300 },
+                "stale-1": { id: "stale-1", agent: "claude", projet: "vieux", etat: "travail", etape: "Oubliée", outil_actif: false, maj: maintenant - 300 },
                 "codex-1": { id: "codex-1", agent: "codex", projet: "api", etat: "terminal", etape: "pytest", question: { titre: "Autorisation Codex", texte: "Lancer pytest ?", t: maintenant - 40 }, terminal: 4242, maj: maintenant - 40 },
                 "codex-2": { id: "codex-2", agent: "codex", projet: "api", etat: "travail", etape: "cargo test", maj: maintenant - 2 },
                 "omp-1": { id: "omp-1", agent: "omp", projet: "ui", etat: "travail", etape: "Édition vue", maj: maintenant - 8 },
