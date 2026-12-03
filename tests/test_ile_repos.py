@@ -109,6 +109,40 @@ class Repos(unittest.TestCase):
         fermee = appels("FERMEE")
         self.assertEqual(fermee.count("systeme"), ouverte.count("systeme"), fermee)
 
+    def demande_en_file(self, geste):
+        """Page Système ouverte, relevé « systeme » lent (1,5 s) en cours ; 300 ms après : une seconde demande (mise en
+        file par LectureFile), puis geste (fermer l'île, changer de page). Rend les appels notés 2,5 s après, et le
+        journal de l'île."""
+        m = charger_rendu()
+        m.FAUX["nc-ile-etat"] = m.FAUX["nc-ile-etat"].replace(
+            "#!/bin/sh\n", '#!/bin/sh\necho "$1" >> "$HOME/appels"\n[ "$1" = systeme ] && sleep 1.5\n', 1)
+        mesurer = ('var f = Qt.createQmlObject("import Quickshell.Io; FileView { blockLoading: true }", racine);'
+                   ' f.path = Quickshell.env("HOME") + "/appels"; console.log("APPELS " + JSON.stringify(f.text()));')
+        notifications = ('var v = Object.assign({}, Reglages.valeurs); v.ILE_PAGE_NOTIFICATIONS = "oui";'
+                         ' Reglages.valeurs = v; ')
+        m.ACTIONS["page"] = (notifications + m.ACTIONS["page"] + "; "
+                             + plus_tard(300, 'Etat.lirePage(); ' + geste + '; console.log("VUE " + Etat.vueActive'
+                                              ' + " " + Etat.pageSys)') + "; "
+                             + plus_tard(2800, mesurer))
+        m.ATTENTE = 3200
+        j = self.rendre(m, "page")
+        trouve = re.search(r'APPELS (".*?")\n', j)
+        if trouve is None:
+            self.fail(j[-1500:])
+        return json.loads(trouve.group(1)).split(), j
+
+    def test_releve_en_file_oublie_quand_l_ile_se_ferme(self):
+        # La demande en file ne relance pas « systeme » à la fin du relevé en cours : l'île est fermée
+        appels, j = self.demande_en_file("Etat.fermer()")
+        self.assertIn("VUE systeme false", j)
+        self.assertEqual(appels.count("systeme"), 1, appels)
+
+    def test_releve_en_file_oublie_sur_une_page_sans_releve(self):
+        # Passage sur Notifications (aucun relevé de page) : pas de « systeme » de plus non plus
+        appels, j = self.demande_en_file('Etat.aller("notifications")')
+        self.assertIn("VUE notifications false", j)
+        self.assertEqual(appels.count("systeme"), 1, appels)
+
 
 if __name__ == "__main__":
     unittest.main()

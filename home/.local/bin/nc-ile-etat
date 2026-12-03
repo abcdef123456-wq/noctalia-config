@@ -253,29 +253,41 @@ sante() {
 # Charge du processeur (%) entre deux lectures de /proc/stat. La page Système relit toutes les 2 s : la lecture
 # précédente est gardée dans la session ($XDG_RUNTIME_DIR/nc-ile-etat-cpu : instant en µs, total, repos) et sert de
 # point de départ, sans attendre ; la charge est alors celle des ~2 s écoulées (comme la sonde de la barre, sur 1,5 s)
-# au lieu des 0,4 s d'avant. Sans lecture de 0,4 à 10 s d'âge (page qui s'ouvre, deux relectures trop proches, fichier
-# abîmé) ou sans dossier de session : deux lectures à 0,4 s d'écart, comme avant. NC_PROC_STAT : autre /proc/stat (tests).
+# au lieu des 0,4 s d'avant. Repli, deux lectures à 0,4 s d'écart comme avant : pas de lecture de 0,4 à 10 s d'âge (page
+# qui s'ouvre, deux relectures trop proches), fichier abîmé ou incohérent (compteurs qui reculent, repos qui avance plus
+# que le total), pas de dossier de session, ou bash sans EPOCHREALTIME (avant la version 5 : le fichier n'est alors ni
+# lu ni écrit). Résultat toujours de 0 à 100 (iowait du noyau n'est pas monotone). NC_PROC_STAT : autre /proc/stat (tests).
 charge_cpu() {
-  local u n s i w x y z v t1=0 i1=0 t2 i2 q=0 maintenant stat="${NC_PROC_STAT:-/proc/stat}" prec=""
-  [ -d "${XDG_RUNTIME_DIR:-}" ] && prec="$XDG_RUNTIME_DIR/nc-ile-etat-cpu"
+  local u n s i w x y z v t1=0 i1=0 t2 i2 q=0 c tmp maintenant stat="${NC_PROC_STAT:-/proc/stat}" prec=""
   maintenant=${EPOCHREALTIME//[!0-9]/}
+  [ -n "$maintenant" ] && [ -d "${XDG_RUNTIME_DIR:-}" ] && prec="$XDG_RUNTIME_DIR/nc-ile-etat-cpu"
   read -r _ u n s i w x y z _ < "$stat"; t2=$((u + n + s + i + w + x + y + z)); i2=$((i + w))
-  if [ -n "$prec" ]; then
+  if [ -n "$prec" ] && [ ! -L "$prec" ]; then
     { read -r q t1 i1 < "$prec"; } 2>/dev/null
     for v in "$q" "$t1" "$i1"; do case "$v" in ''|*[!0-9]*) q=0 ;; esac; done
     # 10# : « 09 » n'est pas de l'octal
     if [ "$q" = 0 ]; then t1=0; i1=0; else q=$((10#$q)); t1=$((10#$t1)); i1=$((10#$i1)); fi
   fi
   if [ "$q" -eq 0 ] || [ $((maintenant - q)) -lt 400000 ] || [ $((maintenant - q)) -gt 10000000 ] ||
-     [ "$t2" -le "$t1" ] || [ "$i2" -lt "$i1" ]; then
+     [ "$t2" -le "$t1" ] || [ "$i2" -lt "$i1" ] || [ $((i2 - i1)) -gt $((t2 - t1)) ]; then
     t1=$t2; i1=$i2
     sleep 0.4
     maintenant=${EPOCHREALTIME//[!0-9]/}
     read -r _ u n s i w x y z _ < "$stat"; t2=$((u + n + s + i + w + x + y + z)); i2=$((i + w))
   fi
-  # Une écriture coupée par une autre lecture au même moment est refusée par la vérification ci-dessus (repli : 0,4 s)
-  [ -n "$prec" ] && printf '%s %s %s\n' "$maintenant" "$t2" "$i2" 2>/dev/null > "$prec"
-  [ "$t2" -gt "$t1" ] && echo "cpu=$(( (100 * ((t2 - t1) - (i2 - i1))) / (t2 - t1) ))"
+  # Écrite à côté (mktemp : nom imprévisible, création exclusive, 0600) puis renommée (mv -T : atomique ; un lien posé
+  # à la place est remplacé, jamais suivi). Deux relevés simultanés : le dernier renommé gagne, aucun n'est lu tronqué.
+  # Échec (disque plein, droits) : le temporaire est retiré, la lecture suivante fera le repli.
+  # (2>/dev/null hors de $(…) : dedans, bash ne remplace plus son sous-shell par mktemp, un processus de plus)
+  if [ -n "$prec" ] && { tmp=$(mktemp "$XDG_RUNTIME_DIR/nc-ile-etat-cpu-tmp.XXXXXX"); } 2>/dev/null; then
+    { printf '%s %s %s\n' "$maintenant" "$t2" "$i2" > "$tmp" && mv -fT "$tmp" "$prec"; } 2>/dev/null || rm -f "$tmp"
+  fi
+  if [ "$t2" -gt "$t1" ]; then
+    c=$(( (100 * ((t2 - t1) - (i2 - i1))) / (t2 - t1) ))
+    [ "$c" -lt 0 ] && c=0
+    [ "$c" -gt 100 ] && c=100
+    echo "cpu=$c"
+  fi
 }
 
 systeme() {
