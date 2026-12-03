@@ -641,9 +641,9 @@ PanelWindow {
         readonly property bool spotOled: fen.oled && (fen.recherche || retourSpot)
         // Ces lanceurs révèlent une surface déjà à sa taille finale.
         readonly property bool spotFixe: fen.lanceurTailleFixe && fen.recherche
-        width: spotFixe ? cibleLargeur : dimensionAnimee ? Math.min(fen.largeurDisponible, spotOled ? Math.round(largeurCapsule) : largeurCapsule)
+        readonly property real largeurVoulue: spotFixe ? cibleLargeur : dimensionAnimee ? Math.min(fen.largeurDisponible, spotOled ? Math.round(largeurCapsule) : largeurCapsule)
             : fen.placeBrut ? Math.min(fen.largeurDisponible, cibleLargeur) : cibleLargeur
-        height: spotFixe ? cibleHauteur : dimensionAnimee ? (spotOled ? Math.round(hauteurCapsule) : hauteurCapsule) : cibleHauteur
+        readonly property real hauteurVoulue: spotFixe ? cibleHauteur : dimensionAnimee ? (spotOled ? Math.round(hauteurCapsule) : hauteurCapsule) : cibleHauteur
         // La page a 16 px de marge. Dans un quart de cercle, le retrait diagonal
         // minimal vaut r × (1 − 1/√2). Garder ses quatre coins dans le fond.
         // Seulement au-delà du rayon d'origine des pages (42) : en dessous, ⚙ et la navigation gardent leur
@@ -785,8 +785,11 @@ PanelWindow {
         readonly property bool capsuleAnimee: animer && (dimensionAnimee || fen.atlas)
         Behavior on largeurCapsule { enabled: ile.capsuleAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
         Behavior on hauteurCapsule { enabled: ile.capsuleAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
-        Behavior on width { enabled: ile.animer && !ile.dimensionAnimee; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiL; epsilon: fen.mouv.epsilonPx } }
-        Behavior on height { enabled: ile.animer && !ile.dimensionAnimee; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
+        // Le ressort de SpringAnimation, avancé à chaque image de l'écran et non par pas de 16 ms (RessortImage.qml)
+        RessortImage { id: ressortLargeur; cible: ile.largeurVoulue; actif: ile.animer && !ile.dimensionAnimee; raideur: fen.mouv.raideur; amorti: fen.mouv.amortiL; epsilon: fen.mouv.epsilonPx }
+        RessortImage { id: ressortHauteur; cible: ile.hauteurVoulue; actif: ile.animer && !ile.dimensionAnimee; raideur: fen.mouv.raideur; amorti: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx }
+        width: ressortLargeur.valeur
+        height: ressortHauteur.valeur
         Behavior on rayonAnime {
             enabled: ile.animer && !(PetalePanneaux.angulaire && fen.surfaceThematique)
             NumberAnimation { duration: fen.mouv.duree; easing.type: fen.mouv.courbe }
