@@ -253,7 +253,9 @@ Item {
 
     MouseArea {
         anchors.fill: parent
-        hoverEnabled: true
+        // Bannière partie (Loader désactivé) : plus de survol suivi. Qt livre le survol même à un élément désactivé :
+        // la souris passée sur une bannière qui s'efface retenait Notifs.survol
+        hoverEnabled: b.enabled
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onContainsMouseChanged: Notifs.survol = containsMouse
         onClicked: e => e.button === Qt.RightButton ? Notifs.fermer(b.vue) : Notifs.ouvrir(b.vue)

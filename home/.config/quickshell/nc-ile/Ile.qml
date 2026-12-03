@@ -658,7 +658,7 @@ PanelWindow {
         radius: fen.kanagawa && (fen.fondAtlas || fen.surfaceThematique)
             // Bannière : le rayon passe de celui de la pilule à celui du chenal avec la forme (il sautait à l'arrivée et au départ)
             ? Math.min(width / 2, height / 2, fen.hauteurPilule / 2 + (PetalePanneaux.rayonChenal - fen.hauteurPilule / 2)
-                * Math.max(chargeurBanniere.item ? chargeurBanniere.item.forme : 0, (fen.recherche || retourSpot) ? etirementRecherche : 0))
+                * Math.max(chargeurBanniere.item ? chargeurBanniere.item.presenceRayon : 0, (fen.recherche || retourSpot) ? etirementRecherche : 0))
             : fen.dracula && (fen.recherche || retourSpot || fen.surfaceThematique) ? Math.min(width / 2, height / 2, 23)
             : fen.catppuccin && (fen.recherche || retourSpot || fen.surfaceThematique) ? Math.min(width / 2, height / 2, 19)
             : fen.nord && fen.surfaceThematique ? Math.min(width / 2, height / 2, 7)
@@ -831,8 +831,10 @@ PanelWindow {
             anchors.fill: parent
             active: fen.capsuleActive || fen.transitionAtlas
             enabled: !fen.pilCachee && !fen.recherche
-            // Départ d'une bannière : la pilule du thème revient à mesure que la bannière s'efface (sinon les deux se superposent)
-            opacity: fen.transitionAtlas ? (fen.oled && fen.recherche ? 0 : 1 - ile.etirementRecherche) : 1 - (chargeurBanniere.item ? chargeurBanniere.item.forme : 0)
+            // Départ d'une bannière : la pilule du thème revient à mesure que la bannière s'efface (sur les thèmes de l'atlas,
+            // elle porte aussi le fond de l'île : la retarder laissait le texte sans fond). Ouverte (capsule Notifications
+            // ou Musique), la bannière n'est plus là (presence nulle) : pleine opacité
+            opacity: fen.transitionAtlas ? (fen.oled && fen.recherche ? 0 : 1 - ile.etirementRecherche) : 1 - (chargeurBanniere.item ? chargeurBanniere.item.presence : 0)
             z: fen.nord && fen.transitionAtlas ? 1 : 0
             sourceComponent: fen.soleil ? capsuleSoleil : fen.synthwave ? capsuleSynthwave : fen.tokyo ? capsuleTokyo : fen.vapeur ? capsuleVapeur : fen.noctalia ? capsuleNoctalia : fen.apple ? capsuleApple : fen.oled ? capsuleOled : fen.nord ? capsuleNord : fen.catppuccin ? capsuleCatppuccin : fen.dracula ? capsuleDracula : fen.gruvbox ? capsuleGruvbox
                 : fen.ligneAtlas || fen.transitionAtlas ? (fen.kanagawa ? piluleKanagawa : capsuleAtlas)
@@ -1194,12 +1196,22 @@ PanelWindow {
             property bool garde: false
             Component.onCompleted: garde = fen.banniere
             active: fen.banniere || (garde && !Notifs.enPause && !Partage.silence)    // en pause ou écran partagé : retirée tout de suite
+            // Partie, elle ne reçoit plus ni clic ni survol : un clic tardif ouvrait une notification déjà fermée
+            enabled: fen.banniere
             sourceComponent: Banniere {
                 width: fen.placeBrut ? Math.min(fen.largeurDisponible, fen.largeurBanniere) : fen.largeurBanniere
                 height: fen.hauteurBanniereDe(vue)                  // vue : la dernière notification, gardée pendant la sortie
-                readonly property real forme: Math.max(0, Math.min(1, 1 - Math.abs(ile.height - height) / Math.max(20, height - fen.hauteurPilule)))
-                scale: Math.min(1, ile.width / width, ile.height / height)
-                opacity: fen.enCarte ? 0 : Math.max(0, Math.min(1, (forme - .15) / .45))    // une carte prend la place : partie tout de suite
+                // Chemin fait depuis la pilule (0) jusqu'à la taille de cette bannière (1), plafonné : une notification
+                // remplacée par une plus petite (128 -> 74 px) ou un ressort qui dépasse ne l'effacent pas
+                readonly property real forme: Math.max(0, Math.min(1, (ile.height - fen.hauteurPilule) / Math.max(20, height - fen.hauteurPilule)))
+                // Nulle dès qu'une page, le Spotlight, une capsule ou une carte prend la place : rien par-dessus
+                readonly property real presence: fen.ouverte || fen.enCarte ? 0 : forme
+                // Rayon (Kanagawa) : chemin jusqu'à la plus petite bannière (74 px), pour qu'il ne bouge pas d'une
+                // notification à l'autre (74 -> 128 px : il repartait vers celui de la pilule)
+                readonly property real presenceRayon: fen.ouverte || fen.enCarte ? 0
+                    : Math.max(0, Math.min(1, (ile.height - fen.hauteurPilule) / Math.max(20, fen.hauteurBanniereDe(null) - fen.hauteurPilule)))
+                scale: Math.min(1, ile.width / width)               // la largeur seule : pas de saut quand la hauteur change
+                opacity: Math.max(0, Math.min(1, (presence - .15) / .45))
                 visible: opacity > 0.01
             }
         }

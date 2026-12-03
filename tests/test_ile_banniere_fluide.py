@@ -5,7 +5,12 @@
 - la taille ne recule jamais et le rayon ne saute pas (Kanagawa : 14 -> 7 px d'un coup à l'arrivée, 7 -> 14 au départ) ;
 - l'heure de la pilule s'efface en 90 ms à l'arrivée, pas en 220 (durée lue avant la mise à jour de fen.banniere) ;
 - au départ, le contenu reste et s'efface avec la forme : il disparaissait d'un coup, puis était recréé, invisible ;
-- sans animation (EFFETS=aucun), bannière et contenu sont là d'un coup, et partent d'un coup.
+- sans animation (EFFETS=aucun), bannière et contenu sont là d'un coup, et partent d'un coup ;
+- une page, le Spotlight ou une capsule (Notifications) ouverts pendant une bannière : la bannière n'est plus dessinée
+  par-dessus, et la capsule est à pleine opacité ;
+- une notification remplacée par une plus petite (128 -> 74 px) ou plus grande (74 -> 128 px) : le contenu ne
+  disparaît pas, ni ne change brusquement d'échelle, le rayon ne saute pas ;
+- pendant les 400 ms où la bannière partie reste dessinée, ni clic ni survol ne lui parviennent.
 Chaque image rendue est relevée (frameSwapped) ; aucune vraie session ni vraie notification n'est touchée.
 Réglages de l'essai : ILE_ANIM=doux, ILE_ANIM_VITESSE=150, ILE_BANNIERE_DUREE=4."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
@@ -20,9 +25,10 @@ import unittest
 DEPOT = Path(__file__).resolve().parents[1]
 
 # Pilote : une notification arrive (Notifs.montrer), puis s'en va ; chaque image rendue est relevée :
-# [ms, largeur, hauteur, rayon, opacité du contenu (-1 : pas de bannière), n° de l'objet bannière, opacité de l'heure]
+# [ms, largeur, hauteur, rayon, opacité du contenu (-1 : pas de bannière), n° de l'objet bannière, opacité de l'heure,
+#  opacité de la capsule du thème (-1 : pas de capsule)]
 SCENARIO = """
-    var f = vs.instances[0], i = f.ilot, r = {}, cur = null, t0 = 0, vus = []
+    var f = vs.instances[0], i = f.ilot, r = {}, cur = null, t0 = 0, vus = [], capsule = null
     function plus(ms, fn) { Qt.createQmlObject('import QtQuick; Timer { interval: ' + ms + '; running: true }', racine).triggered.connect(fn) }
     function chercher(item, ok) { if (ok(item)) return item; for (var n = 0; n < item.children.length; n++) { var x = chercher(item.children[n], ok); if (x) return x } return null }
     var compact = chercher(i, x => x.surLecture !== undefined)
@@ -31,7 +37,7 @@ SCENARIO = """
         var b = chercher(i, x => x.objectName === "nc-ile-banniere")
         if (b && vus.indexOf(b) < 0) vus.push(b)
         cur.push([Date.now() - t0, i.width, i.height, i.radius, b ? b.opacity : -1, vus.indexOf(b),
-                  compact.visible ? compact.opacity : 0])
+                  compact.visible ? compact.opacity : 0, capsule && capsule.item ? capsule.opacity : -1])
     }
     var fenetre = Qt.createQmlObject('import QtQuick; import QtQuick.Window; Item { property var w: Window.window }', i)
     function phase(cle, action) {
@@ -45,7 +51,10 @@ SCENARIO = """
     }
     var notif = { id: "essai", synthetique: true, appName: "Messagerie", summary: "Camille", body: "On se retrouve à 18 h ?",
                   image: "", appIcon: "", desktopEntry: "", urgency: 1, actions: [], resident: false, hasInlineReply: false, hints: {} }
-    plus(300, function() { fenetre.w.frameSwapped.connect(releve) })
+    plus(300, function() {
+        fenetre.w.frameSwapped.connect(releve)
+        capsule = i.children.find(x => x.sourceComponent !== undefined && x.active && x.item && x.item.hauteurRepos !== undefined) || null
+    })
     plus(600, function() { phase("arrivee", function() { Notifs.montrer(notif) }) })
     plus(1800, function() { phase("depart", function() { Notifs.banniere = null }) })
     // la deuxième notification compte aussi : la durée du fondu de l'heure ne se trompait qu'à partir d'elle
@@ -150,6 +159,131 @@ class BanniereFluide(unittest.TestCase):
         self.assertTrue(apres and all(x[4] >= 0.999 for x in apres), "bannière sans animation pas lisible tout de suite")
         self.assertTrue(all(abs(x[2] - apres[-1][2]) < 0.5 for x in apres), "taille animée sans animation")
         self.assertTrue(all(x[4] <= 0.01 for x in depart[2:]), "contenu encore visible au départ sans animation")
+
+
+# Enchaînements pendant une bannière (thèmes à capsule : Kanagawa, Noctalia). Par image : [ms, largeur, hauteur, rayon,
+# opacité de la bannière (0 si cachée, -1 si absente), son échelle, opacité de la capsule, capsule ouverte (0/1)]
+SUITES = """
+    var f = vs.instances[0], i = f.ilot, r = { lus: [], survol: [] }, cur = null, t0 = 0, pas = 0
+    function plus(ms, fn) { Qt.createQmlObject('import QtQuick; Timer { interval: ' + ms + '; running: true }', racine).triggered.connect(fn) }
+    function chercher(item, ok) { if (ok(item)) return item; for (var n = 0; n < item.children.length; n++) { var x = chercher(item.children[n], ok); if (x) return x } return null }
+    // Loader de la capsule du thème : le seul chargé au repos dont l'objet a une hauteur de repos
+    var capsule = null
+    function trouverCapsule() { capsule = capsule || i.children.find(x => x.sourceComponent !== undefined && x.active && x.item && x.item.hauteurRepos !== undefined) || null }
+    var souris = Qt.createQmlObject('import QtQuick; import QtTest; TestCase { when: false }', racine)
+    function releve() {
+        if (!cur) return
+        var b = chercher(i, x => x.objectName === "nc-ile-banniere")
+        cur.push([Date.now() - t0, i.width, i.height, i.radius, b ? (b.visible ? b.opacity : 0) : -1, b ? b.scale : -1,
+                  capsule ? capsule.opacity : -1, f.capsuleOuverte ? 1 : 0])
+    }
+    var fenetre = Qt.createQmlObject('import QtQuick; import QtQuick.Window; Item { property var w: Window.window }', i)
+    function phase(cle, action) {
+        r[cle] = []; cur = r[cle]; t0 = Date.now()
+        releve()                                  // juste avant : un saut au tout premier tour se voit aussi
+        action()
+        releve()
+        plus(800, function() { cur = null })
+    }
+    function notif(id, corps, bouton) {
+        return { id: id, synthetique: true, appName: "Messagerie", summary: "Camille", body: corps, image: "", appIcon: "",
+                 desktopEntry: "", urgency: 1, resident: false, hasInlineReply: false, hints: {},
+                 actions: bouton ? [{ identifier: "suppr", text: "Supprimer", invoke: function() {} }] : [] }
+    }
+    // Une étape toutes les 900 ms : chaque ouverture part d'une bannière posée
+    var etapes = [
+        function() { Notifs.montrer(notif("a", "On se retrouve à 18 h ?")) },
+        function() { phase("page", function() { Etat.basculer(nom, true); Etat.aller("systeme") }) },
+        function() { Etat.fermer() },
+        function() { Notifs.montrer(notif("b", "On se retrouve à 18 h ?")) },
+        function() { phase("spotlight", function() { Etat.chercher(nom) }) },
+        function() { Etat.fermer() },
+        function() { Notifs.montrer(notif("c", "On se retrouve à 18 h ?")) },
+        function() { phase("capsule", function() { Etat.basculer(nom, true); Etat.aller("notifications") }) },
+        function() { Etat.fermer() },
+        function() { Notifs.montrer(notif("d", "Le fichier est prêt.", true)) },
+        function() { phase("128-74", function() { Notifs.montrer(notif("e", "")) }) },
+        function() { phase("74-128", function() { Notifs.montrer(notif("f", "Le fichier est prêt.", true)) }) },
+        // Départ : survol puis clic au milieu de la bannière qui s'efface
+        function() {
+            phase("garde", function() { Notifs.banniere = null })
+            plus(25, function() { souris.mouseMove(i, i.width / 2, i.height / 2) })
+            plus(40, function() { r.survol.push(Notifs.survol); souris.mouseClick(i, i.width / 2, i.height / 2) })
+            plus(500, function() { r.survol.push(Notifs.survol); r.lus = Object.keys(Notifs.lus) })
+        }
+    ]
+    plus(300, function() { fenetre.w.frameSwapped.connect(releve); trouverCapsule() })
+    var minuteur = Qt.createQmlObject('import QtQuick; Timer { interval: 900; repeat: true; running: true }', racine)
+    minuteur.triggered.connect(function() {
+        trouverCapsule()
+        if (pas < etapes.length) etapes[pas++]()
+        else { minuteur.stop(); console.log("SUITES " + JSON.stringify(r)) }
+    })
+"""
+THEMES_CAPSULE = ("kanagawa", "noctalia")
+
+
+@unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
+class PendantUneBanniere(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        m = charger_rendu()
+        m.ACTIONS["fermee"] = SUITES
+        m.ATTENTE = 13500
+        m.LIMITE = 60
+        cls.r, cls.journal = {}, {}
+        for theme in THEMES_CAPSULE:
+            with tempfile.TemporaryDirectory(prefix="nct-banniere-") as d:
+                conf = Path(d) / "reglages.conf"
+                conf.write_text(f"STYLE={theme}\nILE_PAGE_SYSTEME=oui\n" + REGLAGES)
+                png, journal = m.rendre("fermee", d, str(conf), None)
+            cls.journal[theme] = journal
+            t = re.search(r"SUITES (\{.*\})", journal)
+            cls.r[theme] = json.loads(t.group(1)) if png and t else None
+
+    def setUp(self):
+        for theme in THEMES_CAPSULE:
+            self.assertIsNotNone(self.r[theme], f"{theme} : " + self.journal[theme][-2000:])
+            for erreur in ("ReferenceError", "TypeError", "Binding loop"):
+                self.assertNotIn(erreur, self.journal[theme], theme)
+
+    def test_rien_par_dessus_une_page_ou_le_spotlight(self):
+        for theme in THEMES_CAPSULE:
+            for cle in ("page", "spotlight", "capsule"):
+                with self.subTest(theme=theme, cle=cle):
+                    s = self.r[theme][cle][1:]
+                    self.assertGreater(len(s), 10, "trop peu d'images relevées")
+                    vues = [round(x[0]) for x in s if x[4] > 0.01]
+                    self.assertEqual(vues, [], "bannière encore dessinée pendant l'ouverture (ms)")
+
+    def test_capsule_ouverte_a_pleine_opacite(self):
+        for theme in THEMES_CAPSULE:
+            with self.subTest(theme=theme):
+                ouverte = [x for x in self.r[theme]["capsule"] if x[7]]
+                self.assertTrue(ouverte, "la capsule Notifications ne s'est pas ouverte")
+                self.assertTrue(all(x[6] >= 0 for x in ouverte), "capsule du thème introuvable")
+                self.assertEqual([round(x[0]) for x in ouverte if x[6] < 0.999], [], "capsule assombrie (ms)")
+
+    def test_notification_remplacee(self):
+        for theme in THEMES_CAPSULE:
+            for cle, plancher in (("128-74", 0.99), ("74-128", 0.5)):
+                with self.subTest(theme=theme, cle=cle):
+                    s = self.r[theme][cle]
+                    self.assertGreater(abs(s[-1][2] - s[0][2]), 40, "la taille de la bannière n'a pas changé")
+                    self.assertGreaterEqual(min(x[4] for x in s), plancher, "le contenu s'efface pendant le changement")
+                    self.assertGreater(s[-1][4], 0.99, "contenu absent à la fin")
+                    for a, b in zip(s, s[1:]):
+                        self.assertLessEqual(abs(b[3] - a[3]), 2, f"le rayon saute de {a[3]:.1f} à {b[3]:.1f} px à {b[0]} ms")
+                        self.assertLessEqual(abs(b[5] - a[5]), 0.1, f"l'échelle du contenu saute à {b[0]} ms")
+
+    def test_ni_clic_ni_survol_pendant_la_garde(self):
+        for theme in THEMES_CAPSULE:
+            with self.subTest(theme=theme):
+                r = self.r[theme]
+                self.assertTrue(any(x[4] > 0.5 for x in r["garde"][:4]), "bannière déjà effacée au moment du clic : rien d'éprouvé")
+                # (survol après le passage de la souris, survol 0,5 s plus tard, notification ouverte par le clic)
+                self.assertEqual((*r["survol"], "f" in r["lus"]), (False, False, False),
+                                 "survol retenu ou clic reçu par la bannière partie")
 
 
 if __name__ == "__main__":
