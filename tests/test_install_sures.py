@@ -58,6 +58,42 @@ class Base(unittest.TestCase):
         return self.journal.read_text() if self.journal.exists() else ""
 
 
+class PresseBackports(Base):
+    """Le paquet trixie 2.2.1 ne suffit pas, y compris lorsqu'il est déjà installé."""
+
+    def lance(self, distribution="debian", version="trixie", depot=True, installe=True, bpo_ok=True):
+        selection = entre('  for g in "${GENERIC[@]}"; do', '  if [ ${#missing[@]} -eq 0 ]')
+        installation = entre('bpo_install() {', '# Sans terminal')
+        prelude = (PREAMBULE + f'FAMILY={distribution}; OSID={distribution}; OSCODE={version}\n'
+                   'GENERIC=(wl-clipboard); missing=(); missing_opt=(); manual=()\n'
+                   'pname() { printf "%s" "$1"; }\n'
+                   f'pkg_installed() {{ return {0 if installe else 1}; }}\n'
+                   'pkg_install() { printf "pkg %s : %s\\n" "$BPO" "$*"; '
+                   + ('' if bpo_ok else '[ -z "$BPO" ]; ') + '}\n'
+                   f'bpo_on() {{ {"return 0" if depot else "return 1"}; }}\n'
+                   'BPO=""\n')
+        return self.bash(prelude + installation + selection + 'printf "manque : %s\\nfin\\n" "${missing[*]}"')
+
+    def test_trixie_meme_paquet_installe_passe_par_backports(self):
+        r = self.lance()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("pkg -t trixie-backports : wl-clipboard", r.stdout)
+
+    def test_autres_distributions_et_depot_absent(self):
+        self.assertNotIn("pkg ", self.lance("debian", "bookworm").stdout, "paquet déjà installé")
+        r = self.lance(depot=False)
+        self.assertNotIn("pkg ", r.stdout)
+        self.assertIn("sudo apt install -t trixie-backports wl-clipboard", r.stdout)
+
+    def test_sans_backports_le_paquet_stable_reste_installe(self):
+        """Backports refusés ou en échec, wl-clipboard absent : le paquet stable s'installe (copie d'images, recopie…)."""
+        for depot, bpo_ok in ((False, True), (True, False)):
+            r = self.lance(depot=depot, installe=False, bpo_ok=bpo_ok)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("manque : wl-clipboard\n", r.stdout, (depot, bpo_ok))
+            self.assertIn("historique du presse-papiers de l'île indisponibles", r.stdout)
+
+
 class Restauration(Base):
     BLOC = entre("# ── Retour arrière", "# ── Vérifications")
 

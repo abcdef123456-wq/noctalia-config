@@ -37,9 +37,14 @@ fi
 
 if [ "${1:-}" = musique ]; then
   command -v pactl >/dev/null 2>&1 || { echo "nc-micro-bluetooth : $(t "pactl manque (pipewire-pulse)." "pactl is missing (pipewire-pulse).")" >&2; exit 1; }
+  bascules=0
   while IFS=$'\t' read -r _ nom desc; do
-    [ -n "$nom" ] && pactl set-card-profile "$nom" a2dp-sink 2>/dev/null && echo "$desc : $(t "mode musique (pas de micro)." "music mode (no microphone).")"
+    if [ -n "$nom" ] && pactl set-card-profile "$nom" a2dp-sink 2>/dev/null; then
+      echo "$desc : $(t "mode musique (pas de micro)." "music mode (no microphone).")"
+      bascules=1
+    fi
   done <<< "$liste"
+  [ "$bascules" = 1 ] || exit 1
   exit 0
 fi
 
@@ -47,8 +52,10 @@ fi
 if [ -z "$(micros)" ] && command -v pactl >/dev/null 2>&1; then
   while IFS=$'\t' read -r _ nom desc; do
     [ -n "$nom" ] || continue
-    pactl set-card-profile "$nom" headset-head-unit 2>/dev/null || pactl set-card-profile "$nom" headset-head-unit-cvsd 2>/dev/null
-    echo "$desc : $(t "mode appel (micro)." "call mode (microphone).")"
+    if pactl set-card-profile "$nom" headset-head-unit 2>/dev/null ||
+       pactl set-card-profile "$nom" headset-head-unit-cvsd 2>/dev/null; then
+      echo "$desc : $(t "mode appel (micro)." "call mode (microphone).")"
+    fi
   done <<< "$liste"
   for _ in 1 2 3 4 5 6 7 8 9 10; do [ -n "$(micros)" ] && break; sleep 0.3; done
 fi

@@ -4,6 +4,7 @@ tout programme lancé autre que wl-copy, tout syslog et toute socket ; la captur
 faux wl-paste ; la source ; puis Recherche.qml réel hors écran avec un faux nc-mdp."""
 from tests import _isolation  # noqa: F401
 import collections
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -53,7 +54,7 @@ env > "$FAUX_DIR/appel-$n.env"
 stat -c %a "$TMPDIR" > "$FAUX_DIR/appel-$n.tmpdir" 2>/dev/null
 [ -f "$m" ] && printf '%s\\n' "$(( $(date +%s) - $(stat -c %Y "$m") ))" > "$FAUX_DIR/appel-$n.age"
 cat > "$FAUX_DIR/appel-$n.stdin"
-FAUX_COURANT="$FAUX_DIR/appel-$n.stdin" PATH="$FAUX_PASTE:/usr/bin:/bin" sh "$FAUX_CAPTURE" > "$FAUX_DIR/appel-$n.capture" 2>&1
+CLIPBOARD_STATE=data FAUX_COURANT="$FAUX_DIR/appel-$n.stdin" PATH="$FAUX_PASTE:/usr/bin:/bin" sh "$FAUX_CAPTURE" texte < "$FAUX_DIR/appel-$n.stdin" > "$FAUX_DIR/appel-$n.capture" 2>&1
 date +%s.%N > "$FAUX_DIR/appel-$n.fin"
 [ -f "$FAUX_DIR/bloque" ] && exec sleep 30
 [ -f "$FAUX_DIR/echec" ] && exit 1
@@ -286,8 +287,9 @@ class Script(unittest.TestCase):
         # Contrôle du contrôle : la même capture, marque périmée, garde la copie
         vieux = time.time() - 30
         os.utime(str(f.marque), (vieux, vieux))
-        env = dict(HOME=str(f.d), XDG_RUNTIME_DIR=str(f.run), FAUX_COURANT=str(f.appels()[0]), PATH=str(f.paste) + ":/usr/bin:/bin")
-        sortie = subprocess.run(["sh", str(CAPTURE)], env=env, capture_output=True, text=True, timeout=10).stdout
+        env = dict(HOME=str(f.d), XDG_RUNTIME_DIR=str(f.run), CLIPBOARD_STATE="data",
+                   FAUX_COURANT=str(f.appels()[0]), PATH=str(f.paste) + ":/usr/bin:/bin")
+        sortie = subprocess.run(["sh", str(CAPTURE), "texte"], env=env, input=f.mot(), capture_output=True, text=True, timeout=10).stdout
         self.assertEqual(sortie, "T:" + f.mot() + "\n")
 
     def test_copie_lente_puis_delai_depasse(self):
@@ -412,7 +414,7 @@ case "$1" in
     esac
     for s in "$FAUX_SEL"/sel-*; do
       [ -n "${FAUX_PAUSE:-}" ] && sleep "$FAUX_PAUSE"
-      FAUX_COURANT="$s" "$@" < "$s"
+      CLIPBOARD_STATE=data FAUX_COURANT="$s" "$@" < "$s"
     done ;;
   --list-types) printf '%s\\n' text/plain ;;
   *) cat "${FAUX_COURANT:-$FAUX_DIR/courant}" ;;
@@ -427,7 +429,8 @@ esac
         return {k: v for k, v in e.items() if v is not None}
 
     def capturer(self):
-        return subprocess.run(["sh", str(CAPTURE)], env=self.env(), capture_output=True, text=True, timeout=10).stdout
+        return subprocess.run(["sh", str(CAPTURE), "texte"], env=self.env(CLIPBOARD_STATE="data"),
+                              input=(self.d / "courant").read_text(), capture_output=True, text=True, timeout=10).stdout
 
     def test_fenetre_de_0_a_4_s_pour_les_deux_marques(self):
         for nom in ("nc-secret-copie", "nc-dictee-copie"):
@@ -443,7 +446,9 @@ esac
         sel = Path(tempfile.mkdtemp(prefix="sel-", dir=str(self.d)))
         for i, s in enumerate(selections):
             (sel / ("sel-%d" % i)).write_text(s)
-        p = subprocess.Popen([str(self.bin / "wl-paste"), "--watch", str(CAPTURE)], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), **env),
+        # Comme « nc-presse-capture veille texte » : l'empreinte de la sélection déjà là, lue avant de lancer wl-paste
+        env.setdefault("NC_PRESSE_INITIALE", hashlib.sha256(selections[0].encode()).hexdigest())
+        p = subprocess.Popen([str(self.bin / "wl-paste"), "--watch", str(CAPTURE), "texte"], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), **env),
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: p.poll() is None and p.kill())
         return p, sel
@@ -472,7 +477,8 @@ esac
         sel = Path(tempfile.mkdtemp(prefix="sel-", dir=str(self.d)))
         for i, t in enumerate(("deja-la", "copie")):
             (sel / ("sel-%d" % i)).write_text(t)
-        p = subprocess.Popen([str(drole), "--watch", str(CAPTURE)], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), FAUX_PAUSE="0.5"),
+        p = subprocess.Popen([str(drole), "--watch", str(CAPTURE), "texte"], env=self.env(NC_PRESSE_VEILLE="1", FAUX_SEL=str(sel), FAUX_PAUSE="0.5",
+                                                                                         NC_PRESSE_INITIALE=hashlib.sha256(b"deja-la").hexdigest()),
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: p.poll() is None and p.kill())
         fin = time.monotonic() + 10
@@ -528,8 +534,9 @@ esac
 
     def test_l_ile_pose_la_variable_de_la_veille(self):
         pp = (QML / "PressePapiers.qml").read_text(encoding="utf-8")
-        self.assertRegex(pp, r'command: \["wl-paste", "--watch", pp\.bin \+ "nc-presse-capture"\]\n(?:\s*//[^\n]*\n)?'
-                             r'\s*environment: \(\{ "NC_PRESSE_VEILLE": "1" \}\)')
+        veilles = re.findall(r'command: \[pp\.bin \+ "nc-presse-capture", "veille", "(texte|image)"\]\n'
+                             r'\s*environment: \(\{ "NC_PRESSE_VEILLE": "1" \}\)', pp)
+        self.assertEqual(sorted(veilles), ["image", "texte"])
 
 
 class Source(unittest.TestCase):
@@ -546,9 +553,8 @@ class Source(unittest.TestCase):
         self.assertNotRegex(SOURCE, r"\bprint\([^)]*(generer|mot)\b")
         self.assertNotRegex(SOURCE, r"\b(logging|syslog)\b")
 
-    def test_historique_ignore_la_marque(self):
-        # --sensitive pose x-kde-passwordManagerHint, que la capture de l'île ignore (voir aussi test_presse)
-        self.assertRegex(CAPTURE.read_text(encoding="utf-8"), r"x-kde-passwordManagerHint\*\|")
+    def test_historique_ignore_l_etat_sensible(self):
+        self.assertIn('CLIPBOARD_STATE:-', CAPTURE.read_text(encoding="utf-8"))
 
 
 class Recherche(unittest.TestCase):

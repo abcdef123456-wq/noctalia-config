@@ -120,33 +120,43 @@ Singleton {
         return e.genre === "texte" ? e.texte.toLowerCase().indexOf(r) >= 0 : "image".indexOf(r) >= 0
     }
 
-    // Chaque copie : une ligne de nc-presse-capture
-    // Si wl-paste meurt, la capture repart après 2 s, 5 essais de suite au plus (le compteur repart à chaque copie reçue)
+    // Chaque copie : une ligne de nc-presse-capture. Deux veilles typées (texte, image PNG) : wl-paste --type ne lance la
+    // capture que pour une copie qui a ce type, avec les octets et l'état (sensible ou non) de cette même copie.
+    // Si wl-paste meurt, la capture repart après 2 s, 5 essais de suite au plus (le compteur repart à chaque copie reçue) ;
+    // jamais avec un wl-clipboard d'avant 2.3, qui ne signale pas les copies sensibles (code 3 : historique désactivé)
     property int essais: 0
     onActiveChanged: essais = 0
     Timer {
         id: relance
         interval: 2000
-        onTriggered: if (pp.prete && pp.active && !veilleur.running) { pp.essais++; veilleur.running = true }
+        onTriggered: if (pp.prete && pp.active) { pp.essais++; veilleTexte.running = true; veilleImage.running = true }
+    }
+    function relancer(code) { if (code !== 3 && pp.prete && pp.active && pp.essais < 5) relance.restart() }
+    function lire(ligne) {
+        pp.essais = 0
+        if (ligne.indexOf("T:") === 0) {
+            let t = ligne.slice(2).replace(/\x1f/g, "\n")    // retours à la ligne passés en \x1f (une ligne par copie)
+            if (t.trim() !== "") pp.ajouter({ genre: "texte", texte: t })
+        } else if (ligne.indexOf("I:") === 0) {
+            let image = ligne.match(/^I:(\d+):([a-z0-9_-]+):(.*)$/)
+            if (image) pp.ajouter({ genre: "image", octets: +image[1], id: image[2], chemin: image[3] })
+        }
+    }
+    // La capture ignore la sélection déjà là quand wl-paste démarre (voir nc-presse-capture)
+    Process {
+        id: veilleTexte
+        running: pp.prete && pp.active
+        command: [pp.bin + "nc-presse-capture", "veille", "texte"]
+        environment: ({ "NC_PRESSE_VEILLE": "1" })
+        onExited: code => pp.relancer(code)
+        stdout: SplitParser { onRead: ligne => pp.lire(ligne) }
     }
     Process {
-        id: veilleur
+        id: veilleImage
         running: pp.prete && pp.active
-        command: ["wl-paste", "--watch", pp.bin + "nc-presse-capture"]
-        // La capture ignore la sélection déjà là quand wl-paste démarre (voir nc-presse-capture)
+        command: [pp.bin + "nc-presse-capture", "veille", "image"]
         environment: ({ "NC_PRESSE_VEILLE": "1" })
-        onExited: if (pp.prete && pp.active && pp.essais < 5) relance.restart()
-        stdout: SplitParser {
-            onRead: ligne => {
-                pp.essais = 0
-                if (ligne.indexOf("T:") === 0) {
-                    let t = ligne.slice(2).replace(/\x1f/g, "\n")    // retours à la ligne passés en \x1f (une ligne par copie)
-                    if (t.trim() !== "") pp.ajouter({ genre: "texte", texte: t })
-                } else if (ligne.indexOf("I:") === 0) {
-                    let image = ligne.match(/^I:(\d+):([a-z0-9_-]+):(.*)$/)
-                    if (image) pp.ajouter({ genre: "image", octets: +image[1], id: image[2], chemin: image[3] })
-                }
-            }
-        }
+        onExited: code => pp.relancer(code)
+        stdout: SplitParser { onRead: ligne => pp.lire(ligne) }
     }
 }

@@ -1359,6 +1359,16 @@ elif [ "$MODE" != files ]; then
   for g in "${GENERIC[@]}"; do
     p="$(pname "$g")"
     if [ -z "$p" ]; then manual+=("$g"); continue; fi
+    # Debian 13 : même déjà installé en 2.2.1, wl-clipboard doit passer en 2.3+ pour --sensitive et pour que wl-paste
+    # signale les copies sensibles (CLIPBOARD_STATE). Sans backports, le paquet stable (2.2.1) reste installé :
+    # copier une image, recopier depuis l'île et le reste en ont besoin.
+    if [ "$OSID" = debian ] && [ "$OSCODE" = trixie ] && [ "$g" = wl-clipboard ]; then
+      if bpo_on && bpo_install "$p"; then
+        info "$(t "installé depuis trixie-backports : $p" "installed from trixie-backports: $p")"
+        continue
+      fi
+      warn "$(t "wl-clipboard 2.3 ou plus absent : copie OCR protégée et historique du presse-papiers de l'île indisponibles. Installe « sudo apt install -t trixie-backports wl-clipboard »." "wl-clipboard 2.3 or later missing: protected OCR copy and the island's clipboard history are unavailable. Install “sudo apt install -t trixie-backports wl-clipboard”.")"
+    fi
     pkg_installed "$p" && continue
     [ "$g" = enregistreur ] && { have pw-record || have parec || have arecord; } && continue
     # Arch : libva-mesa-driver n'est plus un paquet à part (dans mesa) ; ne pas le croire « introuvable »

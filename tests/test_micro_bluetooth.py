@@ -66,5 +66,21 @@ class MicroBluetooth(unittest.TestCase):
         self.assertIn("pactl set-card-profile bluez_card.AA_BB a2dp-sink", appels)
 
 
+    def test_profil_refuse_ne_se_declare_pas_change(self):
+        pactl = self.bin / "pactl"
+        pactl.write_text(f'#!/bin/sh\necho "pactl $*" >> "{self.journal}"\nexit 1\n')
+        sleep = self.bin / "sleep"
+        sleep.write_text("#!/bin/sh\nexit 0\n")
+        sleep.chmod(0o755)
+        r, appels = self.lancer("musique", etat=[CASQUE])
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("mode musique", r.stdout)
+        self.assertIn("pactl set-card-profile bluez_card.AA_BB a2dp-sink", appels)
+        self.journal.unlink()
+        r, appels = self.lancer(etat=[CASQUE])
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("AirPods : mode appel", r.stdout)
+        self.assertEqual(len([a for a in appels if a.startswith("pactl")]), 2)
+
 if __name__ == "__main__":
     unittest.main()
