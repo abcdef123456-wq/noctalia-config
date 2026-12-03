@@ -1436,6 +1436,19 @@ backup() { # backup CHEMIN_RELATIF_À_HOME
   cp -a "$HOME/$rel" "$BK/$rel" 2>/dev/null || cp -aL "$HOME/$rel" "$BK/$rel" || return 1
   SAUVEGARDES_FAITES["$rel"]=1
 }
+# Comme backup, pour un fichier réécrit À TRAVERS son lien symbolique (reglages.conf, que nc-reglages réécrit dans sa
+# cible) : si c'est un lien, c'est le contenu de la cible qui est gardé ; --restore le recopie alors par le lien (cp
+# écrit dans la cible d'un lien existant), le lien reste. Pas un lien : exactement backup.
+backup_cible() { # backup_cible CHEMIN_RELATIF_À_HOME
+  local rel="$1"
+  [ -L "$HOME/$rel" ] || { backup "$rel"; return; }
+  declare -gA SAUVEGARDES_FAITES
+  [ -e "$HOME/$rel" ] || return 0   # lien cassé : pas de contenu à garder
+  [ -z "${SAUVEGARDES_FAITES[$rel]+x}" ] || return 0
+  mkdir -p "$BK/$(dirname "$rel")" || return 1
+  cp -L --preserve=mode,timestamps -- "$HOME/$rel" "$BK/$rel" || return 1
+  SAUVEGARDES_FAITES["$rel"]=1
+}
 
 # Écriture d'un seul coup : le contenu arrive sur l'entrée standard, va dans un fichier temporaire du MÊME dossier, puis
 # mv. Le fichier n'est jamais vide ni à moitié écrit, même si le script s'arrête. Suit un lien symbolique (stow).
@@ -1939,30 +1952,35 @@ relancer_noctalia   # la copie est finie : Noctalia repart tout de suite (le res
 fournir_jeux        # gamemode.ini et MangoHud.conf : hors de la boucle de copie, rien n'y est écrasé
 # Plugin nc-gestes oui ou non : réglage PLUGIN_GESTES de nc-reglages (oui par défaut). Case « plugin-gestes » de la
 # fenêtre de mise à jour : « non » (ou « oui » à la place d'un « non ») est écrit par nc-reglages lui-même (son
-# verrou, son fichier temporaire, lien symbolique suivi), après la sauvegarde de reglages.conf ; « oui » = le défaut,
-# rien à écrire. Puis une marque : la case n'est plus proposée. Sans fenêtre : aucune question, le réglage tel quel.
+# verrou, son fichier temporaire, lien symbolique suivi), après la sauvegarde du contenu de reglages.conf ; « oui » =
+# le défaut, rien à écrire. Puis une marque (notée comme ajoutée : --restore la met de côté) : la case n'est plus
+# proposée. Décochée : refus exporté (NC_PLUGIN_GESTES=non) pour tout ce qui suit dans cette exécution, même si
+# l'écriture du réglage a échoué. Sans fenêtre : aucune question, le réglage tel quel.
 case "${NC_UI:-0}: ${NC_REPONSES:-} " in
   "1:"*" plugin-gestes=n "*) pg=non ;;
   "1:"*" plugin-gestes=o "*) pg=oui ;;
   *) pg="" ;;
 esac
-PG_NON=0; [ "$pg" = non ] && PG_NON=1   # décochée : pas installé cette fois, même si le réglage n'a pas pu être écrit
+if [ "$pg" = non ]; then export NC_PLUGIN_GESTES=non; fi
 if [ -n "$pg" ]; then
   pg_ok=1
   if [ "$pg" = non ] || plugin_gestes_non; then
-    backup ".config/nc/reglages.conf" && timeout "${NC_REGLAGES_ATTENTE:-30}" "$HOME/.local/bin/nc-reglages" set PLUGIN_GESTES "$pg" >/dev/null 2>&1 || pg_ok=0
+    backup_cible ".config/nc/reglages.conf" && timeout "${NC_REGLAGES_ATTENTE:-30}" "$HOME/.local/bin/nc-reglages" set PLUGIN_GESTES "$pg" >/dev/null 2>&1 || pg_ok=0
   fi
-  if [ "$pg_ok" = 1 ] && mkdir -p "$STATE" && : > "$STATE/plugin-gestes-propose"; then
+  marque="$STATE/plugin-gestes-propose"
+  if [ "$pg_ok" = 1 ] && mkdir -p "$STATE" "$BK" && { [ -e "$marque" ] || { : > "$marque" && echo "${marque#"$HOME"/}" >> "$BK/.created"; }; }; then
     info "$(t "Plugin des gestes du thème : $pg (réglage PLUGIN_GESTES de nc-reglages)." "Theme gestures plugin: $([ "$pg" = oui ] && echo yes || echo no) (nc-reglages setting PLUGIN_GESTES).")"
   else
     warn "$(t "Réglage PLUGIN_GESTES non écrit (nc-reglages occupé ou en échec) : la question reviendra à la prochaine mise à jour." "PLUGIN_GESTES setting not written (nc-reglages busy or failed): the question will come back at the next update.")"
+    # nc-reglages n'a donc pas relancé nc-plugin-sync : on le fait (refus exporté), même en --files-only
+    if [ "$pg" = non ]; then "$HOME/.local/bin/nc-plugin-sync" || true; fi
   fi
 fi
 # Sources du plugin Hyprland nc-gestes (gestes d'ouverture du thème) : nc-plugin-sync les recompile pour chaque nouvel
-# Hyprland. Copiées d'un bloc (dossier temporaire puis mv), jamais à moitié ; pas copiées avec PLUGIN_GESTES=non
+# Hyprland. Copiées d'un bloc (dossier temporaire puis mv), jamais à moitié ; toujours, même avec PLUGIN_GESTES=non
+# (c'est nc-plugin-sync qui ne compile ni ne charge alors rien) : repasser à « oui » suffit pour l'avoir
 PG="$HOME/.local/share/nc/plugins/nc-gestes"
-if [ "$PG_NON" = 1 ] || plugin_gestes_non; then :
-elif ! diff -r "$REPO/plugins/nc-gestes/src" "$PG/src" >/dev/null 2>&1 || ! cmp -s "$REPO/plugins/nc-gestes/Makefile" "$PG/Makefile"; then
+if ! diff -r "$REPO/plugins/nc-gestes/src" "$PG/src" >/dev/null 2>&1 || ! cmp -s "$REPO/plugins/nc-gestes/Makefile" "$PG/Makefile"; then
   { rm -rf "$PG.nc-new" && mkdir -p "$PG.nc-new" && cp -R "$REPO/plugins/nc-gestes/Makefile" "$REPO/plugins/nc-gestes/src" "$PG.nc-new/" \
       && chmod -R u+w "$PG.nc-new" && rm -rf "$PG" && mv "$PG.nc-new" "$PG"; } \
     || warn "$(t "Sources du plugin nc-gestes non copiées : gestes d'ouverture natifs." "nc-gestes plugin sources not copied: native opening gestures.")"
@@ -2198,8 +2216,9 @@ fi
 [ "$MODE" = files ] && { noter_version; say "$(t "Terminé (fichiers seulement)." "Done (files only).")"; info "$(t "Les configs du terminal (zsh) et de Neovim n'ont pas été touchées : relance sans --files-only pour les installer." "The terminal (zsh) and Neovim configs weren't touched: run again without --files-only to install them.")"; info "$(t "Assistant distant facultatif : nc-assistant configurer (URL et clé du serveur)." "Optional remote assistant: nc-assistant configurer (server URL and key).")"; exit 0; }
 
 # Plugin nc-gestes compilé et chargé tout de suite s'il y a les en-têtes d'Hyprland (sinon rien : gestes natifs) ;
-# ensuite nc-plugin-sync le refait au démarrage de la session, seulement quand Hyprland change. Avec PLUGIN_GESTES=non,
-# nc-plugin-sync ne compile ni ne charge rien, et décharge le plugin s'il l'était
+# ensuite nc-plugin-sync le refait au démarrage de la session, seulement quand Hyprland change. Avec PLUGIN_GESTES=non
+# (ou la case décochée dans cette exécution : NC_PLUGIN_GESTES=non, exporté plus haut), nc-plugin-sync ne compile ni ne
+# charge rien, et décharge le plugin s'il l'était
 if have pkg-config && pkg-config --exists hyprland 2>/dev/null; then "$HOME/.local/bin/nc-plugin-sync" || true; fi
 
 if [ "$FAMILY" = nixos ]; then

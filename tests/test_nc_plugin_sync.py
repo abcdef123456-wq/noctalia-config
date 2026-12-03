@@ -34,6 +34,8 @@ esac''',
 esac''',
     "make": r'''echo "make $*" >> "$J"
 [ -e "$E/echec" ] && { echo "erreur de compilation" >&2; exit 1; }
+# « attendre » : make en cours jusqu'à ce que le test pose « go » (bascule du réglage pendant la compilation)
+if [ -e "$E/attendre" ]; then touch "$E/en-cours"; while [ ! -e "$E/go" ]; do sleep 0.05; done; fi
 for a in "$@"; do case "$a" in SORTIE=*) printf 'so %s' "$(cat "$E/commit")" > "${a#SORTIE=}" ;; esac; done''',
     "g++": "exit 0",
     "qs": 'echo "qs $*" >> "$J"',
@@ -189,6 +191,41 @@ class PluginSync(unittest.TestCase):
         _, j = self.lancer()
         self.assertEqual(self.compte(j, "make"), 1)
         self.assertIn(f"hyprctl plugin load {self.lib / 'nc-gestes.so'}", j)
+
+    def test_non_pendant_la_compilation_rien_ne_reste_charge(self):
+        """Réglage passé à « non » pendant le premier make : à la fin, le plugin n'est pas chargé (les deux chemins
+        prennent le même verrou, et le réglage est relu sous verrou avant de charger)."""
+        import time
+        (self.etat / "attendre").touch()
+        a = subprocess.Popen(["bash", str(SCRIPT)], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True)
+        self.addCleanup(lambda: a.poll() is None and a.kill())
+        fin = time.monotonic() + 20
+        while not (self.etat / "en-cours").exists() and time.monotonic() < fin:
+            time.sleep(0.05)
+        self.assertTrue((self.etat / "en-cours").exists(), "make pas lancé")
+        self.reglage("PLUGIN_GESTES=non")                           # nc-reglages set PLUGIN_GESTES non…
+        b = subprocess.Popen(["bash", str(SCRIPT)], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True)                             # … qui relance nc-plugin-sync
+        self.addCleanup(lambda: b.poll() is None and b.kill())
+        time.sleep(0.5)
+        (self.etat / "go").touch()
+        self.assertEqual(a.wait(timeout=30), 0)
+        self.assertEqual(b.wait(timeout=30), 0)
+        self.assertFalse((self.etat / "charge").exists(), "plugin chargé alors que le réglage dit non")
+        self.assertEqual(self.compte(self.journal.read_text().splitlines(), "hyprctl plugin load"), 0)
+
+    def test_refus_de_cette_execution(self):
+        """NC_PLUGIN_GESTES=non (case décochée, réglage pas encore écrit) : comme le réglage « non », pour cet appel
+        seulement ; une autre valeur ne force rien."""
+        self.lancer()
+        so = self.lib / "nc-gestes.so"
+        _, j = self.lancer(dict(self.env, NC_PLUGIN_GESTES="non"))
+        self.assertIn(f"hyprctl plugin unload {so}", j)
+        self.assertFalse((self.etat / "charge").exists())
+        self.reglage("PLUGIN_GESTES=non")
+        _, j = self.lancer(dict(self.env, NC_PLUGIN_GESTES="oui"))
+        self.assertEqual(self.compte(j, "hyprctl plugin load"), 0)
 
     def test_reglage_oui_comme_avant(self):
         self.reglage("PLUGIN_GESTES=oui")

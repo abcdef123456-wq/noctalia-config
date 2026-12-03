@@ -1033,7 +1033,7 @@ REGLAGES = [
        ("page", L("Page qui tourne (plugin)", "Page turn (plugin)")), ("pluie", L("Pluie de colonnes (plugin)", "Column rain (plugin)")),
        ("paravent", L("Paravent qui se replie (plugin)", "Folding screen (plugin)"))], groupe="hypr"),
     # Lu aussi par nc-plugin-sync et install.sh (ligne « PLUGIN_GESTES=non » de reglages.conf) ; la fenêtre de
-    # mise à jour le propose tant qu'il n'a jamais été choisi (aucune ligne PLUGIN_GESTES=)
+    # mise à jour le propose une fois. Sources toujours installées : « oui » suffit pour le recompiler et le charger
     R("PLUGIN_GESTES", "Animations", L("Plugin Hyprland des gestes du thème", "Hyprland plugin for the theme's gestures"),
       "ouinon", "oui",
       L("Compilé sur ce PC, il dessine les gestes et passages « (plugin) ». Non : il est déchargé, les animations "

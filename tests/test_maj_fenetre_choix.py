@@ -12,6 +12,7 @@ import json
 import os
 import pathlib
 import pty
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -413,6 +414,49 @@ class PluginGestes(unittest.TestCase):
     def oui(self, ev):
         return f"{ev['id']} o" if ev["type"] == "question" else None
 
+    def session(self):
+        """Fausse session Hyprland compatible : faux hyprctl (état « chargé » dans un fichier), faux make et g++,
+        en-têtes du même commit ; le journal dit ce qui a été compilé ou chargé. Rien de vrai n'est lancé."""
+        e = self.b.d / "hypr"
+        (e / "inc/hyprland/src").mkdir(parents=True)
+        (e / "inc/hyprland/src/version.h").write_text('#define GIT_COMMIT_HASH "abc123"\n')
+        self.jh = self.b.d / "hypr.log"
+        faux = {
+            "hyprctl": f'''echo "hyprctl $*" >> "{self.jh}"
+case "$1 $2" in
+  "version -j") echo '{{"commit": "abc123"}}' ;;
+  "plugin list") if [ -e "{e}/charge" ]; then echo '[{{"name": "nc-gestes"}}]'; else echo '[]'; fi ;;
+  "plugin load") touch "{e}/charge"; echo ok ;;
+  "plugin unload") rm -f "{e}/charge"; echo ok ;;
+  *) echo ok ;;
+esac''',
+            "pkg-config": f'''echo "pkg-config $*" >> "{self.b.d}/pkg"
+case "$1" in --cflags-only-I) echo "-I{e}/inc/hyprland/src" ;; *) [ -e "{self.b.d}/entetes" ] ;; esac''',
+            "make": f'''echo "make $*" >> "{self.jh}"
+for a in "$@"; do case "$a" in SORTIE=*) echo so > "${{a#SORTIE=}}" ;; esac; done''',
+            "g++": "exit 0",
+        }
+        for nom, corps in faux.items():
+            p = self.b.bin / nom
+            p.unlink(missing_ok=True)
+            p.write_text("#!/bin/sh\n" + corps + "\n")
+            p.chmod(0o755)
+        for nom in ("jq", "nice", "flock"):
+            p = self.b.bin / nom
+            p.unlink(missing_ok=True)
+            p.symlink_to(shutil.which(nom))
+        self.charge = e / "charge"
+        return {"HYPRLAND_INSTANCE_SIGNATURE": "essai"}
+
+    def journal_hypr(self):
+        return self.jh.read_text().splitlines() if self.jh.exists() else []
+
+    def sources_existantes(self):
+        src = self.b.home / PG
+        (src / "src").mkdir(parents=True)
+        (src / "Makefile").write_text("all:\n")
+        (src / "src/main.cpp").write_text("// ancien\n")
+
     def questions_plugin(self, evs):
         return [e for e in evs if e["type"] == "question" and "plugin" in e["question"].lower()]
 
@@ -437,8 +481,9 @@ class PluginGestes(unittest.TestCase):
         (self.b.d / "entetes").unlink()                                   # pas compilable ici : pas proposé
         self.assertNotIn("plugin-gestes", [c["id"] for c in lister("--files-only")])
 
-    def test_decochee_ecrit_non_et_ne_copie_rien(self):
-        """Écrit par nc-reglages (son verrou, son fichier temporaire), après la sauvegarde de reglages.conf."""
+    def test_decochee_ecrit_non_sources_gardees(self):
+        """Écrit par nc-reglages (son verrou, son fichier temporaire), après la sauvegarde de reglages.conf. Les
+        sources sont copiées quand même : c'est le réglage qui empêche compilation et chargement (réactivable)."""
         self.rc.parent.mkdir(parents=True)
         self.rc.write_text("TAPOTER_CLIC=non\n")
         code, sortie, evs = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=n"})
@@ -446,7 +491,7 @@ class PluginGestes(unittest.TestCase):
         self.assertEqual(self.get(), "non")
         self.assertIn("TAPOTER_CLIC=non", self.rc.read_text())
         self.assertEqual([p.read_text() for p in self.sauvegardes()], ["TAPOTER_CLIC=non\n"], "pas de sauvegarde")
-        self.assertFalse((self.b.home / PG).exists(), "sources copiées malgré la case décochée")
+        self.assertTrue((self.b.home / PG / "Makefile").is_file(), "sources pas copiées : réactivation impossible")
         self.assertTrue(self.marque.exists())
         self.assertEqual(self.questions_plugin(evs), [])
 
@@ -462,6 +507,67 @@ class PluginGestes(unittest.TestCase):
         self.assertTrue(self.rc.is_symlink(), "le lien a été remplacé par un fichier")
         self.assertIn("PLUGIN_GESTES=non", cible.read_text())
 
+    def test_decochee_puis_restore_lien_et_contenu(self):
+        """reglages.conf en lien vers des dotfiles : --restore remet les anciens octets dans la cible, le lien reste,
+        et la marque « déjà proposé » est mise de côté (la case reviendra)."""
+        cible = self.b.d / "dotfiles/reglages.conf"
+        cible.parent.mkdir()
+        cible.write_text("TAPOTER_CLIC=non\n")
+        self.rc.parent.mkdir(parents=True)
+        self.rc.symlink_to(cible)
+        code, sortie, _ = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertIn("PLUGIN_GESTES=non", cible.read_text())
+        self.assertTrue(self.marque.exists())
+        self.b.entree.unlink()
+        code, sortie, _ = self.b.lance("--restore", repond=self.oui)
+        self.assertEqual(code, 0, sortie)
+        self.assertTrue(self.rc.is_symlink(), "le lien a été remplacé par un fichier")
+        self.assertEqual(self.rc.resolve(), cible.resolve())
+        self.assertEqual(cible.read_text(), "TAPOTER_CLIC=non\n", "PLUGIN_GESTES=non a survécu au retour arrière")
+        self.assertFalse(self.marque.exists())
+
+    def test_sans_sources_refuser_puis_reactiver(self):
+        """Jamais eu les sources -> case décochée -> « oui » dans nc-reglages : compilé et chargé tout de suite."""
+        env = self.session()
+        code, sortie, _ = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(self.get(), "non")
+        self.assertEqual([l for l in self.journal_hypr() if l.startswith(("make", "hyprctl plugin load"))], [])
+        r = subprocess.run([sys.executable, str(self.b.home / ".local/bin/nc-reglages"), "set", "PLUGIN_GESTES", "oui"],
+                           env=dict(self.b.env(ui=False, entree=None), **env), capture_output=True, text=True,
+                           timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        fin = time.monotonic() + 20                         # nc-plugin-sync tourne en arrière-plan
+        while time.monotonic() < fin and not self.charge.exists():
+            time.sleep(0.1)
+        self.assertTrue(self.charge.exists(), self.journal_hypr())
+        self.assertEqual(len([l for l in self.journal_hypr() if l.startswith("make")]), 1)
+
+    def test_verrou_pris_mode_complet_rien_compile_ni_charge(self):
+        """Case décochée, réglage pas écrit (verrou de nc-reglages tenu), sources déjà là, session compatible : le
+        refus vaut pour toute cette mise à jour, synchronisation du plugin comprise."""
+        import fcntl
+        env = self.session()
+        self.sources_existantes()
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("TAPOTER_CLIC=non\n")
+        # faux pacman : tout est déjà installé (sinon install.sh s'arrête aux paquets, avant le plugin)
+        (self.b.bin / "pacman").unlink()
+        (self.b.bin / "pacman").write_text('#!/bin/sh\necho "pacman $*" >> "%s"\nexit 0\n' % self.b.journal)
+        (self.b.bin / "pacman").chmod(0o755)
+        fd = os.open(str(self.rc) + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        code, sortie, _ = self.b.lance("--no-system", repond=self.oui,
+                                       env_plus=dict(env, NC_REPONSES="plugin-gestes=n", NC_REGLAGES_ATTENTE="2"))
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(self.rc.read_text(), "TAPOTER_CLIC=non\n")
+        self.assertTrue([l for l in self.journal_hypr() if l.startswith("hyprctl plugin list")],
+                        "nc-plugin-sync pas lancé : l'essai ne prouve rien\n" + sortie[-3000:])
+        self.assertEqual([l for l in self.journal_hypr() if l.startswith(("make", "hyprctl plugin load"))], [])
+        self.assertFalse(self.charge.exists())
+
     def test_decochee_verrou_pris_rien_d_ecrase(self):
         """Verrou de nc-reglages tenu ailleurs : rien n'est écrit (pas de passage en force), et le plugin n'est quand
         même pas installé cette fois (la case décochée compte)."""
@@ -476,7 +582,6 @@ class PluginGestes(unittest.TestCase):
         self.assertEqual(code, 0, sortie)
         self.assertEqual(self.rc.read_text(), "TAPOTER_CLIC=non\n")
         self.assertIn("PLUGIN_GESTES", sortie)                   # l'avertissement
-        self.assertFalse((self.b.home / PG).exists())
         self.assertFalse(self.marque.exists(), "réponse pas enregistrée : la case sera reproposée")
 
     def test_cochee_copie_sans_rien_ecrire(self):
@@ -511,7 +616,7 @@ class PluginGestes(unittest.TestCase):
         self.rc.write_text("PLUGIN_GESTES=non\n")
         code, sortie, _ = self.b.lance("--files-only", ui=False, entree=None)
         self.assertEqual(code, 0, sortie)
-        self.assertFalse((self.b.home / PG).exists())
+        self.assertTrue((self.b.home / PG / "Makefile").is_file())   # gardées, pas compilées (nc-plugin-sync)
         self.assertEqual(self.rc.read_text(), "PLUGIN_GESTES=non\n")
 
 
