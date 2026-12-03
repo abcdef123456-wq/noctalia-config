@@ -177,6 +177,31 @@ class Pur(unittest.TestCase):
             self.assertEqual(M.lister_choix("complet", "fr", env), [])
 
 
+class EtapeDemandee(unittest.TestCase):
+    """--restore et --seulement : pas de page « Ce que tu acceptes » (aucune case ne doit répondre à leur place)."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.j = pathlib.Path(d.name, "j")
+        faux = pathlib.Path(d.name, "install.sh")
+        faux.write_text('#!/bin/sh\necho "$*" >> "$J"\nprintf "assistant-vpn\\tsysteme\\tn\\t1\\tKill switch\\tx\\n"\n')
+        faux.chmod(0o755)
+        self.env = dict(os.environ, NC_INSTALLEUR_SCRIPT=str(faux), J=str(self.j))
+
+    def test_restore_et_seulement_sans_liste(self):
+        for reste in (["--seulement", "killswitch"], ["--seulement", "energie"], ["--seulement=killswitch"],
+                      ["--restore"], ["--oui", "--seulement", "killswitch"]):
+            with self.subTest(reste=reste):
+                self.assertEqual(M.lister_choix("complet", "fr", self.env, reste=reste), [])
+        self.assertFalse(self.j.exists(), "install.sh --lister-choix lancé quand même")
+
+    def test_autres_options_transmises(self):
+        self.assertEqual([c["id"] for c in M.lister_choix("complet", "fr", self.env, reste=["--garmin"])],
+                         ["assistant-vpn"])
+        self.assertEqual(self.j.read_text().split("\n")[0], "--lister-choix --fr --garmin")
+
+
 def fonctions_ask():
     src = (REPO / "install.sh").read_text()
     d = src.index("nc_json_echappe() {")
@@ -200,7 +225,7 @@ class ReponsesDAvance(unittest.TestCase):
         fd = os.open(self.b.entree, os.O_RDWR)
         for ligne in live:
             os.write(fd, (ligne + "\n").encode())
-        script = (f"NC_UI={ui}; NC_UI_ID=0; NC_UI_IN=1; OUI=0; t(){{ echo \"$1\"; }}; info(){{ echo \"INFO $*\"; }}\n"
+        script = (f"MODE={getattr(self, 'mode', 'full')}; NC_UI={ui}; NC_UI_ID=0; NC_UI_IN=1; OUI=0; t(){{ echo \"$1\"; }}; info(){{ echo \"INFO $*\"; }}\n"
                   'exec 3>>"$NC_UI_SORTIE"; exec 4<>"$NC_UI_ENTREE"\n' + fonctions_ask() + "\n"
                   'NC_QID=firefox ask "Firefox ?" o && echo FAIT_firefox\n'
                   'NC_QID=grub ask "GRUB ?" n sensible && echo FAIT_grub\n'
@@ -221,6 +246,14 @@ class ReponsesDAvance(unittest.TestCase):
         self.assertIn("FAIT_sansid", r.stdout)
         self.assertIn("INFO Firefox ? -> non", r.stdout)
         self.assertIn("QID=[]", r.stdout, "NC_QID ne déborde pas sur la suite")
+
+    def test_mode_seulement_toujours_pose(self):
+        """--seulement : l'étape demandée exprès ; une case (même décochée) ne répond jamais à sa place."""
+        self.mode = "seulement"
+        r, questions = self.lancer("firefox=n grub=n")
+        self.assertIn("Firefox ?", questions)
+        self.assertIn("GRUB ?", questions)
+        self.assertIn("FAIT_firefox", r.stdout)       # réponse « o » donnée en direct
 
     def test_en_double_non_l_emporte(self):
         r, _ = self.lancer("grub=o grub=n firefox=n")
@@ -301,6 +334,12 @@ class Lister(unittest.TestCase):
         self.assertEqual((c["groupe"], c["defaut"], c["sensible"]), ("plus", "n", False))
         self.assertIn("Firefox", c["titre"])
 
+    def test_rien_pour_restore_et_seulement(self):
+        (self.b.home / ".zshrc").write_text("source ~/.config/nc/ia.zsh\n")
+        self.assertTrue(self.lister())                       # témoin : il y a bien des choix en installation
+        for args in (["--restore"], ["--seulement", "killswitch"], ["--seulement=energie"]):
+            self.assertEqual(self.lister(*args), [], args)
+
     def test_sans_systeme_hors_installation_complete(self):
         for mode in ("--no-system", "--files-only"):
             self.assertEqual([c for c in self.lister(mode) if c["groupe"] == "systeme"], [], mode)
@@ -360,6 +399,16 @@ class PluginGestes(unittest.TestCase):
         p.write_text(f'#!/bin/sh\necho "pkg-config $*" >> "{self.b.d}/pkg"\n[ -e "{self.b.d}/entetes" ]\n')
         p.chmod(0o755)
         self.rc = self.b.home / ".config/nc/reglages.conf"
+        self.marque = self.b.home / ".local/state/noctalia-config/plugin-gestes-propose"
+
+    def get(self):
+        """La valeur vue par nc-reglages (copié par install.sh dans le HOME du banc)."""
+        r = subprocess.run([sys.executable, str(self.b.home / ".local/bin/nc-reglages"), "get", "PLUGIN_GESTES"],
+                           env=self.b.env(ui=False, entree=None), capture_output=True, text=True, timeout=30)
+        return r.stdout.strip()
+
+    def sauvegardes(self):
+        return sorted((self.b.home / ".local/state/noctalia-config").glob("backup-*/.config/nc/reglages.conf"))
 
     def oui(self, ev):
         return f"{ev['id']} o" if ev["type"] == "question" else None
@@ -375,27 +424,68 @@ class PluginGestes(unittest.TestCase):
         self.assertIn("Plugin Hyprland", c[0]["titre"])
         self.assertIn("pkg-config --exists hyprland", (self.b.d / "pkg").read_text())
         self.rc.parent.mkdir(parents=True)
-        for ligne in ("PLUGIN_GESTES=oui", "PLUGIN_GESTES=non"):          # déjà choisi : plus proposé
-            self.rc.write_text("STYLE=nord\n" + ligne + "\n")
-            self.assertNotIn("plugin-gestes", [c["id"] for c in lister("--files-only")], ligne)
-        self.rc.write_text("STYLE=nord\n")
+        self.rc.write_text("PLUGIN_GESTES=non\nPLUGIN_GESTES=oui\n")          # la dernière ligne compte : oui
+        self.assertIn("plugin-gestes", [c["id"] for c in lister("--files-only")])
+        self.rc.write_text("PLUGIN_GESTES=non\n")                             # non choisi dans nc-reglages
+        self.assertNotIn("plugin-gestes", [c["id"] for c in lister("--files-only")])
+        # déjà répondu dans la fenêtre (marque), même si nc-reglages a depuis effacé la ligne en remettant « oui »
+        self.rc.write_text("TAPOTER_CLIC=non\n")
+        self.marque.parent.mkdir(parents=True)
+        self.marque.touch()
+        self.assertNotIn("plugin-gestes", [c["id"] for c in lister("--files-only")])
+        self.marque.unlink()
         (self.b.d / "entetes").unlink()                                   # pas compilable ici : pas proposé
         self.assertNotIn("plugin-gestes", [c["id"] for c in lister("--files-only")])
 
     def test_decochee_ecrit_non_et_ne_copie_rien(self):
+        """Écrit par nc-reglages (son verrou, son fichier temporaire), après la sauvegarde de reglages.conf."""
         self.rc.parent.mkdir(parents=True)
-        self.rc.write_text("# à moi\nSTYLE=nord\n")
+        self.rc.write_text("TAPOTER_CLIC=non\n")
         code, sortie, evs = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=n"})
         self.assertEqual(code, 0, sortie)
-        self.assertEqual(self.rc.read_text(), "# à moi\nSTYLE=nord\nPLUGIN_GESTES=non\n")
+        self.assertEqual(self.get(), "non")
+        self.assertIn("TAPOTER_CLIC=non", self.rc.read_text())
+        self.assertEqual([p.read_text() for p in self.sauvegardes()], ["TAPOTER_CLIC=non\n"], "pas de sauvegarde")
         self.assertFalse((self.b.home / PG).exists(), "sources copiées malgré la case décochée")
+        self.assertTrue(self.marque.exists())
         self.assertEqual(self.questions_plugin(evs), [])
 
-    def test_cochee_ecrit_oui_et_copie(self):
+    def test_decochee_lien_symbolique_garde(self):
+        """reglages.conf en lien symbolique (stow…) : le lien reste, sa cible est modifiée."""
+        cible = self.b.d / "dotfiles/reglages.conf"
+        cible.parent.mkdir()
+        cible.write_text("TAPOTER_CLIC=non\n")
+        self.rc.parent.mkdir(parents=True)
+        self.rc.symlink_to(cible)
+        code, sortie, _ = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertTrue(self.rc.is_symlink(), "le lien a été remplacé par un fichier")
+        self.assertIn("PLUGIN_GESTES=non", cible.read_text())
+
+    def test_decochee_verrou_pris_rien_d_ecrase(self):
+        """Verrou de nc-reglages tenu ailleurs : rien n'est écrit (pas de passage en force), et le plugin n'est quand
+        même pas installé cette fois (la case décochée compte)."""
+        import fcntl
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("TAPOTER_CLIC=non\n")
+        fd = os.open(str(self.rc) + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        code, sortie, _ = self.b.lance("--files-only", repond=self.oui,
+                                       env_plus={"NC_REPONSES": "plugin-gestes=n", "NC_REGLAGES_ATTENTE": "2"})
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(self.rc.read_text(), "TAPOTER_CLIC=non\n")
+        self.assertIn("PLUGIN_GESTES", sortie)                   # l'avertissement
+        self.assertFalse((self.b.home / PG).exists())
+        self.assertFalse(self.marque.exists(), "réponse pas enregistrée : la case sera reproposée")
+
+    def test_cochee_copie_sans_rien_ecrire(self):
+        """Cochée = le défaut : reglages.conf n'est pas touché, seule la marque « déjà proposé » est posée."""
         code, sortie, evs = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=o"})
         self.assertEqual(code, 0, sortie)
-        self.assertEqual(self.rc.read_text().splitlines().count("PLUGIN_GESTES=oui"), 1)
+        self.assertNotIn("PLUGIN_GESTES", self.rc.read_text() if self.rc.exists() else "")
         self.assertTrue((self.b.home / PG / "Makefile").is_file())
+        self.assertTrue(self.marque.exists())
         self.assertEqual(self.questions_plugin(evs), [])
 
     def test_terminal_ni_question_ni_reglage(self):
@@ -405,8 +495,16 @@ class PluginGestes(unittest.TestCase):
         self.assertEqual(code, 0, sortie)
         self.assertTrue((self.b.home / PG / "Makefile").is_file())
         self.assertNotIn("PLUGIN_GESTES", self.rc.read_text() if self.rc.exists() else "")
+        self.assertFalse(self.marque.exists())
         # sans terminal, chaque question posée laisse « -> réponse par défaut » : aucune sur le plugin
         self.assertEqual([l for l in sortie.splitlines() if "réponse par défaut" in l and "plugin" in l.lower()], [])
+
+    def test_non_puis_oui_la_derniere_ligne_compte(self):
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("PLUGIN_GESTES=non\nPLUGIN_GESTES=oui\n")
+        code, sortie, _ = self.b.lance("--files-only", ui=False, entree=None)
+        self.assertEqual(code, 0, sortie)
+        self.assertTrue((self.b.home / PG / "Makefile").is_file())
 
     def test_reglage_non_existant_respecte_sans_fenetre(self):
         self.rc.parent.mkdir(parents=True)
@@ -454,6 +552,33 @@ class Fenetre(unittest.TestCase):
             ui.cases["firefox"].set_active(True)
             ui.cases["grub"].set_active(False)
             self.assertEqual(ui.reponses(), "firefox=o grub=n")
+            # Double appel : une seule page « accepter », les cases déjà touchées gardées
+            pages = ui.pile.get_pages().get_n_items()
+            ui._suite_maj()
+            self.assertEqual(ui.pile.get_pages().get_n_items(), pages)
+            self.assertEqual(ui.reponses(), "firefox=o grub=n")
+            # Double clic sur « Mettre à jour » : une seule session
+            sessions = []
+
+            class FausseSession:
+                def __init__(self, *a):
+                    sessions.append(a)
+
+                def demarrer(self):
+                    pass
+            vrai, M.Session = M.Session, FausseSession
+            maj = pathlib.Path(d, "nc-maj")
+            maj.write_text("#!/bin/sh\n")
+            ui.env["NC_MAJ_SCRIPT"] = str(maj)
+            try:
+                bouton = ui.bouton_accepter
+                bouton.emit("clicked")
+                bouton.emit("clicked")
+                ui._lancer()
+            finally:
+                M.Session = vrai
+            self.assertEqual(len(sessions), 1)
+            self.assertFalse(bouton.get_sensitive())
 
 
 if __name__ == "__main__":

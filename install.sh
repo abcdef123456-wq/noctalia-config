@@ -120,7 +120,8 @@ ask() { # ask "question" [o|n] [sensible] -> vrai si oui (o, oui, y, yes ; en an
   local d="${2:-n}" r hint sens=false
   # Fenêtre de mise à jour : réponse cochée ou décochée d'avance (NC_REPONSES="id=o id=n …", d'après --lister-choix)
   # pour une question marquée « NC_QID=id ask … ». Seulement en mode fenêtre ; toute autre question est posée
-  if [ "${NC_UI:-0}" = 1 ] && [[ "${NC_QID:-}" =~ ^[a-z0-9-]+$ ]]; then
+  # Jamais pour --seulement (l'étape demandée exprès pose toujours sa question) ni --restore
+  if [ "${NC_UI:-0}" = 1 ] && [[ "${NC_QID:-}" =~ ^[a-z0-9-]+$ ]] && [ "${MODE:-}" != seulement ] && [ "${MODE:-}" != restore ]; then
     case " ${NC_REPONSES:-} " in
       *" $NC_QID=n "*) info "$1 -> $(t "non (décoché avant la mise à jour)" "no (unticked before the update)")"; return 1 ;;
       *" $NC_QID=o "*) info "$1 -> $(t "oui (coché avant la mise à jour)" "yes (ticked before the update)")"; return 0 ;;
@@ -712,7 +713,19 @@ contenu=$'# noctalia-config : un appui sur le bouton d\'arrêt fait apparaître 
 # Chaque id est celui d'un « NC_QID=id ask … » plus bas ; les tests « déjà fait » sont des copies simplifiées de ceux
 # des étapes. S'ils divergent, rien de grave : un choix affiché mais pas demandé ne sert à rien, et une question non
 # listée est posée pendant la mise à jour, comme avant.
+# PLUGIN_GESTES lu comme nc-reglages le lit : la dernière ligne « PLUGIN_GESTES = … » compte, blancs autour et
+# guillemets doubles retirés ; une autre valeur que « non » (dont une que nc-reglages refuse) vaut le défaut, oui.
+# Même fonction dans install.sh et nc-plugin-sync (vérifié par tests/test_nc_plugin_sync.py).
+plugin_gestes_non() {
+  local v
+  v="$(sed -nE 's/^[[:space:]]*PLUGIN_GESTES[[:space:]]*=[[:space:]]*(.*)$/\1/p' "$HOME/.config/nc/reglages.conf" 2>/dev/null | tail -n 1)" || v=""
+  v="${v%"${v##*[![:space:]]}"}"
+  case "$v" in \"*\") v="${v:1:${#v}-2}" ;; esac
+  [ "$v" = non ]
+}
 if [ "$LISTER" = 1 ]; then
+  # --restore, --seulement : aucune case (l'étape demandée pose sa propre question)
+  case "$MODE" in restore|seulement) exit 0 ;; esac
   lc() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$@"; }
   Z="$HOME/.zshrc"; zo=0
   if [ -f "$Z" ] && grep -qE 'source.*\.config/nc/ia\.zsh' "$Z" && ! grep -qF '.config/nc/outils.zsh' "$Z"; then
@@ -750,10 +763,10 @@ if [ "$LISTER" = 1 ]; then
     [ -n "$nvv" ] && [ "$(printf '%s\n%s\n' 0.11.2 "$nvv" | sort -V | head -1)" = 0.11.2 ] || fait=0
     [ "$fait" = 1 ] || lc neovim plus o 0 "$(t "Config Neovim (LazyVim)" "Neovim config (LazyVim)")" "$(t "Seulement ce qui manque : outils, Neovim récent dans ~/.local si besoin" "Only what's missing: tools, a recent Neovim in ~/.local if needed")"
   fi
-  # Plugin nc-gestes : seulement s'il peut être compilé ici (même test qu'à la fin de l'installation) et tant que le
-  # réglage PLUGIN_GESTES n'a jamais été choisi ; ensuite, c'est nc-reglages (Animations) qui le change
-  if have pkg-config && pkg-config --exists hyprland 2>/dev/null &&
-     ! grep -qE '^[[:space:]]*PLUGIN_GESTES[[:space:]]*=' "$HOME/.config/nc/reglages.conf" 2>/dev/null; then
+  # Plugin nc-gestes : seulement s'il peut être compilé ici (même test qu'à la fin de l'installation), une seule fois
+  # (marque posée quand la fenêtre a répondu) et pas s'il est déjà coupé ; ensuite : nc-reglages, Animations
+  if have pkg-config && pkg-config --exists hyprland 2>/dev/null && [ ! -e "$STATE/plugin-gestes-propose" ] &&
+     ! plugin_gestes_non; then
     lc plugin-gestes plus o 0 "$(t "Plugin Hyprland des gestes du thème" "Hyprland plugin for the theme's gestures")" "$(t "Compilé sur ce PC ; sans lui, animations natives d'Hyprland" "Built on this PC; without it, Hyprland's native animations")"
   fi
   if [ "$MODE" != files ]; then
@@ -1924,29 +1937,31 @@ while IFS= read -r -d '' src; do
 done < <(find "$root" -type f -print0)
 relancer_noctalia   # la copie est finie : Noctalia repart tout de suite (le reste de l'install ne la gêne plus)
 fournir_jeux        # gamemode.ini et MangoHud.conf : hors de la boucle de copie, rien n'y est écrasé
-# Plugin nc-gestes oui ou non : réglage PLUGIN_GESTES de nc-reglages (oui par défaut). La case « plugin-gestes » de la
-# fenêtre de mise à jour l'écrit (même « oui » : la case n'est plus reproposée), sous le verrou de nc-reglages ; sans
-# fenêtre, aucune question : le réglage tel qu'il est
+# Plugin nc-gestes oui ou non : réglage PLUGIN_GESTES de nc-reglages (oui par défaut). Case « plugin-gestes » de la
+# fenêtre de mise à jour : « non » (ou « oui » à la place d'un « non ») est écrit par nc-reglages lui-même (son
+# verrou, son fichier temporaire, lien symbolique suivi), après la sauvegarde de reglages.conf ; « oui » = le défaut,
+# rien à écrire. Puis une marque : la case n'est plus proposée. Sans fenêtre : aucune question, le réglage tel quel.
 case "${NC_UI:-0}: ${NC_REPONSES:-} " in
   "1:"*" plugin-gestes=n "*) pg=non ;;
   "1:"*" plugin-gestes=o "*) pg=oui ;;
   *) pg="" ;;
 esac
-if [ -n "$pg" ] && mkdir -p "$HOME/.config/nc"; then
-  RC="$HOME/.config/nc/reglages.conf"
-  if ( { command -v flock >/dev/null 2>&1 && flock -w 10 9; } || true
-       { grep -v '^[[:space:]]*PLUGIN_GESTES[[:space:]]*=' "$RC" 2>/dev/null || true; echo "PLUGIN_GESTES=$pg"; } > "$RC.nc-new" &&
-       mv -f "$RC.nc-new" "$RC" ) 9>"$RC.lock"; then
+PG_NON=0; [ "$pg" = non ] && PG_NON=1   # décochée : pas installé cette fois, même si le réglage n'a pas pu être écrit
+if [ -n "$pg" ]; then
+  pg_ok=1
+  if [ "$pg" = non ] || plugin_gestes_non; then
+    backup ".config/nc/reglages.conf" && timeout "${NC_REGLAGES_ATTENTE:-30}" "$HOME/.local/bin/nc-reglages" set PLUGIN_GESTES "$pg" >/dev/null 2>&1 || pg_ok=0
+  fi
+  if [ "$pg_ok" = 1 ] && mkdir -p "$STATE" && : > "$STATE/plugin-gestes-propose"; then
     info "$(t "Plugin des gestes du thème : $pg (réglage PLUGIN_GESTES de nc-reglages)." "Theme gestures plugin: $([ "$pg" = oui ] && echo yes || echo no) (nc-reglages setting PLUGIN_GESTES).")"
   else
-    rm -f "$RC.nc-new"; warn "$(t "Réglage PLUGIN_GESTES non écrit." "PLUGIN_GESTES setting not written.")"
+    warn "$(t "Réglage PLUGIN_GESTES non écrit (nc-reglages occupé ou en échec) : la question reviendra à la prochaine mise à jour." "PLUGIN_GESTES setting not written (nc-reglages busy or failed): the question will come back at the next update.")"
   fi
 fi
-plugin_gestes_non() { grep -qE '^[[:space:]]*PLUGIN_GESTES[[:space:]]*=[[:space:]]*"?non"?[[:space:]]*$' "$HOME/.config/nc/reglages.conf" 2>/dev/null; }
 # Sources du plugin Hyprland nc-gestes (gestes d'ouverture du thème) : nc-plugin-sync les recompile pour chaque nouvel
 # Hyprland. Copiées d'un bloc (dossier temporaire puis mv), jamais à moitié ; pas copiées avec PLUGIN_GESTES=non
 PG="$HOME/.local/share/nc/plugins/nc-gestes"
-if plugin_gestes_non; then :
+if [ "$PG_NON" = 1 ] || plugin_gestes_non; then :
 elif ! diff -r "$REPO/plugins/nc-gestes/src" "$PG/src" >/dev/null 2>&1 || ! cmp -s "$REPO/plugins/nc-gestes/Makefile" "$PG/Makefile"; then
   { rm -rf "$PG.nc-new" && mkdir -p "$PG.nc-new" && cp -R "$REPO/plugins/nc-gestes/Makefile" "$REPO/plugins/nc-gestes/src" "$PG.nc-new/" \
       && chmod -R u+w "$PG.nc-new" && rm -rf "$PG" && mv "$PG.nc-new" "$PG"; } \

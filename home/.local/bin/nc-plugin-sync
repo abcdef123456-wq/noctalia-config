@@ -26,9 +26,19 @@ LIB="$HOME/.local/lib/noctalia-config"
 SO="$LIB/nc-gestes.so"
 ABI="$LIB/nc-gestes.abi"
 
+# PLUGIN_GESTES lu comme nc-reglages le lit : la dernière ligne « PLUGIN_GESTES = … » compte, blancs autour et
+# guillemets doubles retirés ; une autre valeur que « non » (dont une que nc-reglages refuse) vaut le défaut, oui.
+# Même fonction dans install.sh et nc-plugin-sync (vérifié par tests/test_nc_plugin_sync.py).
+plugin_gestes_non() {
+  local v
+  v="$(sed -nE 's/^[[:space:]]*PLUGIN_GESTES[[:space:]]*=[[:space:]]*(.*)$/\1/p' "$HOME/.config/nc/reglages.conf" 2>/dev/null | tail -n 1)" || v=""
+  v="${v%"${v##*[![:space:]]}"}"
+  case "$v" in \"*\") v="${v:1:${#v}-2}" ;; esac
+  [ "$v" = non ]
+}
 # Réglage PLUGIN_GESTES=non (nc-reglages, ou case décochée dans la fenêtre de mise à jour) : rien n'est compilé ni
 # chargé ; un plugin déjà chargé est déchargé (même appel que pour un rechargement), les gestes natifs reprennent
-if grep -qE '^[[:space:]]*PLUGIN_GESTES[[:space:]]*=[[:space:]]*"?non"?[[:space:]]*$' "$HOME/.config/nc/reglages.conf" 2>/dev/null; then
+if plugin_gestes_non; then
   if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 &&
      hyprctl plugin list -j 2>/dev/null | jq -e 'any(.[]?; .name == "nc-gestes")' >/dev/null 2>&1; then
     hyprctl plugin unload "$SO" >/dev/null 2>&1 || true

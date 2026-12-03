@@ -2532,12 +2532,14 @@ def _ecrire(vals):
     autres = [k for k in vals if k not in PAR_CLE]
     if autres:
         lignes += ["", "# Autres"] + [f"{k}={vals[k]}" for k in autres]
-    # Mode de l'ancien fichier gardé ; fichier neuf en 644, comme celui que crée install.sh
+    # Mode de l'ancien fichier gardé ; fichier neuf en 644, comme celui que crée install.sh. Lien symbolique (stow…) :
+    # sa cible est réécrite, le lien reste (comme ecrire_atomique d'install.sh)
+    cible = os.path.realpath(FICHIER)
     try:
-        mode = stat.S_IMODE(os.stat(FICHIER).st_mode)
+        mode = stat.S_IMODE(os.stat(cible).st_mode)
     except OSError:
         mode = 0o644
-    dossier = os.path.dirname(FICHIER)
+    dossier = os.path.dirname(cible)
     fd, tmp = tempfile.mkstemp(prefix=".reglages-", suffix=".tmp", dir=dossier)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -2545,7 +2547,7 @@ def _ecrire(vals):
             f.flush()
             os.fchmod(f.fileno(), mode)
             os.fsync(f.fileno())
-        os.replace(tmp, FICHIER)
+        os.replace(tmp, cible)
     except BaseException:
         try:
             os.unlink(tmp)

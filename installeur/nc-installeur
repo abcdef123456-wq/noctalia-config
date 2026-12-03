@@ -290,13 +290,21 @@ def reponses_choix(choix, coches):
     return " ".join("%s=%s" % (c["id"], "o" if c["id"] in coches else "n") for c in choix)
 
 
-def lister_choix(mode, langue, env=None, timeout=60):
-    """Les choix que la mise à jour demanderait sur ce PC (install.sh --lister-choix, qui ne fait rien d'autre).
-    Échec, délai dépassé ou ancien install.sh qui ne connaît pas l'option : [] (tout sera demandé en direct)."""
+def etape_demandee(reste):
+    """--restore ou --seulement : une étape précise, qui pose ses propres questions ; aucune case d'avance."""
+    return any(a in ("--restore", "--seulement") or a.startswith("--seulement=") for a in reste)
+
+
+def lister_choix(mode, langue, env=None, timeout=60, reste=()):
+    """Les choix que la mise à jour demanderait sur ce PC (install.sh --lister-choix, qui ne fait rien d'autre), avec
+    les mêmes options que la mise à jour. Échec, délai dépassé ou ancien install.sh qui ne connaît pas l'option : []
+    (tout sera demandé en direct). --restore, --seulement : [] sans rien lancer."""
+    if etape_demandee(reste):
+        return []
     env = {k: v for k, v in (os.environ if env is None else env).items()
            if not k.startswith("NC_UI") and k != "NC_REPONSES"}
     try:
-        r = subprocess.run([chemin_script(env), "--lister-choix"] + options_install(mode, langue), env=env,
+        r = subprocess.run([chemin_script(env), "--lister-choix"] + options_install(mode, langue, reste), env=env,
                            capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return []
@@ -584,7 +592,7 @@ class Interface:
     # -- mise à jour : « Ce que tu acceptes », avant de lancer
     def _preparer_choix(self):
         try:
-            self.choix = lister_choix(self.mode, self.langue, self.env)
+            self.choix = lister_choix(self.mode, self.langue, self.env, reste=self.reste)
         finally:
             self._choix_prets.set()
 
@@ -597,7 +605,8 @@ class Interface:
             return
         if not self.choix:
             return self._lancer()
-        self.pile.add_named(self._page_accepter(), "accepter")
+        if self.pile.get_child_by_name("accepter") is None:  # double appel : la même page, cases gardées
+            self.pile.add_named(self._page_accepter(), "accepter")
         self.pile.set_visible_child_name("accepter")
 
     def _attendre_choix(self, bouton):
@@ -635,10 +644,15 @@ class Interface:
         b = Gtk.Button(label=self.t["maj_go"], halign=Gtk.Align.CENTER)
         b.add_css_class("pill")
         b.add_css_class("suggested-action")
-        b.connect("clicked", self._lancer)
+        b.connect("clicked", self._accepter)
+        self.bouton_accepter = b
         g2.add(b)
         page.add(g2)
         return page
+
+    def _accepter(self, bouton):
+        bouton.set_sensitive(False)  # double clic pendant la transition : un seul lancement
+        self._lancer()
 
     def reponses(self):
         """NC_REPONSES d'après les cases de la page « Ce que tu acceptes » (vide sans elle)."""
@@ -688,6 +702,8 @@ class Interface:
 
     # -- lancement
     def _lancer(self, *_):
+        if self.session:  # déjà lancée (double clic)
+            return
         if self.maj:
             mode, langue = self.mode, self.langue
             script, absent = chemin_maj(self.env), "maj_script_absent"

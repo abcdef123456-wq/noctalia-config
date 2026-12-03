@@ -116,7 +116,8 @@ class Seulement(Base):
     def setUp(self):
         super().setUp()
         # sudo : note ses arguments, ne lance rien ; « grep » (règle déjà posée ?) répond non
-        faux(self.bin, "sudo", '[ "$1" = -n ] && shift   # posé par install.sh sans terminal\necho "sudo $*" >> "$FAUX_JOURNAL"\n[ "$1" = grep ] && exit 1\nexit 0')
+        # (-n : posé par install.sh sans terminal ; -A : par sa fenêtre, NC_UI=1)
+        faux(self.bin, "sudo", 'case "$1" in -n|-A) shift ;; esac\necho "sudo $*" >> "$FAUX_JOURNAL"\n[ "$1" = grep ] && exit 1\nexit 0')
         # stat : note l'appel, dit que le dossier est à root (uid 0, droits 755) sauf FAUX_UID
         # (le clone de l'essai, lui, est regardé pour de vrai : /usr/bin/stat)
         faux(self.bin, "stat", 'echo "stat $*" >> "$FAUX_JOURNAL"\ncase "${@: -1}" in "$CLONE_ESSAI"*) exec /usr/bin/stat "$@" ;; esac\ncase "$*" in *%u*) echo "${FAUX_UID:-0}" ;; *) echo 755 ;; esac')
@@ -184,6 +185,24 @@ class Seulement(Base):
                 self.assertNotIn("sudo install", self.log(), (etape, extra))
                 self.assertNotIn("visudo", self.log(), (etape, extra))
                 self.assertNotIn("mv -f", self.log(), (etape, extra))
+
+    def test_fenetre_les_cases_ne_repondent_pas_a_sa_place(self):
+        """Lancé depuis la fenêtre de mise à jour (NC_UI=1) avec des cases d'avance : l'étape demandée par --seulement
+        pose quand même sa question (ici sans réponse : non), cochée ou pas."""
+        for reponses in ("assistant-vpn=o assistant-energie=o", "assistant-vpn=n assistant-energie=n"):
+            for etape in ("killswitch", "energie"):
+                with self.subTest(reponses=reponses, etape=etape):
+                    self.journal.write_text("")
+                    ui = self.r / "ui.jsonl"
+                    ui.unlink(missing_ok=True)
+                    r = self.sans_terminal("--seulement", etape, NC_UI="1", NC_UI_SORTIE=str(ui),
+                                           NC_UI_ENTREE=str(self.r / "absente"), NC_UI_ATTENTE="1",
+                                           NC_REPONSES=reponses)
+                    self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                    questions = [l for l in ui.read_text().splitlines() if '"type":"question"' in l]
+                    self.assertEqual(len(questions), 1, ui.read_text())
+                    self.assertNotIn("avant la mise à jour", r.stdout)
+                    self.assertNotIn("visudo", self.log())
 
     def test_forme_avec_egal_et_option_apres(self):
         r = self.sans_terminal("--oui", "--seulement=killswitch")

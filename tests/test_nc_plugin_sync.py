@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -183,11 +184,57 @@ class PluginSync(unittest.TestCase):
         _, j = self.lancer()                                       # déjà déchargé : seulement « plugin list »
         self.assertEqual([l for l in j if l.startswith("hyprctl plugin")], ["hyprctl plugin list -j"])
 
+    def test_non_puis_oui_la_derniere_ligne_compte(self):
+        self.reglage("PLUGIN_GESTES=non\nPLUGIN_GESTES=oui")
+        _, j = self.lancer()
+        self.assertEqual(self.compte(j, "make"), 1)
+        self.assertIn(f"hyprctl plugin load {self.lib / 'nc-gestes.so'}", j)
+
     def test_reglage_oui_comme_avant(self):
         self.reglage("PLUGIN_GESTES=oui")
         _, j = self.lancer()
         self.assertEqual(self.compte(j, "make"), 1)
         self.assertIn(f"hyprctl plugin load {self.lib / 'nc-gestes.so'}", j)
+
+
+def fonction_lecture(fichier):
+    src = Path(fichier).read_text()
+    d = src.index("plugin_gestes_non() {")
+    return src[d:src.index("\n}\n", d) + 3]
+
+
+class Lecture(unittest.TestCase):
+    """PLUGIN_GESTES lu comme nc-reglages le lit : la dernière ligne, blancs et guillemets doubles autour retirés ;
+    une valeur que nc-reglages refuse (commentaire en fin de ligne, guillemets simples) vaut le défaut, oui.
+    Même fonction dans nc-plugin-sync et install.sh, comparée à « nc-reglages get »."""
+
+    CAS = ["PLUGIN_GESTES=non", "PLUGIN_GESTES=non\nPLUGIN_GESTES=oui", "PLUGIN_GESTES=oui\nPLUGIN_GESTES=non",
+           '  PLUGIN_GESTES =  "non"  ', "PLUGIN_GESTES=non\r", "PLUGIN_GESTES=non # coupé", "PLUGIN_GESTES='non'",
+           'PLUGIN_GESTES="non', "XPLUGIN_GESTES=non", "# PLUGIN_GESTES=non", "PLUGIN_GESTES=", "STYLE=nord", ""]
+
+    def test_meme_fonction_aux_deux_endroits(self):
+        self.assertEqual(fonction_lecture(SCRIPT), fonction_lecture(REPO / "install.sh"))
+
+    def test_comme_nc_reglages(self):
+        f = fonction_lecture(SCRIPT)
+        with tempfile.TemporaryDirectory(dir=_isolation.dossier_court()) as d:
+            rc = Path(d, ".config/nc/reglages.conf")
+            rc.parent.mkdir(parents=True)
+            env = dict(os.environ, HOME=d)
+            for cas in self.CAS:
+                with self.subTest(cas=cas):
+                    rc.write_text(cas + "\n")
+                    nc = subprocess.run([sys.executable, str(REPO / "home/.local/bin/nc-reglages"), "get",
+                                         "PLUGIN_GESTES"], env=env, capture_output=True, text=True, timeout=30)
+                    attendu = nc.stdout.strip()
+                    self.assertIn(attendu, ("oui", "non"), nc.stderr)
+                    r = subprocess.run(["bash", "-c", f + 'plugin_gestes_non && echo non || echo oui'], env=env,
+                                       capture_output=True, text=True, timeout=10)
+                    self.assertEqual(r.stdout.strip(), attendu)
+            rc.unlink()
+            r = subprocess.run(["bash", "-c", f + 'plugin_gestes_non && echo non || echo oui'], env=env,
+                               capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.stdout.strip(), "oui", "fichier absent")
 
 
 class Reglage(unittest.TestCase):
