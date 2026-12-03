@@ -264,7 +264,13 @@ hl.animation({ leaf = "border",           enabled = true, speed = 5 * duree,   b
 hl.animation({ leaf = "windowsIn",        enabled = true, speed = 4 * duree,   bezier = courbe_ouverture,  style = ouverture })
 hl.animation({ leaf = "windowsOut",       enabled = true, speed = 2.5 * duree, bezier = "emphasizedAccel", style = ouverture })
 hl.animation({ leaf = "windowsMove",      enabled = true, speed = 4 * duree,   bezier = "emphasized",      style = "slide" })
-hl.animation({ leaf = "fadeIn",           enabled = true, speed = 3 * duree,   bezier = "standard" })
+-- Disposition scrolling et geste qui glisse : la nouvelle colonne arrive du bord pendant que sa voisine lui fait de la
+-- place (windowsIn et windowsMove : même durée, même courbe), un seul mouvement. Le fondu d'entrée de 0,3 s, lent au
+-- départ, la laissait à moitié transparente sur ce trajet : on voyait le fond d'écran à travers, comme un vide. Fondu
+-- court et rapide au départ : elle entre opaque. Ailleurs (ou un geste sans glissement, que le fondu fait) : inchangé.
+local fondu_rapide = disposition == "scrolling" and ouverture:match("^slide") ~= nil
+hl.animation({ leaf = "fadeIn",           enabled = true, speed = (fondu_rapide and 1 or 3) * duree,
+               bezier = fondu_rapide and "emphasized" or "standard" })
 hl.animation({ leaf = "fadeOut",          enabled = true, speed = 2 * duree,   bezier = "emphasizedAccel" })
 hl.animation({ leaf = "layersIn",         enabled = true, speed = 3 * duree,   bezier = "emphasized",      style = "fade" })
 hl.animation({ leaf = "layersOut",        enabled = true, speed = 2 * duree,   bezier = "emphasizedAccel", style = "fade" })

@@ -152,6 +152,36 @@ class Apparence(unittest.TestCase):
         _, a, _ = lancer({"FENETRES_GESTE": "horizon", "FENETRES_OUVERTURE": "gnomed"})
         self.assertEqual(a[2][4], "slide bottom")
 
+    def test_scrolling_la_colonne_qui_glisse_entre_opaque(self):
+        """Disposition scrolling et geste qui glisse (Kanagawa : « slide right ») : la nouvelle colonne entre dans le même
+        mouvement que la colonne qui lui fait de la place (windowsIn et windowsMove : même vitesse, même courbe) et son
+        fondu d'entrée est court, rapide au départ : le fond d'écran ne se voit plus à travers elle pendant qu'elle glisse."""
+        for caractere in ("auto", "doux", "vif", "sec", "rebond"):
+            for geste in ("courant", "debouche", "bloc", "volet", "horizon"):
+                with self.subTest(caractere=caractere, geste=geste):
+                    _, a, _ = lancer({"FENETRES_DISPOSITION": "scrolling", "FENETRES_GESTE": geste,
+                                      "FENETRES_CARACTERE": caractere})
+                    f = {x[0]: x for x in a}
+                    self.assertTrue(f["windowsIn"][4].startswith("slide"))
+                    self.assertEqual(f["fadeIn"][3], "emphasized")
+                    self.assertLessEqual(f["fadeIn"][2], f["windowsIn"][2] / 3)
+        _, a, _ = lancer({"FENETRES_DISPOSITION": "scrolling", "FENETRES_GESTE": "courant", "FENETRES_CARACTERE": "doux"})
+        f = {x[0]: x for x in a}
+        self.assertEqual(f["windowsIn"][4], "slide right")
+        self.assertEqual(f["windowsIn"][2:4], f["windowsMove"][2:4])
+
+    def test_fondu_d_entree_inchange_ailleurs(self):
+        """Hors scrolling, ou en scrolling avec un geste qui ne glisse pas (le fondu fait alors le geste) : fondu d'avant."""
+        for reg in ({"FENETRES_GESTE": "courant"}, {"FENETRES_DISPOSITION": "dwindle", "FENETRES_GESTE": "courant"},
+                    {"FENETRES_DISPOSITION": "master", "FENETRES_GESTE": "bloc"},
+                    {"FENETRES_DISPOSITION": "scrolling", "FENETRES_GESTE": "fondu"},
+                    {"FENETRES_DISPOSITION": "scrolling", "FENETRES_GESTE": "apparition"},
+                    {"FENETRES_DISPOSITION": "scrolling", "FENETRES_GESTE": "centre"},
+                    {"FENETRES_DISPOSITION": "scrolling"}):
+            with self.subTest(reg=reg):
+                _, a, _ = lancer(reg)
+                self.assertEqual({x[0]: x for x in a}["fadeIn"], ["fadeIn", True, 3, "standard", ""])
+
     def test_gestes_natifs_tous_differents(self):
         """Deux thèmes à geste natif n'ouvrent pas leurs fenêtres de la même façon (même style windowsIn) ; le repli sans
         plugin de rail et feuille non plus."""
