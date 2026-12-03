@@ -94,6 +94,8 @@ CapsuleIle {
                 Accessible.description: Etat.heure + (meteo.visible ? " · " + meteo.text : "")
                     + (Modes.pastille ? " · " + Reglages.t("Mode Concentration actif", "Focus mode on") : "")
                 onClicked: ile.activerHorloge()
+                readonly property color texteSignal: !Couleurs.couleursFond ? PetalePanneaux.papier
+                    : contientPointeur ? Couleurs.texteSur(PetalePanneaux.ambre) : PetalePanneaux.surAccent
                 background: Rectangle {
                     color: ile.modeSignal ? (horloge.contientPointeur ? PetalePanneaux.ambre : PetalePanneaux.accent)
                         : horloge.contientPointeur ? PetalePanneaux.rose : ile.circuit ? PetalePanneaux.fondDoux : "transparent"
@@ -108,13 +110,13 @@ CapsuleIle {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: ile.largeurMax >= 150
                             nom: ile.balise ? "warning" : ile.circuit ? "memory" : "bolt"
-                            taille: 14; color: ile.modeSignal ? PetalePanneaux.papier : PetalePanneaux.accent
+                            taille: 14; color: ile.modeSignal ? horloge.texteSignal : PetalePanneaux.accent
                             Accessible.ignored: true
                         }
                         Libelle {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Etat.heure
-                            color: ile.modeSignal ? PetalePanneaux.papier : PetalePanneaux.accent
+                            color: ile.modeSignal ? horloge.texteSignal : PetalePanneaux.accent
                             font.pixelSize: ile.etroite ? 15 : ile.balise ? 16 : 18; font.weight: Font.Bold
                             font.features: ({ "tnum": 1 })
                         }

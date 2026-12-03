@@ -146,6 +146,7 @@ HOME_FILES=(
   .local/bin/nc-plugin-sync
   .local/bin/nc-session-propre
   .local/bin/nc-noctalia-avant
+  .local/bin/nc-noctalia-session
   .local/bin/nc-keys
   .local/bin/nc-icones
   .local/bin/nc-ile-etat

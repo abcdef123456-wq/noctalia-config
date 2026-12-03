@@ -1,0 +1,9 @@
+#!/bin/sh
+# Le service utilisateur est hors session logind ; fournir à Noctalia la session graphique.
+if [ -z "${XDG_SESSION_ID:-}" ] && command -v loginctl >/dev/null 2>&1; then
+    if session=$(loginctl show-user "${USER:-}" -p Display --value 2>/dev/null) && [ -n "$session" ]; then
+        XDG_SESSION_ID=$session
+        export XDG_SESSION_ID
+    fi
+fi
+exec noctalia "$@"
