@@ -9,6 +9,9 @@
 #      n'est jamais à moitié écrit, et celui qu'Hyprland a déjà chargé reste intact.
 #   3. Le charge (rechargé s'il vient d'être recompilé), lui donne le geste du thème (nc.gestes_sync, nc/energie.lua)
 #      et demande à l'île la place de sa pilule.
+# Réglage PLUGIN_GESTES=non (ou NC_PLUGIN_GESTES=non, case décochée pendant une mise à jour) : rien de tout ça, et le
+# plugin est déchargé s'il était chargé. Les deux chemins prennent le même verrou, et le réglage est relu sous verrou
+# puis juste avant de charger : un passage à « non » pendant une compilation ne laisse jamais le plugin chargé.
 # Rien de tout ça possible (pas de session Hyprland, pas d'en-têtes ni de compilateur : Debian, Fedora, Nobara…) :
 # sortie 0 en silence, les gestes natifs de nc/apparence.lua restent. Un échec ne bloque jamais la session.
 set -euo pipefail
@@ -25,7 +28,44 @@ LIB="$HOME/.local/lib/noctalia-config"
 SO="$LIB/nc-gestes.so"
 ABI="$LIB/nc-gestes.abi"
 
-[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -f "$SRC/Makefile" ] || exit 0
+# PLUGIN_GESTES lu comme nc-reglages le lit : la dernière ligne « PLUGIN_GESTES = … » compte, blancs autour et
+# guillemets doubles retirés ; une autre valeur que « non » (dont une que nc-reglages refuse) vaut le défaut, oui.
+# Même fonction dans install.sh et nc-plugin-sync (vérifié par tests/test_nc_plugin_sync.py).
+plugin_gestes_non() {
+  local v
+  v="$(sed -nE 's/^[[:space:]]*PLUGIN_GESTES[[:space:]]*=[[:space:]]*(.*)$/\1/p' "$HOME/.config/nc/reglages.conf" 2>/dev/null | tail -n 1)" || v=""
+  v="${v%"${v##*[![:space:]]}"}"
+  case "$v" in \"*\") v="${v:1:${#v}-2}" ;; esac
+  [ "$v" = non ]
+}
+# Refus : réglage « non », ou NC_PLUGIN_GESTES=non pour cet appel seulement (aucune autre valeur ne force rien)
+refus() { plugin_gestes_non || [ "${NC_PLUGIN_GESTES:-}" = non ]; }
+# Décharge le plugin s'il est chargé (même appel que pour un rechargement), les gestes natifs reprennent
+decharger() {
+  if hyprctl plugin list -j 2>/dev/null | jq -e 'any(.[]?; .name == "nc-gestes")' >/dev/null 2>&1; then
+    hyprctl plugin unload "$SO" >/dev/null 2>&1 || true
+  fi
+}
+# Une seule instance à la fois (install.sh, démarrage de session, changement du réglage peuvent se croiser)
+verrou() {
+  mkdir -p "$LIB"
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>"$LIB/.verrou"
+    flock -w 300 9 || exit 0
+  fi
+}
+
+[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || exit 0
+command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 0
+if refus; then
+  # Sous le verrou d'une compilation en cours (qui, elle, relira le réglage avant de charger) ; sans dossier, aucune
+  # compilation n'a pu commencer
+  [ ! -d "$LIB" ] || verrou
+  decharger
+  exit 0
+fi
+
+[ -f "$SRC/Makefile" ] || exit 0
 for outil in hyprctl jq pkg-config make "${CXX:-g++}" sha256sum; do command -v "$outil" >/dev/null 2>&1 || exit 0; done
 pkg-config --exists hyprland 2>/dev/null || exit 0
 
@@ -41,12 +81,9 @@ for d in "${dossiers[@]}"; do
 done
 [ -n "$commit" ] && [ "$entetes" = "$commit" ] || exit 0
 
-mkdir -p "$LIB"
-# Une seule à la fois (install.sh et le démarrage de la session peuvent se croiser)
-if command -v flock >/dev/null 2>&1; then
-  exec 9>"$LIB/.verrou"
-  flock -w 300 9 || exit 0
-fi
+verrou
+# Relu sous verrou : passé à « non » pendant l'attente
+if refus; then decharger; exit 0; fi
 
 cle="$commit $(cat "$SRC/Makefile" "$SRC"/src/* | sha256sum | cut -d' ' -f1)" || exit 0
 neuf=0
@@ -64,6 +101,8 @@ if [ ! -s "$SO" ] || [ "$(cat "$ABI" 2>/dev/null || true)" != "$cle" ]; then
   neuf=1
 fi
 
+# Relu juste avant de charger : passé à « non » pendant la compilation (l'instance qui décharge attend ce verrou)
+if refus; then decharger; exit 0; fi
 charge=0
 hyprctl plugin list -j 2>/dev/null | jq -e 'any(.[]?; .name == "nc-gestes")' >/dev/null 2>&1 && charge=1
 if [ "$charge" = 1 ] && [ "$neuf" = 1 ]; then

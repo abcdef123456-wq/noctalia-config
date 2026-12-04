@@ -356,7 +356,7 @@ class DepotsTerminal(Base):
 
 class ArchiveNeovim(Base):
     def test_extraction_ratee_garde_la_version_precedente(self):
-        bloc = entre('    if [ -n "$na" ] && have curl && ask', '    if [ -z "$nv" ] || ! ver_ge')
+        bloc = entre('    if [ -n "$na" ] && have curl && NC_QID=neovim ask', '    if [ -z "$nv" ] || ! ver_ge')
         na = "nvim-linux-x86_64"
         ancien = self.home / ".local/opt" / na / "bin/nvim"
         ancien.parent.mkdir(parents=True)
@@ -374,7 +374,7 @@ class ArchiveNeovim(Base):
         self.assertEqual(ancien.read_text(), "ancienne version\n")
 
     def test_echec_bascule_apres_extraction_garde_binaire_precedent(self):
-        bloc = entre('    if [ -n "$na" ] && have curl && ask', '    if [ -z "$nv" ] || ! ver_ge')
+        bloc = entre('    if [ -n "$na" ] && have curl && NC_QID=neovim ask', '    if [ -z "$nv" ] || ! ver_ge')
         na = "nvim-linux-x86_64"
         ancien = self.home / ".local/opt" / na / "bin/nvim"
         ancien.parent.mkdir(parents=True)
