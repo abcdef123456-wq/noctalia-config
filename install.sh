@@ -1301,7 +1301,8 @@ detecter_configuration() {
 # seuils que Hyprland, sans descendre sous 1600 x 900 points) et donc sa taille « logique » en points.
 info "$(t "Détection des écrans…" "Detecting displays…")"
 MON=""; PXW=0; PXH=0; MMW=0; MMH=0
-if have jq && have hyprctl && mj="$(sonder 5s 'hyprctl monitors' hyprctl monitors all -j)"; then
+if have jq && have hyprctl &&
+   mj="$(sonder 5s 'hyprctl monitors' hyprctl monitors all -j)"; then
   mj="$(jq -c '([.[] | select(.name | startswith("eDP"))][0]) // .[0] // empty' <<<"$mj" 2>/dev/null || true)"
   if [ -n "$mj" ]; then
     MON="$(jq -r .name <<<"$mj")"
