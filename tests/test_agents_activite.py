@@ -261,6 +261,96 @@ class NcClaudeMultiAgents(unittest.TestCase):
             self.m.hook_ia("qwen", "PostToolUse")
         self.assertEqual({x["id"]: x for x in self.etat()}["qwen-q1"]["etat"], "travail")
 
+        # Gemini Notification sans tool_name (forme toSerializableDetails : command ou filePath)
+        self.m.lire_entree = lambda: {
+            "session_id": "g2", "cwd": "/home/user/site", "notification_type": "ToolPermission",
+            "message": "Confirm bash",
+            "details": {"type": "exec", "title": "Confirm", "command": "rm -rf build", "rootCommand": "rm"},
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("gemini", "Notification")
+        for ev_faux in (
+            {"session_id": "g2", "cwd": "/home/user/site", "tool_name": "read_file", "tool_input": {"file_path": "a.py"}},
+            {"session_id": "g2", "cwd": "/home/user/site", "tool_name": "run_shell_command", "tool_input": {"command": "ls"}},
+        ):
+            self.m.lire_entree = lambda ev=ev_faux: ev
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.m.hook_ia("gemini", "AfterTool")
+            self.assertEqual({x["id"]: x for x in self.etat()}["gemini-g2"]["etat"], "terminal")
+        self.m.lire_entree = lambda: {
+            "session_id": "g2", "cwd": "/home/user/site",
+            "tool_name": "run_shell_command", "tool_input": {"command": "rm -rf build", "directory": "/home/user/site"},
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("gemini", "AfterTool")
+        self.assertEqual({x["id"]: x for x in self.etat()}["gemini-g2"]["etat"], "travail")
+
+        # Gemini Notification modification (filePath -> AfterTool avec file_path / absolute_path)
+        for cle_chemin in ("file_path", "absolute_path"):
+            with self.subTest(cle_chemin=cle_chemin):
+                self.m.lire_entree = lambda: {
+                    "session_id": "g3", "cwd": "/home/user/site", "notification_type": "ToolPermission",
+                    "message": "Confirm edit",
+                    "details": {"type": "edit", "title": "Edit", "filePath": "/home/user/site/a.py"},
+                }
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_ia("gemini", "Notification")
+                self.m.lire_entree = lambda k=cle_chemin: {
+                    "session_id": "g3", "cwd": "/home/user/site",
+                    "tool_name": "replace", "tool_input": {k: "/home/user/site/b.py"},
+                }
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_ia("gemini", "AfterTool")
+                self.assertEqual({x["id"]: x for x in self.etat()}["gemini-g3"]["etat"], "terminal")
+                self.m.lire_entree = lambda k=cle_chemin: {
+                    "session_id": "g3", "cwd": "/home/user/site",
+                    "tool_name": "replace", "tool_input": {k: "/home/user/site/a.py", "old_string": "x"},
+                }
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_ia("gemini", "AfterTool")
+                self.assertEqual({x["id"]: x for x in self.etat()}["gemini-g3"]["etat"], "travail")
+
+        # Qwen : Notification permission_prompt sans outil après PermissionRequest ne doit pas effacer l'outil attendu
+        self.m.lire_entree = lambda: {
+            "session_id": "q2", "cwd": "/home/user/site",
+            "tool_name": "Bash", "tool_input": {"command": "rm -rf build"},
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("qwen", "PermissionRequest")
+        self.m.lire_entree = lambda: {
+            "session_id": "q2", "cwd": "/home/user/site",
+            "notification_type": "permission_prompt", "message": "Approve",
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("qwen", "Notification")
+        self.m.lire_entree = lambda: {
+            "session_id": "q2", "cwd": "/home/user/site",
+            "tool_name": "Read", "tool_input": {"path": "a.py"},
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("qwen", "PostToolUse")
+        self.assertEqual({x["id"]: x for x in self.etat()}["qwen-q2"]["etat"], "terminal")
+        self.m.lire_entree = lambda: {
+            "session_id": "q2", "cwd": "/home/user/site",
+            "tool_name": "Bash", "tool_input": {"command": "rm -rf build"},
+        }
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.m.hook_ia("qwen", "PostToolUse")
+        self.assertEqual({x["id"]: x for x in self.etat()}["qwen-q2"]["etat"], "travail")
+
+    def test_codex_pretooluse_ne_laisse_pas_outil_actif_permanent(self):
+        for cmd in ("ls", "pwd"):
+            self.m.lire_entree = lambda c=cmd: {
+                "session_id": "cx1", "cwd": "/home/user/site",
+                "tool_name": "Bash", "tool_input": {"command": c},
+            }
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.m.hook_ia("codex", "PreToolUse")
+        s = json.loads(Path(self.m.ETAT).read_text())["sessions"]["codex-cx1"]
+        self.assertEqual(s["etat"], "travail")
+        self.assertFalse(s.get("outil_actif"))
+        self.assertNotIn("outils_en_cours", s)
+
 
 def lancer_qml(root, scenario, ecrire_log=None):
     outil = runpy.run_path(str(H.REPO / "outils/rendu-ile.py"))

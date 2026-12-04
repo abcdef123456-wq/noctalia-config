@@ -530,19 +530,38 @@ def _empreinte_args(args):
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
+def _cibles_attente(args):
+    """Valeurs d'identification (commande ou fichier) pour lever une attente sans nom d'outil (Gemini Notification)."""
+    if not isinstance(args, dict):
+        return {}
+    cibles = {}
+    cmd = args.get("command") or args.get("cmd")
+    if isinstance(cmd, str) and cmd.strip():
+        cibles["command"] = cmd.strip()
+    fp = args.get("filePath") or args.get("file_path") or args.get("absolute_path") or args.get("path")
+    if isinstance(fp, str) and fp.strip():
+        cibles["path"] = fp.strip()
+    return cibles
+
+
 def _noter_attente_outil(s, outil, args=None, call_id=""):
+    cibles = _cibles_attente(args)
+    if not outil and not cibles and not call_id:
+        return
     if outil:
         s["attente_outil"] = str(outil).lower()
-    else:
-        s.pop("attente_outil", None)
-    emp = _empreinte_args(args)
-    if emp:
-        s["attente_args"] = emp
-    else:
+        s.pop("attente_cible", None)
+        emp = _empreinte_args(args)
+        if emp:
+            s["attente_args"] = emp
+        else:
+            s.pop("attente_args", None)
+    elif cibles and not s.get("attente_outil"):
+        s["attente_cible"] = cibles
         s.pop("attente_args", None)
     if call_id:
         s["attente_call_id"] = str(call_id)
-    else:
+    elif outil:
         s.pop("attente_call_id", None)
 
 
@@ -550,19 +569,26 @@ def _effacer_attente_outil(s):
     s.pop("attente_outil", None)
     s.pop("attente_args", None)
     s.pop("attente_call_id", None)
+    s.pop("attente_cible", None)
 
 
 def _resolution_attente_outil(s, outil_norm, args, call_id=""):
     att_outil = str(s.get("attente_outil") or "").lower()
-    if not att_outil or outil_norm != att_outil:
-        return False
-    att_cid = str(s.get("attente_call_id") or "")
-    if att_cid and call_id and str(call_id) != att_cid:
-        return False
-    att_args = str(s.get("attente_args") or "")
-    if att_args and _empreinte_args(args) != att_args:
-        return False
-    return True
+    if att_outil:
+        if outil_norm != att_outil:
+            return False
+        att_cid = str(s.get("attente_call_id") or "")
+        if att_cid and call_id and str(call_id) != att_cid:
+            return False
+        att_args = str(s.get("attente_args") or "")
+        if att_args and _empreinte_args(args) != att_args:
+            return False
+        return True
+    att_cible = s.get("attente_cible")
+    if isinstance(att_cible, dict) and att_cible:
+        cibles = _cibles_attente(args)
+        return bool(cibles) and all(cibles.get(k) == v for k, v in att_cible.items())
+    return False
 
 
 def _depiler_outil(en_cours, outil_norm, call_id=""):
@@ -1099,7 +1125,7 @@ def suivre(agent, sid, cwd, quoi, outil="", args=None, erreur=False, message="",
             en_cours = {k: v for k, v in (s.get("outils_en_cours") or {}).items()
                         if isinstance(v, dict) and time.time() - v.get("t", 0) <= 900}
             entree_outil = None
-            if debut_outil or pre_outil:
+            if debut_outil or (pre_outil and agent not in SANS_FIN_OUTIL):
                 a_pre, r_pre = diff_generique(args) if outil_norm in MODIF + ECRIT else (0, 0)
                 cle_outil = str(call_id) if call_id else f"__outil__:{outil_norm}:{len(en_cours)}"
                 en_cours[cle_outil] = {"outil": outil_norm, "a": a_pre, "r": r_pre, "t": time.time()}
@@ -1344,6 +1370,7 @@ def notif_propre(agent):
 DEBUT = ("userpromptsubmit", "beforeagent", "userpromptsubmitted", "beforesubmitprompt", "prompt")
 ETAPE = ("pretooluse", "posttooluse", "aftertool", "tool", "tool_debut", "tool_fin")
 FIN_OUTIL = ("tool_fin",)
+SANS_FIN_OUTIL = ("codex",)
 ATTENTE = ("permissionrequest", "permission")
 FINI = ("stop", "afteragent", "agentstop", "interrupt")
 
