@@ -1,0 +1,690 @@
+"""nc-maj ouvre la fenêtre par défaut, et la fenêtre demande d'abord « Ce que tu acceptes ».
+
+- nc-maj sans option, lancé à la main (terminal) dans une session graphique avec GTK : la fenêtre ; --terminal, une
+  entrée non interactive, --no-system, --files-only, sans session graphique ou depuis la fenêtre : le terminal.
+- La fenêtre relance nc-maj en mode texte (--terminal) : pas de boucle.
+- install.sh --lister-choix : la liste des choix, sans rien faire ; NC_REPONSES : un choix décoché n'est ni fait ni
+  redemandé, un choix coché est fait, une question hors liste est toujours posée.
+Faux python3, faux nc-installeur, faux outils, HOME temporaire : aucun vrai nc-maj ni install.sh sur ce PC, aucune
+fenêtre (la classe Fenetre ne tourne qu'avec un écran, et ne présente jamais la fenêtre).
+"""
+import json
+import os
+import pathlib
+import pty
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import test_maj_gui as G  # noqa: E402
+from test_install_ui import Banc  # noqa: E402
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+M = G.M
+
+
+def lire_pty(maitre):
+    sortie = b""
+    try:
+        while True:
+            morceau = os.read(maitre, 4096)
+            if not morceau:
+                break
+            sortie += morceau
+    except OSError:
+        pass
+    return sortie.decode(errors="replace")
+
+
+class NcMajFenetre(unittest.TestCase):
+    """Le vrai nc-maj dans un dépôt de test (même banc que test_maj_gui), lancé dans un vrai terminal (pty)."""
+    setUp = G.NcMaj.setUp
+    git = G.NcMaj.git
+    nc_maj = G.NcMaj.nc_maj      # entrée standard /dev/null : comme un script, un service ou un agent
+    journal = G.NcMaj.journal
+
+    def nc_maj_terminal(self, *args, prog=None, **sup):
+        env = dict(self.env, **sup)
+        maitre, esclave = pty.openpty()
+        p = subprocess.Popen(["bash", str(prog or G.NC_MAJ), *args], env=env, stdin=esclave, stdout=esclave,
+                             stderr=esclave, close_fds=True, start_new_session=True)
+        os.close(esclave)
+        sortie = lire_pty(maitre)
+        os.close(maitre)
+        return p.wait(timeout=60), sortie
+
+    def fenetres(self):
+        return [l for l in self.journal() if "installeur/nc-installeur" in l]
+
+    def test_sans_option_dans_un_terminal_graphique_ouvre_la_fenetre(self):
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="wayland-test")
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(len(self.fenetres()), 1, self.journal())
+        self.assertTrue(self.fenetres()[0].startswith("python3 ") and self.fenetres()[0].endswith("--maj"), self.journal())
+        self.assertEqual([l for l in self.journal() if l.startswith("install ")], [], "install.sh lancé en plus")
+        self.assertIn("nc-maj --terminal", sortie)
+
+    def test_langue_seule_ouvre_aussi_la_fenetre(self):
+        self.nc_maj_terminal("--en", DISPLAY=":9")
+        self.assertEqual(len(self.fenetres()), 1, self.journal())
+        self.assertTrue(self.fenetres()[0].endswith("--maj --en"), self.journal())
+
+    def test_restent_au_terminal(self):
+        cas = [
+            ("--terminal", ["--terminal"], dict(WAYLAND_DISPLAY="w"), "install |||"),
+            ("--no-system", ["--no-system"], dict(WAYLAND_DISPLAY="w"), "install |||--no-system"),
+            ("--files-only", ["--files-only"], dict(WAYLAND_DISPLAY="w"), "install |||--files-only"),
+            ("sans session graphique", [], {}, "install |||"),
+            ("sans GTK", [], dict(WAYLAND_DISPLAY="w", GI_OK="0"), "install |||"),
+            ("depuis la fenêtre (NC_UI=1)", [], dict(WAYLAND_DISPLAY="w", NC_UI="1"), "install 1|||"),
+        ]
+        for nom, args, env, attendu in cas:
+            with self.subTest(nom):
+                self.j.unlink(missing_ok=True)
+                code, sortie = self.nc_maj_terminal(*args, **env)
+                self.assertEqual(code, 0, sortie)
+                self.assertEqual(self.fenetres(), [], self.journal())
+                self.assertEqual([l for l in self.journal() if l.startswith("install ")], [attendu])
+
+    def test_entree_non_interactive_reste_au_terminal(self):
+        r = self.nc_maj(WAYLAND_DISPLAY="w")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.fenetres(), [])
+        self.assertEqual(self.journal(), ["install |||"])
+
+    def test_aide_et_verifier_sans_fenetre(self):
+        code, sortie = self.nc_maj_terminal("--help", WAYLAND_DISPLAY="w")
+        self.assertEqual(code, 0)
+        self.assertIn("--terminal", sortie)
+        self.assertIn("--no-system", sortie)
+        self.assertEqual(self.journal(), [])
+        self.nc_maj_terminal("verifier", WAYLAND_DISPLAY="w")
+        self.assertEqual(self.fenetres(), [])
+
+    def test_la_fenetre_lance_nc_maj_en_mode_texte(self):
+        """Pas de boucle : la commande que la fenêtre lance (construire_commande), exécutée dans un terminal d'une
+        session graphique avec GTK, ne rouvre pas la fenêtre et va jusqu'à install.sh."""
+        argv, env = M.construire_commande(M.options_install("complet", "fr"), "/s", "/e",
+                                          dict(self.env, NC_MAJ_SCRIPT=str(G.NC_MAJ)), maj=True)
+        self.assertEqual(argv[:2], [str(G.NC_MAJ), "--terminal"])
+        env.update(WAYLAND_DISPLAY="w", GI_OK="1")
+        maitre, esclave = pty.openpty()
+        p = subprocess.Popen(["bash"] + argv, env=env, stdin=subprocess.DEVNULL, stdout=esclave, stderr=esclave,
+                             close_fds=True, start_new_session=True)
+        os.close(esclave)
+        sortie = lire_pty(maitre)
+        os.close(maitre)
+        self.assertEqual(p.wait(timeout=60), 0, sortie)
+        self.assertEqual(self.fenetres(), [])
+        self.assertEqual(self.journal(), ["install 1|/s|/e|--fr"])
+
+    def test_notification_sans_fenetre_ouvre_le_terminal_en_mode_texte(self):
+        self.nc_maj("annoncer", "texte")
+        j = self.journal()
+        self.assertEqual(len(j), 1, j)
+        self.assertIn('"$1" --terminal;', j[0])
+
+
+class Pur(unittest.TestCase):
+    def test_lire_choix(self):
+        texte = ("firefox\tplus\tn\t0\tConfig Firefox\tDans ton profil\n"
+                 "grub\tsysteme\to\t1\tThème GRUB\tLe menu\n"
+                 "grub\tsysteme\tn\t1\tEn double\tx\n"            # un id une seule fois
+                 "Mauvais Id\tplus\to\t0\tT\tx\n"
+                 "x\tautre\to\t0\tT\tx\n"                          # groupe inconnu
+                 "y\tplus\toui\t0\tT\tx\n"                         # défaut inconnu
+                 "z\tplus\to\t0\t\tx\n"                            # sans titre
+                 "trop\tde\tcolonnes\ta\tb\tc\td\n"
+                 "w\tplus\to\t0\tTitre \x1b[31mrouge\x1b[0m\x07\tdétail\n")
+        c = M.lire_choix(texte)
+        self.assertEqual([x["id"] for x in c], ["firefox", "grub", "w"])
+        self.assertEqual(c[0], {"id": "firefox", "groupe": "plus", "defaut": "n", "sensible": False,
+                                "titre": "Config Firefox", "detail": "Dans ton profil"})
+        self.assertTrue(c[1]["sensible"])
+        self.assertEqual(c[2]["titre"], "Titre rouge")
+        self.assertEqual(M.lire_choix(""), [])
+
+    def test_titre_de_la_fenetre(self):
+        self.assertEqual(M.titre_fenetre(M.T["fr"], True), "Mise à jour")
+        self.assertEqual(M.titre_fenetre(M.T["en"], True), "Update")
+        self.assertEqual(M.titre_fenetre(M.T["fr"], False), "Installation")
+        self.assertEqual(M.titre_fenetre(M.T["en"], False), "Installation")
+
+    def test_reponses(self):
+        c = M.lire_choix("a\tplus\to\t0\tA\t\nb\tsysteme\to\t1\tB\t\nc\tplus\tn\t0\tC\t\n")
+        self.assertEqual(M.reponses_choix(c, ["b", "c", "pas-affiche"]), "a=n b=o c=o")
+        self.assertEqual(M.reponses_choix(c, []), "a=n b=n c=n")
+        self.assertEqual(M.reponses_choix([], ["a"]), "")
+
+    def test_lister_choix_avec_un_faux_install_sh(self):
+        with tempfile.TemporaryDirectory() as d:
+            faux = pathlib.Path(d, "install.sh")
+            faux.write_text('#!/bin/sh\necho "$*" > "$J"; env | grep -c "^NC_UI\\|^NC_REPONSES" >> "$J"\n'
+                            'printf "firefox\\tplus\\tn\\t0\\tFirefox\\tx\\n"\n')
+            faux.chmod(0o755)
+            env = dict(os.environ, NC_INSTALLEUR_SCRIPT=str(faux), J=str(pathlib.Path(d, "j")), NC_UI="1",
+                       NC_UI_SORTIE="/s", NC_REPONSES="a=o")
+            self.assertEqual([c["id"] for c in M.lister_choix("no-system", "en", env)], ["firefox"])
+            args, n = pathlib.Path(d, "j").read_text().split("\n")[:2]
+            self.assertEqual(args, "--lister-choix --no-system --en")
+            self.assertEqual(n, "0", "NC_UI ou NC_REPONSES passés à la liste")
+            faux.write_text("#!/bin/sh\necho 'firefox\tplus\tn\t0\tFirefox\tx'\nexit 1\n")
+            self.assertEqual(M.lister_choix("complet", "fr", env), [], "un échec ne propose rien")
+            env["NC_INSTALLEUR_SCRIPT"] = str(pathlib.Path(d, "absent"))
+            self.assertEqual(M.lister_choix("complet", "fr", env), [])
+
+
+class EtapeDemandee(unittest.TestCase):
+    """--restore et --seulement : pas de page « Ce que tu acceptes » (aucune case ne doit répondre à leur place)."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.j = pathlib.Path(d.name, "j")
+        faux = pathlib.Path(d.name, "install.sh")
+        faux.write_text('#!/bin/sh\necho "$*" >> "$J"\nprintf "assistant-vpn\\tsysteme\\tn\\t1\\tKill switch\\tx\\n"\n')
+        faux.chmod(0o755)
+        self.env = dict(os.environ, NC_INSTALLEUR_SCRIPT=str(faux), J=str(self.j))
+
+    def test_restore_et_seulement_sans_liste(self):
+        for reste in (["--seulement", "killswitch"], ["--seulement", "energie"], ["--seulement=killswitch"],
+                      ["--restore"], ["--oui", "--seulement", "killswitch"]):
+            with self.subTest(reste=reste):
+                self.assertEqual(M.lister_choix("complet", "fr", self.env, reste=reste), [])
+        self.assertFalse(self.j.exists(), "install.sh --lister-choix lancé quand même")
+
+    def test_autres_options_transmises(self):
+        self.assertEqual([c["id"] for c in M.lister_choix("complet", "fr", self.env, reste=["--garmin"])],
+                         ["assistant-vpn"])
+        self.assertEqual(self.j.read_text().split("\n")[0], "--lister-choix --fr --garmin")
+
+
+def fonctions_ask():
+    src = (REPO / "install.sh").read_text()
+    d = src.index("nc_json_echappe() {")
+    f = src.index("\nsay()", d)
+    a = src.index("ask() {")
+    z = src.index("\nANNULE=10", a)
+    return src[d:f] + "\nsans_tty() { true; }\n" + src[a:z]
+
+
+class ReponsesDAvance(unittest.TestCase):
+    """La vraie fonction ask() d'install.sh, extraite : NC_QID + NC_REPONSES."""
+
+    def setUp(self):
+        self.b = Banc()
+        self.addCleanup(self.b.fin)
+
+    def lancer(self, reponses, ui="1", live=("1 o", "2 o")):
+        e = self.b.env(entree=None)
+        e.update(NC_UI_ENTREE=str(self.b.entree), NC_REPONSES=reponses)
+        os.mkfifo(self.b.entree)
+        fd = os.open(self.b.entree, os.O_RDWR)
+        for ligne in live:
+            os.write(fd, (ligne + "\n").encode())
+        script = (f"MODE={getattr(self, 'mode', 'full')}; NC_UI={ui}; NC_UI_ID=0; NC_UI_IN=1; OUI=0; t(){{ echo \"$1\"; }}; info(){{ echo \"INFO $*\"; }}\n"
+                  'exec 3>>"$NC_UI_SORTIE"; exec 4<>"$NC_UI_ENTREE"\n' + fonctions_ask() + "\n"
+                  'NC_QID=firefox ask "Firefox ?" o && echo FAIT_firefox\n'
+                  'NC_QID=grub ask "GRUB ?" n sensible && echo FAIT_grub\n'
+                  'NC_QID=autre ask "Pas dans la liste ?" n && echo FAIT_autre\n'
+                  'ask "Sans identifiant ?" n && echo FAIT_sansid\n'
+                  'echo "QID=[${NC_QID:-}]"\n')
+        r = subprocess.run(["bash", "-c", script], env=e, capture_output=True, text=True, timeout=20)
+        os.close(fd)
+        evs = [json.loads(l) for l in self.b.sortie.read_text().splitlines()] if self.b.sortie.exists() else []
+        return r, [ev["question"] for ev in evs if ev["type"] == "question"]
+
+    def test_decoche_pas_fait_ni_redemande_coche_fait_hors_liste_pose(self):
+        r, questions = self.lancer("firefox=n grub=o")
+        self.assertNotIn("FAIT_firefox", r.stdout, "décoché : pas fait")
+        self.assertIn("FAIT_grub", r.stdout, "coché : fait, même sensible et non par défaut")
+        self.assertEqual(questions, ["Pas dans la liste ?", "Sans identifiant ?"], "seules les questions hors liste")
+        self.assertIn("FAIT_autre", r.stdout)       # réponses « o » de la fenêtre, en direct
+        self.assertIn("FAIT_sansid", r.stdout)
+        self.assertIn("INFO Firefox ? -> non", r.stdout)
+        self.assertIn("QID=[]", r.stdout, "NC_QID ne déborde pas sur la suite")
+
+    def test_mode_seulement_toujours_pose(self):
+        """--seulement : l'étape demandée exprès ; une case (même décochée) ne répond jamais à sa place."""
+        self.mode = "seulement"
+        r, questions = self.lancer("firefox=n grub=n")
+        self.assertIn("Firefox ?", questions)
+        self.assertIn("GRUB ?", questions)
+        self.assertIn("FAIT_firefox", r.stdout)       # réponse « o » donnée en direct
+
+    def test_en_double_non_l_emporte(self):
+        r, _ = self.lancer("grub=o grub=n firefox=n")
+        self.assertNotIn("FAIT_grub", r.stdout)
+
+    def test_hors_fenetre_ignore(self):
+        """Sans NC_UI=1 (terminal, script) : NC_REPONSES ne compte pas ; une étape sensible reste à non sans --oui."""
+        r, questions = self.lancer("firefox=n grub=o", ui="0", live=())
+        self.assertIn("FAIT_firefox", r.stdout)   # réponse par défaut (o), pas la case décochée
+        self.assertNotIn("FAIT_grub", r.stdout)
+        self.assertEqual(questions, [])
+
+
+class InstallFichiers(unittest.TestCase):
+    """Le vrai install.sh --files-only (banc de test_install_ui) : les lignes de ~/.zshrc proposées à chaque mise à jour."""
+
+    def setUp(self):
+        self.b = Banc()
+        self.addCleanup(self.b.fin)
+        self.zshrc = self.b.home / ".zshrc"
+        self.zshrc.write_text("# à moi\n[[ -r ~/.config/nc/ia.zsh ]] && source ~/.config/nc/ia.zsh\n")
+
+    def oui(self, ev):
+        return f"{ev['id']} o" if ev["type"] == "question" else None
+
+    def test_decoche_pas_fait_ni_demande(self):
+        code, sortie, evs = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "zsh-outils=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertFalse([e for e in evs if e["type"] == "question" and "outils modernes" in e["question"]])
+        self.assertNotIn("outils.zsh", self.zshrc.read_text())
+
+    def test_coche_fait_et_question_hors_liste_posee(self):
+        code, sortie, evs = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "zsh-outils=o"})
+        self.assertEqual(code, 0, sortie)
+        questions = [e["question"] for e in evs if e["type"] == "question"]
+        self.assertFalse([q for q in questions if "outils modernes" in q], questions)
+        self.assertTrue([q for q in questions if "commandes longues" in q], "zsh-terminal, hors liste : posée")
+        self.assertTrue([q for q in questions if "On y va" in q], "On y va : toujours posée")
+        texte = self.zshrc.read_text()
+        self.assertIn("source ~/.config/nc/outils.zsh", texte)
+        self.assertIn("source ~/.config/nc/terminal.zsh", texte)
+
+
+class Lister(unittest.TestCase):
+    """install.sh --lister-choix dans le banc : la liste, et rien d'autre (ni sudo, ni fichier, ni question)."""
+
+    def setUp(self):
+        self.b = Banc()
+        self.addCleanup(self.b.fin)
+
+    def etat(self):   # sans les journaux du banc (appels, vars)
+        return sorted(str(p.relative_to(self.b.d)) for p in self.b.d.rglob("*") if p.name not in ("appels", "vars"))
+
+    def lister(self, *args, banc=None):
+        b = banc or self.b
+        e = b.env(ui=False, entree=None)
+        r = subprocess.run(["bash", str(REPO / "install.sh"), "--lister-choix", *args], env=e,
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        choix = M.lire_choix(r.stdout)
+        self.assertEqual(len(choix), len(r.stdout.splitlines()), "ligne illisible : " + r.stdout)
+        return choix
+
+    def test_zshrc_et_firefox(self):
+        (self.b.home / ".zshrc").write_text("source ~/.config/nc/ia.zsh\n")
+        self.assertEqual([c["id"] for c in self.lister("--files-only")], ["zsh-outils", "zsh-terminal"])
+        (self.b.home / ".zshrc").write_text("source ~/.config/nc/ia.zsh\nsource ~/.config/nc/outils.zsh\n"
+                                             "source ~/.config/nc/terminal.zsh\n")
+        self.assertEqual(self.lister("--files-only"), [], "déjà fait : pas proposé")
+        bin_ = self.b.home / ".local/bin"
+        bin_.mkdir(parents=True)
+        (bin_ / "nc-firefox").write_text('#!/bin/sh\ncase "$1" in profil) exit 0;; *) exit 1;; esac\n')
+        (bin_ / "nc-firefox").chmod(0o755)
+        ids = [c["id"] for c in self.lister("--no-system")]
+        self.assertIn("firefox", ids)
+        self.assertNotIn("firefox", [c["id"] for c in self.lister("--files-only")])
+        c = next(c for c in self.lister("--no-system", "--fr") if c["id"] == "firefox")
+        self.assertEqual((c["groupe"], c["defaut"], c["sensible"]), ("plus", "n", False))
+        self.assertIn("Firefox", c["titre"])
+
+    def test_rien_pour_restore_et_seulement(self):
+        (self.b.home / ".zshrc").write_text("source ~/.config/nc/ia.zsh\n")
+        self.assertTrue(self.lister())                       # témoin : il y a bien des choix en installation
+        for args in (["--restore"], ["--seulement", "killswitch"], ["--seulement=energie"]):
+            self.assertEqual(self.lister(*args), [], args)
+
+    def test_sans_systeme_hors_installation_complete(self):
+        for mode in ("--no-system", "--files-only"):
+            self.assertEqual([c for c in self.lister(mode) if c["groupe"] == "systeme"], [], mode)
+
+    def test_nixos_ni_systeme_ni_terminal(self):
+        b = Banc(famille="nixos")
+        self.addCleanup(b.fin)
+        ids = [c["id"] for c in self.lister(banc=b)]
+        for i in ("terminal", "neovim", "energie", "grub", "sddm", "nvidia", "paccache"):
+            self.assertNotIn(i, ids)
+
+    def test_ne_fait_rien(self):
+        (self.b.home / ".zshrc").write_text("source ~/.config/nc/ia.zsh\n")
+        avant = self.etat()
+        t0 = time.monotonic()
+        choix = self.lister()      # installation complète : étapes système comprises (lues sur ce PC, sans rien écrire)
+        self.assertLess(time.monotonic() - t0, 30)
+        self.assertEqual(self.etat(), avant, "un fichier a été écrit")
+        # Seule lecture permise du gestionnaire de paquets : « pacman -Si tlp-pd » (portable, sans rafraîchir les listes)
+        appels = [l for l in self.b.appels().splitlines() if l != "pacman -Si tlp-pd"]
+        self.assertEqual(appels, [], "sudo, gestionnaire de paquets ou réseau appelé")
+        self.assertTrue(all(c["groupe"] in ("plus", "systeme") for c in choix))
+        self.assertIn("energie", [c["id"] for c in choix])   # aucun service de profils actif dans le banc
+
+    def test_lister_choix_de_la_fenetre_avec_le_vrai_install_sh(self):
+        (self.b.home / ".zshrc").write_text("source ~/.config/nc/ia.zsh\n")
+        env = dict(self.b.env(ui=False, entree=None), NC_INSTALLEUR_SCRIPT=str(REPO / "install.sh"))
+        self.assertEqual([c["id"] for c in M.lister_choix("files-only", "en", env)], ["zsh-outils", "zsh-terminal"])
+        self.assertEqual(M.lister_choix("files-only", "en", env)[0]["titre"], "Modern terminal tools")
+
+    def test_chaque_choix_a_sa_question(self):
+        """Chaque id listé correspond à au moins un « NC_QID=id ask » d'install.sh (et inversement)."""
+        import re
+        src = (REPO / "install.sh").read_text()
+        bloc = src[src.index('if [ "$LISTER" = 1 ]; then'):src.index("# ── Retour arrière")]
+        listes = set(re.findall(r"\blc ([a-z0-9-]+) (?:plus|systeme) [on] [01] ", bloc))
+        poses = set(re.findall(r"NC_QID=([a-z0-9-]+) ask \"", src))
+        # Choix sans question en mode terminal (aucune question nouvelle) : réponse lue directement dans NC_REPONSES
+        lus = set(re.findall(r'"1:"\*" ([a-z0-9-]+)=n "\*\)', src))
+        self.assertEqual(lus, {"plugin-gestes"})
+        self.assertTrue(listes)
+        self.assertEqual(listes, poses | lus)
+
+
+PG = ".local/share/nc/plugins/nc-gestes"
+
+
+class PluginGestes(unittest.TestCase):
+    """Case « plugin-gestes » : vrai install.sh (banc), faux pkg-config ; rien n'est compilé ni chargé ici."""
+
+    def setUp(self):
+        self.b = Banc()
+        self.addCleanup(self.b.fin)
+        # faux pkg-config : en-têtes d'Hyprland présents tant que le fichier « entetes » existe
+        (self.b.d / "entetes").touch()
+        p = self.b.bin / "pkg-config"
+        p.write_text(f'#!/bin/sh\necho "pkg-config $*" >> "{self.b.d}/pkg"\n[ -e "{self.b.d}/entetes" ]\n')
+        p.chmod(0o755)
+        self.rc = self.b.home / ".config/nc/reglages.conf"
+        self.marque = self.b.home / ".local/state/noctalia-config/plugin-gestes-propose"
+
+    def get(self):
+        """La valeur vue par nc-reglages (copié par install.sh dans le HOME du banc)."""
+        r = subprocess.run([sys.executable, str(self.b.home / ".local/bin/nc-reglages"), "get", "PLUGIN_GESTES"],
+                           env=self.b.env(ui=False, entree=None), capture_output=True, text=True, timeout=30)
+        return r.stdout.strip()
+
+    def sauvegardes(self):
+        return sorted((self.b.home / ".local/state/noctalia-config").glob("backup-*/.config/nc/reglages.conf"))
+
+    def oui(self, ev):
+        return f"{ev['id']} o" if ev["type"] == "question" else None
+
+    def session(self):
+        """Fausse session Hyprland compatible : faux hyprctl (état « chargé » dans un fichier), faux make et g++,
+        en-têtes du même commit ; le journal dit ce qui a été compilé ou chargé. Rien de vrai n'est lancé."""
+        e = self.b.d / "hypr"
+        (e / "inc/hyprland/src").mkdir(parents=True)
+        (e / "inc/hyprland/src/version.h").write_text('#define GIT_COMMIT_HASH "abc123"\n')
+        self.jh = self.b.d / "hypr.log"
+        faux = {
+            "hyprctl": f'''echo "hyprctl $*" >> "{self.jh}"
+case "$1 $2" in
+  "version -j") echo '{{"commit": "abc123"}}' ;;
+  "plugin list") if [ -e "{e}/charge" ]; then echo '[{{"name": "nc-gestes"}}]'; else echo '[]'; fi ;;
+  "plugin load") touch "{e}/charge"; echo ok ;;
+  "plugin unload") rm -f "{e}/charge"; echo ok ;;
+  *) echo ok ;;
+esac''',
+            "pkg-config": f'''echo "pkg-config $*" >> "{self.b.d}/pkg"
+case "$1" in --cflags-only-I) echo "-I{e}/inc/hyprland/src" ;; *) [ -e "{self.b.d}/entetes" ] ;; esac''',
+            "make": f'''echo "make $*" >> "{self.jh}"
+for a in "$@"; do case "$a" in SORTIE=*) echo so > "${{a#SORTIE=}}" ;; esac; done''',
+            "g++": "exit 0",
+        }
+        for nom, corps in faux.items():
+            p = self.b.bin / nom
+            p.unlink(missing_ok=True)
+            p.write_text("#!/bin/sh\n" + corps + "\n")
+            p.chmod(0o755)
+        for nom in ("jq", "nice", "flock"):
+            p = self.b.bin / nom
+            p.unlink(missing_ok=True)
+            p.symlink_to(shutil.which(nom))
+        self.charge = e / "charge"
+        return {"HYPRLAND_INSTANCE_SIGNATURE": "essai"}
+
+    def journal_hypr(self):
+        return self.jh.read_text().splitlines() if self.jh.exists() else []
+
+    def sources_existantes(self):
+        src = self.b.home / PG
+        (src / "src").mkdir(parents=True)
+        (src / "Makefile").write_text("all:\n")
+        (src / "src/main.cpp").write_text("// ancien\n")
+
+    def questions_plugin(self, evs):
+        return [e for e in evs if e["type"] == "question" and "plugin" in e["question"].lower()]
+
+    def test_listee_seulement_si_compilable_et_jamais_choisie(self):
+        lister = Lister.lister.__get__(self)
+        c = [c for c in lister("--files-only") if c["id"] == "plugin-gestes"]
+        self.assertEqual(len(c), 1)
+        self.assertEqual((c[0]["groupe"], c[0]["defaut"], c[0]["sensible"]), ("plus", "o", False))
+        self.assertIn("Plugin Hyprland", c[0]["titre"])
+        self.assertIn("pkg-config --exists hyprland", (self.b.d / "pkg").read_text())
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("PLUGIN_GESTES=non\nPLUGIN_GESTES=oui\n")          # la dernière ligne compte : oui
+        self.assertIn("plugin-gestes", [c["id"] for c in lister("--files-only")])
+        self.rc.write_text("PLUGIN_GESTES=non\n")                             # non choisi dans nc-reglages
+        self.assertNotIn("plugin-gestes", [c["id"] for c in lister("--files-only")])
+        # déjà répondu dans la fenêtre (marque), même si nc-reglages a depuis effacé la ligne en remettant « oui »
+        self.rc.write_text("TAPOTER_CLIC=non\n")
+        self.marque.parent.mkdir(parents=True)
+        self.marque.touch()
+        self.assertNotIn("plugin-gestes", [c["id"] for c in lister("--files-only")])
+        self.marque.unlink()
+        (self.b.d / "entetes").unlink()                                   # pas compilable ici : pas proposé
+        self.assertNotIn("plugin-gestes", [c["id"] for c in lister("--files-only")])
+
+    def test_decochee_ecrit_non_sources_gardees(self):
+        """Écrit par nc-reglages (son verrou, son fichier temporaire), après la sauvegarde de reglages.conf. Les
+        sources sont copiées quand même : c'est le réglage qui empêche compilation et chargement (réactivable)."""
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("TAPOTER_CLIC=non\n")
+        code, sortie, evs = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(self.get(), "non")
+        self.assertIn("TAPOTER_CLIC=non", self.rc.read_text())
+        self.assertEqual([p.read_text() for p in self.sauvegardes()], ["TAPOTER_CLIC=non\n"], "pas de sauvegarde")
+        self.assertTrue((self.b.home / PG / "Makefile").is_file(), "sources pas copiées : réactivation impossible")
+        self.assertTrue(self.marque.exists())
+        self.assertEqual(self.questions_plugin(evs), [])
+
+    def test_decochee_lien_symbolique_garde(self):
+        """reglages.conf en lien symbolique (stow…) : le lien reste, sa cible est modifiée."""
+        cible = self.b.d / "dotfiles/reglages.conf"
+        cible.parent.mkdir()
+        cible.write_text("TAPOTER_CLIC=non\n")
+        self.rc.parent.mkdir(parents=True)
+        self.rc.symlink_to(cible)
+        code, sortie, _ = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertTrue(self.rc.is_symlink(), "le lien a été remplacé par un fichier")
+        self.assertIn("PLUGIN_GESTES=non", cible.read_text())
+
+    def test_decochee_puis_restore_lien_et_contenu(self):
+        """reglages.conf en lien vers des dotfiles : --restore remet les anciens octets dans la cible, le lien reste,
+        et la marque « déjà proposé » est mise de côté (la case reviendra)."""
+        cible = self.b.d / "dotfiles/reglages.conf"
+        cible.parent.mkdir()
+        cible.write_text("TAPOTER_CLIC=non\n")
+        self.rc.parent.mkdir(parents=True)
+        self.rc.symlink_to(cible)
+        code, sortie, _ = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertIn("PLUGIN_GESTES=non", cible.read_text())
+        self.assertTrue(self.marque.exists())
+        self.b.entree.unlink()
+        code, sortie, _ = self.b.lance("--restore", repond=self.oui)
+        self.assertEqual(code, 0, sortie)
+        self.assertTrue(self.rc.is_symlink(), "le lien a été remplacé par un fichier")
+        self.assertEqual(self.rc.resolve(), cible.resolve())
+        self.assertEqual(cible.read_text(), "TAPOTER_CLIC=non\n", "PLUGIN_GESTES=non a survécu au retour arrière")
+        self.assertFalse(self.marque.exists())
+
+    def test_sans_sources_refuser_puis_reactiver(self):
+        """Jamais eu les sources -> case décochée -> « oui » dans nc-reglages : compilé et chargé tout de suite."""
+        env = self.session()
+        code, sortie, _ = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(self.get(), "non")
+        self.assertEqual([l for l in self.journal_hypr() if l.startswith(("make", "hyprctl plugin load"))], [])
+        r = subprocess.run([sys.executable, str(self.b.home / ".local/bin/nc-reglages"), "set", "PLUGIN_GESTES", "oui"],
+                           env=dict(self.b.env(ui=False, entree=None), **env), capture_output=True, text=True,
+                           timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        fin = time.monotonic() + 20                         # nc-plugin-sync tourne en arrière-plan
+        while time.monotonic() < fin and not self.charge.exists():
+            time.sleep(0.1)
+        self.assertTrue(self.charge.exists(), self.journal_hypr())
+        self.assertEqual(len([l for l in self.journal_hypr() if l.startswith("make")]), 1)
+
+    def test_verrou_pris_mode_complet_rien_compile_ni_charge(self):
+        """Case décochée, réglage pas écrit (verrou de nc-reglages tenu), sources déjà là, session compatible : le
+        refus vaut pour toute cette mise à jour, synchronisation du plugin comprise."""
+        import fcntl
+        env = self.session()
+        self.sources_existantes()
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("TAPOTER_CLIC=non\n")
+        # faux pacman : tout est déjà installé (sinon install.sh s'arrête aux paquets, avant le plugin)
+        (self.b.bin / "pacman").unlink()
+        (self.b.bin / "pacman").write_text('#!/bin/sh\necho "pacman $*" >> "%s"\nexit 0\n' % self.b.journal)
+        (self.b.bin / "pacman").chmod(0o755)
+        fd = os.open(str(self.rc) + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        code, sortie, _ = self.b.lance("--no-system", repond=self.oui,
+                                       env_plus=dict(env, NC_REPONSES="plugin-gestes=n", NC_REGLAGES_ATTENTE="2"))
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(self.rc.read_text(), "TAPOTER_CLIC=non\n")
+        self.assertTrue([l for l in self.journal_hypr() if l.startswith("hyprctl plugin list")],
+                        "nc-plugin-sync pas lancé : l'essai ne prouve rien\n" + sortie[-3000:])
+        self.assertEqual([l for l in self.journal_hypr() if l.startswith(("make", "hyprctl plugin load"))], [])
+        self.assertFalse(self.charge.exists())
+
+    def test_decochee_verrou_pris_rien_d_ecrase(self):
+        """Verrou de nc-reglages tenu ailleurs : rien n'est écrit (pas de passage en force), et le plugin n'est quand
+        même pas installé cette fois (la case décochée compte)."""
+        import fcntl
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("TAPOTER_CLIC=non\n")
+        fd = os.open(str(self.rc) + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+        self.addCleanup(os.close, fd)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        code, sortie, _ = self.b.lance("--files-only", repond=self.oui,
+                                       env_plus={"NC_REPONSES": "plugin-gestes=n", "NC_REGLAGES_ATTENTE": "2"})
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(self.rc.read_text(), "TAPOTER_CLIC=non\n")
+        self.assertIn("PLUGIN_GESTES", sortie)                   # l'avertissement
+        self.assertFalse(self.marque.exists(), "réponse pas enregistrée : la case sera reproposée")
+
+    def test_cochee_copie_sans_rien_ecrire(self):
+        """Cochée = le défaut : reglages.conf n'est pas touché, seule la marque « déjà proposé » est posée."""
+        code, sortie, evs = self.b.lance("--files-only", repond=self.oui, env_plus={"NC_REPONSES": "plugin-gestes=o"})
+        self.assertEqual(code, 0, sortie)
+        self.assertNotIn("PLUGIN_GESTES", self.rc.read_text() if self.rc.exists() else "")
+        self.assertTrue((self.b.home / PG / "Makefile").is_file())
+        self.assertTrue(self.marque.exists())
+        self.assertEqual(self.questions_plugin(evs), [])
+
+    def test_terminal_ni_question_ni_reglage(self):
+        """Mode terminal (et NC_REPONSES hors fenêtre ignoré) : comme avant, sources copiées, réglage pas touché."""
+        code, sortie, evs = self.b.lance("--files-only", ui=False, entree=None,
+                                         env_plus={"NC_REPONSES": "plugin-gestes=n"})
+        self.assertEqual(code, 0, sortie)
+        self.assertTrue((self.b.home / PG / "Makefile").is_file())
+        self.assertNotIn("PLUGIN_GESTES", self.rc.read_text() if self.rc.exists() else "")
+        self.assertFalse(self.marque.exists())
+        # sans terminal, chaque question posée laisse « -> réponse par défaut » : aucune sur le plugin
+        self.assertEqual([l for l in sortie.splitlines() if "réponse par défaut" in l and "plugin" in l.lower()], [])
+
+    def test_non_puis_oui_la_derniere_ligne_compte(self):
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("PLUGIN_GESTES=non\nPLUGIN_GESTES=oui\n")
+        code, sortie, _ = self.b.lance("--files-only", ui=False, entree=None)
+        self.assertEqual(code, 0, sortie)
+        self.assertTrue((self.b.home / PG / "Makefile").is_file())
+
+    def test_reglage_non_existant_respecte_sans_fenetre(self):
+        self.rc.parent.mkdir(parents=True)
+        self.rc.write_text("PLUGIN_GESTES=non\n")
+        code, sortie, _ = self.b.lance("--files-only", ui=False, entree=None)
+        self.assertEqual(code, 0, sortie)
+        self.assertTrue((self.b.home / PG / "Makefile").is_file())   # gardées, pas compilées (nc-plugin-sync)
+        self.assertEqual(self.rc.read_text(), "PLUGIN_GESTES=non\n")
+
+
+def _gtk_ok():
+    try:
+        import gi
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, Gtk  # noqa: F401
+        return bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY") or os.environ.get("BROADWAY_DISPLAY"))
+    except Exception:
+        return False
+
+
+@unittest.skipUnless(_gtk_ok(), "GTK 4, libadwaita ou écran absents")
+class Fenetre(unittest.TestCase):
+    """La page « Ce que tu acceptes », construite sans être présentée (faux install.sh qui liste deux choix)."""
+
+    def test_page_accepter(self):
+        M.charger_gtk()
+        if not M.Gtk.init_check():
+            self.skipTest("pas d'écran")
+        M.Adw.init()
+        with tempfile.TemporaryDirectory() as d:
+            faux = pathlib.Path(d, "install.sh")
+            faux.write_text('#!/bin/sh\nprintf "firefox\\tplus\\tn\\t0\\tConfig Firefox\\tDans ton profil\\n'
+                            'grub\\tsysteme\\to\\t1\\tThème GRUB\\tLe menu de démarrage\\n"\n')
+            faux.chmod(0o755)
+            app = M.Adw.Application(application_id="org.noctalia.config.installeur.testchoix")
+            ui = M.Interface(app, ["--maj", "--fr"], {"NC_OS_RELEASE": "/nulle/part", "NC_INSTALLEUR_SCRIPT": str(faux),
+                                                      "PATH": os.environ.get("PATH", "/usr/bin"), "HOME": d})
+            self.assertEqual(ui.win.get_title(), "Mise à jour")
+            self.assertTrue(ui._choix_prets.wait(20))
+            ui._suite_maj()
+            self.assertEqual(ui.pile.get_visible_child_name(), "accepter")
+            self.assertEqual({i: c.get_active() for i, c in ui.cases.items()}, {"firefox": False, "grub": True})
+            self.assertEqual(ui.reponses(), "firefox=n grub=o")
+            ui.cases["firefox"].set_active(True)
+            ui.cases["grub"].set_active(False)
+            self.assertEqual(ui.reponses(), "firefox=o grub=n")
+            # Double appel : une seule page « accepter », les cases déjà touchées gardées
+            pages = ui.pile.get_pages().get_n_items()
+            ui._suite_maj()
+            self.assertEqual(ui.pile.get_pages().get_n_items(), pages)
+            self.assertEqual(ui.reponses(), "firefox=o grub=n")
+            # Double clic sur « Mettre à jour » : une seule session
+            sessions = []
+
+            class FausseSession:
+                def __init__(self, *a):
+                    sessions.append(a)
+
+                def demarrer(self):
+                    pass
+            vrai, M.Session = M.Session, FausseSession
+            maj = pathlib.Path(d, "nc-maj")
+            maj.write_text("#!/bin/sh\n")
+            ui.env["NC_MAJ_SCRIPT"] = str(maj)
+            try:
+                bouton = ui.bouton_accepter
+                bouton.emit("clicked")
+                bouton.emit("clicked")
+                ui._lancer()
+            finally:
+                M.Session = vrai
+            self.assertEqual(len(sessions), 1)
+            self.assertFalse(bouton.get_sensitive())
+
+
+if __name__ == "__main__":
+    unittest.main()

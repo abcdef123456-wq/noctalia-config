@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -33,6 +34,8 @@ esac''',
 esac''',
     "make": r'''echo "make $*" >> "$J"
 [ -e "$E/echec" ] && { echo "erreur de compilation" >&2; exit 1; }
+# « attendre » : make en cours jusqu'à ce que le test pose « go » (bascule du réglage pendant la compilation)
+if [ -e "$E/attendre" ]; then touch "$E/en-cours"; while [ ! -e "$E/go" ]; do sleep 0.05; done; fi
 for a in "$@"; do case "$a" in SORTIE=*) printf 'so %s' "$(cat "$E/commit")" > "${a#SORTIE=}" ;; esac; done''',
     "g++": "exit 0",
     "qs": 'echo "qs $*" >> "$J"',
@@ -153,6 +156,137 @@ class PluginSync(unittest.TestCase):
         self.assertEqual(so.read_text(), "so " + COMMIT)          # l'ancien .so n'est pas abîmé
         self.assertEqual(self.compte(j, "hyprctl plugin load"), 0)
         self.assertEqual([p.name for p in self.lib.iterdir() if p.name.startswith(".nc-gestes")], [])   # pas de reste
+
+    def reglage(self, ligne):
+        rc = self.home / ".config/nc/reglages.conf"
+        rc.parent.mkdir(parents=True, exist_ok=True)
+        rc.write_text("STYLE=nord\n" + ligne + "\n")
+
+    def test_reglage_non_ni_compile_ni_charge(self):
+        """PLUGIN_GESTES=non (nc-reglages, ou case décochée dans la fenêtre de mise à jour) : rien du tout."""
+        for ligne in ("PLUGIN_GESTES=non", 'PLUGIN_GESTES = "non"'):
+            with self.subTest(ligne=ligne):
+                self.reglage(ligne)
+                r, j = self.lancer()
+                self.assertEqual((r.stdout, r.stderr), ("", ""))
+                self.assertEqual(self.compte(j, "make"), 0)
+                self.assertEqual(self.compte(j, "hyprctl plugin load"), 0)
+                self.assertEqual(self.compte(j, "hyprctl eval"), 0)
+                self.assertFalse((self.lib / "nc-gestes.so").exists())
+
+    def test_reglage_non_decharge_le_plugin_deja_charge(self):
+        self.lancer()                                              # chargé (réglage par défaut : oui)
+        self.assertTrue((self.etat / "charge").exists())
+        self.reglage("PLUGIN_GESTES=non")
+        _, j = self.lancer()
+        so = self.lib / "nc-gestes.so"
+        self.assertIn(f"hyprctl plugin unload {so}", j)
+        self.assertFalse((self.etat / "charge").exists())
+        self.assertEqual(self.compte(j, "make") + self.compte(j, "hyprctl plugin load"), 0)
+        _, j = self.lancer()                                       # déjà déchargé : seulement « plugin list »
+        self.assertEqual([l for l in j if l.startswith("hyprctl plugin")], ["hyprctl plugin list -j"])
+
+    def test_non_puis_oui_la_derniere_ligne_compte(self):
+        self.reglage("PLUGIN_GESTES=non\nPLUGIN_GESTES=oui")
+        _, j = self.lancer()
+        self.assertEqual(self.compte(j, "make"), 1)
+        self.assertIn(f"hyprctl plugin load {self.lib / 'nc-gestes.so'}", j)
+
+    def test_non_pendant_la_compilation_rien_ne_reste_charge(self):
+        """Réglage passé à « non » pendant le premier make : à la fin, le plugin n'est pas chargé (les deux chemins
+        prennent le même verrou, et le réglage est relu sous verrou avant de charger)."""
+        import time
+        (self.etat / "attendre").touch()
+        a = subprocess.Popen(["bash", str(SCRIPT)], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True)
+        self.addCleanup(lambda: a.poll() is None and a.kill())
+        fin = time.monotonic() + 20
+        while not (self.etat / "en-cours").exists() and time.monotonic() < fin:
+            time.sleep(0.05)
+        self.assertTrue((self.etat / "en-cours").exists(), "make pas lancé")
+        self.reglage("PLUGIN_GESTES=non")                           # nc-reglages set PLUGIN_GESTES non…
+        b = subprocess.Popen(["bash", str(SCRIPT)], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True)                             # … qui relance nc-plugin-sync
+        self.addCleanup(lambda: b.poll() is None and b.kill())
+        time.sleep(0.5)
+        (self.etat / "go").touch()
+        self.assertEqual(a.wait(timeout=30), 0)
+        self.assertEqual(b.wait(timeout=30), 0)
+        self.assertFalse((self.etat / "charge").exists(), "plugin chargé alors que le réglage dit non")
+        self.assertEqual(self.compte(self.journal.read_text().splitlines(), "hyprctl plugin load"), 0)
+
+    def test_refus_de_cette_execution(self):
+        """NC_PLUGIN_GESTES=non (case décochée, réglage pas encore écrit) : comme le réglage « non », pour cet appel
+        seulement ; une autre valeur ne force rien."""
+        self.lancer()
+        so = self.lib / "nc-gestes.so"
+        _, j = self.lancer(dict(self.env, NC_PLUGIN_GESTES="non"))
+        self.assertIn(f"hyprctl plugin unload {so}", j)
+        self.assertFalse((self.etat / "charge").exists())
+        self.reglage("PLUGIN_GESTES=non")
+        _, j = self.lancer(dict(self.env, NC_PLUGIN_GESTES="oui"))
+        self.assertEqual(self.compte(j, "hyprctl plugin load"), 0)
+
+    def test_reglage_oui_comme_avant(self):
+        self.reglage("PLUGIN_GESTES=oui")
+        _, j = self.lancer()
+        self.assertEqual(self.compte(j, "make"), 1)
+        self.assertIn(f"hyprctl plugin load {self.lib / 'nc-gestes.so'}", j)
+
+
+def fonction_lecture(fichier):
+    src = Path(fichier).read_text()
+    d = src.index("plugin_gestes_non() {")
+    return src[d:src.index("\n}\n", d) + 3]
+
+
+class Lecture(unittest.TestCase):
+    """PLUGIN_GESTES lu comme nc-reglages le lit : la dernière ligne, blancs et guillemets doubles autour retirés ;
+    une valeur que nc-reglages refuse (commentaire en fin de ligne, guillemets simples) vaut le défaut, oui.
+    Même fonction dans nc-plugin-sync et install.sh, comparée à « nc-reglages get »."""
+
+    CAS = ["PLUGIN_GESTES=non", "PLUGIN_GESTES=non\nPLUGIN_GESTES=oui", "PLUGIN_GESTES=oui\nPLUGIN_GESTES=non",
+           '  PLUGIN_GESTES =  "non"  ', "PLUGIN_GESTES=non\r", "PLUGIN_GESTES=non # coupé", "PLUGIN_GESTES='non'",
+           'PLUGIN_GESTES="non', "XPLUGIN_GESTES=non", "# PLUGIN_GESTES=non", "PLUGIN_GESTES=", "STYLE=nord", ""]
+
+    def test_meme_fonction_aux_deux_endroits(self):
+        self.assertEqual(fonction_lecture(SCRIPT), fonction_lecture(REPO / "install.sh"))
+
+    def test_comme_nc_reglages(self):
+        f = fonction_lecture(SCRIPT)
+        with tempfile.TemporaryDirectory(dir=_isolation.dossier_court()) as d:
+            rc = Path(d, ".config/nc/reglages.conf")
+            rc.parent.mkdir(parents=True)
+            env = dict(os.environ, HOME=d)
+            for cas in self.CAS:
+                with self.subTest(cas=cas):
+                    rc.write_text(cas + "\n")
+                    nc = subprocess.run([sys.executable, str(REPO / "home/.local/bin/nc-reglages"), "get",
+                                         "PLUGIN_GESTES"], env=env, capture_output=True, text=True, timeout=30)
+                    attendu = nc.stdout.strip()
+                    self.assertIn(attendu, ("oui", "non"), nc.stderr)
+                    r = subprocess.run(["bash", "-c", f + 'plugin_gestes_non && echo non || echo oui'], env=env,
+                                       capture_output=True, text=True, timeout=10)
+                    self.assertEqual(r.stdout.strip(), attendu)
+            rc.unlink()
+            r = subprocess.run(["bash", "-c", f + 'plugin_gestes_non && echo non || echo oui'], env=env,
+                               capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.stdout.strip(), "oui", "fichier absent")
+
+
+class Reglage(unittest.TestCase):
+    """nc-reglages : PLUGIN_GESTES (oui par défaut) relance nc-plugin-sync, qui compile et charge ou décharge."""
+
+    def test_reglage_et_application(self):
+        import runpy
+        from unittest import mock
+        with tempfile.TemporaryDirectory(dir=_isolation.dossier_court()) as d, mock.patch.dict(os.environ, HOME=d):
+            m = runpy.run_path(str(REPO / "home/.local/bin/nc-reglages"))
+            r = m["PAR_CLE"]["PLUGIN_GESTES"]
+            self.assertEqual((r.genre, r.defaut, r.groupe), ("ouinon", "oui", "plugin-gestes"))
+            with mock.patch.object(m["subprocess"], "Popen") as popen:
+                m["appliquer_groupe"]("plugin-gestes", {})
+            self.assertEqual(popen.call_args.args[0], [os.path.join(d, ".local/bin/nc-plugin-sync")])
 
 
 if __name__ == "__main__":

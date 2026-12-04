@@ -1037,6 +1037,14 @@ REGLAGES = [
        ("vhs", L("Bande qui défile", "Rolling tape")),
        ("page", L("Page qui tourne (plugin)", "Page turn (plugin)")), ("pluie", L("Pluie de colonnes (plugin)", "Column rain (plugin)")),
        ("paravent", L("Paravent qui se replie (plugin)", "Folding screen (plugin)"))], groupe="hypr"),
+    # Lu aussi par nc-plugin-sync et install.sh (ligne « PLUGIN_GESTES=non » de reglages.conf) ; la fenêtre de
+    # mise à jour le propose une fois. Sources toujours installées : « oui » suffit pour le recompiler et le charger
+    R("PLUGIN_GESTES", "Animations", L("Plugin Hyprland des gestes du thème", "Hyprland plugin for the theme's gestures"),
+      "ouinon", "oui",
+      L("Compilé sur ce PC, il dessine les gestes et passages « (plugin) ». Non : il est déchargé, les animations "
+        "natives d'Hyprland prennent le relais.",
+        "Built on this PC, it draws the \"(plugin)\" gestures and transitions. No: it is unloaded, Hyprland's native "
+        "animations take over."), groupe="plugin-gestes"),
     R("VUE_BUREAUX", "Animations", L("Vue des fenêtres : changer de bureau", "Window overview: switching desktops"), "choix", "cube",
       L("Dans la vue des fenêtres (Super + A, trois doigts vers le haut) : flèches, deux doigts à l'horizontale, clic sur un "
         "bureau. Le vrai bureau ne change qu'en validant (Entrée, clic sur le bureau ou une fenêtre).",
@@ -2530,12 +2538,14 @@ def _ecrire(vals):
     autres = [k for k in vals if k not in PAR_CLE]
     if autres:
         lignes += ["", "# Autres"] + [f"{k}={vals[k]}" for k in autres]
-    # Mode de l'ancien fichier gardé ; fichier neuf en 644, comme celui que crée install.sh
+    # Mode de l'ancien fichier gardé ; fichier neuf en 644, comme celui que crée install.sh. Lien symbolique (stow…) :
+    # sa cible est réécrite, le lien reste (comme ecrire_atomique d'install.sh)
+    cible = os.path.realpath(FICHIER)
     try:
-        mode = stat.S_IMODE(os.stat(FICHIER).st_mode)
+        mode = stat.S_IMODE(os.stat(cible).st_mode)
     except OSError:
         mode = 0o644
-    dossier = os.path.dirname(FICHIER)
+    dossier = os.path.dirname(cible)
     fd, tmp = tempfile.mkstemp(prefix=".reglages-", suffix=".tmp", dir=dossier)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -2543,7 +2553,7 @@ def _ecrire(vals):
             f.flush()
             os.fchmod(f.fileno(), mode)
             os.fsync(f.fileno())
-        os.replace(tmp, FICHIER)
+        os.replace(tmp, cible)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -4206,6 +4216,10 @@ def appliquer_groupe(g, vals):
         subprocess.run(["hyprctl", "reload"], capture_output=True)      # effets de l'Économie (nc/energie.lua)
     elif g == "veille":
         appliquer_veille(vals)
+    elif g == "plugin-gestes":
+        # Compile et charge, ou décharge (PLUGIN_GESTES=non) : en arrière-plan, une compilation prend du temps
+        subprocess.Popen([os.path.join(HOME, ".local/bin/nc-plugin-sync")], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
     elif g == "terminal":
         appliquer_terminal(vals)
     elif g == "noctalia":

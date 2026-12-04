@@ -50,7 +50,7 @@ class Session(unittest.TestCase):
         ui, sortie, entree, args = (self.d / "j").read_text().strip().split("|")
         self.assertEqual(ui, "1")
         self.assertTrue(sortie and entree and sortie != entree)
-        self.assertEqual(args, "--fr")
+        self.assertEqual(args, "--terminal --fr")   # nc-maj en mode texte : jamais de fenêtre dans la fenêtre
         self.assertEqual(fin[0][0], 0)
         self.assertEqual(evs[0]["titre"], "Salut")
 
