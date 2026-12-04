@@ -15,7 +15,9 @@ CapsuleIle {
     readonly property bool musique: Etat.aMusique && Etat.vues.includes("musique")
     readonly property bool notifications: !Partage.silence && Notifs.liste.length > 0 && Etat.vues.includes("notifications")
     readonly property bool cloud: CloudEtat.actif && CloudEtat.associe
-    readonly property bool contexte: terminal || musique || notifications || VpnEtat.indicateur || cloud || Modes.pastille
+    readonly property bool contexte: terminal || musique || notifications || VpnEtat.indicateur || cloud || Modes.pastille || ile.montreAppelIntegre || ile.montreAgentsIntegre
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property real largeurLigne: Math.max(1, width - (agrandie ? 36 : 0))
     readonly property int ecart: echo ? 6 : 0
     readonly property int largeurOuverte: echo ? 342 : 366
@@ -207,6 +209,25 @@ CapsuleIle {
                 ToucheIcone { visible: VpnEtat.indicateur; glyphe: "shield_lock"; text: VpnEtat.libelle; onClicked: VpnEtat.demanderPanneau() }
                 ToucheIcone { visible: ile.cloud; glyphe: CloudEtat.envoie ? "cloud_upload" : "cloud"; text: "Cloud JARVIS"; onClicked: CloudEtat.basculerPanneau() }
                 Ico { visible: Modes.pastille; anchors.verticalCenter: parent.verticalCenter; nom: Modes.actifIcone; taille: 13; color: PetalePanneaux.accent; Accessible.name: Reglages.t("Mode Concentration actif", "Focus mode on") }
+                PastilleAppel {
+                    id: pastilleAppel
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: ile.montreAppelIntegre
+                    variante: ile.variante
+                    compacte: ile.largeurMax < 300 || ile.montreAgentsIntegre
+                    hauteur: Math.max(20, ile.hauteurRepos - 8)
+                    onActiver: ile.ouvrirAppel()
+                }
+                PastilleAgents {
+                    id: pastilleAgents
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: ile.montreAgentsIntegre
+                    variante: ile.variante
+                    compacte: ile.largeurMax < 260
+                    hauteur: Math.max(20, ile.hauteurRepos - 8)
+                    actif: !!(Agents.panneauOuvert ?? false)
+                    onActiver: source => ile.basculerAgents(source)
+                }
             }
         }
     }

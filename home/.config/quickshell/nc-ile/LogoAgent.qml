@@ -1,0 +1,66 @@
+import QtQuick
+import QtQuick.Shapes
+
+Item {
+    id: logo
+    property string agent: "claude"
+    property real taille: 12
+    property color couleur: "#ffffff"
+    property color fondDecoupe: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.fond
+    readonly property bool estQuatreMarques: agent === "claude" || agent === "codex" || agent === "antigravity" || agent === "omp"
+
+    implicitWidth: taille
+    implicitHeight: taille
+    width: taille
+    height: taille
+
+    Shape {
+        anchors.fill: parent
+        visible: logo.agent === "claude" || logo.agent === "codex" || logo.agent === "antigravity"
+        preferredRendererType: Shape.CurveRenderer
+        transform: Scale {
+            xScale: logo.taille / 24
+            yScale: logo.taille / 24
+        }
+        ShapePath {
+            fillColor: logo.couleur
+            strokeColor: "transparent"
+            strokeWidth: 0
+            fillRule: logo.agent === "antigravity" ? ShapePath.WindingFill : ShapePath.OddEvenFill
+            PathSvg {
+                path: logo.agent === "codex"
+                    ? "M 8.086 0.457 a 6.105 6.105 0 0 1 3.046 -0.415 c 1.333 0.153 2.521 0.72 3.564 1.7 a 0.117 0.117 0 0 0 0.107 0.029 c 1.408 -0.346 2.762 -0.224 4.061 0.366 l 0.063 0.03 0.154 0.076 c 1.357 0.703 2.33 1.77 2.918 3.198 0.278 0.679 0.418 1.388 0.421 2.126 a 5.655 5.655 0 0 1 -0.18 1.631 a 0.167 0.167 0 0 0 0.04 0.155 a 5.982 5.982 0 0 1 1.578 2.891 c 0.385 1.901 -0.01 3.615 -1.183 5.14 l -0.182 0.22 a 6.063 6.063 0 0 1 -2.934 1.851 a 0.162 0.162 0 0 0 -0.108 0.102 c -0.255 0.736 -0.511 1.364 -0.987 1.992 c -1.199 1.582 -2.962 2.462 -4.948 2.451 c -1.583 -0.008 -2.986 -0.587 -4.21 -1.736 a 0.145 0.145 0 0 0 -0.14 -0.032 c -0.518 0.167 -1.04 0.191 -1.604 0.185 a 5.924 5.924 0 0 1 -2.595 -0.622 a 6.058 6.058 0 0 1 -2.146 -1.781 c -0.203 -0.269 -0.404 -0.522 -0.551 -0.821 a 7.74 7.74 0 0 1 -0.495 -1.283 a 6.11 6.11 0 0 1 -0.017 -3.064 a 0.166 0.166 0 0 0 0.008 -0.074 a 0.115 0.115 0 0 0 -0.037 -0.064 a 5.958 5.958 0 0 1 -1.38 -2.202 a 5.196 5.196 0 0 1 -0.333 -1.589 a 6.915 6.915 0 0 1 0.188 -2.132 c 0.45 -1.484 1.309 -2.648 2.577 -3.493 c 0.282 -0.188 0.55 -0.334 0.802 -0.438 c 0.286 -0.12 0.573 -0.22 0.861 -0.304 a 0.129 0.129 0 0 0 0.087 -0.087 A 6.016 6.016 0 0 1 5.635 2.31 C 6.315 1.464 7.132 0.846 8.086 0.457 z M 7.282 8.307 a 0.848 0.848 0 0 0 -1.473 0.842 l 1.694 2.965 -1.688 2.848 a 0.849 0.849 0 0 0 1.46 0.864 l 1.94 -3.272 a 0.849 0.849 0 0 0 0.007 -0.854 l -1.94 -3.393 z m 5.446 6.24 a 0.849 0.849 0 0 0 0 1.695 h 4.848 a 0.849 0.849 0 0 0 0 -1.696 h -4.848 z"
+                    : logo.agent === "antigravity"
+                    ? "M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z"
+                    : "M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z"
+            }
+        }
+    }
+
+    Item {
+        visible: logo.agent === "omp"
+        anchors.centerIn: parent
+        readonly property real s: logo.taille / 120
+        width: 120 * s
+        height: 90 * s
+        Rectangle { x: 10 * parent.s; y: 8 * parent.s; width: 100 * parent.s; height: 12 * parent.s; radius: Math.max(0.5, 2 * parent.s); color: logo.couleur }
+        Rectangle { x: 25 * parent.s; y: 20 * parent.s; width: 12 * parent.s; height: 62 * parent.s; radius: Math.max(0.5, 2 * parent.s); color: logo.couleur }
+        Rectangle { x: 75 * parent.s; y: 20 * parent.s; width: 12 * parent.s; height: 45 * parent.s; radius: Math.max(0.5, 2 * parent.s); color: logo.couleur }
+        Rectangle { x: 71 * parent.s; y: 55 * parent.s; width: 20 * parent.s; height: 16 * parent.s; radius: Math.max(0.5, 3 * parent.s); color: logo.couleur }
+        Rectangle { x: 76 * parent.s; y: 59 * parent.s; width: Math.max(1, 3 * parent.s); height: 8 * parent.s; radius: 0.5; color: logo.fondDecoupe }
+        Rectangle { x: 82 * parent.s; y: 59 * parent.s; width: Math.max(1, 3 * parent.s); height: 8 * parent.s; radius: 0.5; color: logo.fondDecoupe }
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: !logo.estQuatreMarques
+        source: active ? "Etincelle.qml" : ""
+        onLoaded: {
+            if (!item) return
+            item.taille = Qt.binding(() => logo.taille)
+            item.tourne = false
+            item.agent = Qt.binding(() => logo.agent)
+            if ("couleur" in item) item.couleur = Qt.binding(() => logo.couleur)
+        }
+    }
+}

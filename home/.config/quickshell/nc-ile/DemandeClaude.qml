@@ -6,7 +6,8 @@ import QtQuick
 Item {
     id: d
     property var vue: null                                // la demande reste dessinée pendant que l'île se referme
-    readonly property var dem: Agents.demande
+    property var demandeForcee: null
+    readonly property var dem: demandeForcee !== null ? demandeForcee : Agents.demande
     onDemChanged: if (dem) vue = dem
     Component.onCompleted: vue = dem
     readonly property bool question: vue !== null && vue.genre === "question"

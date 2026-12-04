@@ -130,9 +130,9 @@ class Claude(Module):
 
 class AutresAgents(Module):
     def test_attente_des_autres_ia_garde_leur_question(self):
-        for ia, nom, ev in (("gemini", "Notification", {"notification_type": "ToolPermission", "message": LONG}),
-                            ("copilot", "notification", {"notification_type": "permission_prompt", "message": LONG}),
-                            ("qwen", "Notification", {"notification_type": "permission_prompt", "details": LONG})):
+        for ia, nom, ev, fin in (("gemini", "Notification", {"notification_type": "ToolPermission", "message": LONG}, "AfterAgent"),
+                                 ("copilot", "notification", {"notification_type": "permission_prompt", "message": LONG}, "agentStop"),
+                                 ("qwen", "Notification", {"notification_type": "permission_prompt", "details": LONG}, "Stop")):
             with self.subTest(ia=ia):
                 self.m.lire_entree = lambda: {"session_id": "X", "cwd": "/p"}
                 with contextlib.redirect_stdout(io.StringIO()):
@@ -144,7 +144,15 @@ class AutresAgents(Module):
                 self.m.lire_entree = lambda: {"session_id": "X", "cwd": "/p", "tool_name": "read_file", "tool_input": {}}
                 with contextlib.redirect_stdout(io.StringIO()):
                     self.m.hook_ia(ia, "PostToolUse" if ia != "gemini" else "AfterTool")
-                self.assertNotIn("question", self.session(ia + "-X"))
+                # Outil attendu inconnu : une fin d'outil ne lève pas l'attente, seule la fin de l'agent le fait
+                s = self.session(ia + "-X")
+                self.assertEqual((s["etat"], s["question"]["texte"]), ("terminal", LONG))
+                self.m.lire_entree = lambda: {"session_id": "X", "cwd": "/p"}
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.m.hook_ia(ia, fin)
+                s = self.session(ia + "-X")
+                self.assertEqual(s["etat"], "fini")
+                self.assertNotIn("question", s)
         self.assertEqual(self.notifs, [], "Gemini, Copilot et Qwen ont leur propre notification : pas de doublon")
 
     def evenements(self, ia, *noms, **ev):
@@ -409,8 +417,10 @@ class Ile(unittest.TestCase):
             # Lue en arrière-plan (FileView) : les scénarios attendent que Reglages l'ait chargée.
             (root / ".config/nc").mkdir(parents=True)
             (root / ".config/nc/reglages.conf").write_text("ILE_PAGE_CLAUDE=oui\n")
-            for nom in ("Agents", "Reglages", "Claude", "DemandeClaude", "Texte", "Ico", "Defilement", "Couleurs"):
+            for nom in ("Agents", "Reglages", "Claude", "VueAgents", "LogoAgent", "ControleAction",
+                        "PetalePanneaux", "DemandeClaude", "Texte", "Ico", "Defilement", "Couleurs"):
                 shutil.copy2(QML / (nom + ".qml"), root)
+            shutil.copy2(QML / "ThemeAgents.js", root)
             (root / "Etincelle.qml").write_text("import QtQuick\nItem { property real taille: 16; property bool tourne: false; property string agent: \"claude\" }")
             source = (QML / "Etat.qml").read_text()
             bloc = source[source.index("    property string ecranOuvert:"):source.index("    // Spotlight (Super + R)")]
@@ -419,11 +429,11 @@ class Ile(unittest.TestCase):
                 import QtQuick
                 QtObject {
                  property var maintenant: new Date()
+                 property bool ecranVu: true
                  property var lecteur: null
                  property var dernierLecteur: null
                  property string titre: ""
                  property bool joue: false
-                 property bool ecranVu: true
                  property real finLecture: 0
                  property real minuteurFin: 0
                  property bool enCharge: false
@@ -443,9 +453,9 @@ class Ile(unittest.TestCase):
                 (root / (nom + ".qml")).write_text("pragma Singleton\nimport QtQuick\nQtObject { property bool enCours: false }")
             (root / "Modes.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property bool pagePossible: false; property bool pastille: false; property bool reglage: false; property string actifIcone: ""; property string nomVisible: "" }')
             (root / "Resume.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject { property bool actif: false; property bool ouvert: false; property bool soir: false; property string salut: ""; property string court: ""; property var contenu: ({}) }")
-            singletons = ("Agents", "Reglages", "Couleurs", "Etat", "Appel", "Terminal", "Resume", "Modes")
+            singletons = ("Agents", "Reglages", "Couleurs", "PetalePanneaux", "Etat", "Appel", "Terminal", "Resume", "Modes")
             (root / "qmldir").write_text("\n".join(("singleton " if n in singletons else "") + n + " 1.0 " + n + ".qml"
-                                                   for n in singletons + ("Claude", "DemandeClaude", "Texte", "Ico", "Defilement", "Etincelle")))
+                                                   for n in singletons + ("Claude", "VueAgents", "LogoAgent", "ControleAction", "DemandeClaude", "Texte", "Ico", "Defilement", "Etincelle")))
             (root / "shell.qml").write_text('''import QtQuick
 import QtQuick.Window
 import Quickshell

@@ -177,6 +177,13 @@ if nc.reglage("FENETRES_FLOU", "oui") ~= "non" then
     controle.ignore_alpha = 0.2
 end
 hl.layer_rule(controle)
+-- Panneau d'activité multi-agents ancré au badge de l'île (PanneauAgents.qml).
+local agents = { name = "nc-agents", match = { namespace = "^nc-agents$" }, no_anim = true }
+if nc.reglage("FENETRES_FLOU", "oui") ~= "non" then
+    agents.blur = true
+    agents.ignore_alpha = 0.2
+end
+hl.layer_rule(agents)
 -- Règle limitée à ce titre ET à la classe de Quickshell (« VPN » seul est un titre courant). Sa taille et sa place (centrée sous la barre) sont posées à l'ouverture par nc/automatismes.lua :
 -- la mémoire des fenêtres flottantes écraserait une règle size/move, et cette fenêtre en est exclue.
 hl.window_rule({ name = "nc-vpn-fenetre", match = { class = "^(org.quickshell)$", title = "^(VPN)$" }, float = true })

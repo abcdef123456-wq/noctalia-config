@@ -293,10 +293,10 @@ ShellRoot {
         ["cyberjaune", "cyberjaune", "ILE_CYBERJAUNE_VARIANTE", ["signal", "balise", "circuit"]],
         ["clair-neutre", "neutre", "ILE_NEUTRE_VARIANTE", ["ligne", "cartouche", "galerie"]],
         ["kanagawa", "kanagawa", "ILE_KANAGAWA_VARIANTE", ["estampe", "cartouche", "ecume"]],
-        ["brutaliste", "brut", "", ["bloc"]]
+        ["brutaliste", "brut", "ILE_BRUT_VARIANTE", ["bloc", "double-filet", "socle"]]
     ]
     Ile { id: ile; modelData: ({ name: "ECRAN-2", width: 800, height: 680 })
-        reserveHauteBrut: 46; visible: true; implicitWidth: 800; implicitHeight: 680 }
+        visible: true; implicitWidth: 800; implicitHeight: 680 }
     TestCase { id: souris; when: false }
     function trouver(item, nom) {
         if (item.objectName === nom && item.visible) return item
@@ -323,6 +323,8 @@ ShellRoot {
                                  actions: [], synthetique: true }]
             for (const [style, nom, cle, variantes] of test.themes) {
                 for (const variante of variantes) {
+                    Notifs.revenues = [{ id: "agenda", appName: "Agenda", summary: "Réunion", body: "",
+                                         actions: [], synthetique: true }]
                     const choix = cle ? { [cle]: variante } : {}
                     Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: style }, choix)
                     souris.wait(40)
@@ -332,8 +334,8 @@ ShellRoot {
                         const pilule = Etat.pilules["ECRAN-2"]
                         const x = pilule.xEcran
                         const y = pilule.yEcran
-                        verifier(x === 16 && y > ile.reserveHauteBrut && x + pilule.width < 400,
-                                 "Brut : la ligne n’est pas alignée à gauche sous la barre")
+                        verifier(Math.abs(x + pilule.width / 2 - 400) <= 1 && y < 46 && x + pilule.width < 600,
+                                 "Brut : la ligne n’est pas centrée dans la barre")
                         souris.mouseMove(pilule, pilule.width / 2, pilule.height / 2)
                         souris.wait(180)
                         verifier(!ile.ouverte && !ile.recherche, "Brut : le survol ouvre une fenêtre")
@@ -344,8 +346,8 @@ ShellRoot {
                         for (const espace of ["applis", "fichiers", "actions"])
                             verifier(trouver(ile.contentItem, "nc-lanceur-onglet-" + espace),
                                      "Brut : espace de recherche absent : " + espace)
-                        verifier(x === pilule.xEcran && y === pilule.yEcran && pilule.width > 220,
-                                 "Brut : le lanceur ne se déploie pas à droite de la ligne")
+                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - 400) <= 1 && y === pilule.yEcran && pilule.width > 220,
+                                 "Brut : le lanceur ne se déploie pas au centre de la ligne")
                         Etat.fermer()
                         souris.wait(40)
                     }
@@ -391,8 +393,8 @@ ShellRoot {
                     }
                     if (style === "brutaliste") {
                         const pilule = Etat.pilules["ECRAN-2"]
-                        verifier(pilule.xEcran === 16 && pilule.yEcran > ile.reserveHauteBrut,
-                                 "Brut : la carte des notifications a perdu son alignement")
+                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - 400) <= 1 && pilule.yEcran < 46,
+                                 "Brut : la carte des notifications a perdu son centrage")
                         cliquer(prefixe + "notif-retirer-agenda")
                         souris.wait(40)
                         verifier(Notifs.revenues.length === 0 && trouver(ile.contentItem, prefixe + "notifs-vide"),
@@ -426,7 +428,7 @@ ShellRoot {
             "everforest": ("ILE_FORET_VARIANTE", "canopee", "clairiere"),
             "cyberjaune": ("ILE_CYBERJAUNE_VARIANTE", "signal", "circuit"),
             "clair-neutre": ("ILE_NEUTRE_VARIANTE", "ligne", "galerie"),
-            "brutaliste": ("", "", ""),
+            "brutaliste": ("ILE_BRUT_VARIANTE", "bloc", "socle"),
             "kanagawa": ("ILE_KANAGAWA_VARIANTE", "estampe", "ecume"),
             "gruvbox": ("ILE_GRUVBOX_VARIANTE", "cassette", "kraft"),
             "dracula": ("ILE_DRACULA_VARIANTE", "penombre", "velours"),

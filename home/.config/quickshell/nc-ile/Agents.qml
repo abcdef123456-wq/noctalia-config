@@ -53,10 +53,262 @@ Singleton {
     readonly property var sessionsVisibles: sessions.filter(s => s.etat !== "fini")
     // Celles de la page : la session voulue d'abord
     readonly property var sessionsPage: sessionsVisibles.filter(s => s.id === cible).concat(sessionsVisibles.filter(s => s.id !== cible))
+    readonly property int borneTravail: 120
+    readonly property int borneTravailOutil: 900
+    readonly property int borneAttenteDemande: 600
+    readonly property int borneAttenteTerminal: 900
+    readonly property int borneQuestion: 6 * 3600
+
+    function borneTravailPour(s) {
+        return s && s.outil_actif === true ? borneTravailOutil : borneTravail
+    }
+
+    property var sessionsActives: []
+    property string _signatureActives: ""
+
+    function calculerSessionsActives() {
+        if (Reglages.iaCoupee) return { liste: [], sig: "" }
+        var brutSessions = (a.donnees && a.donnees.sessions) || {}
+        var brutDemandes = (a.donnees && a.donnees.demandes) || {}
+        var maintenant = Etat.maintenant.getTime() / 1000
+        var listeDemandes = Object.values(brutDemandes).filter(d =>
+            d && suivie(brutSessions[d.session] || d) && maintenant - (d.t || 0) < 600
+        ).sort((x, y) => (x.t || 0) - (y.t || 0))
+        var listeSessions = Object.values(brutSessions).filter(s => suivie(s))
+        listeSessions.sort((x, y) => (y.maj || 0) - (x.maj || 0))
+        var parId = {}
+        var demandesParSession = {}
+        for (let i = 0; i < listeDemandes.length; i++) {
+            let d = listeDemandes[i]
+            if (d && d.session && !demandesParSession[d.session]) demandesParSession[d.session] = d
+        }
+        for (let i = 0; i < listeSessions.length; i++) {
+            let s = listeSessions[i]
+            if (!s || !s.id || s.etat === "fini" || s.etat === "pret") continue
+            let k = agent(s), info = ias[k]
+            let dem = demandesParSession[s.id] || null
+            let maj = Number(s.maj) || 0
+            let age = maj > 0 ? maintenant - maj : 1e9
+            let qTitre = s.question && s.question.titre ? String(s.question.titre) : ""
+            let qTexte = s.question && s.question.texte ? String(s.question.texte) : ""
+            let aQuestion = qTexte.trim() !== ""
+            let statut = ""
+            if (dem !== null) statut = "waiting"
+            else if (s.etat === "demande" && maj > 0 && age < borneAttenteDemande) statut = "waiting"
+            else if ((s.etat === "terminal" || s.etat === "attente") && maj > 0
+                     && (age < borneAttenteTerminal || (aQuestion && age < borneQuestion))) statut = "waiting"
+            else if (s.etat === "travail" && maj > 0 && age < borneTravailPour(s)) statut = "working"
+            if (statut === "") continue
+            let etapes = Array.isArray(s.etapes) ? s.etapes : []
+            let derniere = etapes.length ? etapes[etapes.length - 1] : null
+            let etapeTexte = String(s.etape || (derniere && derniere.texte) || "")
+            let etapeTemps = Number((derniere && derniere.t) || maj || (dem && dem.t) || 0)
+            let horodatageAttente = Number((dem && dem.t) || (s.question && s.question.t) || maj || 0)
+            parId[s.id] = {
+                id: String(s.id),
+                agent: k,
+                marque: info ? info.titre : "Claude Code",
+                projet: String(s.projet || (info ? info.nom : k)),
+                statut: statut,
+                etatBrut: String(s.etat),
+                etape: etapeTexte,
+                etapeIcone: String(s.icone || (derniere && derniere.icone) || ""),
+                etapeTemps: etapeTemps,
+                horodatageAttente: horodatageAttente,
+                questionTitre: qTitre || (dem ? String(dem.titre || "") : ""),
+                questionTexte: qTexte || (dem ? String(dem.detail || "") : ""),
+                demande: dem,
+                terminal: Number(s.terminal) || 0,
+                shell: Number(s.shell) || 0,
+                classe: String(s.classe || ""),
+                ecrire: s.ecrire === true,
+                ajouts: Number(s.ajouts) || 0,
+                retraits: Number(s.retraits) || 0,
+                etapes: etapes,
+                session: s
+            }
+        }
+        for (let i = 0; i < listeDemandes.length; i++) {
+            let d = listeDemandes[i]
+            let sid = d && d.session ? String(d.session) : ""
+            if (!sid || parId[sid]) continue
+            let k = agent(d), info = ias[k]
+            let t = Number(d.t) || 0
+            parId[sid] = {
+                id: sid,
+                agent: k,
+                marque: info ? info.titre : "Claude Code",
+                projet: String(d.projet || (info ? info.nom : k)),
+                statut: "waiting",
+                etatBrut: "demande",
+                etape: String(d.titre || ""),
+                etapeIcone: d.genre === "question" ? "help" : "pan_tool",
+                etapeTemps: t,
+                horodatageAttente: t,
+                questionTitre: String(d.titre || ""),
+                questionTexte: String(d.detail || ""),
+                demande: d,
+                terminal: Number(d.terminal) || 0,
+                shell: 0,
+                classe: "",
+                ecrire: false,
+                ajouts: 0,
+                retraits: 0,
+                etapes: [],
+                session: null
+            }
+        }
+        var liste = Object.values(parId)
+        liste.sort((x, y) => {
+            if (x.statut !== y.statut) return x.statut === "waiting" ? -1 : 1
+            if (x.statut === "waiting") {
+                let d = (x.horodatageAttente || 0) - (y.horodatageAttente || 0)
+                if (d !== 0) return d
+            } else {
+                let d = (y.etapeTemps || 0) - (x.etapeTemps || 0)
+                if (d !== 0) return d
+            }
+            return String(x.id).localeCompare(String(y.id))
+        })
+        var sig = liste.map(x => [
+            x.id, x.agent, x.projet, x.statut, x.etatBrut, x.etape, x.etapeIcone,
+            x.etapeTemps, x.horodatageAttente, x.questionTitre, x.questionTexte,
+            x.demande ? x.demande.id : "", x.terminal, x.shell, x.classe, x.ecrire,
+            x.ajouts, x.retraits, x.etapes.map(e => (e.texte || "") + ":" + (e.diff || "")).join("\x1d")
+        ].join("\x1f")).join("\x1e")
+        return { liste: liste, sig: sig }
+    }
+
+    function synchroniserSessionsActives() {
+        var res = calculerSessionsActives()
+        if (res.sig !== _signatureActives) {
+            _signatureActives = res.sig
+            sessionsActives = res.liste
+        }
+    }
+
+    function sessionActiveOuVisible(sid) {
+        if (!sid) return false
+        return sessionsActives.some(s => s.id === sid)
+            || Object.values((a.donnees && a.donnees.sessions) || {}).some(s => s && s.id === sid && s.etat !== "fini" && suivie(s))
+    }
+
+    Component.onCompleted: synchroniserSessionsActives()
+    onDonneesChanged: synchroniserSessionsActives()
+    onDemandesChanged: synchroniserSessionsActives()
+    Connections {
+        target: Reglages
+        ignoreUnknownSignals: true
+        function onValeursChanged() { a.synchroniserSessionsActives() }
+        function onIaCoupeeChanged() { a.synchroniserSessionsActives() }
+    }
+    Connections {
+        target: Etat
+        ignoreUnknownSignals: true
+        function onMaintenantChanged() { a.synchroniserSessionsActives() }
+    }
+    readonly property bool aActivite: !Reglages.iaCoupee && sessionsActives.length > 0
+    readonly property int nbActives: sessionsActives.length
+    readonly property int nbEnAttente: sessionsActives.filter(s => s.statut === "waiting").length
+    readonly property int nbEnCours: sessionsActives.filter(s => s.statut === "working").length
+    readonly property int nbAutres: Math.max(0, nbActives - 1)
+    readonly property var principaleActive: sessionsActives.length ? sessionsActives[0] : null
+
+    property string panneauEcran: ""
+    property var panneauAncre: null
+    property string panneauBord: "top"
+    property string selectionId: ""
+    property bool selectionManuelle: false
+    property string ciblePanneau: ""
+    readonly property bool panneauOuvert: panneauEcran !== "" && aActivite
+    readonly property var sessionSelectionnee: sessionsActives.find(s => s.id === selectionId) || principaleActive
+    signal panneauFerme(string ecran, bool rendreFocus)
+
+    onSessionsActivesChanged: {
+        if (sessionsActives.length === 0) {
+            if (panneauEcran !== "" && ciblePanneau === "") fermerPanneau(false)
+            selectionId = ""
+            selectionManuelle = false
+            return
+        }
+        if (ciblePanneau !== "" && sessionsActives.some(s => s.id === ciblePanneau)) {
+            selectionId = ciblePanneau
+            selectionManuelle = true
+            ciblePanneau = ""
+            oubliPanneau.stop()
+            return
+        }
+        if (selectionManuelle && sessionsActives.some(s => s.id === selectionId)) return
+        selectionId = sessionsActives[0].id
+        selectionManuelle = false
+    }
+
+    function ouvrirPanneau(ecran, ancre, bord, sid) {
+        Etat.fermer()
+        Etat.fermerControle()
+        panneauAncre = ancre || null
+        panneauBord = bord || "top"
+        panneauEcran = ecran || ""
+        if (sid && sessionsActives.some(s => s.id === sid)) {
+            selectionId = sid
+            selectionManuelle = true
+        } else if (!selectionManuelle || !sessionsActives.some(s => s.id === selectionId)) {
+            selectionId = principaleActive ? principaleActive.id : ""
+            selectionManuelle = false
+        }
+        lecture.reload()
+    }
+    function montrerDansPanneau(ecran, sid, ancre, bord) {
+        Etat.fermer()
+        Etat.fermerControle()
+        cible = sid
+        ciblePanneau = sid
+        panneauAncre = ancre || null
+        panneauBord = bord || "top"
+        panneauEcran = ecran || ""
+        oubliPanneau.restart()
+        lecture.reload()
+        if (sessionsActives.some(s => s.id === sid)) {
+            selectionId = sid
+            selectionManuelle = true
+            ciblePanneau = ""
+            oubliPanneau.stop()
+        }
+    }
+    function basculerPanneau(ecran, ancre, bord) {
+        if (panneauOuvert && panneauEcran === ecran) { fermerPanneau(false); return }
+        ouvrirPanneau(ecran, ancre, bord, "")
+    }
+    function fermerPanneau(rendreFocus) {
+        var ecran = panneauEcran
+        panneauEcran = ""
+        panneauAncre = null
+        selectionManuelle = false
+        cible = ""
+        ciblePanneau = ""
+        oubliPanneau.stop()
+        if (ecran !== "") panneauFerme(ecran, !!rendreFocus)
+    }
+    function selectionnerSession(sid) {
+        if (!sid) return
+        cible = ""
+        selectionId = String(sid)
+        selectionManuelle = true
+    }
+    Timer { id: oubliPanneau; interval: 4000; onTriggered: { a.ciblePanneau = ""; if (!a.aActivite && a.panneauEcran !== "") a.fermerPanneau(false) } }
+
+    function ageCourt(t) {
+        var s = Math.max(0, Math.round(Etat.maintenant.getTime() / 1000 - (t || 0)))
+        if (s < 2) return Reglages.t("maint.", "now")
+        if (s < 60) return s + " s"
+        if (s < 3600) return Math.floor(s / 60) + " min"
+        return Math.floor(s / 3600) + " h"
+    }
+
     function sessionActive(s) {
         if (!s || s.agent === "assistant") return false
         var age = Etat.maintenant.getTime() / 1000 - (s.maj || 0)
-        if (s.etat === "travail") return age < 120
+        if (s.etat === "travail") return age < borneTravailPour(s)
         if (s.etat === "demande" || s.etat === "terminal") return age < 900
         return false
     }
@@ -83,6 +335,12 @@ Singleton {
             if (t === a.brut) return                     // inchangé : rien à redessiner (texte en cours de saisie gardé)
             a.brut = t
             try { a.donnees = JSON.parse(t) } catch (e) {}
+            Qt.callLater(() => {
+                if (lecture.watchChanges) {
+                    lecture.watchChanges = false
+                    lecture.watchChanges = true
+                }
+            })
             Qt.callLater(a.versCible)
         }
     }
@@ -90,7 +348,7 @@ Singleton {
     // Le fichier est remplacé d'un coup à chaque étape, et la surveillance de Quickshell finit par le perdre (l'île ne
     // voyait plus du tout Claude) : relu aussi régulièrement, vite pendant le travail
     // Écran éteint ou verrouillé : suspendu (relu dès le réveil) ; au repos, un filet lent suffit (la surveillance voit les changements)
-    Timer { interval: a.travaille || a.demande !== null ? 1200 : 10000; repeat: true; running: Etat.ecranVu; triggeredOnStart: true; onTriggered: lecture.reload() }
+    Timer { interval: a.travaille || a.aActivite || a.demande !== null ? 1200 : 10000; repeat: true; running: Etat.ecranVu; triggeredOnStart: true; onTriggered: lecture.reload() }
 
     // Fin d'une session (« Claude a terminé ») et demande dans le terminal : réaction de la pilule
     property var avant: ({})

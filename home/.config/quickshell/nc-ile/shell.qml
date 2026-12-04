@@ -58,8 +58,9 @@ ShellRoot {
         model: Quickshell.screens
         Ile {
             id: ile
-            reserveHauteBrut: placeBrut ? racine.reservesPourEcran(modelData).haut : 0
             lanceurOuvert: racine.codeOuvert
+            limiteBarreGauche: panneaux.limiteGaucheLibre
+            limiteBarreDroite: panneaux.limiteDroiteLibre
             readonly property bool panneauxRendus: panneaux.pret
             Panneaux {
                 id: panneaux
@@ -382,6 +383,35 @@ ShellRoot {
             onFermer: { racine.epingleChemin = ""; racine.effacerEpingles("") }
         }
     }
+    // Panneau d'activité multi-agents ancré au badge de l'île : créé à l'ouverture seulement
+    LazyLoader {
+        id: chargeurAgents
+        active: !!(Agents.panneauOuvert ?? false)
+        PanneauAgents {
+            readonly property var _ecranCible: Quickshell.screens.find(s => s.name === Agents.panneauEcran)
+                || Quickshell.screens.find(s => Hyprland.focusedMonitor && s.name === Hyprland.focusedMonitor.name)
+                || Quickshell.screens[0]
+            readonly property var _reserves: racine.reservesPourEcran(_ecranCible)
+            screen: _ecranCible
+            ancre: Agents.panneauAncre
+            bord: Agents.panneauBord || "top"
+            hautReserve: _reserves.haut
+            basReserve: _reserves.bas
+            gaucheReserve: _reserves.gauche
+            droiteReserve: _reserves.droite
+            onFermer: rendreFocus => Agents.fermerPanneau(rendreFocus)
+        }
+    }
+    Connections {
+        target: ModeGraphique
+        function onDemandeChanged() { if (ModeGraphique.demande && Agents.panneauOuvert) Agents.fermerPanneau(false) }
+    }
+    Connections {
+        target: Etat
+        function onControleOuvertChanged() { if (Etat.controleOuvert && Agents.panneauOuvert) Agents.fermerPanneau(false) }
+        function onEcranOuvertChanged() { if (Etat.ecranOuvert !== "" && Agents.panneauOuvert) Agents.fermerPanneau(false) }
+        function onVueFenetresChanged() { if (Etat.vueFenetres && Agents.panneauOuvert) Agents.fermerPanneau(false) }
+    }
     // Panneau Cloud JARVIS (IPC cloud, recherche, nc-cloud fenetre) : créé à l'ouverture seulement, si CLOUD_JARVIS=oui
     property bool cloudOuvert: false
     onCloudOuvertChanged: if (cloudOuvert && !CloudEtat.actif) cloudOuvert = false
@@ -461,17 +491,17 @@ ShellRoot {
             Hyprland.refreshMonitors()
             Etat.basculerControle(ecran.name, cible, "", Qt.rect(pos.x - ecran.x, pos.y - ecran.y, 1, 1))
         }
-        function fermer(): void { Etat.fermer(); Etat.fermerControle(); Etat.projection = false }
+        function fermer(): void { Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false); Etat.projection = false }
         // nc-plugin-sync, après le chargement du plugin nc-gestes : chaque île renvoie la place de sa pilule
         function gestesAncre(): void { for (const i of ecransIle.instances) i.envoyerAncreGestes(true) }
         function fiche(): void {                                                            // Super + /
-            Etat.fermer(); Etat.fermerControle()
+            Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false)
             if (racine.ficheOuverte && chargeurFiche.item) chargeurFiche.item.quitter()          // comme Échap
             else { Hyprland.refreshMonitors(); Raccourcis.relire(); racine.ficheOuverte = !racine.ficheOuverte }
         }
         // Espace de code (Super + X, par nc-code) : ouvre le sélecteur de projets ; déjà ouvert, le referme
         function code(): void {
-            Etat.fermer(); Etat.fermerControle()
+            Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false)
             // Déjà ouvert : il se referme comme Échap (en rétrécissant vers la pilule si ILE_LANCEUR_FONDU)
             if (racine.codeOuvert && chargeurCode.item) { chargeurCode.item.quitter(); return }
             if (!racine.codeOuvert) Hyprland.refreshMonitors()
@@ -479,13 +509,13 @@ ShellRoot {
         }
         // Panneau VPN (Super + Alt + V, nc-vpn) : ouvre ; déjà ouvert, le referme
         function vpn(): void {
-            Etat.fermer(); Etat.fermerControle()
+            Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false)
             if (!racine.vpnOuvert) Hyprland.refreshMonitors()
             racine.vpnOuvert = !racine.vpnOuvert
         }
         // Panneau Santé Garmin (Super + Alt + S) : ouvre ; déjà ouvert, le referme
         function garmin(): void {
-            Etat.fermer(); Etat.fermerControle()
+            Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false)
             if (!racine.garminOuvert) Hyprland.refreshMonitors()
             racine.garminOuvert = !racine.garminOuvert
         }
@@ -493,16 +523,16 @@ ShellRoot {
         function epingler(chemin: string): void { racine.epingler(chemin) }
         // Carrousel des thèmes (Super + Alt + T) : ouvre ; déjà ouvert, le referme
         function themes(): void {
-            Etat.fermer(); Etat.fermerControle()
+            Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false)
             if (!racine.themesOuvert) Hyprland.refreshMonitors()
             racine.themesOuvert = !racine.themesOuvert
         }
         // Panneau Cloud JARVIS (nc-cloud fenetre, recherche) : sans argument, ouvre (déjà ouvert : rien ; il ne se ferme que
         // par l'utilisateur) ; rien si CLOUD_JARVIS n'est pas à oui
-        function cloud(): void { Etat.fermerControle(); racine.ouvrirCloud() }
+        function cloud(): void { Etat.fermerControle(); Agents.fermerPanneau(false); racine.ouvrirCloud() }
         function pomodoro(): void { if (Etat.pomodoro) Etat.arreterMinuteur(); else Etat.lancerPomodoro() }
         function vue(): void { if (Etat.vueFenetres) vueFermer(); else vueOuvrir() }
-        function vueOuvrir(): void { Etat.fermer(); Etat.fermerControle(); Etat.vueFenetres = true }
+        function vueOuvrir(): void { Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false); Etat.vueFenetres = true }
         function vuePause(oui: bool): void { Etat.vuePause = oui }      // nc-capture, le temps de choisir une zone
         // nc-session, le temps de capturer l'aperçu d'une session : aucune bannière dessus (reprise seule après 3 s)
         function bannieresPause(oui: bool): string { Notifs.pauseBannieres(oui); return "oui" }
@@ -511,7 +541,7 @@ ShellRoot {
         // Projection (Super + O) : ouvre la fenêtre ; déjà ouverte, la referme
         function projection(): void {
             if (Etat.projection) { Etat.projection = false; return }
-            Etat.fermer(); Etat.fermerControle()
+            Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false)
             Etat.projection = true
         }
         function rechercher(texte: string): void {
@@ -530,7 +560,7 @@ ShellRoot {
         // Mode graphique (nc-reglages → Énergie, nc-gpu-mode) : la carte de confirmation, vers l'autre mode ou vers
         // celui-ci (hybride, dediee) ; rien ne redémarre avant son bouton
         function gpuMode(): void { Etat.fermer(); ModeGraphique.demander("") }
-        function gpuModeVers(cible: string): void { Etat.fermer(); ModeGraphique.demander(cible) }
+        function gpuModeVers(cible: string): void { Etat.fermer(); Agents.fermerPanneau(false); ModeGraphique.demander(cible) }
         // JARVIS veut agir sur ce PC (nc-noeud) : la demande est relue, la carte de confirmation s'ouvre (ou se ferme si
         // la demande est partie) ; « oui » dit à nc-noeud que l'île est là pour répondre
         function noeud(): string { Noeud.relire(); return "oui" }
@@ -584,11 +614,27 @@ ShellRoot {
         // (sa demande avec ses choix, sinon sa session en tête de la page des agents, avec le texte entier)
         // « non » : page des agents coupée dans les réglages, nc-claude va alors sur le terminal
         function agent(session: string): string {
-            if (!Reglages.pageActive("claude")) return "non"
-            if (Etat.ecranOuvert === "") basculer()
-            racine.retenirIle()
-            Agents.montrer(session)
-            return "oui"
+            if (Reglages.iaCoupee) return "non"
+            if (session !== "" && Agents.brut !== "" && !Agents.sessionActiveOuVisible(session)) return "non"
+            if (Reglages.pageActive("claude") && Etat.ecranOuvert !== "") {
+                racine.retenirIle()
+                Agents.montrer(session)
+                return "oui"
+            }
+            const moniteur = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name
+                : (Quickshell.screens.length ? Quickshell.screens[0].name : "")
+            const inst = ecransIle.instances.find(i => i.modelData.name === moniteur) || ecransIle.instances[0]
+            if (inst) {
+                inst.ouvrirPanneauAgents(session)
+                return "oui"
+            }
+            if (Reglages.pageActive("claude")) {
+                if (Etat.ecranOuvert === "") basculer()
+                racine.retenirIle()
+                Agents.montrer(session)
+                return "oui"
+            }
+            return "non"
         }
         // La même, avec une page de repli si celle-ci n'existe pas (coupée dans les réglages, PC sans batterie…)
         function pageOu(nom: string, repli: string): void {

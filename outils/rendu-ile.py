@@ -32,7 +32,7 @@ import json
 
 DEPOT = Path(__file__).resolve().parents[1]
 QML = DEPOT / "home/.config/quickshell/nc-ile"
-ETATS = ("fermee", "musique", "survol", "volume", "notifications", "lecteur", "page", "recherche", "themes", "epinglee", "agent")
+ETATS = ("fermee", "musique", "survol", "volume", "notifications", "lecteur", "page", "recherche", "themes", "epinglee", "agent", "agent-panneau")
 MUSIQUE = {"musique", "survol", "volume", "lecteur"}    # états avec le faux lecteur
 ATTENTE = 3000                     # ms laissées aux ressorts (ouverture, fondus) avant la capture
 LIMITE = 40                        # s : au-delà, qs est arrêté
@@ -80,10 +80,16 @@ ACTIONS = {
     # un agent factice qui travaille : l'heure, l'étincelle et une étape longue (coupée à 200 px) dans la pilule
     "agent": 'Agents.donnees = { sessions: { a: { id: "a", agent: "claude", etat: "travail", maj: Date.now() / 1000,'
              ' etape: "Lance : Vérifier fiche + aperçu du rendu" } }, demandes: {} }',
+    "agent-panneau": 'Agents.donnees = { sessions: { '
+                     'a: { id: "codex-a", agent: "codex", projet: "api", etat: "terminal", etape: "pytest", question: { titre: "Autorisation", texte: "Lancer pytest -q ?", t: Date.now() / 1000 - 40 }, maj: Date.now() / 1000 - 40 }, '
+                     'b: { id: "claude-b", agent: "claude", projet: "noctalia-config", etat: "travail", etape: "Lecture VueAgents.qml", maj: Date.now() / 1000 - 8 }, '
+                     'c: { id: "omp-c", agent: "omp", projet: "ui", etat: "travail", etape: "Patch ThemeAgents.js", maj: Date.now() / 1000 - 4 }, '
+                     'd: { id: "agy-d", agent: "antigravity", projet: "atlas", etat: "travail", etape: "Vérification 72 variantes", maj: Date.now() / 1000 - 2 } '
+                     '}, demandes: {} }; Qt.callLater(function() { vs.instances[0].ouvrirPanneauAgents() })',
 }
-# Fenêtre capturée (sa « cible », et son « ilot » s'il y en a un) : l'île par défaut ; le carrousel et l'image épinglée
-# sont des fenêtres à part
-FENETRES = {"themes": "chargeurThemes.item", "epinglee": "chargeurEpingle.item"}
+# Fenêtre capturée (sa « cible », et son « ilot » s'il y en a un) : l'île par défaut ; le carrousel, l'image épinglée
+# et le panneau agents sont des fenêtres à part
+FENETRES = {"themes": "chargeurThemes.item", "epinglee": "chargeurEpingle.item", "agent-panneau": "chargeurAgents.item"}
 # Le carrousel est une fenêtre entière, avec des fonds JPEG opaques : Qt le sort en RGB, sans que ça compte
 SANS_ALPHA = {"themes", "epinglee"}
 PILOTE = """
@@ -108,7 +114,20 @@ PILOTE = """
         id: grab; interval: %(attente)d
         onTriggered: %(fenetre)s.cible.grabToImage(function(r) {
             var i = %(fenetre)s.ilot || %(fenetre)s.cible      // thèmes, image épinglée : pas d'île, le contenu entier
-            console.log("CADRE " + JSON.stringify([i.x, i.y, i.width, i.height, i.parent.width, i.parent.height]))
+            var ix = i.x
+            var ir = i.x + i.width
+            var sat = null
+            if (i.parent) {
+                for (var idx = 0; idx < i.parent.children.length; idx++) {
+                    var ch = i.parent.children[idx]
+                    if (ch && ch.objectName === "nc-agents-pastille-satellite" && ch.visible) { sat = ch; break }
+                }
+            }
+            if (sat) {
+                ix = Math.min(ix, sat.x)
+                ir = Math.max(ir, sat.x + sat.width)
+            }
+            console.log("CADRE " + JSON.stringify([ix, i.y, ir - ix, i.height, i.parent.width, i.parent.height]))
             console.log("RENDU " + (r.saveToFile(Quickshell.env("NCR_PNG")) ? "ok" : "echec"))
             Qt.quit()
         })
@@ -185,12 +204,18 @@ def preparer(root, etat, reglages, palette):
                 t = t.replace("id: fen\n", "id: fen\n    readonly property Item cible: racine\n    readonly property Item ilot: ile\n", 1)
                 t = t.replace("    Item {\n        id: fondClic", '    Item {\n    id: racine\n    anchors.fill: parent\n    Rectangle { width: 1; height: 1; color: "#80000080" }\n    Item {\n        id: fondClic', 1)
                 t = t.replace("rayonTheme: Couleurs.rayon(fen.ouverte", "rayonTheme: 0.01 + Couleurs.rayon(fen.ouverte", 1)    # un rayon nul fait sortir Qt software en RGB, sans alpha
+                t = t.replace(": fen.fondAtlas || (fen.brut && fen.surfaceThematique) ? 0", ": fen.fondAtlas || (fen.brut && fen.surfaceThematique) ? 0.01", 1)
                 t = t.rstrip()
                 t = t[:t.rindex("}")] + "}\n}\n"
                 t = re.sub(r"(implicitHeight:).*", r"\1 700", t, count=1)    # fenêtre assez haute pour les pages ouvertes
                 t = re.sub(r"(implicitWidth:).*", r"\1 800", t, count=1)     # et assez large, même quand l'échelle réduit l'écran
             if f.name == "Ile.qml":    # hors écran l'écran n'a pas de nom : « "" === "" » ouvrirait l'île
                 t = re.sub(r"\b((?:fen\.)?modelData\.name)\b", r'(\1 || "ecran-rendu")', t)
+            if f.name == "PanneauAgents.qml":
+                t = t.replace("id: fen\n", "id: fen\n    readonly property Item cible: racine\n    readonly property Item ilot: panneau\n    implicitWidth: 800\n    implicitHeight: 700\n", 1)
+                t = t.replace("    MouseArea {\n        id: clicExterieur", '    Item {\n    id: racine\n    anchors.fill: parent\n    Rectangle { width: 1; height: 1; color: "#80000080" }\n    MouseArea {\n        id: clicExterieur', 1)
+                t = t.rstrip()
+                t = t[:t.rindex("}")] + "}\n}\n"
         f.write_text(t)
     if etat == "themes":
         # la fenêtre hors écran garde la taille de l'écran factice : la carte prend la taille voulue, et les thèmes du dépôt (lus seulement)

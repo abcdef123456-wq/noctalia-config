@@ -55,6 +55,8 @@ Item {
     readonly property bool cyberCircuit: cyberJaune && variante === "circuit"
     readonly property bool neutreCartouche: neutre && variante === "cartouche"
     readonly property bool neutreGalerie: neutre && variante === "galerie"
+    readonly property bool brutDoubleFilet: brut && variante === "double-filet"
+    readonly property bool brutSocle: brut && variante === "socle"
     readonly property bool kanagawaCartouche: kanagawa && variante === "cartouche"
     readonly property bool cassette: gruvbox && variante === "cassette"
     readonly property bool cadran: gruvbox && variante === "cadran"

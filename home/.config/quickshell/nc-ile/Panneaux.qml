@@ -23,10 +23,37 @@ Scope {
     readonly property var reservesListe: ["top", "bottom", "left", "right"]
         .filter(b => reservesMap[b] > 0)
         .map(b => ({ bord: b, zone: reservesMap[b] }))
+    readonly property var placesNaturelles: {
+        flottantes.revision
+        const tailles = barresFlottantes.map((_, i) => flottantes.objectAt(i)?.tailles)
+        return Disposition.placerBarres(barresFlottantes, tailles, ecran.width, ecran.height, Qt.rect(0, 0, 0, 0))
+    }
     readonly property var placesFlottantes: {
         flottantes.revision
         const tailles = barresFlottantes.map((_, i) => flottantes.objectAt(i)?.tailles)
         return Disposition.placerBarres(barresFlottantes, tailles, ecran.width, ecran.height, obstacleRepos)
+    }
+    readonly property real limiteGaucheLibre: {
+        let bord = 0
+        for (let i = 0; i < barresFlottantes.length; ++i) {
+            if ((barresFlottantes[i].position ?? "top") !== "top") continue
+            const liste = placesNaturelles[i]?.start || []
+            for (const p of liste) {
+                if (p && !p.occulteRepos) bord = Math.max(bord, p.x + p.width)
+            }
+        }
+        return bord
+    }
+    readonly property real limiteDroiteLibre: {
+        let bord = ecran ? ecran.width : 0
+        for (let i = 0; i < barresFlottantes.length; ++i) {
+            if ((barresFlottantes[i].position ?? "top") !== "top") continue
+            const liste = placesNaturelles[i]?.end || []
+            for (const p of liste) {
+                if (p && !p.occulteRepos) bord = Math.min(bord, p.x)
+            }
+        }
+        return bord
     }
     readonly property bool pret: {
         flottantes.revision; continues.revision

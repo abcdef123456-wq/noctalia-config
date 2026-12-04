@@ -6,6 +6,8 @@ CapsuleIle {
     readonly property real largeurRepos: pilule.item?.largeurRepos ?? Math.min(largeurMax, 160)
     readonly property bool ecume: variante === "ecume"
     readonly property int marge: largeurMax < 220 ? 8 : 12
+    badgeAgentsIntegre: pilule.item?.badgeAgentsIntegre ?? false
+    ancreAgents: pilule.item?.ancreAgents ?? null
     implicitWidth: Math.min(largeurMax, 352)
     implicitHeight: fond.y + entete.height + contenu.implicitHeight + 2 * marge
     objectName: "nc-kanagawa-carte"
@@ -17,10 +19,13 @@ CapsuleIle {
         sourceComponent: PiluleKanagawa {
             variante: ile.variante
             page: ile.page
+            integrerAgents: ile.integrerAgents
             largeurMax: Math.min(ile.largeurMax, ile.implicitWidth)
             hauteurRepos: ile.hauteurRepos
             onBasculerPage: nom => ile.basculerPage(nom)
             onReplier: ile.replier()
+            onBasculerAgents: source => ile.basculerAgents(source)
+            onOuvrirAppel: ile.ouvrirAppel()
         }
     }
     CadreKanagawa {

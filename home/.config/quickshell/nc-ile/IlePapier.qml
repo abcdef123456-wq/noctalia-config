@@ -22,9 +22,14 @@ CapsuleIle {
     readonly property int margeGauche: largeurMax < 136 ? 5 : fiche ? 13 : 11
     readonly property int margeDroite: largeurMax < 136 ? 5 : feuillet ? 19 : 11
     readonly property int nombreActions: Number(VpnEtat.indicateur) + Number(montreMusique) + Number(montreNotifs)
+    readonly property bool montreAppel: ile.montreAppelIntegre
+    readonly property bool montreAgents: ile.montreAgentsIntegre
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property real largeurCompte: montreNotifs && compte !== "" && largeurMax >= 150 ? mesureCompte.advanceWidth + 3 : 0
+    readonly property real largeurExtra: (montreAppel ? pastilleAppel.implicitWidth : 0) + (montreAgents ? pastilleAgents.implicitWidth : 0) + (montreAppel && montreAgents ? actions.spacing : 0)
     readonly property real largeurFixe: margeGauche + margeDroite + reperes.implicitWidth + largeurCompte
-        + (nombreActions > 0 ? ecartActivite + nombreActions * touche + (nombreActions - 1) * actions.spacing : 0)
+        + (nombreActions > 0 || largeurExtra > 0 ? ecartActivite + nombreActions * touche + Math.max(0, nombreActions - 1) * actions.spacing + (largeurExtra > 0 ? largeurExtra + (nombreActions > 0 ? actions.spacing : 0) : 0) : 0)
     readonly property int ecartActivite: etroite ? 5 : 12
     readonly property real largeurTitre: {
         const disponible = Math.min(112, mesureTitre.advanceWidth + 4, largeurMax - largeurFixe)
@@ -180,7 +185,7 @@ CapsuleIle {
         Rectangle {
             x: (ile.margeGauche + reperes.implicitWidth + (ile.ecartActivite - 1) / 2) * bande.echelle
             y: 9; width: 1; height: 14
-            visible: ile.nombreActions > 0 && !ile.etroite && bande.echelle >= .8
+            visible: (ile.nombreActions > 0 || ile.montreAppel || ile.montreAgents) && !ile.etroite && bande.echelle >= .8
             color: PetalePanneaux.filet
             Accessible.ignored: true
         }
@@ -236,6 +241,25 @@ CapsuleIle {
                 symbole: "shield_lock"; teinte: PetalePanneaux.boisRose
                 text: Reglages.t("VPN connecté · Ouvrir les tunnels", "VPN connected · Manage tunnels")
                 onClicked: VpnEtat.demanderPanneau()
+            }
+            PastilleAppel {
+                id: pastilleAppel
+                anchors.verticalCenter: parent.verticalCenter
+                visible: ile.montreAppel
+                variante: ile.variante
+                compacte: ile.largeurMax < 300 || ile.montreAgents
+                hauteur: Math.min(22, ile.touche)
+                onActiver: ile.ouvrirAppel()
+            }
+            PastilleAgents {
+                id: pastilleAgents
+                anchors.verticalCenter: parent.verticalCenter
+                visible: ile.montreAgents
+                variante: ile.variante
+                compacte: ile.largeurMax < 260
+                hauteur: Math.min(22, ile.touche)
+                actif: !!(Agents.panneauOuvert ?? false)
+                onActiver: source => ile.basculerAgents(source)
             }
         }
     }

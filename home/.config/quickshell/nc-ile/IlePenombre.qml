@@ -20,8 +20,13 @@ CapsuleIle {
     readonly property int touche: largeurMax < 136 ? 19 : etroite ? 21 : 24
     readonly property int marge: largeurMax < 136 ? 5 : pli ? 13 : 10
     readonly property int nombreActions: Number(VpnEtat.indicateur) + Number(montreMusique) + Number(montreNotifs)
+    readonly property bool montreAppel: ile.montreAppelIntegre
+    readonly property bool montreAgents: ile.montreAgentsIntegre && !ile.sceau
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
+    readonly property real largeurExtra: (montreAppel ? pastilleAppel.implicitWidth : 0) + (montreAgents ? pastilleAgents.implicitWidth : 0) + (montreAppel && montreAgents ? actions.spacing : 0)
     readonly property real largeurFixe: 2 * marge + reperes.implicitWidth
-        + (nombreActions > 0 ? 6 + nombreActions * touche + (nombreActions - 1) * actions.spacing : 0)
+        + (nombreActions > 0 || largeurExtra > 0 ? 6 + nombreActions * touche + Math.max(0, nombreActions - 1) * actions.spacing + (largeurExtra > 0 ? largeurExtra + (nombreActions > 0 ? actions.spacing : 0) : 0) : 0)
     readonly property real largeurTitre: {
         const disponible = Math.min(112, titreCompact.implicitWidth + 5, largeurMax - largeurFixe)
         return montreMusique && !etroite && disponible >= 24 ? disponible : 0
@@ -138,7 +143,7 @@ CapsuleIle {
             y: (parent.height - height) / 2
             height: ile.touche; spacing: 2
             scale: bande.echelle; transformOrigin: Item.Left
-            visible: VpnEtat.indicateur || ile.montreMusique || ile.montreNotifs
+            visible: VpnEtat.indicateur || ile.montreMusique || ile.montreNotifs || ile.montreAppel || ile.montreAgents
             Bouton {
                 objectName: "nc-penombre-vpn"
                 visible: VpnEtat.indicateur
@@ -176,6 +181,25 @@ CapsuleIle {
                     x: parent.width - 7; y: 3; width: 4; height: 4; radius: 2
                     visible: Notifs.nonLues > 0; color: ile.accent
                 }
+            }
+            PastilleAppel {
+                id: pastilleAppel
+                anchors.verticalCenter: parent.verticalCenter
+                visible: ile.montreAppel
+                variante: ile.variante
+                compacte: ile.largeurMax < 300 || ile.montreAgents
+                hauteur: Math.min(22, ile.touche)
+                onActiver: ile.ouvrirAppel()
+            }
+            PastilleAgents {
+                id: pastilleAgents
+                anchors.verticalCenter: parent.verticalCenter
+                visible: ile.montreAgents
+                variante: ile.variante
+                compacte: ile.largeurMax < 260
+                hauteur: Math.min(22, ile.touche)
+                actif: !!(Agents.panneauOuvert ?? false)
+                onActiver: source => ile.basculerAgents(source)
             }
         }
     }

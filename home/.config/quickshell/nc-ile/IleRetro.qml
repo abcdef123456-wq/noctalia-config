@@ -13,7 +13,11 @@ CapsuleIle {
     readonly property bool deployee: page === "notifications" || page === "musique"
     readonly property bool montreMusique: Etat.aMusique && Etat.vues.includes("musique")
     readonly property bool montreNotifs: !Partage.silence && Notifs.liste.length > 0 && Etat.vues.includes("notifications")
-    readonly property bool aContexte: montreMusique || montreNotifs
+    readonly property bool montreAgents: retro.montreAgentsIntegre
+    readonly property bool montreAppel: retro.montreAppelIntegre
+    readonly property bool aContexte: montreMusique || montreNotifs || montreAppel || montreAgents
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property int nonLues: montreNotifs ? Notifs.nonLues : 0
     readonly property bool vpnConnecte: VpnEtat.indicateur
     readonly property color papier: PetalePanneaux.papier
@@ -27,6 +31,8 @@ CapsuleIle {
     readonly property int tailleBouton: tresEtroite ? 16 : largeurMax < 156 ? 18 : etroite ? 20 : 24
     readonly property real largeurIcones: (montreMusique ? tailleBouton : 0) + (montreNotifs ? tailleBouton : 0)
         + (montreMusique && montreNotifs ? 2 : 0)
+        + (montreAppel ? pastilleAppel.implicitWidth + ((montreMusique || montreNotifs) ? 2 : 0) : 0)
+        + (montreAgents ? pastilleAgents.implicitWidth + ((montreMusique || montreNotifs || montreAppel) ? 2 : 0) : 0)
     readonly property real largeurFixe: 2 * margeRepos + reperes.implicitWidth
         + (aContexte ? largeurIcones + 2 * ecart + 1 : 0)
     readonly property real largeurTitre: {
@@ -235,6 +241,25 @@ CapsuleIle {
                     radius: retro.tube ? 2 : 0
                     color: retro.accent; visible: retro.nonLues > 0
                 }
+            }
+            PastilleAppel {
+                id: pastilleAppel
+                anchors.verticalCenter: parent.verticalCenter
+                visible: retro.montreAppel
+                variante: retro.variante
+                compacte: retro.largeurMax < 300 || retro.montreAgents
+                hauteur: Math.min(22, retro.tailleBouton)
+                onActiver: retro.ouvrirAppel()
+            }
+            PastilleAgents {
+                id: pastilleAgents
+                anchors.verticalCenter: parent.verticalCenter
+                visible: retro.montreAgents
+                variante: retro.variante
+                compacte: retro.largeurMax < 260
+                hauteur: Math.min(22, retro.tailleBouton)
+                actif: !!(Agents.panneauOuvert ?? false)
+                onActiver: source => retro.basculerAgents(source)
             }
         }
     }

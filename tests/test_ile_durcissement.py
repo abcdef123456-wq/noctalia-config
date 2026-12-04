@@ -45,9 +45,9 @@ class TextePlat(unittest.TestCase):
         self.assertLess(src.index("/&lt;/g"), src.index("/&amp;/g"), "&amp; se décode en dernier")
 
     def test_claude(self):
-        src = lire("Claude.qml")
-        self.assertIn("carte.s.projet || Agents.nom(carte.s); textFormat: Text.PlainText", src)
-        self.assertIn("parent.modelData.texte; textFormat: Text.PlainText", src)
+        src = lire("VueAgents.qml")
+        for expr in (r"ligne\.s\.projet", r"detailCarte\.texteDetail", r"parent\.modelData\.texte"):
+            self.assertRegex(src, r"Text\s*\{[^}]*\btext:\s*" + expr + r"[^}]*textFormat:\s*Text\.PlainText", expr)
 
     def test_jarvis_unit_en_chaine(self):
         self.assertNotIn("unit:carte.item.unit}", lire("JarvisResultat.qml"))

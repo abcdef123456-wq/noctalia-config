@@ -17,7 +17,11 @@ CapsuleIle {
     readonly property bool montreNotifs: page === "notifications" || (!Partage.silence && Notifs.liste.length > 0
                                                                     && Etat.vues.includes("notifications"))
     readonly property int nonLues: Partage.silence ? 0 : Notifs.nonLues
-    readonly property bool aContexte: montreMusique || montreNotifs
+    readonly property bool montreAgents: sakura.montreAgentsIntegre && (!sakura.deployee || sakura.separee)
+    readonly property bool montreAppel: sakura.montreAppelIntegre && (!sakura.deployee || sakura.separee)
+    readonly property bool aContexte: montreMusique || montreNotifs || sakura.montreAgents || sakura.montreAppel
+    badgeAgentsIntegre: pastilleAgents.visible
+    ancreAgents: pastilleAgents
     readonly property color papier: Couleurs.couleursFond ? (ticket ? PetalePanneaux.fondDoux : PetalePanneaux.papier) : ticket ? "#fff4e9" : "#fff8f5"
     readonly property color encre: Couleurs.couleursFond ? PetalePanneaux.encre : "#4a1f2c"
     readonly property color secondaire: Couleurs.couleursFond ? PetalePanneaux.secondaire : "#74505a"
@@ -187,6 +191,25 @@ CapsuleIle {
                 libelle: sakura.nonLues > 99 ? "99+" : sakura.nonLues > 0 ? String(sakura.nonLues) : ""
                 text: Reglages.t("Ouvrir les notifications", "Open notifications")
                 onClicked: sakura.basculerPage("notifications")
+            }
+            PastilleAppel {
+                id: pastilleAppel
+                anchors.verticalCenter: parent.verticalCenter
+                visible: sakura.montreAppel
+                variante: sakura.variante
+                compacte: sakura.largeurMax < 300 || sakura.montreAgents
+                hauteur: 22
+                onActiver: sakura.ouvrirAppel()
+            }
+            PastilleAgents {
+                id: pastilleAgents
+                anchors.verticalCenter: parent.verticalCenter
+                visible: sakura.montreAgents
+                variante: sakura.variante
+                compacte: sakura.largeurMax < 260 || (sakura.separee && sakura.montreAppel)
+                hauteur: 22
+                actif: !!(Agents.panneauOuvert ?? false)
+                onActiver: source => sakura.basculerAgents(source)
             }
         }
     }

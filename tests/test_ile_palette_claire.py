@@ -51,7 +51,10 @@ class Source(unittest.TestCase):
     def test_blancs_traites_ne_sont_plus_en_dur(self):
         for f in ("Code.qml", "Fiche.qml"):
             self.assertIn("Couleurs.voile", (QML / f).read_text(), f)
-        self.assertIn('msg.text !== "" || Couleurs.sombre', (QML / "Claude.qml").read_text())
+        vue = (QML / "VueAgents.qml").read_text()
+        self.assertIn('(msg.text !== "" && vue.cibleSaisieValide) ? vue.papier : vue.encre', vue)
+        self.assertNotIn("#ffffff", vue.lower())
+        self.assertNotIn('"white"', vue.lower())
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
