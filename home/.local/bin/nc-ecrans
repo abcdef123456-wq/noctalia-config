@@ -130,7 +130,7 @@ def modes_annonces(e):
 
 def signal_compatible(e):
     # Deux définitions usuelles seulement ; aucun mode inventé, ni balayage à haute fréquence.
-    modes = {(int(m[1]), int(m[2]), round(float(m[3]), 2)): m[0].removesuffix("Hz") for m in modes_annonces(e)}
+    modes = {(int(m[1]), int(m[2]), round(float(m[3]), 2)): m.string[:m.end(3)] for m in modes_annonces(e)}
     for w, h in ((1920, 1080), (1280, 720)):
         for hz in (60, 59.94, 50):
             if (w, h, hz) in modes:
@@ -156,7 +156,7 @@ def etat_effectif(sorties):
 
 
 def regles(texte):
-    return {valeurs[0]: dict(zip(CHAMPS, valeurs, strict=True))
+    return {valeurs[0]: dict(zip(CHAMPS, valeurs))
             for ligne in (texte or "").splitlines()
             if (valeurs := ligne.split("\t")[1:]) and ligne.startswith("SORTIE\t") and len(valeurs) == len(CHAMPS)}
 
@@ -270,7 +270,7 @@ def est_bureau(s):
 def reveiller(s, e):
     s.update(disabled=0, mirror="")
     if not s["mode"] and (m := next(modes_annonces(e), None)):
-        s["mode"] = m[0].removesuffix("Hz")
+        s["mode"] = m.string[:m.end(3)]
 
 
 def taille(s):
