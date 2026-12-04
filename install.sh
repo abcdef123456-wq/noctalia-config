@@ -905,7 +905,9 @@ fi
 
 # ── Retour arrière ───────────────────────────────────────────────────────────
 if [ "$MODE" = restore ]; then
-  if have python3; then maj_fichiers pending || die "$(t "Utilise nc-maj revenir pour une mise à jour interrompue." "Use nc-update revenir for an interrupted update.")"; fi
+  if [ -e "$HOME/.config/nc/installation-en-cours" ] && have python3; then
+    maj_fichiers pending || die "$(t "Utilise nc-maj revenir pour une mise à jour interrompue." "Use nc-update revenir for an interrupted update.")"
+  fi
   last="$(ls -1d "$STATE"/backup-* "$OLD_STATE"/backup-* 2>/dev/null | awk -F/ '{ print $NF "\t" $0 }' | sort | tail -1 | cut -f2- || true)"
   [ -n "$last" ] || die "$(t "aucune sauvegarde trouvée dans $STATE" "no backup found in $STATE")"
   say "$(t "Restauration de $last" "Restoring $last")"
