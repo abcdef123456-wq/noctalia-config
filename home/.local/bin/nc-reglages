@@ -2389,6 +2389,14 @@ SECTIONS.append("Nouveautés")
 
 
 # ── Nouveautés : les 10 dernières mises à jour du dépôt (une mise à jour = un commit) ─────────────────────────────
+def _version_amont():
+    try:
+        v = (Path(HOME) / ".config/nc/version-amont").read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        return ""
+    return v if re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", v) else ""
+
+
 def nouveautes(n=10):
     """[{date, titre, points, id}] des n dernières mises à jour, la plus récente d'abord ; points : ce qu'elle apporte."""
     try:
@@ -2396,7 +2404,8 @@ def nouveautes(n=10):
             depot = f.read().strip()
     except OSError:
         return []
-    brut = sortie(["git", "-C", depot, "log", f"-{n}", "--date=format:%Y-%m-%d", "--format=%h%x1f%cd%x1f%s%x1e"])
+    brut = sortie(["git", "-C", depot, "log", f"-{n}", "--date=format:%Y-%m-%d",
+                   "--format=%h%x1f%cd%x1f%s%x1e", _version_amont() or "HEAD"])
     res = []
     for bloc in brut.split("\x1e"):
         p = bloc.strip().split("\x1f")
@@ -2429,10 +2438,10 @@ def maj_disponible():
             depot = f.read().strip()
     except OSError:
         return False
-    # Même base que nc-maj verifier : la version installée si une installation lancée par nc-maj n'est pas allée au
-    # bout (marqueur installation-en-cours, effacé par install.sh à son « Terminé »), sinon HEAD
-    base = "HEAD"
-    if os.path.exists(os.path.join(HOME, ".config/nc/installation-en-cours")):
+    # Même base que nc-maj verifier : version publiée, avec repli pour une ancienne installation.
+    amont = _version_amont()
+    base = amont or "HEAD"
+    if not amont and os.path.exists(os.path.join(HOME, ".config/nc/installation-en-cours")):
         try:
             v = open(os.path.join(HOME, ".config/nc/version-installee"), encoding="utf-8").read().strip()
         except OSError:

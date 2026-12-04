@@ -252,6 +252,22 @@ class Fenetre(Isole):
         ui._terminer(130, False)
         self.assertEqual(ui.fin_page.get_title(), M.T["en"]["annulee"])
 
+    def test_le_conflit_reste_visible_apres_arret(self):
+        M.charger_gtk()
+        if not M.Gtk.init_check():
+            self.skipTest("pas d'écran")
+        M.Adw.init()
+        from gi.repository import Gio
+        app = M.Adw.Application(application_id="org.noctalia.config.installeur.test.plan",
+                                flags=Gio.ApplicationFlags.NON_UNIQUE)
+        app.register(None)
+        ui = M.Interface(app, ["--maj", "--apercu", "--fr"], {"NC_OS_RELEASE": "/nulle/part"})
+        ui._evenement({"type": "plan", "texte": "Conflit : .config/hypr/nc/ecrans.lua"})
+        ui._terminer(1, False)
+        self.assertEqual(ui.pile.get_visible_child_name(), "install")
+        self.assertEqual(ui.liste.get_row_at_index(0).get_title(), "Conflit : .config/hypr/nc/ecrans.lua")
+        self.assertEqual(ui.btn_annuler.get_label(), "Fermer")
+
 
 if __name__ == "__main__":
     unittest.main()

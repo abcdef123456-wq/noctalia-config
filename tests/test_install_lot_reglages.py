@@ -7,6 +7,7 @@ import importlib.util
 import os
 from pathlib import Path
 import re
+import sys
 import stat
 import subprocess
 import tempfile
@@ -101,7 +102,7 @@ class NoctaliaRelancee(Isole):
     def test_arretee_seulement_autour_de_la_copie(self):
         arret = SOURCE.index("systemctl --user stop noctalia.service   # Noctalia réécrit")
         relance = SOURCE.index("relancer_noctalia   # la copie est finie")
-        copie = SOURCE.index("done < <(find \"$root\" -type f -print0)")
+        copie = SOURCE.index("read -r copied same hypr_changed")
         fin_install = SOURCE.index("noter_version\nsay")
         self.assertLess(arret, copie)
         self.assertLess(copie, relance)
@@ -150,9 +151,7 @@ class ArchFacultatifs(unittest.TestCase):
 
 class Silencieux(Isole):
     def test_resume_des_modifications_silencieuses(self):
-        bloc = entre("SILENCIEUX=()\n", "# ── 1. Paquets")
-        bloc = bloc[:bloc.index("# ── ")] if "# ── " in bloc else bloc
-        fin = entre("# Ce qui a été changé sans question", "info \"$(t \"Ferme puis rouvre")
+        fin = entre("# Ce qui a été changé sans question", "\nnoter_version\nsay")
         r = self.bash(PREAMBULE + 'BK="$HOME/bk"; mkdir -p "$BK"\nSILENCIEUX=()\n'
                       + SOURCE[SOURCE.index("noter_silencieux() {"):SOURCE.index("# ── 1. Paquets")].split("\n# Fedora")[0]
                       + 'noter_silencieux "gsettings" "valeurs d\'avant : x"\nnoter_silencieux ".bashrc" "ancienne version : y"\n' + fin)
@@ -205,9 +204,19 @@ class Utilitaires(Isole):
         r = self.bash(self.HELPERS + f'printf "@X@\\n" | sed -e "s|@X@|$(esc_sed \'{valeur}\')|g"')
         self.assertEqual(r.stdout.strip(), valeur)
 
-    def test_sed_des_modeles_utilise_esc_sed(self):
-        self.assertIn('sed "${SED_ARGS[@]}" "$src" > "$tmp"', SOURCE)
-        self.assertNotIn('sed -e "s|@HOME@|$HOME|g"', SOURCE)
+    def test_le_rendu_des_modeles_garde_les_caracteres_litteraux(self):
+        depot = self.home.parent / "depot"
+        modele = depot / "home/exemple"
+        modele.parent.mkdir(parents=True)
+        modele.write_text("@HOME@\n", encoding="utf-8")
+        bk = self.home.parent / "backup"
+        bk.mkdir()
+        valeur = r"/home/user/a|b&c\d"
+        r = subprocess.run([sys.executable, "-I", str(REPO / "installeur/nc-maj-fichiers.py"), "copy",
+                            str(depot), str(self.home), str(bk), "arch", "full", "n", "n", f"HOME={valeur}"],
+                           env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.home / "exemple").read_text(encoding="utf-8"), valeur + "\n")
 
     def test_dpkg_query_et_apt_update_une_fois(self):
         self.assertNotIn("dpkg -l", SOURCE)

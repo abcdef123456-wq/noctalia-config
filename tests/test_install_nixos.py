@@ -135,6 +135,67 @@ class NixosTest(unittest.TestCase):
                       (b.home / ".config/systemd/user/noctalia.service").read_text())
         self.assertTrue((b.home / ".local/bin/nc-noctalia-session").stat().st_mode & stat.S_IXUSR)
 
+    def test_maj_puis_retour_du_bureau_avec_une_retouche_hyprland(self):
+        b = self.banc()
+        git = shutil.which("git")
+        (b.bin / "git").unlink()
+        (b.bin / "git").symlink_to(git)
+        (b.bin / "flock").symlink_to(shutil.which("flock"))
+        env = dict(b.env(), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                   GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",
+                   GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid")
+
+        def faire_git(*args):
+            return subprocess.run([git, *args], env=env, capture_output=True, text=True,
+                                  check=True, timeout=15).stdout.strip()
+
+        amont, depot = b.d / "publie", b.d / "copie"
+        amont.mkdir()
+        shutil.copy2(REPO / "install.sh", amont)
+        for dossier in ("home", "installeur", "plugins"):
+            shutil.copytree(REPO / dossier, amont / dossier, symlinks=True,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        rel = Path(".config/hypr/nc/ecrans-test.lua")
+        publie = amont / "home" / rel
+        milieu = "".join(f"-- Ligne séparatrice {i}\n" for i in range(12))
+        initial = "-- Miroir : désactivé\n" + milieu + "-- Thème : origine\n"
+        publie.write_text(initial)
+        faire_git("-C", str(amont), "init", "-q", "-b", "main")
+        faire_git("-C", str(amont), "add", ".")
+        faire_git("-C", str(amont), "commit", "-qm", "Départ")
+        faire_git("clone", "-q", str(amont), str(depot))
+        avant = faire_git("-C", str(depot), "rev-parse", "HEAD")
+
+        r = b.lance("--files-only", script=depot / "install.sh", env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        actif = b.home / rel
+        perso = initial.replace("Miroir : désactivé", "Miroir : HDMI")
+        actif.write_text(perso)
+        publie.write_text(initial.replace("Thème : origine", "Thème : nouveau"))
+        faire_git("-C", str(amont), "commit", "-qam", "Nouveau thème")
+
+        maj = b.home / ".local/bin/nc-maj"
+        r = b.lance("--apercu", "--files-only", script=maj, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(rel.name, r.stdout)
+        self.assertEqual(actif.read_text(), perso)
+        self.assertEqual(faire_git("-C", str(depot), "rev-parse", "HEAD"), avant)
+
+        r = b.lance("--files-only", script=maj, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(actif.read_text(), perso.replace("Thème : origine", "Thème : nouveau"))
+        apres = faire_git("-C", str(depot), "rev-parse", "HEAD")
+        self.assertNotEqual(apres, avant)
+        self.assertEqual((b.home / ".config/nc/version-amont").read_text().strip(), apres)
+
+        r = b.lance("revenir", tty="o", motif=rb"(Remettre|Revenir|Restaurer|Restore|Return)", script=maj, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(actif.read_text(), perso)
+        self.assertEqual((b.home / ".config/nc/version-installee").read_text().strip(), avant)
+        self.assertEqual((b.home / ".config/nc/version-amont").read_text().strip(), avant)
+        self.assertEqual(faire_git("-C", str(depot), "rev-parse", "HEAD"), apres)
+        self.assertEqual(b.appels(), "", "aucun paquet ni accès système")
+
     def test_sources_en_lecture_seule_fichiers_modifiables(self):
         # Comme lancé depuis /nix/store : une copie du dépôt sans droit d'écriture
         b = self.banc()

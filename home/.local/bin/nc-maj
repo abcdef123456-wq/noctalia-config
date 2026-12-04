@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # nc-maj : met ce bureau à jour depuis GitHub, en une commande.
-# Récupère la dernière version du dépôt noctalia-config (git fetch, puis avance), puis relance install.sh, qui ne refait que ce qui
-# a changé ou manque (tes fichiers personnels et tes couleurs ne sont pas touchés).
+# Prépare la version Git et les fichiers du bureau avant de les installer ; garde les personnalisations compatibles.
 #   nc-maj                 mise à jour complète. Lancé à la main dans une session graphique (avec GTK4/libadwaita) : dans
 #                          la fenêtre de l'installeur, qui demande d'abord ce que tu acceptes (cases à cocher) ; sinon ici,
 #                          une question avant chaque étape pas encore faite
 #   nc-maj --terminal      la même mise à jour ici, dans le terminal, sans fenêtre
 #   nc-maj --no-system     seulement ta session (toujours dans le terminal, comme --files-only)
+#   nc-maj --apercu        affiche nouveautés, personnalisations et conflits ; n'installe rien
+#   nc-maj revenir         remet le bureau d'avant la dernière mise à jour, sans changer de branche ni les paquets
 #   nc-maj verifier        y a-t-il une nouvelle version ? Une notification avec « Mettre à jour » (une fois par
 #                          version ; lancé toutes les heures par nc-maj-verif.timer ; coupé par nc-reglages, MAJ_VERIFIER=non ;
 #                          et par Telegram si « Alertes Telegram » : nc-alertes version, réessayé tant qu'il n'est pas parti)
@@ -16,17 +17,16 @@
 set -euo pipefail
 . "$HOME/.local/bin/nc-langue" 2>/dev/null || t() { printf '%s' "$1"; }
 depot="$(cat "$HOME/.config/nc/depot" 2>/dev/null || true)"
-# La dernière version qu'install.sh a menée à bout (il la note seulement s'il va jusqu'au bout), mais seulement si
-# une installation lancée par nc-maj n'est pas allée au bout (marqueur installation-en-cours, écrit par nc-maj juste
-# avant ./install.sh, effacé par install.sh à son « Terminé ») ; sinon HEAD. Après un install.sh qui échoue à moitié
-# (ou un « non » à « On y va ? »), HEAD a déjà avancé : c'est cette version-là qui sert de base aux nouveautés, au
-# rapport et à l'annonce, pour que la relance ne dise pas « Déjà à jour » en perdant ce qui n'a pas été installé.
-# Sans marqueur, HEAD : qui pousse ses commits et copie les fichiers à la main, sans install.sh, n'est pas prévenu de
-# ses propres versions (version-installee, restée ancienne, ne compte pas). Même base dans nc-reglages (maj_disponible)
+# La version publiée ne comprend pas les commits locaux. Les anciennes installations sans ce repère
+# comparent encore à HEAD, sauf après une installation interrompue (version-installee).
 en_cours="$HOME/.config/nc/installation-en-cours"
 base_installee() {
   local v=""
-  [ -e "$en_cours" ] && v="$(cat "$HOME/.config/nc/version-installee" 2>/dev/null || true)"
+  if [ -r "$HOME/.config/nc/version-amont" ]; then
+    IFS= read -r v < "$HOME/.config/nc/version-amont" || true
+  elif [ -e "$en_cours" ]; then
+    v="$(cat "$HOME/.config/nc/version-installee" 2>/dev/null || true)"
+  fi
   [ -n "$v" ] && git rev-parse -q --verify "$v^{commit}" 2>/dev/null || git rev-parse HEAD
 }
 
@@ -86,7 +86,7 @@ pas_suivie() {
 
 if [ "${1:-}" = verifier ] || [ "${1:-}" = check ]; then
   grep -qx 'MAJ_VERIFIER=non' "$HOME/.config/nc/reglages.conf" 2>/dev/null && exit 0
-  [ -d "$depot/.git" ] || exit 0
+  [ -e "$depot/.git" ] || exit 0
   cd "$depot"
   # Adresse publique (https), sans clé ni mot de passe : jamais de question en arrière-plan
   # (« || … » : avec pipefail, un échec dans le tube quitterait le script en erreur, et le service avec : hors ligne,
@@ -161,7 +161,7 @@ fi
 for a in "$@"; do
   case "$a" in
     -h|--help)
-      sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,/^set -euo pipefail/{ /^set -euo pipefail/!p; }' "$0" | sed 's/^# \{0,1\}//'
       echo "$(t "Options d'install.sh (passées telles quelles) : --no-system, --files-only, --restore, --en, --fr" "install.sh options (passed as is): --no-system, --files-only, --restore, --en, --fr")"
       exit 0 ;;
   esac
@@ -169,33 +169,119 @@ done
 # Même motif que MOTIF_VERSION de nc-diag (un test vérifie l'identité)
 motif_version='[0-9a-f]{7,40} [0-9]{4}-[0-9]{2}-[0-9]{2}'
 version_ecrite="$(head -c 200 "$depot/VERSION" 2>/dev/null | head -n 2 || true)"
-if [ ! -d "$depot/.git" ] && [ "$(printf '%s\n' "$version_ecrite" | wc -l)" -le 1 ] && [[ "$version_ecrite" =~ ^($motif_version)$ ]]; then
+if [ ! -e "$depot/.git" ] && [ "$(printf '%s\n' "$version_ecrite" | wc -l)" -le 1 ] && [[ "$version_ecrite" =~ ^($motif_version)$ ]]; then
   echo "$(t "Cette installation (version $version_ecrite) est mise à jour par le gestionnaire du système, pas par nc-maj." "This installation (version $version_ecrite) is updated by the system package manager, not by nc-update.")"
   exit 0
 fi
-if [ ! -d "$depot/.git" ]; then
+if [ ! -e "$depot/.git" ]; then
   echo "$(t "Dépôt noctalia-config introuvable (${depot:-chemin inconnu})." "noctalia-config repository not found (${depot:-unknown path}).")" >&2
   echo "$(t "Clone-le puis lance l'installation une fois :" "Clone it, then run the installer once:") git clone https://github.com/abcdef123456-wq/noctalia-config.git ~/noctalia-config && ~/noctalia-config/install.sh" >&2
   exit 1
 fi
-cd "$depot"
-args=(); graphique=0; terminal=0
-for a in "$@"; do case "$a" in --graphique) graphique=1 ;; --terminal) terminal=1 ;; *) args+=("$a") ;; esac; done
+cd -P -- "$depot"
+depot="$PWD"
+args=(); graphique=0; terminal=0; apercu=0; retour=0; direct=0
+for a in "$@"; do
+  case "$a" in
+    --graphique) graphique=1 ;;
+    --terminal) terminal=1 ;;
+    --apercu) apercu=1 ;;
+    revenir) retour=1 ;;
+    --restore|--seulement|--seulement=*|--lister-choix) direct=1; args+=("$a") ;;
+    *) args+=("$a") ;;
+  esac
+done
 set -- ${args[@]+"${args[@]}"}
 # La fenêtre par défaut : seulement lancé à la main (entrée et sortie dans un terminal), sans autre option que la langue,
 # et pas depuis la fenêtre elle-même (NC_UI=1). Un script, un service, un agent (entrée non interactive), --no-system,
 # --files-only ou --terminal : ici, dans le terminal, comme avant
-if [ "$graphique" = 0 ] && [ "$terminal" = 0 ] && [ "${NC_UI:-0}" != 1 ] && [ -t 0 ] && [ -t 1 ]; then
+if [ "$graphique" = 0 ] && [ "$terminal" = 0 ] && [ "$apercu$retour" = 00 ] && [ "${NC_UI:-0}" != 1 ] && [ -t 0 ] && [ -t 1 ]; then
   graphique=1
   for a in "$@"; do case "$a" in --fr|--en) ;; *) graphique=0 ;; esac; done
 fi
-[ "$graphique" = 1 ] && [ "$terminal" = 0 ] && { ouvrir_graphique "$@" || true; }
-if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-  echo "$(t "Le dépôt $depot contient des modifications locales : mise à jour annulée pour ne pas les écraser." "The repository $depot has local changes: update cancelled so they are not overwritten.")" >&2
-  echo "$(t "(git status pour les voir ; git stash pour les mettre de côté)" "(git status to see them; git stash to set them aside)")" >&2
-  exit 1
+if [ "$graphique" = 1 ] && [ "$terminal" = 0 ]; then
+  [ "$apercu" = 0 ] || set -- --apercu "$@"
+  [ "$retour" = 0 ] || set -- revenir "$@"
+  ouvrir_graphique "$@" || true
+  set -- ${args[@]+"${args[@]}"}
 fi
-base="$(base_installee)"                                       # = HEAD, sauf après un install.sh resté à moitié
+
+# Le même plan est lisible en terminal et dans le journal/la confirmation de GTK.
+plan() {
+  printf '%s\n' "$@"
+  if [ "${NC_UI:-0}" = 1 ] && [ -p "${NC_UI_SORTIE:-}" ]; then
+    printf '%s\n' "$@" | python3 -c '
+import json, sys
+for line in sys.stdin.buffer:
+    print(json.dumps({"type": "plan", "texte": line.decode("utf-8", "replace").rstrip("\n")}))
+' >> "$NC_UI_SORTIE"
+  fi
+}
+conflit() { plan "$@" >&2; exit 1; }
+# Verrou dans Git : il ne touche pas aux préférences et fonctionne aussi dans un worktree lié.
+gitcommun="$(git rev-parse --path-format=absolute --git-common-dir)"
+exec {verrou}>"$gitcommun/nc-maj.lock"
+flock -n "$verrou" || conflit "$(t "Une mise à jour ou une restauration est déjà en cours." "An update or rollback is already running.")"
+# Le candidat isolé n'est jamais la branche active. Sa référence permet de reprendre une
+# installation lorsque l'installateur de la branche est trop ancien pour la restaurer.
+tiroir=""; source="$depot"; copie=""; cote=""; identiques=()
+ref_ecours="refs/nc-maj/en-cours"
+nettoyer() {
+  local f
+  if [ -n "$cote" ]; then
+    for f in "${identiques[@]}"; do
+      [ -f "$cote/$f" ] || continue
+      if [ ! -e "$f" ] && [ ! -L "$f" ]; then
+        mkdir -p -- "$(dirname -- "$f")" && mv -- "$cote/$f" "$f" || true
+      fi
+    done
+    if [ -n "$(find "$cote" -type f -print -quit)" ]; then
+      printf '%s\n' "$(t "Originaux conservés : $cote" "Originals kept: $cote")" >&2
+    else
+      rm -rf -- "$cote"
+    fi
+  fi
+  if [ -n "$copie" ]; then git worktree remove --force "$copie" 2>/dev/null || true; fi
+  if [ -n "$tiroir" ]; then rmdir "$tiroir" 2>/dev/null || true; fi
+  if [ "${NC_UI:-0}" = 1 ] && [ -p "${NC_UI_SORTIE:-}" ]; then
+    printf '{"type":"fin","code":%d}\n' "$1" >> "$NC_UI_SORTIE"
+  fi
+}
+trap 'nettoyer "$?"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+arbre_candidat() {
+  tiroir="$(mktemp -d)"
+  copie="$tiroir/candidat"
+  git -c core.hooksPath=/dev/null worktree add --quiet --detach "$copie" "$1"
+  source="$copie"
+}
+if [ "$retour" = 1 ] && [ "$apercu" = 0 ] && [ "$direct" = 0 ]; then
+  for a in "$@"; do case "$a" in --fr|--en) ;; *) conflit "$(t "Usage : nc-maj revenir [--fr|--en]" "Usage: nc-update revenir [--fr|--en]")" ;; esac; done
+  if [ ! -f "$depot/installeur/nc-maj-fichiers.py" ]; then
+    git cat-file -e "$ref_ecours:installeur/nc-maj-fichiers.py" 2>/dev/null ||
+      conflit "$(t "Aucune mise à jour à restaurer avec nc-maj revenir." "No update available to roll back with nc-update revenir.")"
+    arbre_candidat "$ref_ecours"
+  fi
+  (cd "$source" && NC_MAJ_DEPOT="$depot" NC_MAJ_RETOUR=1 ./install.sh --restore "$@") {verrou}>&-
+  if [ ! -e "$en_cours" ]; then git update-ref -d "$ref_ecours"; fi
+  exit 0
+elif [ "$retour" = 0 ] && [ "$apercu" = 0 ] && [ "$direct" = 1 ]; then
+  ./install.sh "$@" {verrou}>&-
+  exit 0
+elif [ "$retour" = 1 ] || [ "$direct" = 1 ]; then
+  conflit "$(t "Options de mise à jour incompatibles." "Incompatible update options.")"
+fi
+etat="$(git status --porcelain --untracked-files=no)"
+if [ -n "$etat" ]; then
+  conflit "$(t "Conflits : modifications non commitées dans $depot. Consulte git status et enregistre tes changements avant de relancer." "Conflicts: uncommitted changes in $depot. Check git status and commit your changes before retrying.")"
+fi
+tete="$(git rev-parse HEAD)"
+base="$(base_installee)"
+base_bureau="$(cat "$HOME/.config/nc/version-installee" 2>/dev/null || true)"
+base_bureau="$(git rev-parse -q --verify "$base_bureau^{commit}" || printf '%s' "$tete")"
+if [ "${NC_UI:-0}" = 1 ]; then export GIT_TERMINAL_PROMPT=0; fi
 if ! suivre_branche; then pas_suivie; exit 1; fi
 ancien="$(git rev-parse -q --verify "refs/remotes/origin/$amontbr" 2>/dev/null || true)"   # l'amont avant ce fetch
 # Pas de délai fixe : timeout couperait un fetch lent qui avance, et le sortirait du premier plan du terminal (ssh ou
@@ -214,29 +300,46 @@ if ! erreur="$(git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 fetch -q o
   exit 2
 fi
 amont="$(git rev-parse "refs/remotes/origin/$amontbr")"
-# Un fichier non suivi à toi au même chemin qu'un fichier que la mise à jour apporte ou change : refus en le nommant
-# (git reset --hard l'écraserait sans un mot, git merge s'arrêterait sur une erreur brute). Identique à celui de
-# l'amont (git hash-object = l'objet de l'amont à ce chemin), rien ne serait perdu : il ne bloque pas, et il est retiré
-# juste avant la mise à jour (git merge refuserait de le remplacer), qui le remet tel quel
-caches=""; identiques=()
-while IFS= read -r f; do
-  [ -n "$f" ] || continue
-  if [ -f "$f" ] && [ ! -L "$f" ] &&
-     [ "$(git hash-object -- "$f" 2>/dev/null || echo illisible)" = "$(git rev-parse -q --verify "$amont:$f" 2>/dev/null || echo absent)" ]; then
-    identiques+=("$f"); continue
-  fi
-  # Ignoré ici (.gitignore, .git/info/exclude) : git status ne le montre pas, d'où l'explication
-  if git check-ignore -q -- "$f" 2>/dev/null; then
-    f="$f   $(t "(ignoré par git ici, mais la mise à jour se met à le suivre)" "(ignored by git here, but the update starts tracking it)")"
-  fi
-  caches="$caches$f"$'\n'
-done < <(git -c core.quotePath=false ls-files -o | grep -Fx -f <(git -c core.quotePath=false diff --name-only HEAD "$amont") || true)
-if [ -n "$caches" ]; then
-  echo "$(t "Le dépôt $depot contient des fichiers à toi que la mise à jour écraserait : mise à jour annulée pour ne pas les perdre." "The repository $depot has files of yours the update would overwrite: update cancelled so they are not lost.")" >&2
-  printf '%s' "$caches" | sed 's/^/  /' >&2
-  echo "$(t "(déplace-les hors du dépôt, puis relance nc-maj)" "(move them out of the repository, then run nc-maj again)")" >&2
-  exit 1
-fi
+depot_inchange() {
+  local etat
+  [ "$(git symbolic-ref --quiet --short HEAD)" = "$branche" ] &&
+  [ "$(git rev-parse HEAD)" = "$tete" ] &&
+  [ ! -e "$(git rev-parse --git-path index.lock)" ] &&
+  etat="$(git status --porcelain --untracked-files=no)" && [ -z "$etat" ]
+}
+verifier_collisions() {
+  local f parent blob mode caches=() affichage
+  local -A suivis=() parents=()
+  identiques=()
+  while IFS= read -r -d '' f; do
+    suivis["$f"]=1
+    while [[ "$f" = */* ]]; do f="${f%/*}"; parents["$f"]=1; done
+  done < <(git diff --name-only -z --no-renames --diff-filter=AMT "$tete" "$candidat")
+  [ -n "${suivis[*]:-}" ] || return 0
+  while IFS= read -r -d '' f; do
+    if [ -n "${suivis[$f]+x}" ] && [ -f "$f" ] && [ ! -L "$f" ]; then
+      read -r mode _ blob _ < <(git ls-tree "$candidat" -- ":(literal)$f")
+      if { { [ "$mode" = 100644 ] && [ ! -x "$f" ]; } || { [ "$mode" = 100755 ] && [ -x "$f" ]; }; } &&
+        [ "$(git hash-object -- "$f")" = "$blob" ]; then identiques+=("$f"); continue; fi
+    fi
+    if [ -z "${suivis[$f]+x}${parents[$f]+x}" ]; then
+      parent="$f"
+      while [[ "$parent" = */* ]]; do
+        parent="${parent%/*}"
+        [ -z "${suivis[$parent]+x}" ] || break
+      done
+      [ -n "${suivis[$parent]+x}" ] || continue
+    fi
+    printf -v affichage '%q' "$f"
+    if git check-ignore -q -- "$f"; then
+      affichage+="   $(t "(ignoré par git ici, mais la mise à jour se met à le suivre)" "(ignored by git here, but the update starts tracking it)")"
+    fi
+    caches+=("  $affichage")
+  done < <(git ls-files -o -z)
+  [ "${#caches[@]}" = 0 ] || conflit \
+    "$(t "La mise à jour n'a pas pu s'appliquer : elle écraserait des fichiers à toi dans $depot." "The update could not be applied: it would overwrite files of yours in $depot.")" \
+    "${caches[@]}"
+}
 # Chaque commit de HEAD a son équivalent dans l'amont (git cherry : aucun « + »). Sa sortie est lue en entier avant
 # d'être cherchée : dans un tube, grep -q s'arrêtait au premier « + », git cherry mourait de SIGPIPE (141 avec
 # pipefail) et le « ! » y voyait « aucun commit à toi ». Un git cherry en échec compte comme « des commits à toi »
@@ -245,101 +348,142 @@ sans_commit_a_toi() {
   plus="$(git cherry "$amont" HEAD)" || plus="+"
   ! grep -q '^+' <<<"$plus"
 }
-reecrit=""
-if git merge-base --is-ancestor HEAD "$amont"; then
-  # Les fichiers identiques sont mis de côté (dans .git, même disque : mv garde droits et dates) juste avant l'avance,
-  # qui les remet tels quels. Si l'avance échoue (verrou index.lock, un dossier de l'amont là où tu as un fichier…),
-  # ils sont remis à leur place, puis une phrase en français et le code 1 : rien n'est perdu
-  cote=""
-  remettre() {   # chaque fichier mis de côté retourne à sa place, si l'avance ne l'y a pas déjà remis
-    local f
-    [ -n "$cote" ] || return 0
-    for f in "${identiques[@]}"; do
-      [ -e "$cote/$f" ] && [ ! -e "$f" ] && mkdir -p -- "$(dirname -- "$f")" && mv -f -- "$cote/$f" "$f"
-    done
-    rm -rf -- "$cote"
-    return 0
-  }
-  trap 'remettre; exit 130' INT TERM HUP                      # interrompu entre les deux : remis aussi
-  erreur=""
-  if [ "${#identiques[@]}" != 0 ]; then
-    cote="$(mktemp -d "$(git rev-parse --absolute-git-dir)/nc-maj-identiques.XXXXXX")" || erreur="mktemp"
-    for f in "${identiques[@]}"; do
-      [ -z "$erreur" ] || break
-      { mkdir -p -- "$cote/$(dirname -- "$f")" && mv -f -- "$f" "$cote/$f"; } || erreur="mv $f"
-    done
+# Aucune réécriture automatique des commits personnels, y compris si l'amont a été repoussé.
+candidat="$amont"; reecrit=0; fusion=0; ref_ancienne="${ancien:-$base}"
+# Un fetch indépendant a pu remplacer origin/<branche> avant nous. La version publiée installée
+# reste un repère pour ne pas assimiler un retour forcé à une simple avance locale.
+if [ -r "$HOME/.config/nc/version-amont" ] && ! git merge-base --is-ancestor "$base" "$amont"; then
+  ref_ancienne="$base"
+fi
+if git merge-base --is-ancestor "$tete" "$amont"; then
+  :
+elif git merge-base --is-ancestor "$ref_ancienne" "$amont" &&
+     git merge-base "$tete" "$amont" >/dev/null; then
+  if git merge-base --is-ancestor "$amont" "$tete"; then
+    candidat="$tete"  # la branche est seulement en avance : ce n'est pas un retour forcé de l'amont
+  else
+    fusion=1
   fi
-  if [ -n "$erreur" ] || ! erreur="$(git merge --ff-only -q "$amont" 2>&1)"; then
-    remettre; trap - INT TERM HUP
-    echo "$(t "La mise à jour n'a pas pu s'appliquer dans $depot : rien n'a changé (tes fichiers sont à leur place)." "The update could not be applied in $depot: nothing changed (your files are where they were).")" >&2
-    erreur="$(printf '%s\n' "$erreur" | sed '/^[[:space:]]*$/d' | head -n 2)"
-    [ -z "$erreur" ] || printf '%s\n' "$erreur" | sed 's/^/  (git : /; s/$/)/' >&2
-    echo "$(t "(un autre git en cours ? Sinon, git merge --ff-only origin/$amontbr dans $depot pour le détail)" "(another git running? Otherwise, git merge --ff-only origin/$amontbr in $depot for details)")" >&2
-    exit 1
-  fi
-  remettre; trap - INT TERM HUP
-elif { [ -n "$ancien" ] && git merge-base --is-ancestor HEAD "$ancien"; } || sans_commit_a_toi; then
-  # Historique du dépôt réécrit en amont (mêmes changements, nouveaux identifiants) et aucun commit à toi : la nouvelle
-  # version est reprise telle quelle ; l'ancienne reste dans une branche de sauvegarde (rien n'est supprimé).
-  # « Aucun commit à toi » : HEAD était dans l'amont d'avant ce fetch, ou chacun de ses commits a son équivalent dans
-  # le nouvel amont (git cherry, aucun « + ») : l'amont d'avant ne suffit pas, un git pull ou un éditeur a pu
-  # récupérer la réécriture plus tôt
-  # Mais si l'amont est plus ancien que ce qu'on a (poussée forcée vers un commit antérieur), ou si ce n'est pas qu'un
-  # changement d'identifiants (des fichiers changent sans aucun sujet nouveau), ce n'est pas une mise à jour : on le dit
-  # et on demande avant le reset (sans terminal pour répondre : rien n'est fait)
-  nouveaux="$(awk 'NR == FNR { vus[$0]; next } !($0 in vus)' <(git log --format=%s "$base") <(git log --format=%s "$amont") 2>/dev/null || true)"
-  if git merge-base --is-ancestor "$amont" HEAD || git merge-base --is-ancestor "$amont" "$base" ||
-     { [ -z "$nouveaux" ] && ! git diff --quiet "$base" "$amont" 2>/dev/null; }; then
-    echo "$(t "La version sur GitHub est plus ancienne ou réécrite : ce n'est pas une mise à jour (origin/$amontbr)." "The version on GitHub is older or rewritten: this is not an update (origin/$amontbr).")" >&2
-    if [ -t 0 ] && [ -t 1 ]; then
-      read -r -p "$(t "La reprendre quand même ? Ta version actuelle reste dans une branche de sauvegarde. [o/N] " "Take it anyway? Your current version stays in a backup branch. [y/N] ")" rep_oui || rep_oui=""
-      case "$rep_oui" in [oOyY]*) ;; *) echo "$(t "Rien n'a changé." "Nothing changed.")" >&2; exit 1 ;; esac
-    else
-      echo "$(t "Rien n'a changé (relance nc-maj dans un terminal pour la reprendre)." "Nothing changed (run nc-update in a terminal to take it).")" >&2
-      exit 1
+elif git merge-base --is-ancestor "$tete" "$ref_ancienne" ||
+     { [ -z "$(git rev-list --max-count=1 --merges "$amont..$tete")" ] && sans_commit_a_toi; }; then
+  reecrit=1
+else
+  conflit "$(t "Historique amont réécrit : tes commits à toi sont intacts. Réconcilie la branche avec origin/$amontbr avant de relancer." "Upstream history was rewritten. Your local commits are intact. Reconcile the branch with origin/$amontbr before retrying.")"
+fi
+
+if [ "$base" = "$amont" ] || { [ "$reecrit" = 0 ] && git merge-base --is-ancestor "$amont" "$base"; }; then
+  plan "$(t "Déjà à jour" "Already up to date") ($(git --no-pager log -1 --format=%cd --date=short "$amont"))."
+  nouveautes=""
+elif git merge-base --is-ancestor "$base" "$amont"; then
+  nouveautes="$(git --no-pager log --format='  • %s' "$base..$amont")"
+else
+  nouveautes="$(awk 'NR == FNR { vus[$0]; next } !($0 in vus) { print "  • " $0 }' \
+    <(git --no-pager log --format=%s "$base") <(git --no-pager log --format=%s "$amont") )"
+fi
+if [ -n "$nouveautes" ]; then plan "$(t "Nouveautés :" "What's new:")" "$nouveautes"; fi
+if [ "$reecrit" = 0 ]; then
+  perso="$(git --no-pager log --no-merges --format='  • %s' "$amont..$tete")"
+  if [ -n "$perso" ]; then plan "$(t "Commits personnels conservés :" "Personal commits kept:")" "$perso"; fi
+else
+  plan "$(t "Historique amont réorganisé ; la branche précédente sera sauvegardée." "Upstream history was reorganized; the previous branch will be backed up.")"
+  if git merge-base --is-ancestor "$amont" "$tete" ||
+     { [ -z "$nouveautes" ] && ! git diff --quiet "$base" "$amont"; }; then
+    plan "$(t "La version sur GitHub est plus ancienne ou réécrite : ce n'est pas une mise à jour (origin/$amontbr)." "The version on GitHub is older or rewritten: this is not an update (origin/$amontbr).")" >&2
+    if [ "$apercu" = 0 ]; then
+      rep_oui=""
+      if [ -t 0 ] && [ -t 1 ] && [ "${NC_UI:-0}" != 1 ]; then
+        read -r -p "$(t "La reprendre quand même ? [o/N] " "Take it anyway? [y/N] ")" rep_oui || true
+      fi
+      case "$rep_oui" in [oOyY]*) ;; *) conflit "$(t "Rien n'a changé. Pour la reprendre, lance nc-maj --terminal." "Nothing changed. To take it, run nc-update --terminal.")" ;; esac
     fi
   fi
-  reecrit="nc-sauvegarde-$(date +%Y%m%d)"
-  git rev-parse -q --verify "refs/heads/$reecrit" >/dev/null && reecrit="$reecrit-$(date +%H%M%S)"
-  git branch "$reecrit" HEAD
-  git reset -q --hard "$amont"
-else
-  echo "$(t "Le dépôt $depot a des commits à toi qui ne sont pas sur GitHub : mise à jour annulée pour ne pas les perdre." "The repository $depot has commits of yours that are not on GitHub: update cancelled so they are not lost.")" >&2
-  echo "$(t "(git log origin/$amontbr..HEAD pour les voir)" "(git log origin/$amontbr..HEAD to see them)")" >&2
-  exit 1
 fi
-apres="$(git rev-parse HEAD)"
-lineaire=0; git merge-base --is-ancestor "$base" "$apres" && lineaire=1
-# git --no-pager partout : dans un terminal, git log ouvrait less, et la mise à jour attendait un « q » avant install.sh
-if [ "$base" = "$apres" ]; then echo "$(t "Déjà à jour" "Already up to date") ($(git --no-pager log -1 --format=%cd --date=short))."
-elif [ "$lineaire" = 0 ]; then
-  # Les identifiants ont changé : les nouveautés sont les sujets absents de l'ancien historique
-  echo "$(t "Nouveautés :" "What's new:")"
-  awk 'NR == FNR { vus[$0]; next } !($0 in vus) { print "  • " $0 }' <(git --no-pager log --format=%s "$base") <(git --no-pager log --format=%s HEAD)
-else
-  echo "$(t "Nouveautés :" "What's new:")"; git --no-pager log --format='  • %s' "$base..HEAD"
+if [ "$fusion" = 1 ]; then
+  arbre_candidat "$tete"
+  if ! erreur="$(git -C "$source" -c core.hooksPath=/dev/null -c rerere.enabled=false -c commit.gpgsign=false \
+    -c user.name=noctalia-config -c user.email=noctalia-config@localhost \
+    merge --no-ff --no-edit -m "nc-maj : intègre $amontbr" "$amont" 2>&1)"; then
+    conflits=()
+    while IFS= read -r -d '' f; do
+      printf -v chemin '%q' "$f"; conflits+=("  $chemin")
+    done < <(git -C "$source" diff --name-only --diff-filter=U -z)
+    [ "${#conflits[@]}" != 0 ] || conflits=("$erreur")
+    conflit "$(t "Conflits entre l'amont et tes commits locaux ; rien n'a été installé." "Conflicts between upstream and your local commits; nothing was installed.")" "${conflits[@]}"
+  fi
+  candidat="$(git -C "$source" rev-parse HEAD)"
 fi
-[ -z "$reecrit" ] || echo "$(t "(historique du dépôt réorganisé ; ancienne version gardée dans la branche $reecrit)" "(repository history reorganized; old version kept in branch $reecrit)")"
-# L'annonce de cette version est consommée : si install.sh échoue, nc-maj verifier pourra la refaire
-rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/nc/maj-annoncee"
-# Installation en cours : install.sh efface ce marqueur à son « Terminé » ; resté là (échec, « non »), la relance et
-# nc-maj verifier repartent de version-installee
-mkdir -p "$(dirname "$en_cours")"; echo "$apres" > "$en_cours"
-code=0; ./install.sh "$@" || code=$?
-# --restore : install.sh remet les anciens fichiers et sort en 0 sans installer la nouvelle version (le marqueur
-# reste) : pas une installation réussie, ni rapport ni bilan
-restaurer=0; for a in "$@"; do [ "$a" = --restore ] && restaurer=1; done
-# 10 : « non » à « On y va ? », rien n'a été installé : ni rapport ni bilan (ce n'est pas une réussite)
+
+depot_inchange || conflit "$(t "La mise à jour n'a pas pu s'appliquer : le dépôt a changé ou est verrouillé, rien n'a changé dans le bureau." "The update could not be applied: the repository changed or is locked; the desktop is unchanged.")"
+verifier_collisions
+if [ "$source" = "$depot" ] && [ "$candidat" != "$tete" ]; then arbre_candidat "$candidat"; fi
+export NC_MAJ_DEPOT="$depot" NC_MAJ_HEAD="$tete" NC_MAJ_BRANCHE="$branche" NC_MAJ_AMONT="$amont" NC_MAJ_BASE="$base_bureau"
+if [ -r "$HOME/.config/nc/version-amont" ]; then
+  NC_MAJ_BASE_AMONT="$base"
+else
+  NC_MAJ_BASE_AMONT="$(git merge-base "$base_bureau" "${ancien:-$amont}" || true)"
+fi
+export NC_MAJ_BASE_AMONT
+if [ "$apercu" = 1 ]; then
+  if [ -f "$source/installeur/nc-maj-fichiers.py" ]; then
+    (cd "$source" && NC_MAJ_APERCU=1 ./install.sh "$@") {verrou}>&-
+  else
+    plan "$(t "Cet ancien installateur ne propose pas d'aperçu des fichiers du bureau." "This older installer cannot preview desktop files.")"
+  fi
+  exit 0
+fi
+if [ "$base" = "$amont" ] && [ "$candidat" = "$tete" ] && [ -r "$HOME/.config/nc/version-amont" ] && [ ! -e "$en_cours" ]; then
+  exit 0
+fi
+ancien_marqueur=""
+# Les anciens installateurs ne prennent pas en charge le journal et attendent le marqueur historique.
+ancien_installeur=0
+if [ ! -f "$source/installeur/nc-maj-fichiers.py" ]; then
+  ancien_installeur=1
+  ancien_marqueur="$(cat "$en_cours" 2>/dev/null || true)"
+  mkdir -p "$(dirname "$en_cours")"; printf '%s\n' "$candidat" > "$en_cours"
+elif [ ! -e "$en_cours" ] || ! git rev-parse --verify -q "$ref_ecours" >/dev/null; then
+  git update-ref "$ref_ecours" "$candidat"
+fi
+code=0; (cd "$source" && ./install.sh "$@") {verrou}>&- || code=$?
+if [ "$code" = 0 ] && [ "$candidat" != "$tete" ]; then
+  depot_inchange || conflit "$(t "Bureau installé, mais le dépôt a changé ou est verrouillé ; branche non modifiée." "Desktop installed, but the repository changed or is locked; branch left unchanged.")"
+  verifier_collisions
+  if [ "${#identiques[@]}" != 0 ]; then
+    cote="$(mktemp -d "$gitcommun/nc-maj-identiques.XXXXXX")"
+    for f in "${identiques[@]}"; do
+      mkdir -p -- "$cote/$(dirname -- "$f")"
+      mv -- "$f" "$cote/$f"
+    done
+  fi
+  if [ "$reecrit" = 1 ]; then
+    sauvegarde="nc-sauvegarde-$(date +%Y%m%d-%H%M%S)"
+    git branch "$sauvegarde" "$tete"
+    git checkout -q --no-overwrite-ignore -B "$branche" "$candidat"
+    plan "$(t "(historique du dépôt réorganisé ; ancienne version gardée dans la branche $sauvegarde)" "(repository history reorganized; old version kept in branch $sauvegarde)")"
+  else
+    git merge --ff-only -q --no-overwrite-ignore "$candidat"
+  fi
+  if [ -n "$cote" ]; then rm -rf -- "$cote"; cote=""; fi
+fi
+if [ "$code" = 0 ]; then
+  if [ "$ancien_installeur" = 0 ]; then git update-ref -d "$ref_ecours"; fi
+  rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/nc/maj-annoncee"
+elif [ "$code" = 10 ] && [ "$ancien_installeur" = 1 ]; then
+  if [ -n "$ancien_marqueur" ]; then printf '%s\n' "$ancien_marqueur" > "$en_cours"; else rm -f "$en_cours"; fi
+elif [ "$ancien_installeur" = 0 ] && [ ! -e "$en_cours" ]; then
+  git update-ref -d "$ref_ecours"
+fi
 if [ "$code" = 10 ]; then
   echo "$(t "Installation annulée : la nouvelle version est téléchargée, pas installée. Relance nc-maj quand tu veux." "Install cancelled: the new version is downloaded, not installed. Run nc-update again whenever you like.")"
 fi
+exec {verrou}>&-
 # Copies des lanceurs Chromium (réglage NAVIGATEURS_XWAYLAND, non par défaut) : refaites après la mise à jour, ou retirées
-if [ "$code" = 0 ] && [ "$restaurer" = 0 ] && [ -x "$HOME/.local/bin/nc-navigateurs" ]; then
+if [ "$code" = 0 ] && [ -x "$HOME/.local/bin/nc-navigateurs" ]; then
   "$HOME/.local/bin/nc-navigateurs" appliquer >/dev/null 2>&1 || true
 fi
 # Carrousel des fonds : surveillance et miniatures du dossier réel, une fois, en arrière-plan et à basse priorité
 # (répare le cache des versions où changer de thème le vidait)
-if [ "$code" = 0 ] && [ "$restaurer" = 0 ] && [ -x "$HOME/.local/bin/nc-carousel-thumbs" ]; then
+if [ "$code" = 0 ] && [ -x "$HOME/.local/bin/nc-carousel-thumbs" ]; then
   if command -v ionice >/dev/null 2>&1; then
     setsid nice -n 19 ionice -c3 "$HOME/.local/bin/nc-carousel-thumbs" --surveillance >/dev/null 2>&1 < /dev/null &
   else
@@ -347,11 +491,11 @@ if [ "$code" = 0 ] && [ "$restaurer" = 0 ] && [ -x "$HOME/.local/bin/nc-carousel
   fi
 fi
 # Rapport de l'IA (si elle est permise et joignable) : ce qui a changé, en clair, dans les réglages → Mises à jour
-if [ "$code" = 0 ] && [ "$restaurer" = 0 ] && [ "$base" != "$apres" ] && [ "$lineaire" = 1 ] && [ -x "$HOME/.local/bin/nc-ia" ]; then
-  setsid "$HOME/.local/bin/nc-ia" rapport-maj config "$base" "$apres" >/dev/null 2>&1 < /dev/null &
+if [ "$code" = 0 ] && [ "$base" != "$amont" ] && git merge-base --is-ancestor "$base" "$amont" && [ -x "$HOME/.local/bin/nc-ia" ]; then
+  setsid "$HOME/.local/bin/nc-ia" rapport-maj config "$base" "$amont" >/dev/null 2>&1 < /dev/null &
 fi
 # Bilan après la mise à jour : seulement ce qui cloche (rien de plus si tout va bien)
-if [ "$code" = 0 ] && [ "$restaurer" = 0 ] && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -x "$HOME/.local/bin/nc-diag" ]; then
+if [ "$code" = 0 ] && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -x "$HOME/.local/bin/nc-diag" ]; then
   echo; "$HOME/.local/bin/nc-diag" court
 fi
 exit "$code"

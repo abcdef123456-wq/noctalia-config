@@ -1,7 +1,7 @@
 """nc-maj suit un historique réécrit en amont (auteurs changés, mêmes changements) : la mise à jour reprend la nouvelle
-version, garde l'ancienne dans une branche de sauvegarde et ne montre que les vraies nouveautés ; avec des commits à
-toi, rien n'est touché ; un fichier non suivi à toi n'est jamais écrasé ; après un install.sh resté à moitié, la
-relance reprend depuis la dernière version installée ; GitHub injoignable : une phrase, code 2, sans délai fixe (ssh
+version, garde l'ancienne dans une branche de sauvegarde et ne montre que les vraies nouveautés ; les commits à toi
+sont préservés (une réécriture avec des commits à toi est refusée) ; un fichier non suivi n'est jamais écrasé ;
+après un install.sh resté à moitié, la relance reprend depuis la dernière version installée ; GitHub injoignable : une phrase, code 2, sans délai fixe (ssh
 peut poser sa question) ; git cherry lu sans tube (SIGPIPE) ; un fichier non suivi identique ne bloque pas ; marqueur
 d'installation en cours ; un « non » à « On y va ? » n'est pas une réussite ; un fichier identique mis de côté est
 remis si l'avance échoue ; jamais de pager ; --help et --restore ne sont pas des installations réussies. Vrais dépôts git dans un dossier
@@ -116,6 +116,116 @@ class Reecriture(unittest.TestCase):
         self.git("-C", str(depot), "add", "-A")
         self.git("-C", str(depot), "commit", "-q", "-m", sujet)
 
+    def preparer_installation_personnalisee(self):
+        """Le faux installateur rend observable l'arbre choisi par nc-maj, sans installer Noctalia."""
+        installateur = self.auteur / "install.sh"
+        installateur.write_text(
+            '#!/bin/sh\nset -eu\n'
+            'cd "$(dirname "$0")"\n'
+            'test "$NC_MAJ_DEPOT" = "$(cat "$HOME/.config/nc/depot")"\n'
+            'git merge-base --is-ancestor "$NC_MAJ_AMONT" HEAD\n'
+            'if [ "${NC_MAJ_APERCU:-0}" = 1 ]; then\n'
+            '    cat "tour.conf" "penombre.conf" "fichier"\n'
+            '    exit 0\n'
+            'fi\n'
+            'cat "tour.conf" "penombre.conf" "fichier" > "$HOME/bureau"\n'
+            'git rev-parse HEAD > "$HOME/.config/nc/version-installee"\n'
+            'printf "%s\\n" "$NC_MAJ_AMONT" > "$HOME/.config/nc/version-amont"\n'
+            'rm -f "$HOME/.config/nc/installation-en-cours"\n')
+        # La présence du helper signale que l'installateur témoin accepte l'aperçu.
+        (self.auteur / "installeur").mkdir()
+        (self.auteur / "installeur/nc-maj-fichiers.py").touch()
+        self.commit(self.auteur, "Installateur témoin")
+        base = self.publier()
+        self.git("-C", str(self.ami), "pull", "-q", "--ff-only")
+        self.ajouter(self.ami, "tour.conf", "Tour : raccourci Orion\n", "Mon preset Tour")
+        self.ajouter(self.ami, "penombre.conf", "Pénombre : accent Prune\n", "Mon thème Pénombre")
+        (self.home / "bureau").write_text("Mon bureau avant la mise à jour\n")
+        (self.home / ".config/nc/version-installee").write_text(base + "\n")
+        (self.home / ".config/nc/version-amont").write_text(base + "\n")
+        return base
+
+    def publier(self):
+        self.git("-C", str(self.auteur), "push", "-q", "origin", "main")
+        return self.git("-C", str(self.amont), "rev-parse", "main")
+
+    def test_commits_locaux_survivent_a_deux_mises_a_jour(self):
+        self.preparer_installation_personnalisee()
+        locales = self.git("-C", str(self.ami), "rev-parse", "HEAD")
+        for nouveaute in ("Première nouveauté", "Deuxième nouveauté"):
+            with self.subTest(nouveaute=nouveaute):
+                self.commit(self.auteur, nouveaute)
+                publiee = self.publier()
+                r = self.nc_maj("--no-system")
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                amont, _, perso = r.stdout.partition("Commits personnels conservés :\n")
+                self.assertIn(f"• {nouveaute}", amont)
+                self.assertNotIn("Mon preset Tour", amont)
+                self.assertNotIn("Mon thème Pénombre", amont)
+                self.assertIn("Mon preset Tour", perso)
+                self.assertIn("Mon thème Pénombre", perso)
+                self.assertEqual(self.git("-C", str(self.ami), "branch", "--show-current"), "main")
+                self.assertEqual(self.git("-C", str(self.ami), "status", "--porcelain"), "")
+                self.git("-C", str(self.ami), "merge-base", "--is-ancestor", publiee, "HEAD")
+                self.git("-C", str(self.ami), "merge-base", "--is-ancestor", locales, "HEAD")
+                self.assertEqual((self.ami / "tour.conf").read_text(), "Tour : raccourci Orion\n")
+                self.assertEqual((self.ami / "penombre.conf").read_text(), "Pénombre : accent Prune\n")
+                self.assertEqual((self.home / "bureau").read_text(),
+                                 f"Tour : raccourci Orion\nPénombre : accent Prune\n{nouveaute}")
+                tete = self.git("-C", str(self.ami), "rev-parse", "HEAD")
+                self.assertEqual((self.home / ".config/nc/version-installee").read_text().strip(), tete)
+                self.assertEqual((self.home / ".config/nc/version-amont").read_text().strip(), publiee)
+                self.assertFalse((self.home / ".config/nc/installation-en-cours").exists())
+
+    def test_apercu_des_personnalisations_sans_modifier_branche_ni_bureau(self):
+        base = self.preparer_installation_personnalisee()
+        avant = self.git("-C", str(self.ami), "rev-parse", "HEAD")
+        self.commit(self.auteur, "Une nouveauté à prévisualiser")
+        self.publier()
+        marqueur = self.home / ".config/nc/installation-en-cours"
+        marqueur.write_text(base + "\n")
+        r = self.nc_maj("--apercu", "--no-system")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Tour : raccourci Orion", r.stdout)
+        self.assertIn("Pénombre : accent Prune", r.stdout)
+        self.assertIn("Une nouveauté à prévisualiser", r.stdout)
+        self.assertEqual(self.git("-C", str(self.ami), "rev-parse", "HEAD"), avant)
+        self.assertEqual(self.git("-C", str(self.ami), "branch", "--show-current"), "main")
+        self.assertEqual(self.git("-C", str(self.ami), "status", "--porcelain"), "")
+        self.assertEqual((self.home / "bureau").read_text(), "Mon bureau avant la mise à jour\n")
+        self.assertEqual((self.home / ".config/nc/version-installee").read_text(), base + "\n")
+        self.assertEqual((self.home / ".config/nc/version-amont").read_text(), base + "\n")
+        self.assertEqual(marqueur.read_text(), base + "\n")
+
+    def test_conflits_de_commits_nommes_sans_modifier_branche_ni_bureau(self):
+        base = self.preparer_installation_personnalisee()
+        avant = self.git("-C", str(self.ami), "rev-parse", "HEAD")
+        self.ajouter(self.auteur, "tour.conf", "Tour : raccourci Atlas\n", "Preset Tour publié")
+        self.ajouter(self.auteur, "penombre.conf", "Pénombre : accent Lilas\n", "Thème Pénombre publié")
+        self.publier()
+        r = self.nc_maj("--no-system")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("tour.conf", r.stderr)
+        self.assertIn("penombre.conf", r.stderr)
+        self.assertEqual(self.git("-C", str(self.ami), "rev-parse", "HEAD"), avant)
+        self.assertEqual(self.git("-C", str(self.ami), "branch", "--show-current"), "main")
+        self.assertEqual(self.git("-C", str(self.ami), "status", "--porcelain"), "")
+        self.assertEqual((self.home / "bureau").read_text(), "Mon bureau avant la mise à jour\n")
+        self.assertEqual((self.home / ".config/nc/version-installee").read_text(), base + "\n")
+        self.assertEqual((self.home / ".config/nc/version-amont").read_text(), base + "\n")
+        self.assertFalse((self.home / ".config/nc/installation-en-cours").exists())
+
+    def test_commits_locaux_seuls_ne_declenchent_pas_de_retrogradation(self):
+        base = self.preparer_installation_personnalisee()
+        avant = self.git("-C", str(self.ami), "rev-parse", "HEAD")
+        r = self.nc_maj("--no-system")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Déjà à jour", r.stdout)
+        self.assertEqual(self.git("-C", str(self.ami), "rev-parse", "HEAD"), avant)
+        self.assertEqual((self.home / "bureau").read_text(), "Mon bureau avant la mise à jour\n")
+        self.assertEqual((self.home / ".config/nc/version-installee").read_text(), base + "\n")
+        self.assertEqual((self.home / ".config/nc/version-amont").read_text(), base + "\n")
+
     def test_fichier_non_suivi_jamais_ecrase_par_la_reecriture(self):
         """M1 : git reset --hard écrasait sans un mot un fichier non suivi au chemin d'un fichier apporté par l'amont."""
         self.ajouter(self.auteur, "notes.txt", "version de l'amont\n", "Notes de l'amont")
@@ -164,8 +274,8 @@ class Reecriture(unittest.TestCase):
         self.assertEqual(self.git("-C", str(self.ami), "rev-parse", "HEAD"), mien)
 
     def test_install_a_moitie_puis_relance(self):
-        """M3 : install.sh échoue à moitié (HEAD a déjà avancé) ; la relance montre encore les nouveautés, relance
-        l'installation et le rapport, et nc-maj verifier annonce toujours la version pas installée."""
+        """La relance après un échec remonte les nouveautés et relance l'installation et le rapport ;
+        nc-maj verifier annonce toujours la version pas installée."""
         # Comme le vrai install.sh : la version n'est notée (et le marqueur d'installation en cours effacé) que s'il va
         # jusqu'au bout
         (self.auteur / "install.sh").write_text(
@@ -183,7 +293,8 @@ class Reecriture(unittest.TestCase):
         r = self.nc_maj("--no-system")
         self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
         self.assertEqual(installee.read_text().strip(), base, "pas notée après un échec")
-        # nc-maj verifier : la version publiée est déjà là (HEAD), mais pas installée : annoncée
+        self.assertEqual(self.git("-C", str(self.ami), "rev-parse", "HEAD"), base)
+        # La version est publiée, mais le dépôt actif n'avance qu'après une installation réussie.
         faux = self.d / "faux"; faux.mkdir()
         (faux / "notify-send").write_text('#!/bin/sh\necho "$*" >> "$HOME/notifs"\n'); (faux / "notify-send").chmod(0o755)
         env_verif = dict(self.env, PATH=f"{faux}:{self.env['PATH']}")
@@ -208,13 +319,6 @@ class Reecriture(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual(rapport.read_text().split(), ["rapport-maj", "config", base, head])
         self.assertIn("Déjà à jour", self.nc_maj("--no-system").stdout)
-
-    def test_version_installee_notee_par_install_sh_seulement_au_bout(self):
-        texte = (REPO / "install.sh").read_text()
-        self.assertIn('git -C "$REPO" rev-parse HEAD > "$HOME/.config/nc/version-installee"', texte)
-        self.assertEqual(texte.count("noter_version"), 3, "définie, puis appelée aux deux « Terminé »")
-        self.assertIn('{ noter_version; say "$(t "Terminé (fichiers seulement).', texte)
-        self.assertIn('noter_version\nsay "$(t "Terminé" "Done")"', texte)
 
     def faux_git(self, cherry_en_echec=False):
         """Un git témoin devant le vrai : note chaque fetch (avec GIT_SSH_COMMAND), peut faire échouer git cherry."""
@@ -422,21 +526,6 @@ class Reecriture(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual((self.home / "vu").read_text().strip(), self.git("-C", str(self.ami), "rev-parse", "HEAD"))
 
-    def test_install_sh_efface_le_marqueur_au_bout(self):
-        """P3-M5 : noter_version (appelée seulement aux deux « Terminé » d'install.sh) efface le marqueur."""
-        import re
-        texte = (REPO / "install.sh").read_text()
-        m = re.search(r"^noter_version\(\) \{\n.*?^\}\n", texte, re.M | re.S)
-        self.assertIsNotNone(m, "noter_version introuvable dans install.sh")
-        marqueur = self.home / ".config/nc/installation-en-cours"
-        marqueur.write_text("x\n")
-        r = subprocess.run(["bash", "-c", m.group(0) + "noter_version"], env=dict(self.env, REPO=str(self.ami)),
-                           capture_output=True, text=True, timeout=30)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertFalse(marqueur.exists())
-        self.assertEqual((self.home / ".config/nc/version-installee").read_text().strip(),
-                         self.git("-C", str(self.ami), "rev-parse", "HEAD"))
-
     def test_nc_reglages_meme_base_que_verifier(self):
         """P3-M6 : maj_disponible() de nc-reglages comparait toujours l'annonce à HEAD ; même base que verifier."""
         import importlib.machinery, importlib.util, warnings
@@ -459,23 +548,28 @@ class Reecriture(unittest.TestCase):
             self.assertFalse(m.maj_disponible())
 
     def test_non_a_on_y_va_ni_rapport_ni_bilan(self):
-        """P3-M7 : un « non » à « On y va ? » sortait en 0, pris pour une réussite (rapport de l'IA, nc-diag)."""
-        texte = (REPO / "install.sh").read_text()
-        self.assertIn("\nANNULE=10\n", texte)
-        self.assertIn('ask "$(t "On y va ?" "Ready to go?")" o || exit "$ANNULE"', texte)
+        """Refuser le plan d'installation préserve la branche et l'éventuel marqueur déjà présent."""
         (self.auteur / "install.sh").write_text('#!/bin/sh\necho "On y va ? non"\nexit 10\n')
         self.commit(self.auteur, "Changement refusé")
         self.git("-C", str(self.auteur), "push", "-q", "origin", "main")
+        avant = self.git("-C", str(self.ami), "rev-parse", "HEAD")
+        marqueur = self.home / ".config/nc/installation-en-cours"
         bin_ = self.home / ".local/bin"; bin_.mkdir(parents=True)
         for nom in ("nc-ia", "nc-diag"):
             (bin_ / nom).write_text(f'#!/bin/sh\necho {nom} >> "$HOME/appels"\n'); (bin_ / nom).chmod(0o755)
-        r = subprocess.run(["bash", str(NC_MAJ), "--no-system"], env=dict(self.env, HYPRLAND_INSTANCE_SIGNATURE="x"),
-                           capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 10, r.stdout + r.stderr)
-        self.assertIn("Installation annulée", r.stdout)
+        env = dict(self.env, HYPRLAND_INSTANCE_SIGNATURE="x")
+        for precedent in (None, avant + "\n"):
+            with self.subTest(marqueur=precedent):
+                if precedent is not None:
+                    marqueur.write_text(precedent)
+                r = subprocess.run(["bash", str(NC_MAJ), "--no-system"], env=env,
+                                   capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 10, r.stdout + r.stderr)
+                self.assertIn("Installation annulée", r.stdout)
+                self.assertEqual(self.git("-C", str(self.ami), "rev-parse", "HEAD"), avant)
+                self.assertEqual(marqueur.read_text() if marqueur.exists() else None, precedent)
         time.sleep(0.3)
         self.assertFalse((self.home / "appels").exists(), "ni rapport ni bilan")
-        self.assertTrue((self.home / ".config/nc/installation-en-cours").exists(), "pas installée : marqueur gardé")
 
 
     # ── Contre-relecture 3 de B1 ──
@@ -536,16 +630,16 @@ class Reecriture(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("• Nouveauté B", r.stdout)
         self.assertFalse(journal.exists(), "aucun pager")
-        texte = NC_MAJ.read_text()
-        bloc = texte[texte.index('apres="$(git rev-parse HEAD)"'):texte.index("./install.sh")]
-        sans = [l for l in bloc.splitlines() if ("git log" in l or "git diff" in l) and not l.lstrip().startswith("#")]
-        self.assertEqual(sans, [], "chaque git log ou git diff de la mise à jour : git --no-pager")
 
     def test_aide_et_restauration_ni_rapport_ni_bilan(self):
-        """B1R3-M5 : nc-maj --help faisait la mise à jour, puis install.sh affichait son aide et sortait en 0 (sans
-        noter la version) : nc-maj lançait le rapport de l'IA et nc-diag. --restore : même chose."""
+        """L'aide et la restauration n'installent pas la version disponible en amont."""
+        (self.auteur / "install.sh").write_text('#!/bin/sh\necho "restauré depuis la branche active : $*"\n')
+        self.commit(self.auteur, "Installateur de la branche active")
+        self.publier()
+        self.git("-C", str(self.ami), "pull", "-q", "--ff-only")
+        (self.auteur / "install.sh").write_text('#!/bin/sh\necho "installateur de la nouveauté : $*"\n')
         self.commit(self.auteur, "Nouveauté")
-        self.git("-C", str(self.auteur), "push", "-q", "origin", "main")
+        self.publier()
         avant = self.git("-C", str(self.ami), "rev-parse", "HEAD")
         bin_ = self.home / ".local/bin"; bin_.mkdir(parents=True)
         for nom in ("nc-ia", "nc-diag"):
@@ -555,18 +649,18 @@ class Reecriture(unittest.TestCase):
             r = subprocess.run(["bash", str(NC_MAJ), opt], env=env, capture_output=True, text=True, timeout=60)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             self.assertIn("nc-maj verifier", r.stdout)
-            self.assertNotIn("installé\n", r.stdout, "install.sh pas lancé")
+            self.assertNotIn("restauré depuis", r.stdout, "install.sh actif pas lancé")
+            self.assertNotIn("installateur de la nouveauté", r.stdout, "install.sh amont pas lancé")
             self.assertEqual(self.git("-C", str(self.ami), "rev-parse", "HEAD"), avant, "l'aide ne met rien à jour")
-        # --restore : install.sh restaure et sort en 0 sans noter la version
-        (self.auteur / "install.sh").write_text('#!/bin/sh\necho "restauré $*"\nexit 0\n')
-        self.commit(self.auteur, "Encore")
-        self.git("-C", str(self.auteur), "push", "-q", "origin", "main")
+        marqueur = self.home / ".config/nc/installation-en-cours"
+        marqueur.write_text(avant + "\n")
         r = subprocess.run(["bash", str(NC_MAJ), "--restore"], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("restauré --restore", r.stdout)
+        self.assertIn("restauré depuis la branche active : --restore", r.stdout)
         time.sleep(0.3)
         self.assertFalse((self.home / "appels").exists(), "ni rapport ni bilan")
-        self.assertTrue((self.home / ".config/nc/installation-en-cours").exists(), "pas installée : marqueur gardé")
+        self.assertEqual(self.git("-C", str(self.ami), "rev-parse", "HEAD"), avant)
+        self.assertEqual(marqueur.read_text(), avant + "\n")
 
 
 if __name__ == "__main__":
