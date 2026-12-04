@@ -43,7 +43,7 @@ if os.getenv("NOTIF") == "exec" then hl.notification = nil end
 
 @unittest.skipUnless(shutil.which("lua"), "Lua requis")
 class Chargement(unittest.TestCase):
-    def lancer(self, apres, perso=None, env=None, conf=None, ecrans=None):
+    def lancer(self, apres, perso=None, env=None, conf=None, ecrans=None, session=None, avant=""):
         with tempfile.TemporaryDirectory() as d:
             home = Path(d)
             cfg = home / ".config/hypr"
@@ -59,8 +59,11 @@ class Chargement(unittest.TestCase):
             if perso:
                 (cfg / "perso.lua").write_text(perso)
             e = dict(os.environ, HOME=str(home), CFG=str(cfg), XDG_CONFIG_HOME=str(home / ".config"), NC_LANGUE="fr")
+            if session:
+                e.update(XDG_RUNTIME_DIR=str(home), HYPRLAND_INSTANCE_SIGNATURE="projection-test")
+                (home / "nc-ecrans-projection-test.conf").write_text(session)
             e.update(env or {})
-            code = ENTETE + f'dofile("{cfg}/hyprland.lua")\n' + apres
+            code = ENTETE + avant + f'dofile("{cfg}/hyprland.lua")\n' + apres
             r = subprocess.run(["lua", "-"], input=code, text=True, capture_output=True, timeout=30, env=e)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             return r.stdout
@@ -220,6 +223,43 @@ m.available_modes = { "1920x1080@60.00Hz", "4096x2160@24.00Hz" }
         self.assertEqual(s[3], "auto-up")
         self.assertEqual(self.lancer('print("n", next(nc.ecrans_perso))', perso='pcall(hl.monitor, { output = "PIEGE" })\n')
                          .strip().splitlines()[-1].split("\t")[1], "nil")
+
+    PLAN_TEST = ("SORTIE\tDP-1\ta\t0\t3840x2160@60.00\t0x0\t1\t0\t\tsrgb\t8\t\n"
+                 "SORTIE\tHDMI-A-1\tb\t0\t1920x1080@59.94\t0x0\t1\t0\tDP-1\tsrgb\t8\t0\n")
+
+    def test_theme_ne_remplace_pas_le_miroir_compatible_par_perso(self):
+        avant = '''
+hl.version = function() return "0.57.2" end
+hl.get_monitors = function(options) return options and options.all and mons or { mons[1] } end
+'''
+        apres = '''
+local function sortie()
+    local s = specs["HDMI-A-1"]
+    print(s.mode, s.scale, s.mirror, s.cm, s.bitdepth, s.vrr, s.icc)
+end
+sortie()
+for k in pairs(package.loaded) do if k:match("^nc%.") or k == "perso" then package.loaded[k] = nil end end
+last, specs = {}, {}
+dofile(os.getenv("CFG") .. "/hyprland.lua")
+sortie()
+'''
+        perso = 'hl.monitor({ output = "desc:b", mode = "3840x2160@60", scale = 2, cm = "hdr", icc = "/profil.icc" })'
+        s = self.lancer(apres, avant=avant, perso=perso, session=self.PLAN_TEST).strip().splitlines()
+        self.assertEqual(s[-2:], ["1920x1080@59.94\t1\tDP-1\tsrgb\t8\t0\tnil"] * 2)
+
+    def test_topologie_incomplete_ne_cache_pas_la_seule_source(self):
+        avant = '''
+hl.version = function() return "0.57.2" end
+mons[2] = nil
+'''
+        externe_seul = self.PLAN_TEST.replace("DP-1\ta\t0", "DP-1\ta\t1").replace("\tDP-1\tsrgb", "\t\tsrgb")
+        s = self.lancer('print(specs["DP-1"].disabled, specs["HDMI-A-1"])', avant=avant, session=externe_seul).strip()
+        self.assertEqual(s, "nil\tnil")
+
+    def test_ancienne_api_reactive_une_sortie_absente_de_la_liste_lua(self):
+        s = self.lancer('print(specs["HDMI-A-1"].mirror, specs["HDMI-A-1"].disabled)',
+                        avant="mons[2] = nil\n", session=self.PLAN_TEST).strip()
+        self.assertEqual(s, "DP-1\tfalse")
 
     def test_change_invalide_ne_casse_pas_raccourcis(self):
         conf = "change\t64:code:36\tBIDON + x\n"

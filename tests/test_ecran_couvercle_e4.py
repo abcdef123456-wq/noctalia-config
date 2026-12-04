@@ -151,10 +151,11 @@ class CouvercleFerme(unittest.TestCase):
     les écrans virtuels (HEADLESS, FALLBACK) ne comptent pas comme écran externe."""
     def ferme(self, ecrans, mode):
         b = Banc(); self.addCleanup(b.fermer)
-        noms = ", ".join('{"name": "%s"}' % e for e in ecrans)
+        import json
+        moniteurs = json.dumps([{"name": e} if isinstance(e, str) else e for e in ecrans])
         h = b.d / "faux/hyprctl"
         h.write_text(f'#!/bin/sh\nprintf "%s\\n" "hyprctl $*" >> {b.journal}\n'
-                     f'case "$*" in *"monitors all"*) echo \'[{noms}]\' ;; esac\nexit 0\n')
+                     f'case "$*" in *"monitors all"*) echo \'{moniteurs}\' ;; esac\nexit 0\n')
         si = b.d / "faux/systemd-inhibit"
         si.write_text("#!/bin/sh\nexit 0\n")
         si.chmod(0o755)
@@ -177,6 +178,12 @@ class CouvercleFerme(unittest.TestCase):
             a = self.ferme(["eDP-1", virtuel], "ecran")
             self.assertNotIn("disabled = true", a)
             self.assertIn("loginctl lock-session", a)
+
+    def test_un_miroir_ou_un_ecran_eteint_ne_remplace_pas_le_portable(self):
+        for sortie in ({"name": "HDMI-A-1", "mirrorOf": "eDP-1"}, {"name": "HDMI-A-1", "mirrorOf": "0"},
+                       {"name": "HDMI-A-1", "disabled": True}):
+            with self.subTest(sortie=sortie):
+                self.assertNotIn("disabled = true", self.ferme(["eDP-1", sortie], "veille"))
 
     @unittest.skipUnless(shutil.which("flock"), "flock requis")
     def test_retrait_de_l_ecran_attend_le_verrou_de_nc_ecran(self):

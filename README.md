@@ -130,7 +130,7 @@ Les principaux : **Super + R** recherche · **Super + W** fonds d'écran · **Su
 | Capture de l'écran dans 5 s (compte à rebours en notification) · l'annuler. Autre délai : `nc-capture ecran --dans 3\|5\|10` (1 à 30) | **Ctrl + Impr. écran** · **Ctrl + Maj + Impr. écran** (ou `nc-capture annuler`) |
 | Habiller une capture (coins arrondis, ombre, dégradé du thème, nouveau fichier « …-habillee.png », l'original reste intact) : bouton **Habiller** de la notification, ou `nc-capture habiller FICHIER` (si ImageMagick est installé) | — |
 | Épingler une capture (petite fenêtre qui reste visible, bornée à 40 % de l'écran ; Échap ou clic droit la ferme et efface sa copie privée) : bouton **Épingler** de la notification, ou `nc-capture epingler [FICHIER]` (PNG ou JPEG) | — |
-| Projeter sur un second écran ou un projecteur : écran du PC seulement, dupliquer, étendre (côté au choix), second écran seulement (comme Windows + P) | **Super + O** |
+| Projeter : portable seul, dupliquer, étendre (côté au choix), second écran seul, mode compatible et profils d’affichage | **Super + O** |
 | Historique du presse-papiers · émojis | **Super + Maj + V** · **Super + .** |
 | Lumière de nuit · ne pas déranger | **Super + N** · **Super + Maj + N** |
 | Loupe (zoom autour du curseur) | **Super + Ctrl + molette**, ou **Super + =** / **Super + -** |
@@ -143,6 +143,24 @@ Les principaux : **Super + R** recherche · **Super + W** fonds d'écran · **Su
 | Le terminal écrit la commande décrite (relue avant Entrée) | **Alt + I** |
 | Terminal moderne : historique, fichiers et dossiers en liste filtrable (fzf) · sauter vers un dossier · git lisible, lazygit, yazi | **Ctrl + R** / **Ctrl + T** / **Alt + C** · `z` `zi` · `lg` `y` ; `nc-outils` liste ce qui est actif (réglage « Outils modernes ») |
 | Espace de code : le sélecteur de projets de l'île façon Raycast (recherche floue, aperçu : branche, derniers commits, README ; Tab choisit l'agent, Ctrl + G ouvre la page GitHub), puis Neovim + l'agent de l'IA (Claude Code, Codex…) + lazygit dans une fenêtre kitty ; sans l'île, le même sélecteur dans kitty | **Super + X** (`nc-code`) |
+
+### Projeter sur un écran ou un projecteur
+
+Ouvre **Super + O** pour choisir **Portable seul**, **Dupliquer**, **Étendre** ou **Second écran seulement**. Les flèches
+**←** et **→** choisissent le mode, **↓** puis **←** ou **→** choisissent le côté pour étendre, et **Entrée** applique le choix.
+**Tab** parcourt les commandes ; **Échap** ferme le panneau.
+
+Si l’écran ou le projecteur n’affiche pas correctement l’image, essaie **Mode compatible**. Sélectionne sa sortie si plusieurs
+sont proposées, puis **Dupliquer** ou **Étendre** (avec le côté de ton choix). Seules les sorties pour lesquelles un mode
+compatible a été validé sont proposées.
+
+Un changement d’affichage s’essaie pendant **15 secondes**. Choisis **Garder** ou **Annuler** dans la notification.
+Sans réponse, la disposition précédente revient automatiquement, même si le projecteur n’affiche rien.
+
+Après avoir terminé le test, rouvre **Super + O** et donne un nom à ta disposition, par exemple **Bureau** ou
+**Projecteur Epson**, puis choisis **Enregistrer la disposition**. Ces noms sont des exemples : les profils sont les tiens.
+Applique-les manuellement depuis le panneau. Quand plusieurs appareils peuvent correspondre, vérifie que le bon est branché
+avant de choisir **Appliquer**. Choisis **Remplacer le profil** pour réenregistrer sous le même nom, ou **Supprimer** pour le retirer.
 
 ## Île dynamique
 
