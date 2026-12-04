@@ -910,6 +910,9 @@ if [ "$MODE" = restore ]; then
   fi
   last="$(ls -1d "$STATE"/backup-* "$OLD_STATE"/backup-* 2>/dev/null | awk -F/ '{ print $NF "\t" $0 }' | sort | tail -1 | cut -f2- || true)"
   [ -n "$last" ] || die "$(t "aucune sauvegarde trouvée dans $STATE" "no backup found in $STATE")"
+  if [ -f "$last/.maj/journal.json" ]; then
+    die "$(t "Cette sauvegarde est liée à une mise à jour : utilise nc-maj revenir pour restaurer aussi la version du bureau." "This backup belongs to an update: use nc-update revenir to restore the desktop version too.")"
+  fi
   say "$(t "Restauration de $last" "Restoring $last")"
   ask "$(t "Remettre tes anciens fichiers et mettre de côté ceux ajoutés par l'installation (rien n'est supprimé) ?" "Put your old files back and move aside the ones added by the install (nothing is deleted)?")" n || exit "$ANNULE"
   # Toute sortie après l'arrêt de la barre doit la relancer, sans masquer l'échec de la restauration.
@@ -1685,6 +1688,23 @@ noter_silencieux() { # noter_silencieux "ce qui a changé" "où est la sauvegard
   SILENCIEUX+=("$1"$'\t'"$2")
 }
 
+migrer_uwsm() {
+  # Migration historique, avant remplacement d'uwsm/env. Ce dernier lit env.d/perso, jamais remplacé.
+  local env_uwsm="$HOME/.config/uwsm/env" perso="$HOME/.config/uwsm/env.d/perso" extra=""
+  [ ! -e "$perso" ] || return 0
+  mkdir -p "$(dirname "$perso")"
+  if [ -f "$env_uwsm" ] && [ "$MODE" != files ]; then
+    extra="$( { grep -E '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$env_uwsm" || true; } |
+              { grep -vE '^[[:space:]]*(export[[:space:]]+)?(PATH|_nc_p|QT_QPA_PLATFORMTHEME)=' || true; } |
+              { grep -vxFf "$REPO/home/.config/uwsm/env" || true; } )"
+  fi
+  { printf '# Tes variables d'"'"'environnement pour toute la session (uwsm), une par ligne : export NOM=valeur\n'
+    printf '# Ce fichier est à toi : noctalia-config ne le remplace jamais (uwsm/env le lit).\n'
+    [ -z "$extra" ] || printf '%s\n' "$extra"; } | ( umask 077; ecrire_atomique "$perso" )
+  chmod 600 "$perso" 2>/dev/null || true
+  [ -z "$extra" ] || noter_silencieux "variables perso de ~/.config/uwsm/env reprises dans ~/.config/uwsm/env.d/perso" "ancien ~/.config/uwsm/env : $BK/.config/uwsm/env"
+}
+
 # ── 1. Paquets ───────────────────────────────────────────────────────────────
 # Fedora : l'île dynamique demande Quickshell 0.3 ; Fedora 44 n'a qu'un instantané plus ancien (0.2), Fedora 43 rien.
 # Dépôt communautaire (COPR) errornointernet/quickshell, tenu à jour (0.3.x)
@@ -1927,6 +1947,7 @@ if [ "$MODE" != files ] && systemctl --user is-active --quiet noctalia.service 2
   NOCT_ARRETEE=1   # le trap de sortie la relance, quoi qu'il arrive
   systemctl --user stop noctalia.service   # Noctalia réécrit ses réglages : on l'arrête pendant la copie seulement
 fi
+[ "$MAJ" = 1 ] || migrer_uwsm
 ACTION_RENDU=copy
 OPTIONS_RENDU=()
 if [ "$MAJ" = 1 ]; then ACTION_RENDU=apply; OPTIONS_RENDU=("$JETON_MAJ"); fi
@@ -1948,24 +1969,6 @@ if [ -n "${DOTO_STAGE:-}" ]; then
 fi
 relancer_noctalia   # la copie est finie : Noctalia repart tout de suite (le reste de l'install ne la gêne plus)
 if [ "$MAJ" = 0 ]; then  # migrations historiques hors du plan de mise à jour
-# Variables d'environnement perso de uwsm : ~/.config/uwsm/env.d/perso (lu par uwsm/env, jamais écrasé). Ce que tu avais
-# ajouté à la main dans ~/.config/uwsm/env y est repris avant que ce fichier soit remplacé (l'ancien reste dans la sauvegarde).
-UENV="$HOME/.config/uwsm/env"; UPERSO="$HOME/.config/uwsm/env.d/perso"
-if [ ! -e "$UPERSO" ]; then
-  mkdir -p "$(dirname "$UPERSO")"
-  uextra=""
-  if [ -f "$UENV" ] && [ "$MODE" != files ]; then
-    uextra="$( { grep -E '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$UENV" || true; } |
-               { grep -vE '^[[:space:]]*(export[[:space:]]+)?(PATH|_nc_p|QT_QPA_PLATFORMTHEME)=' || true; } |
-               { grep -vxFf "$REPO/home/.config/uwsm/env" || true; } )"
-  fi
-  { printf '# Tes variables d'"'"'environnement pour toute la session (uwsm), une par ligne : export NOM=valeur\n'
-    printf '# Ce fichier est à toi : noctalia-config ne le remplace jamais (uwsm/env le lit).\n'
-    [ -z "$uextra" ] || printf '%s\n' "$uextra"; } | ( umask 077; ecrire_atomique "$UPERSO" )
-  chmod 600 "$UPERSO" 2>/dev/null || true
-  [ -z "$uextra" ] || noter_silencieux "variables perso de ~/.config/uwsm/env reprises dans ~/.config/uwsm/env.d/perso" "ancien ~/.config/uwsm/env : $BK/.config/uwsm/env"
-fi
-unset UENV UPERSO uextra
 
 # Ancien cockpit QML orphelin : remplacé par Jarvis.qml, sauvegardé avant retrait.
 rel=.config/quickshell/nc-ile/JarvisDashboard.qml

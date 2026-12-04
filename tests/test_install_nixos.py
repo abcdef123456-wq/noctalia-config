@@ -135,6 +135,18 @@ class NixosTest(unittest.TestCase):
                       (b.home / ".config/systemd/user/noctalia.service").read_text())
         self.assertTrue((b.home / ".local/bin/nc-noctalia-session").stat().st_mode & stat.S_IXUSR)
 
+    def test_installeur_migre_les_variables_uwsm_avant_remplacement(self):
+        b = self.banc()
+        uwsm = b.home / ".config/uwsm"
+        uwsm.mkdir(parents=True)
+        personnalisation = "export NC_TEST_UWSM=mes-variables\n"
+        (uwsm / "env").write_text(personnalisation)
+        r = b.lance("--oui")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(personnalisation, (uwsm / "env.d/perso").read_text())
+        self.assertNotIn(personnalisation, (uwsm / "env").read_text())
+        self.assertIn('. "$HOME/.config/uwsm/env.d/perso"', (uwsm / "env").read_text())
+
     def test_maj_puis_retour_du_bureau_avec_une_retouche_hyprland(self):
         b = self.banc()
         git = shutil.which("git")
@@ -187,6 +199,12 @@ class NixosTest(unittest.TestCase):
         apres = faire_git("-C", str(depot), "rev-parse", "HEAD")
         self.assertNotEqual(apres, avant)
         self.assertEqual((b.home / ".config/nc/version-amont").read_text().strip(), apres)
+
+        r = b.lance("--restore", tty="o", motif=rb"(Remettre|Restore)", script=maj, env=env)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("nc-maj revenir", r.stdout + r.stderr)
+        self.assertEqual(actif.read_text(), perso.replace("Thème : origine", "Thème : nouveau"))
+        self.assertEqual((b.home / ".config/nc/version-installee").read_text().strip(), apres)
 
         r = b.lance("revenir", tty="o", motif=rb"(Remettre|Revenir|Restaurer|Restore|Return)", script=maj, env=env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

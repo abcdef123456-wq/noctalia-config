@@ -231,15 +231,14 @@ class Utilitaires(Isole):
 
 class UwsmPerso(Isole):
     def test_variables_perso_reprises_et_jamais_ecrasees(self):
-        bloc = entre('# Variables d\'environnement perso de uwsm', "# Ancien cockpit QML orphelin")
         depot = self.r / "depot"
         (depot / "home/.config/uwsm").mkdir(parents=True)
         (depot / "home/.config/uwsm/env").write_text("export QT_QPA_PLATFORMTHEME=qt6ct\n")
         uw = self.home / ".config/uwsm"
         uw.mkdir(parents=True)
         (uw / "env").write_text("export QT_QPA_PLATFORMTHEME=qt6ct\nexport MA_VARIABLE=1\nexport PATH=/x:$PATH\n# commentaire\n")
-        script = (PREAMBULE + self.helpers() + f'REPO="{depot}"; MODE=full; BK="$HOME/bk"; mkdir -p "$BK"; SILENCIEUX=()\n' + bloc
-                  + 'printf "%s\\n" "${SILENCIEUX[@]}"')
+        script = (PREAMBULE + self.helpers() + f'REPO="{depot}"; MODE=full; BK="$HOME/bk"; mkdir -p "$BK"; SILENCIEUX=()\n'
+                  + 'migrer_uwsm\nprintf "%s\\n" "${SILENCIEUX[@]}"')
         r = self.bash(script)
         self.assertEqual(r.returncode, 0, r.stderr)
         perso = (uw / "env.d/perso").read_text()
