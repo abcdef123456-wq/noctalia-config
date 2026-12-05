@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Projection Hyprland : choix rapides, essai réversible, profils nommés (Super + O)."""
 
+from decimal import Decimal
 import fcntl
 import hashlib
 import json
@@ -22,12 +23,13 @@ PROFILS = CONFIG / "profils-ecrans.json"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or HOME / ".cache/nc")
 INSTANCE = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
 SESSION = RUNTIME / f"nc-ecrans-{INSTANCE}.conf"
-DRM = Path("/sys/class/drm")
+DRM = Path(os.environ.get("NC_DRM_DIR") or "/sys/class/drm")
 MODES = ("pc", "miroir", "etendre", "externe")
 COTES = ("droite", "gauche", "haut", "bas")
 CONNECTEUR = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*")
 MODE = re.compile(r"(\d+)x(\d+)@(\d+(?:\.\d+)?)(?:Hz)?")
 CHAMPS = ("name", "desc", "disabled", "mode", "position", "scale", "transform", "mirror", "cm", "depth", "vrr")
+MATERIEL = ("mode", "scale", "transform", "cm", "depth", "vrr")
 ESSAI = 15
 ALIAS = {
     "mirror": "miroir", "duplicate": "miroir", "extend": "etendre", "second": "externe", "external": "externe",
@@ -40,8 +42,8 @@ class Erreur(Exception):
     pass
 
 
-def commande(*args):
-    return subprocess.run(args, text=True, capture_output=True, timeout=2, check=True).stdout.strip()
+def commande(*args, timeout=2):
+    return subprocess.run(args, text=True, capture_output=True, timeout=timeout, check=True).stdout.strip()
 
 
 def langue():
@@ -70,6 +72,11 @@ def notify(message):
 
 def interne(nom):
     return nom.startswith(("eDP", "LVDS", "DSI"))
+
+
+def couvercle_ferme():
+    base = Path(os.environ.get("NC_LID_DIR") or "/proc/acpi/button/lid")
+    return any("closed" in (lire(base / nom / "state") or "") for nom in ("LID", "LID0", "LID1", "LID2"))
 
 
 def description(e):
@@ -129,13 +136,22 @@ def modes_annonces(e):
 
 
 def signal_compatible(e):
-    # Deux définitions usuelles seulement ; aucun mode inventé, ni balayage à haute fréquence.
-    modes = {(int(m[1]), int(m[2]), round(float(m[3]), 2)): m.string[:m.end(3)] for m in modes_annonces(e)}
-    for w, h in ((1920, 1080), (1280, 720)):
-        for hz in (60, 59.94, 50):
-            if (w, h, hz) in modes:
-                return modes[w, h, hz]
-    return ""
+    # À définition égale, le mode le plus proche l'emporte ; 60 > 59,94 > 50 à écart égal.
+    definitions = {(1920, 1080): 0, (1280, 720): 1}
+    frequences = (Decimal("60"), Decimal("59.94"), Decimal("50"))
+    tolerance = Decimal("0.1")
+    meilleur, resultat = None, ""
+    for m in modes_annonces(e):
+        definition = definitions.get((int(m[1]), int(m[2])))
+        if definition is None:
+            continue
+        hz = Decimal(m[3])
+        for preference, cible in enumerate(frequences):
+            ecart = abs(hz - cible)
+            rang = (definition, ecart, preference)
+            if ecart <= tolerance and (meilleur is None or rang < meilleur):
+                meilleur, resultat = rang, m.string[:m.end(3)]
+    return resultat
 
 
 def meme_signal(a, b):
@@ -173,17 +189,19 @@ def topologie(plan, sorties):
 def conforme(plan, sorties):
     if not topologie(plan, sorties):
         return False
+    externe = any(est_bureau(s) and not interne(n) for n, s in plan.items()) and couvercle_ferme()
     for nom, e in etat_effectif(sorties).items():
         s = plan[nom]
-        if bool(e["disabled"]) != bool(int(s["disabled"])):
+        if bool(e["disabled"]) != bool(int(s["disabled"]) or (externe and interne(nom))):
             return False
         if e["disabled"]:
             continue
         if s["mirror"] != e["mirror"] or (not s["mirror"] and not s["position"].startswith("auto") and s["position"] != e["position"]):
             return False
-        if s["mode"] and (not meme_signal(s["mode"], e["mode"]) or abs(float(s["scale"]) - e["scale"]) > 0.005):
+        if ((s["mode"] and not meme_signal(s["mode"], e["mode"]))
+                or (s["scale"] and abs(float(s["scale"]) - e["scale"]) > 0.005)):
             return False
-        if (s["transform"] != e["transform"] or (s["cm"] and e["cm"] and s["cm"] != e["cm"])
+        if ((s["transform"] != "" and s["transform"] != e["transform"]) or (s["cm"] and e["cm"] and s["cm"] != e["cm"])
                 or (s["depth"] and e["depth"] and s["depth"] != e["depth"])
                 or (s["vrr"] == 0 and sorties[nom].get("vrr"))):
             return False
@@ -199,7 +217,9 @@ def identites(sorties):
                 edid = chemin.read_bytes()
             except OSError:
                 continue
-            if len(edid) >= 128 and edid.startswith(b"\x00\xff\xff\xff\xff\xff\xff\x00"):
+            if (len(edid) >= 128 and edid.startswith(b"\x00\xff\xff\xff\xff\xff\xff\x00")
+                    and len(edid) == 128 * (1 + edid[126])
+                    and all(sum(edid[i:i + 128]) % 256 == 0 for i in range(0, len(edid), 128))):
                 edids.add(hashlib.sha256(edid).hexdigest())
         serie = (e.get("serial") or "").strip().lower()
         # Des projecteurs Epson, entre autres, réutilisent ce numéro sur plusieurs appareils.
@@ -211,23 +231,90 @@ def identites(sorties):
     return resultat
 
 
+def rang_identite(ancien, e):
+    if e["interne"] != ancien["interne"]:
+        return 0
+    if e["edid"] and e["edid"] == ancien["edid"]:
+        return 3
+    if not ancien["modele"] or e["modele"] != ancien["modele"]:
+        return 0
+    if e["serie"] and ancien["serie"]:
+        return 2 if e["serie"] == ancien["serie"] else 0
+    if e["serie"] or ancien["serie"] or (e["edid"] and ancien["edid"]):
+        return -1  # modèle commun, mais preuves insuffisantes pour une association
+    return 1
+
+
 def associer(profil, ident):
     anciennes = profil["identites"]
     if not anciennes:
         return None, False
     assoc, ambigu = {}, False
     for nom, ancien in anciennes.items():
-        candidats = [n for n, e in ident.items() if e["interne"] == ancien["interne"]
-                     and (e["edid"] == ancien["edid"] if e["edid"] and ancien["edid"] else
-                          e["modele"] == ancien["modele"] and (not (e["serie"] and ancien["serie"]) or e["serie"] == ancien["serie"]))]
-        ambigu |= len(candidats) > 1 or (not ancien["interne"] and not ancien["serie"])
-        if len(candidats) == 1:
-            assoc[nom] = candidats[0]
-    return (assoc if len(assoc) == len(anciennes) == len(set(assoc.values())) == len(ident) else None), ambigu
+        meilleur, candidat, ex_aequo, faible = 0, None, False, False
+        for n, e in ident.items():
+            rang = rang_identite(ancien, e)
+            if rang > meilleur:
+                meilleur, candidat, ex_aequo = rang, n, False
+            elif rang > 0 and rang == meilleur:
+                ex_aequo = True
+            elif rang < 0:
+                faible = True
+        ambigu |= ex_aequo or (not ancien["interne"] and (meilleur == 1 or (not meilleur and faible)))
+        if candidat is not None and not ex_aequo:
+            assoc[nom] = candidat
+    nombre = len(set(assoc.values()))
+    ambigu |= nombre < len(assoc)
+    return (assoc if nombre == len(anciennes) == len(ident) else None), ambigu
+
+
+def texte_profil(valeur):
+    return isinstance(valeur, str) and not re.search(r"[\ud800-\udfff]", valeur)
+
+
+def identite_valide(e, nom):
+    return (isinstance(e, dict) and e.keys() == {"edid", "serie", "modele", "interne"}
+            and texte_profil(e["edid"]) and (not e["edid"] or re.fullmatch(r"[a-f0-9]{64}", e["edid"]))
+            and texte_profil(e["serie"]) and texte_profil(e["modele"])
+            and type(e["interne"]) is bool and e["interne"] == interne(nom))
+
+
+def ecran_valide(s, nom):
+    return (isinstance(s, dict) and len(s) == len(CHAMPS) and all(k in s for k in CHAMPS)
+            and s["name"] == nom
+            and all(texte_profil(s[k]) and not re.search(r"[\t\r\n]", s[k])
+                    for k in ("desc", "mode", "position", "mirror", "cm"))
+            and type(s["disabled"]) is int and s["disabled"] in (0, 1)
+            and (not s["mode"] or MODE.fullmatch(s["mode"]))
+            and re.fullmatch(r"-?\d+x-?\d+", s["position"])
+            and type(s["scale"]) in (int, float) and 0 < s["scale"] <= sys.float_info.max
+            and type(s["transform"]) is int and 0 <= s["transform"] <= 7
+            and (s["depth"] == "" or (type(s["depth"]) is int and s["depth"] in (8, 10)))
+            and (s["vrr"] == "" or (type(s["vrr"]) is int and 0 <= s["vrr"] <= 3)))
+
+
+def profil_valide(profil):
+    if not isinstance(profil, dict) or profil.keys() != {"identites", "ecrans"}:
+        return False
+    ident, ecrans = profil["identites"], profil["ecrans"]
+    return (isinstance(ident, dict) and isinstance(ecrans, dict) and ident and ident.keys() == ecrans.keys()
+            and all(CONNECTEUR.fullmatch(nom) and identite_valide(e, nom) and ecran_valide(ecrans[nom], nom)
+                    for nom, e in ident.items()))
 
 
 def profils_lire():
-    return json.loads(lire(PROFILS) or "{}")
+    try:
+        texte = lire(PROFILS)
+        if texte is None:
+            return {}
+        profils = json.loads(texte)
+    except (OSError, ValueError, RecursionError):
+        profils = None
+    if isinstance(profils, dict) and all(0 < len(nom) <= 80 and nom.isprintable() and profil_valide(profil)
+                                        for nom, profil in profils.items()):
+        return profils
+    echec("Fichier profils-ecrans.json illisible ou invalide : il est laissé intact.",
+          "Cannot read profiles: profils-ecrans.json is unreadable or invalid and was left unchanged.")
 
 
 def profils_ecrire(profils):
@@ -253,9 +340,10 @@ def modes_valides(plan, sorties):
                or any(meme_signal(s["mode"], m[0]) for m in modes_annonces(sorties[n])) for n, s in plan.items())
 
 
-def configuration_actuelle(sorties):
+def configuration_actuelle(sorties, courant=None):
     plan = etat_effectif(sorties)
-    courant = regles(lire(SESSION))
+    if courant is None:
+        courant = regles(lire(SESSION))
     if topologie(courant, sorties):
         for nom, s in courant.items():
             if s["vrr"]:
@@ -305,30 +393,85 @@ def etendre(plan, p, noms, cote):
         precedent = dimensions
 
 
+def etendre_compatible(plan, p, cible, cote, ferme):
+    # Le projecteur prend le bord libre, sans déplacer les bureaux existants.
+    x, y = map(int, plan[p]["position"].split("x"))
+    dimensions = taille(plan[cible])
+    bord = []
+    for n, s in plan.items():
+        if n == cible or not est_bureau(s) or (ferme and interne(n)):
+            continue
+        if not (t := taille(s)):
+            break
+        sx, sy = map(int, s["position"].split("x"))
+        bord.append((sx, sy, sx + t[0], sy + t[1]))
+    else:
+        if dimensions and bord:
+            w, h = dimensions
+            x, y = {
+                "droite": (max(b[2] for b in bord), y), "gauche": (min(b[0] for b in bord) - w, y),
+                "haut": (x, min(b[1] for b in bord) - h), "bas": (x, max(b[3] for b in bord)),
+            }[cote]
+            plan[cible]["position"] = f"{x}x{y}"
+            return
+    plan[cible]["position"] = {"droite": "auto-right", "gauche": "auto-left", "haut": "auto-up", "bas": "auto-down"}[cote]
+
+
+def sans_materiel(plan, courant, cible=None):
+    for n, s in plan.items():
+        if n != cible:
+            regler = courant.get(n, {})
+            for cle in MATERIEL:
+                if regler.get(cle, "") == "":
+                    s[cle] = ""
+    return plan
+
+
 def rapide(sorties, mode, cote, cible=None):
     p = principal(sorties)
     externes = [n for n in sorties if n != p]
     if not p or (not externes and mode != "pc"):
         echec("Aucun autre écran branché.", "No other display connected.")
-    plan = configuration_actuelle(sorties)
-    reveiller(plan[p], sorties[p])
+    courant = regles(lire(SESSION))
+    plan = configuration_actuelle(sorties, courant)
+    if not topologie(courant, sorties):
+        courant = {}
     if cible:
         if mode not in ("miroir", "etendre") or cible not in externes or not (signal := signal_compatible(sorties[cible])):
             echec("Aucun mode de projection compatible pour cette sortie.", "No compatible projection mode for this output.")
         plan[cible].update(mode=signal, scale=1, transform=0, cm="srgb", depth=8, vrr=0)
         externes = [cible]  # ni éteindre ni reconfigurer les autres écrans
+    source = p
+    ferme = interne(p) and couvercle_ferme()
+    if ferme and mode in ("etendre", "miroir") and externes:
+        references = [n for n, s in plan.items() if not interne(n) and n != cible and est_bureau(s)]
+        if mode == "miroir" and (not references or (not cible and len(externes) < 2)):
+            echec("Ouvre le couvercle pour dupliquer le portable, ou utilise Étendre.",
+                  "Open the lid to mirror the laptop, or use Extend.")
+        source = references[0] if references else externes[0]
+        # Le plan garde l'interne disponible à la réouverture ; Lua le masque quand le couvercle est fermé.
+        plan[p]["position"] = "auto-left"
+        externes = [n for n in externes if n != source]
+        if not est_bureau(plan[source]):
+            plan[source]["position"] = "0x0"
+    reveiller(plan[p], sorties[p])
+    if source != p:
+        reveiller(plan[source], sorties[source])
     for nom in externes:
         e = plan[nom]
         if mode != "pc":
             reveiller(e, sorties[nom])
-        e.update(disabled=int(mode == "pc"), mirror=p if mode == "miroir" else "")
+        e.update(disabled=int(mode == "pc"), mirror=source if mode == "miroir" else "")
     if mode == "etendre":
-        etendre(plan, p, externes, cote)
+        if cible and cible != source:
+            etendre_compatible(plan, source, cible, cote, ferme)
+        else:
+            etendre(plan, source, externes, cote)
     elif mode == "externe":
         plan[p]["disabled"] = 1
         plan[externes[0]]["position"] = "0x0"
         etendre(plan, externes[0], externes[1:], cote)
-    return plan
+    return sans_materiel(plan, courant, cible)
 
 
 def disposition(sorties, p):
@@ -364,26 +507,33 @@ def etat(sorties):
     if not logo.is_file() and (outil := HOME / ".local/bin/nc-term-logo").is_file():
         subprocess.run([outil, "dessin", "distribution"], env=dict(os.environ, NC_DESSIN=str(logo)),
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    distribution = platform.freedesktop_os_release()
+    try:
+        distribution = getattr(platform, "freedesktop_os_release", dict)()
+    except OSError:
+        distribution = {}
+    try:
+        profils = profils_lire()
+    except Erreur:
+        profils = {}
     return dict(mode=mode, position=cote, logo=str(logo) if logo.is_file() else "",
                 distribution=distribution.get("PRETTY_NAME", distribution.get("NAME", "Linux")),
                 sansfil=bool(shutil.which("gnome-network-displays")), principal=afficher(plan[p]) if p else None,
                 externes=[afficher(s) for s in externes],
                 compatibles=[dict(nom=s["name"], description=s["desc"], mode=signal)
                              for s in externes if (signal := signal_compatible(sorties[s["name"]]))],
-                profils=list(profils_disponibles(profils_lire(), sorties)),
+                profils=list(profils_disponibles(profils, sorties)),
                 peutEnregistrer=any(map(est_bureau, plan.values())) and not essai_en_cours())
 
 
 def appliquer(texte):
     ecrire(SESSION, texte)
-    if commande("hyprctl", "reload") not in ("ok", ""):
+    if commande("hyprctl", "reload", timeout=8) not in ("ok", ""):
         echec("Hyprland a refusé la configuration.", "Hyprland refused the configuration.")
 
 
 def attendre(plan):
     # Le changement de miroir et le réarrangement des écrans prennent parfois plusieurs images.
-    limite = time.monotonic() + 2
+    limite = time.monotonic() + 4
     while True:
         sorties = inventaire()
         if conforme(plan, sorties):
@@ -406,7 +556,7 @@ def confirmer(plan):
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
         )
     except FileNotFoundError:
-        return False
+        notification_absente()
     limite = time.monotonic() + ESSAI
     try:
         while (reste := limite - time.monotonic()) > 0:
@@ -423,8 +573,12 @@ def confirmer(plan):
             notification.communicate()
 
 
+def notification_absente():
+    echec("Installe notify-send pour confirmer les changements d’affichage.",
+          "Install notify-send to confirm display changes.")
+
+
 def recuperer(sorties, precedent=None):
-    # Un état de secours a priorité sur une règle personnelle ou ancienne qui éteint le portable.
     plan = etat_effectif(sorties)
     if precedent:
         for n, s in plan.items():
@@ -432,11 +586,14 @@ def recuperer(sorties, precedent=None):
                 plan[n] = dict(precedent[n])
             if plan[n]["mirror"] not in plan:
                 plan[n]["mirror"] = ""
-    if plan and not any(map(est_bureau, plan.values())):
-        p = principal(sorties)
-        reveiller(plan[p], sorties[p])
-        plan[p]["position"] = "0x0"
     return plan
+
+
+def secours(plan, sorties):
+    p = principal(sorties)
+    reveiller(plan[p], sorties[p])
+    plan[p]["position"] = "0x0"
+    return sans_materiel(plan, {})
 
 
 def essai(sorties, plan):
@@ -444,6 +601,11 @@ def essai(sorties, plan):
     sauvegarde = lire(SESSION)
     if conforme(plan, sorties) and all(s["vrr"] == avant[n]["vrr"] for n, s in plan.items()):
         return
+    if not shutil.which("notify-send"):
+        notification_absente()
+    if couvercle_ferme() and any(interne(s["mirror"]) and not interne(n) for n, s in plan.items() if not s["disabled"]):
+        echec("Ouvre le couvercle pour utiliser le portable comme source du miroir.",
+              "Open the lid to use the laptop as the mirror source.")
     erreurs = commande("hyprctl", "configerrors")
     garde = False
     try:
@@ -464,9 +626,19 @@ def restaurer(avant, sauvegarde):
     except (OSError, subprocess.SubprocessError, ValueError):
         appliquer(sauvegarde)  # même si IPC ne répond plus, le prochain reload ne lit pas l'essai
         raise
-    # La disposition vécue peut venir d'un réglage hors nc-ecrans : ne pas recharger
-    # d'abord les valeurs par défaut puis reconfigurer une deuxième fois.
-    appliquer(serialiser(recuperer(actuelles, avant)) if actuelles else None)
+    if not actuelles:
+        appliquer(None)
+        return
+    plan = recuperer(actuelles, avant)
+    if not any(map(est_bureau, plan.values())):
+        appliquer(serialiser(secours(plan, actuelles)))
+        return
+    # Rétablir l'état vécu sans en faire une règle : le prochain reload lit de nouveau la configuration d'avant.
+    try:
+        appliquer(serialiser(plan))
+        attendre(plan)
+    finally:
+        ecrire(SESSION, sauvegarde if topologie(avant, actuelles) else None)
 
 
 def verifier_sorties(sorties):
@@ -476,7 +648,7 @@ def verifier_sorties(sorties):
         if precedent and not topologie(precedent, sorties):
             appliquer(None)  # efface les règles d'une sortie retirée
     elif sorties:
-        appliquer(serialiser(recuperer(sorties)))
+        appliquer(serialiser(secours(etat_effectif(sorties), sorties)))
     elif precedent:
         appliquer(None)
 
@@ -519,8 +691,6 @@ def agir(action, args):
             if action == "verifier":
                 return  # le processus d’essai surveille déjà les écrans
             echec("Un essai d’affichage est déjà en cours.", "A display test is already running.")
-        if action == "verifier":
-            time.sleep(0.5)
         sorties = inventaire()
         if action == "verifier":
             verifier_sorties(sorties)
@@ -572,6 +742,7 @@ def interrompre(_signal, _frame):
 if __name__ == "__main__":
     LANGUE = langue()
     signal.signal(signal.SIGTERM, interrompre)
+    signal.signal(signal.SIGHUP, interrompre)
     action, *args = sys.argv[1:] or ["fenetre"]
     try:
         agir(ALIAS.get(action, action), args)

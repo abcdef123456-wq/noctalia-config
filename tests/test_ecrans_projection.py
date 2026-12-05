@@ -53,6 +53,10 @@ if Path(sys.argv[0]).name == "notify-send":
         temporaire.write_text(debranche)
         temporaire.replace(racine / "debranche")
         signal.pause()  # Seul nc-ecrans, en surveillant les sorties, peut interrompre cette question.
+    if scenario.get("signal_pendant_confirmation"):
+        os.kill(os.getppid(), signal.SIGHUP)
+    if scenario.get("notification_muette"):
+        signal.pause()
     if choix := scenario.get("choix"):
         print(choix)
     sys.exit(0)
@@ -77,7 +81,7 @@ elif args == ["reload"]:
                 if mode:
                     w, h, hz = re.fullmatch(r"(\d+)x(\d+)@([\d.]+)(?:Hz)?", mode).groups()
                     maj.update(width=int(w), height=int(h), refreshRate=float(hz))
-                if pos:
+                if pos and not pos.startswith("auto"):
                     x, y = pos.split("x")
                     maj.update(x=int(x), y=int(y))
                 if scale:
@@ -91,6 +95,13 @@ elif args == ["reload"]:
                 if vrr:
                     maj["vrr"] = int(vrr) != 0
                 cibles[nom] = maj
+    lid = Path(os.environ["NC_LID_DIR"]) / "LID0/state"
+    if lid.exists() and "closed" in lid.read_text() and any(
+        not nom.startswith("eDP-") and not s["disabled"] and s["mirrorOf"] == "none" for nom, s in cibles.items()
+    ):
+        for nom, s in cibles.items():
+            if nom.startswith("eDP-"):
+                s["disabled"] = True
     defauts = {m["name"]: m for m in branches("defauts.json")}
     for i, m in enumerate(actuels):
         if m["name"] not in cibles:
@@ -140,6 +151,7 @@ class Projection(unittest.TestCase):
         self.env = dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / ".config"),
                         XDG_CACHE_HOME=str(self.home / ".cache"), XDG_RUNTIME_DIR=str(self.d), TMPDIR=str(self.d),
                         HYPRLAND_INSTANCE_SIGNATURE="integration", NC_LANGUE="fr",
+                        NC_LID_DIR=str(self.d / "lid"),
                         DBUS_SESSION_BUS_ADDRESS=f"unix:path={self.d / 'bus-absent'}", PATH=f"{faux}:{os.defpath}")
         self.pc = moniteur(PC, "Écran du PC", "LAPTOP-1", "2560x1600@165.00Hz", (80, -40), scale=1.6)
         self.projecteur = moniteur(
@@ -149,6 +161,11 @@ class Projection(unittest.TestCase):
         )
         self.brancher(self.pc, self.projecteur)
         self.scenario()
+
+    def fermer_le_couvercle(self):
+        lid = Path(self.env["NC_LID_DIR"]) / "LID0/state"
+        lid.parent.mkdir(parents=True, exist_ok=True)
+        lid.write_text("state:      closed\n")
 
     def ecrire(self, nom, contenu):
         (self.d / nom).write_text(json.dumps(contenu))
@@ -167,7 +184,9 @@ class Projection(unittest.TestCase):
         self.ecrire("defauts.json", defauts)
 
     def lancer(self, *args):
-        cmd = [str(NC_ECRANS), *args]
+        return self.executer([str(NC_ECRANS), *args])
+
+    def executer(self, cmd):
         with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               text=True, env=self.env, start_new_session=True) as p:
             try:
@@ -175,7 +194,7 @@ class Projection(unittest.TestCase):
             except subprocess.TimeoutExpired:
                 os.killpg(p.pid, signal.SIGKILL)
                 stdout, stderr = p.communicate()
-                self.fail(f"{' '.join(args)} ne se termine pas : {stdout}{stderr}\n{self.evenements()}")
+                self.fail(f"{' '.join(cmd)} ne se termine pas : {stdout}{stderr}\n{self.evenements()}")
         self.assertEqual(self.conf.read_text(), self.conf_avant, "la configuration personnelle ne doit pas être modifiée")
         self.resultat = subprocess.CompletedProcess(cmd, p.returncode, stdout, stderr)
         return self.resultat
@@ -217,6 +236,7 @@ class Projection(unittest.TestCase):
                 self.lancer("external")
                 self.assertEqual(self.confirmation()["actifs"], [PROJECTEUR])
                 self.assertEqual(self.actuels(), avant)
+                self.assertFalse(self.overlay.exists(), "une annulation ne doit pas figer la session")
                 self.assertIn(PC, self.evenements("moniteurs")[-1]["branches"], "monitors all doit garder les sorties désactivées")
 
     def test_miroir_est_aussi_un_essai_annulable(self):
@@ -227,6 +247,73 @@ class Projection(unittest.TestCase):
         self.assertTrue(any(m["mirrorOf"] == PC for m in essais), essais)
         self.assertEqual(self.actuels(), avant)
 
+    def test_expiration_sans_reponse_ni_signal_ne_fige_pas_la_session(self):
+        self.scenario(notification_muette=True)
+        avant = self.actuels()
+        # Raccourcit la durée de l'essai, mais laisse la boucle attendre un vrai processus silencieux.
+        resultat = self.executer([sys.executable, "-c", """
+import runpy
+import sys
+m = runpy.run_path(sys.argv[1])["agir"].__globals__
+m.update(LANGUE="fr", ESSAI=1)
+m["agir"]("externe", [])
+""", str(NC_ECRANS)])
+        self.assertEqual(resultat.returncode, 0, resultat.stderr)
+        self.assertEqual([e["actifs"] for e in self.evenements("confirmation")], [[PROJECTEUR]])
+        self.assertEqual(self.actuels(), avant)
+        self.assertFalse(self.overlay.exists())
+
+    def test_sighup_retablit_l_affichage(self):
+        self.scenario(signal_pendant_confirmation=True)
+        avant = self.actuels()
+        resultat = self.lancer("externe")
+        self.assertNotEqual(resultat.returncode, 0)
+        self.assertIn("Essai d’affichage interrompu", resultat.stderr)
+        self.assertEqual(self.confirmation()["actifs"], [PROJECTEUR])
+        self.assertEqual(self.actuels(), avant)
+        self.assertFalse(self.overlay.exists())
+
+    def test_notify_send_absent_ne_change_pas_l_affichage(self):
+        faux = self.d / "bin"
+        (faux / "notify-send").unlink()
+        (faux / "python3").symlink_to(sys.executable)
+        self.env["PATH"] = str(faux)
+        avant = self.actuels()
+        resultat = self.lancer("externe")
+        self.assertNotEqual(resultat.returncode, 0)
+        self.assertIn("Installe notify-send", resultat.stderr)
+        self.assertEqual(self.actuels(), avant)
+        self.assertEqual(self.evenements("reload"), [])
+
+    def test_couvercle_ferme_etendre_ne_rallume_pas_le_portable(self):
+        self.fermer_le_couvercle()
+        for args in (("etendre", "gauche"), ("compatible", "etendre", PROJECTEUR, "gauche")):
+            with self.subTest(args=args):
+                autre = moniteur(AUTRE, "ASUS", "ASUS-2", "2560x1440@60Hz", (0, 0))
+                self.brancher(self.pc | dict(disabled=True), autre, self.projecteur)
+                self.scenario(choix="garder")
+                self.reussit(*args)
+                apres = self.actuels()
+                self.assertTrue(apres[PC]["disabled"])
+                self.assertFalse(apres[PROJECTEUR]["disabled"])
+                self.assertLess(apres[PROJECTEUR]["x"], apres[AUTRE]["x"])
+
+    def test_couvercle_ferme_miroir_utilise_un_bureau_externe_ou_refuse(self):
+        self.fermer_le_couvercle()
+        self.brancher(self.pc | dict(disabled=True), self.projecteur)
+        for args in (("miroir",), ("compatible", "miroir", PROJECTEUR)):
+            with self.subTest(args=args):
+                resultat = self.lancer(*args)
+                self.assertNotEqual(resultat.returncode, 0)
+                self.assertIn("Ouvre le couvercle", resultat.stderr)
+        self.assertEqual(self.evenements("reload"), [])
+        autre = moniteur(AUTRE, "ASUS", "ASUS-2", "2560x1440@60Hz", (0, 0))
+        self.brancher(self.pc | dict(disabled=True), self.projecteur, autre)
+        self.scenario(choix="garder")
+        self.reussit("compatible", "miroir", PROJECTEUR)
+        self.assertEqual(self.actuels()[PROJECTEUR]["mirrorOf"], AUTRE)
+        self.assertTrue(self.actuels()[PC]["disabled"])
+
     def test_miroir_par_id_hyprland_peut_etre_garde_puis_retabli(self):
         self.brancher(self.pc | {"id": 0}, self.projecteur | {"id": 1})
         self.scenario(choix="garder", id_miroir=True)
@@ -234,9 +321,11 @@ class Projection(unittest.TestCase):
         avant = self.actuels()
         self.assertEqual(avant[PROJECTEUR]["mirrorOf"], "0")
         self.assertEqual(self.etat()["mode"], "miroir")
+        sauvegarde = self.overlay.read_bytes()
         self.scenario(choix="annuler", id_miroir=True)
         self.reussit("extend", "left")
         self.assertEqual(self.actuels(), avant)
+        self.assertEqual(self.overlay.read_bytes(), sauvegarde)
 
     def test_externe_garde_puis_verifier_rallume_le_pc_au_debranchement(self):
         self.scenario(choix="garder")
@@ -292,6 +381,16 @@ class Projection(unittest.TestCase):
         for champ in ("colorManagementPreset", "currentFormat", "vrr"):
             self.assertEqual(apres[AUTRE][champ], autre[champ], champ)
             self.assertEqual(apres[PC][champ], self.pc[champ], champ)
+
+    def test_extension_compatible_libere_le_bord_sans_deplacer_les_autres_ecrans(self):
+        autre = moniteur(AUTRE, "ASUS", "ASUS-2", "2560x1440@143.97Hz", (1680, -40))
+        self.brancher(self.pc, self.projecteur, autre)
+        self.scenario(choix="garder")
+        self.reussit("compatible", "etendre", PROJECTEUR, "droite")
+        apres = self.actuels()
+        self.assertEqual(apres[PROJECTEUR]["x"], 4240)
+        self.assertEqual(apres[AUTRE], autre)
+        self.assertEqual(apres[PC], self.pc)
 
     def test_un_mode_compatible_deja_garde_ne_coupe_pas_a_nouveau_la_sortie(self):
         self.scenario(choix="garder")
@@ -362,6 +461,129 @@ class Projection(unittest.TestCase):
         self.assertNotEqual(self.lancer("profil-appliquer", nom).returncode, 0)
         self.assertEqual(self.actuels(), avant)
         self.assertEqual(self.evenements("confirmation"), [])
+
+    def edid_drm(self, nom, interface):
+        drm = self.d / "drm"
+        self.env["NC_DRM_DIR"] = str(drm)
+        chemin = drm / f"card0-{nom}/edid"
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        edid = bytearray.fromhex(
+            "00 ff ff ff ff ff ff 00 4c 2d 01 00 78 56 34 12 01 22 01 04 80 34 1d 78 "
+            "0a ee 91 a3 54 4c 99 26 0f 50 54 00 00 00"
+        )
+        edid.extend(b"\x01\x01" * 8)  # pas de timings standard supplémentaires
+        edid.extend(bytes.fromhex("02 3a 80 18 71 38 2d 40 58 2c 45 00 fd 1e 11 00 00 1e"))
+        edid.extend(b"\x00\x00\x00\xfc\x00EPSON PJ\n    ")
+        edid.extend(b"\x00\x00\x00\xff\x00PROJ-1234\n   ")
+        edid.extend(b"\x00\x00\x00\x10" + b"\x00" * 15)  # bloc inutilisé, puis compteur d'extensions
+        edid[20] = interface
+        edid.append(-sum(edid) % 256)
+        chemin.write_bytes(edid)
+
+    def test_profil_reconnait_le_meme_numero_de_serie_avec_un_edid_hdmi_ou_dp(self):
+        projecteur = self.projecteur | {"serial": "PROJ-1234"}
+        self.edid_drm(PROJECTEUR, 0x82)  # HDMI-a
+        self.edid_drm(AUTRE, 0x85)  # DisplayPort
+        self.brancher(self.pc, projecteur)
+        self.reussit("profil-enregistrer", "Salle")
+        # Le changement de prise et de disposition courante ne doit pas empêcher le rappel.
+        self.brancher(self.pc, projecteur | dict(name=AUTRE, x=2560, y=0))
+        self.assertEqual(self.etat()["profils"], [{"nom": "Salle", "disponible": True, "ambigu": False}])
+        self.scenario(choix="garder")
+        self.reussit("profil-appliquer", "Salle")
+        self.assertEqual(self.actuels()[AUTRE], projecteur | {"name": AUTRE})
+
+    def test_profil_prefere_l_edid_exact_aux_concurrents_avec_la_meme_serie(self):
+        premier = self.projecteur | {"serial": "PROJ-1234"}
+        second = premier | dict(name=SECONDE_PRISE, x=3000)
+        self.edid_drm(PROJECTEUR, 0x82)
+        self.edid_drm(SECONDE_PRISE, 0x85)
+        self.brancher(self.pc, premier, second)
+        self.reussit("profil-enregistrer", "Deux projecteurs")
+        self.edid_drm(PROJECTEUR, 0x85)
+        self.edid_drm(SECONDE_PRISE, 0x82)
+        self.assertEqual(self.etat()["profils"], [{"nom": "Deux projecteurs", "disponible": True, "ambigu": False}])
+        self.scenario(choix="garder")
+        self.reussit("profil-appliquer", "Deux projecteurs")
+        self.assertEqual(self.actuels()[PROJECTEUR]["x"], second["x"])
+        self.assertEqual(self.actuels()[SECONDE_PRISE]["x"], premier["x"])
+        # Deux empreintes nouvelles laissent deux candidats de même rang pour chaque sortie.
+        self.edid_drm(PROJECTEUR, 0x81)
+        self.edid_drm(SECONDE_PRISE, 0x83)
+        self.assertEqual(self.etat()["profils"], [{"nom": "Deux projecteurs", "disponible": False, "ambigu": True}])
+        avant = self.actuels()
+        self.assertNotEqual(self.lancer("profil-appliquer", "Deux projecteurs").returncode, 0)
+        self.assertEqual(self.actuels(), avant)
+
+    def test_profil_ne_remplace_pas_une_identite_par_le_modele_seul(self):
+        for ancienne, nouvelle, edid in (("PROJ-1234", "00000000", None),
+                                          ("00000000", "PROJ-1234", None),
+                                          ("00000000", "00000000", 0x85)):
+            with self.subTest(ancienne=ancienne, nouvelle=nouvelle, edid=edid):
+                self.edid_drm(PROJECTEUR, 0x82)
+                if edid is not None:
+                    self.edid_drm(AUTRE, edid)
+                self.brancher(self.pc, self.projecteur | {"serial": ancienne})
+                self.reussit("profil-enregistrer", "Salle")
+                self.brancher(self.pc, self.projecteur | dict(name=AUTRE, serial=nouvelle))
+                self.assertEqual(self.etat()["profils"], [{"nom": "Salle", "disponible": False, "ambigu": True}])
+
+    def test_compatible_choisit_les_frequences_proches_sans_reformater_le_mode(self):
+        for annonces, attendu in (
+            (["1920x1080@50Hz", "1920x1080@59.940Hz", "1920x1080@60.000Hz"], "1920x1080@60.000"),
+            (["1920x1080@59.980Hz", "1920x1080@59.950Hz"], "1920x1080@59.950"),
+            (["1280x720@60Hz", "1920x1080@49.980Hz"], "1920x1080@49.980"),
+            (["1280x720@60Hz", "1920x1080@60.100Hz"], "1920x1080@60.100"),
+            (["1920x1080@60.101Hz", "1280x720@59.840Hz"], "1280x720@59.840"),
+        ):
+            with self.subTest(annonces=annonces):
+                self.brancher(self.pc, self.projecteur | {"availableModes": annonces})
+                compatible, = self.etat()["compatibles"]
+                self.assertEqual(compatible["mode"], attendu)
+        self.scenario(choix="garder")
+        self.reussit("compatible", "miroir", PROJECTEUR)
+        self.assertEqual(self.actuels()[PROJECTEUR]["refreshRate"], 59.84)
+        self.assertIn("\t1280x720@59.840\t", self.overlay.read_text())
+
+    def test_etat_ignore_un_fichier_de_profils_de_schema_invalide(self):
+        chemin = self.conf.with_name("profils-ecrans.json")
+        self.reussit("profil-enregistrer", "Salle")
+        valide = chemin.read_text()
+        sans_serie = json.loads(valide)
+        del sans_serie["Salle"]["identites"][PC]["serie"]
+        mauvaise_echelle = json.loads(valide)
+        mauvaise_echelle["Salle"]["ecrans"][PC]["scale"] = []
+        mauvais_mode = json.loads(valide)
+        mauvais_mode["Salle"]["ecrans"][PC]["mode"] = 60
+        ecran_manquant = json.loads(valide)
+        del ecran_manquant["Salle"]["ecrans"][PC]
+        for contenu in (b"", b"\xff", b'{"Salle":', b"[]", b'{"Salle":{}}',
+                        *(json.dumps(profils).encode() for profils in
+                          (sans_serie, mauvaise_echelle, mauvais_mode, ecran_manquant))):
+            with self.subTest(contenu=contenu):
+                chemin.write_bytes(contenu)
+                etat = self.etat()
+                self.assertEqual(etat["profils"], [])
+                self.assertEqual(etat["principal"]["nom"], PC)
+                self.assertEqual(etat["compatibles"][0]["nom"], PROJECTEUR)
+
+    def test_fichier_de_profils_corrompu_preserve_par_les_ecritures_et_n_empeche_pas_le_mode_pc(self):
+        chemin = self.conf.with_name("profils-ecrans.json")
+        corrompu = b'{"Salle":[]}\n'
+        chemin.write_bytes(corrompu)
+        resultat = self.lancer("profil-enregistrer", "Nouveau")
+        self.assertNotEqual(resultat.returncode, 0)
+        self.assertIn("profils-ecrans.json illisible ou invalide", resultat.stderr)
+        self.assertEqual(chemin.read_bytes(), corrompu)
+        self.env["NC_LANGUE"] = "en"
+        resultat = self.lancer("profil-supprimer", "Salle")
+        self.assertNotEqual(resultat.returncode, 0)
+        self.assertIn("unreadable or invalid", resultat.stderr)
+        self.assertEqual(chemin.read_bytes(), corrompu)
+        self.scenario(choix="garder")
+        self.reussit("pc")
+        self.assertEqual(self.etat()["mode"], "pc")
+        self.assertEqual(chemin.read_bytes(), corrompu)
 
 
 if __name__ == "__main__":

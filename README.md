@@ -156,11 +156,17 @@ compatible a été validé sont proposées.
 
 Un changement d’affichage s’essaie pendant **15 secondes**. Choisis **Garder** ou **Annuler** dans la notification.
 Sans réponse, la disposition précédente revient automatiquement, même si le projecteur n’affiche rien.
+Les choix rapides, y compris le mode compatible, valent **pour la session en cours seulement**, même après **Garder**.
 
 Après avoir terminé le test, rouvre **Super + O** et donne un nom à ta disposition, par exemple **Bureau** ou
 **Projecteur Epson**, puis choisis **Enregistrer la disposition**. Ces noms sont des exemples : les profils sont les tiens.
 Applique-les manuellement depuis le panneau. Quand plusieurs appareils peuvent correspondre, vérifie que le bon est branché
 avant de choisir **Appliquer**. Choisis **Remplacer le profil** pour réenregistrer sous le même nom, ou **Supprimer** pour le retirer.
+
+Si tu avais déjà un fichier `~/.config/nc/ecrans.conf`, il est conservé tel quel : aucune migration automatique ne
+l’efface ni ne le remplace. Tes anciens choix y restent lus au rechargement de Hyprland ou au branchement d’un écran.
+Pour les sauvegarder sans qu’ils soient encore appliqués, renomme le fichier (par exemple en `ecrans.conf.bak`).
+Pour retrouver une disposition à la demande, enregistre-la comme profil puis applique-la manuellement.
 
 ## Île dynamique
 

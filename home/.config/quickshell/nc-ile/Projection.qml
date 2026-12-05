@@ -54,12 +54,18 @@ PanelWindow {
 
     Process {
         id: lecteur
+        property bool lectureEnCours: false
         command: [Etat.bin + "nc-ecrans", "etat"]
         stdout: StdioCollector { id: reponse }
         stderr: StdioCollector { id: erreurLecture }
-        onExited: code => {
+        onExited: (code, status) => terminer(code === 0 && status === 0, erreurLecture.text.trim())
+        // Un échec au démarrage ne déclenche pas exited dans Quickshell.
+        onRunningChanged: if (!running && lectureEnCours) terminer(false, "")
+
+        function terminer(succes, diagnostic) {
+            lectureEnCours = false
             let suivant
-            if (code === 0) {
+            if (succes) {
                 try { suivant = JSON.parse(reponse.text) } catch (e) {}
             }
             if (suivant && Array.isArray(suivant.externes)) {
@@ -70,7 +76,7 @@ PanelWindow {
                 w.etat = suivant
                 w.erreurEtat = ""
             } else {
-                w.erreurEtat = erreurLecture.text.trim()
+                w.erreurEtat = diagnostic
                                || Reglages.t("Impossible de lire l’état des écrans.", "Could not read the display status.")
                 w.etat = null
             }
@@ -82,12 +88,18 @@ PanelWindow {
         id: commande
         property string action: ""
         stderr: StdioCollector { id: erreurCommande }
-        onExited: code => {
-            w.echec = code !== 0
+        onExited: (code, status) => terminer(code !== 0 || status !== 0, erreurCommande.text.trim())
+        onRunningChanged: if (!running && action !== "")
+            terminer(true, Reglages.t("Impossible de démarrer nc-ecrans.", "Could not start nc-ecrans."))
+
+        function terminer(echec, diagnostic) {
+            const actionTerminee = action
+            action = ""
+            w.echec = echec
             if (w.echec) {
-                w.message = erreurCommande.text.trim()
+                w.message = diagnostic
                             || Reglages.t("Impossible de modifier les profils.", "Could not update the profiles.")
-            } else if (action === "profil-enregistrer") {
+            } else if (actionTerminee === "profil-enregistrer") {
                 nomProfil.clear()
                 w.message = Reglages.t("Profil enregistré.", "Profile saved.")
             } else {
@@ -99,11 +111,15 @@ PanelWindow {
 
     function actualiser() {
         w.aRelire = lecteur.running || commande.running
-        if (!w.aRelire) lecteur.running = true
+        if (!w.aRelire) {
+            lecteur.lectureEnCours = true
+            lecteur.running = true
+        }
     }
     function lancer(action, args) {
         if (occupe) return
         message = ""
+        echec = false
         commande.action = action
         commande.command = [Etat.bin + "nc-ecrans", action].concat(args)
         commande.running = true
@@ -697,7 +713,7 @@ PanelWindow {
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 color: w.echec || w.erreurEtat !== "" ? Couleurs.rouge : Couleurs.texte
-                text: w.erreurEtat || w.message
+                text: w.echec && w.message !== "" ? w.message : w.erreurEtat || w.message
             }
             Flow {
                 width: parent.width

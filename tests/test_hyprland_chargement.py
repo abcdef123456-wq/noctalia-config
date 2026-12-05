@@ -19,6 +19,12 @@ local mons = {
   { name = "HDMI-A-1", width = 3840, height = 2160, scale = 1, x = 3840, y = 0, description = "b", physical_width = 600, physical_height = 340 },
 }
 last, specs, handlers, notifs, execs, nbinds = {}, {}, {}, {}, {}, 0
+local minuteries = {}
+local function declencher_minuteries()
+  local a_declencher = minuteries
+  minuteries = {}
+  for _, f in ipairs(a_declencher) do f() end
+end
 hl = {
   version = function() return "0.55.2" end, config = function() end, env = function() end,
   on = function(e, f) handlers[e] = handlers[e] or {}; table.insert(handlers[e], f) end,
@@ -33,7 +39,7 @@ hl = {
   get_windows = function() return {} end, get_active_window = function() end, get_active_workspace = function() end,
   get_config = function() return nil end, curve = function() end, animation = function() end, window_rule = function() end,
   layer_rule = function() end, workspace_rule = function() end, gesture = function() end, device = function() end,
-  define_submap = function(n, f) f() end, timer = function() end, dsp = proxy, dispatch = function() end,
+  define_submap = function(n, f) f() end, timer = function(f) table.insert(minuteries, f) end, dsp = proxy, dispatch = function() end,
   get_cursor_pos = function() end,
   notification = { create = function(t) notifs[#notifs + 1] = t end },
 }
@@ -106,7 +112,10 @@ last["HDMI-A-1"] = nil; last["DP-1"] = nil
 nc.ecrans_infos_poser({ ["HDMI-A-1"] = { modes = { "3840x2160@60.00Hz" }, pw = 600, ph = 340, reserved = {} } })
 print("a", last["HDMI-A-1"], last["DP-1"])
 last["HDMI-A-1"] = nil
+last["DP-1"] = nil
+mons[1].available_modes = { "3840x2160@59.95Hz" }
 for _, f in ipairs(handlers["monitor.added"]) do f() end
+declencher_minuteries()
 print("b", last["HDMI-A-1"], last["DP-1"], nc.ecrans_perso["HDMI-A-1"] ~= nil, hl.monitor ~= nil)
 '''
         out = self.lancer(apres, perso=perso).strip().splitlines()
@@ -114,6 +123,7 @@ print("b", last["HDMI-A-1"], last["DP-1"], nc.ecrans_perso["HDMI-A-1"] ~= nil, h
         self.assertEqual(a[1], "nil", "ecrans_infos_poser ne réapplique pas l'écran de perso")
         self.assertNotEqual(a[2], "nil", "les autres écrans sont réappliqués")
         self.assertEqual(b[1], "nil", "monitor.added non plus")
+        self.assertNotEqual(b[2], "nil", "le timer a bien exécuté la nouvelle règle de DP-1")
         self.assertEqual(b[3], "true")
 
     def test_ecran_virtuel_ne_relance_pas_le_verrou(self):
@@ -260,6 +270,66 @@ mons[2] = nil
         s = self.lancer('print(specs["HDMI-A-1"].mirror, specs["HDMI-A-1"].disabled)',
                         avant="mons[2] = nil\n", session=self.PLAN_TEST).strip()
         self.assertEqual(s, "DP-1\tfalse")
+
+    def test_plan_de_placement_garde_la_frequence_eco_et_le_materiel_perso(self):
+        avant = '''
+mons[1].name = "eDP-1"
+mons[1].available_modes = { "2560x1600@165Hz", "2560x1600@60Hz" }
+'''
+        session = ("SORTIE\teDP-1\ta\t0\t\t0x0\t\t\t\t\t\t\n"
+                   "SORTIE\tHDMI-A-1\tb\t0\t\t1600x0\t\t\t\t\t\t\n")
+        perso = 'hl.monitor({ output = "HDMI-A-1", mode = "preferred", scale = 1.25 })'
+        apres = '''
+nc.profil.hz = "max"
+nc.ecrans_appliquer()
+print(specs["eDP-1"].mode)
+nc.profil.hz = "low"
+nc.ecrans_appliquer()
+print(specs["eDP-1"].mode, specs["HDMI-A-1"].scale, specs["HDMI-A-1"].position)
+'''
+        s = self.lancer(apres, avant=avant, perso=perso, session=session).strip().splitlines()
+        self.assertEqual(s[-2:], ["2560x1600@165.00", "2560x1600@60.00\t1.25\t1600x0"])
+
+    def test_ancienne_api_rejette_une_source_retiree_avant_le_secours(self):
+        avant = '''
+local p = mons[1]
+p.name = "eDP-1"
+hl.get_monitors = function(...) assert(select("#", ...) == 0, "API 0.55 sans options"); return mons end
+'''
+        session = ("SORTIE\teDP-1\ta\t1\t\t0x0\t\t\t\t\t\t\n"
+                   "SORTIE\tHDMI-A-1\tb\t0\t\t0x0\t\t\t\t\t\t\n")
+        apres = '''
+assert(specs["eDP-1"].disabled)
+mons[2] = nil
+for _, f in ipairs(handlers["monitor.removed"]) do f("HDMI-A-1") end
+declencher_minuteries()
+print(specs["eDP-1"].disabled, #nc.echecs)
+'''
+        s = self.lancer(apres, avant=avant, session=session).strip().splitlines()
+        self.assertEqual(s[-1], "nil\t0")
+
+    def test_une_rafale_ne_repose_pas_de_regle_et_ignore_les_sorties_virtuelles(self):
+        apres = '''
+local function event(e, m)
+    for _, f in ipairs(handlers["monitor." .. e]) do f(m) end
+end
+local function verifications()
+    local n = 0
+    for _, c in ipairs(execs) do if c:find("nc%-ecrans verifier") then n = n + 1 end end
+    return n
+end
+event("removed", "HEADLESS-2")
+event("added", { name = "FALLBACK" })
+declencher_minuteries()
+assert(verifications() == 0)
+local avant = specs["HDMI-A-1"]
+event("removed", setmetatable({}, { __index = function() error("moniteur libéré") end }))
+event("added", { name = "HDMI-A-1" })
+event("removed", { name = "DP-2" })
+declencher_minuteries()
+print(verifications(), avant == specs["HDMI-A-1"])
+'''
+        self.assertEqual(self.lancer(apres).strip().splitlines()[-1], "1\ttrue")
 
     def test_change_invalide_ne_casse_pas_raccourcis(self):
         conf = "change\t64:code:36\tBIDON + x\n"
