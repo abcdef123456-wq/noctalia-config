@@ -95,7 +95,8 @@ class PresseBackports(Base):
 
 
 class Restauration(Base):
-    BLOC = entre("# ── Retour arrière", "# ── Vérifications")
+    BLOC = (entre("maj_verrou() {", 'if [ "${NC_MAJ_RETOUR:-0}" = 1 ]; then')
+            + entre("# ── Retour arrière", "# ── Une seule étape root facultative"))
 
     def prepare(self):
         self.state = self.home / ".local/state/noctalia-config"
@@ -165,7 +166,8 @@ class Restauration(Base):
         self.assertEqual((self.home / ".config/nvim/init.lua").read_text(), "nouvelle config\n")
         self.assertEqual((self.home / ".config/nvim/ajoute.lua").read_text(), "ajout local\n")
         self.assertEqual((self.sauv / ".config/nvim/init.lua").read_text(), "ancienne config\n")
-        self.assertEqual(self.log().splitlines(), ["systemctl --user stop noctalia.service",
+        self.assertEqual(self.log().splitlines(), ["systemctl --user is-active --quiet noctalia.service",
+                                                  "systemctl --user stop noctalia.service",
                                                   "systemctl --user daemon-reload",
                                                   "systemctl --user start noctalia.service"])
 
@@ -181,7 +183,8 @@ class Restauration(Base):
         self.assertNotIn("Fichiers restaurés", r.stdout)
         self.assertEqual((self.home / ".config/nc/travail.conf").read_text(), "mon travail\n")
         self.assertEqual((self.home / ".config/hypr/hyprland.lua").read_text(), "nouveau\n")
-        self.assertEqual(self.log().splitlines(), ["systemctl --user stop noctalia.service",
+        self.assertEqual(self.log().splitlines(), ["systemctl --user is-active --quiet noctalia.service",
+                                                  "systemctl --user stop noctalia.service",
                                                   "systemctl --user daemon-reload",
                                                   "systemctl --user start noctalia.service"])
 

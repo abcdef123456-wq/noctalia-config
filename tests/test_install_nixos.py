@@ -4,6 +4,7 @@ Faux os-release, faux outils dans le PATH ; faux sudo, curl, wget, git, chsh et 
 paquets qui notent leurs appels dans un journal : ils ne doivent jamais être lancés.
 HOME et XDG_* pointent vers un dossier temporaire.
 """
+import fcntl
 import os
 import pty
 import re
@@ -24,7 +25,7 @@ BASE = ["python3", "bash", "sed", "find", "cmp", "awk", "timeout", "cat", "cp", 
         "dirname", "basename", "date", "env", "grep", "head", "tail", "tr", "sort", "uname", "id", "ln",
         "mktemp", "touch", "wc", "cut", "tee", "readlink", "stat", "diff", "ls", "printf", "sleep", "xargs",
         "install", "sh", "true", "false", "test", "uniq", "realpath", "whoami", "hostname", "sync", "df",
-        "getent", "rmdir", "chown", "expr", "od", "base64", "sha256sum", "md5sum", "tar", "tput", "stty"]
+        "getent", "rmdir", "chown", "expr", "od", "base64", "sha256sum", "md5sum", "tar", "tput", "stty", "flock"]
 
 
 def outil(dossier, nom, corps):
@@ -54,6 +55,7 @@ class Banc:
         # réseau est noté. En CI le dépôt est un vrai clone (.git dossier) : install.sh y lit sa version.
         outil(self.bin, "git", 'for a in "$@"; do case "$a" in rev-parse|log|diff|ls-files|status|show) '
                                'case "$a" in rev-parse) echo 0123456789abcdef0123456789abcdef01234567;; esac; exit 0;; '
+                               'merge-base) exit 1;; '
                                'clone|fetch|pull|push|submodule|init|remote|checkout|reset|merge|config|am|apply) break;; esac; done; '
                                f'echo "git $*" >> "{self.journal}"; exit 1')
         outil(self.bin, "fc-match", 'echo "MaterialSymbolsRounded.ttf: Material Symbols Rounded"')
@@ -124,6 +126,34 @@ class NixosTest(unittest.TestCase):
         self.assertEqual(b.appels(), "", "un outil du système a été lancé")
         self.assertTrue((b.home / ".config/systemd/user/noctalia.service").is_file(), sortie)
 
+    def test_theme_icone_applique_via_gsettings(self):
+        b = self.banc()
+        icon = b.d / "icones"
+        icon.write_text("Adwaita\n")
+        outil(b.bin, "gsettings", f'''
+case "$1 $2 $3" in
+    'get org.gnome.desktop.interface icon-theme') cat "{icon}";;
+    'set org.gnome.desktop.interface icon-theme') printf '%s\\n' "$4" > "{icon}";;
+    *) exit 1;;
+esac
+''')
+        r = b.lance("--files-only")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(icon.read_text(), "NC\n")
+
+    def test_installation_et_restore_refusent_un_verrou_deja_pris(self):
+        b = self.banc()
+        state = b.home / ".local/state/noctalia-config"
+        state.mkdir(parents=True)
+        with (state / "verrou-maj").open("w") as verrou:
+            fcntl.flock(verrou, fcntl.LOCK_EX)
+            for option in ("--files-only", "--restore"):
+                with self.subTest(option=option):
+                    r = b.lance(option)
+                    self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                    self.assertIn("déjà en cours", r.stdout + r.stderr)
+                    self.assertEqual(list(state.glob("backup-*")), [])
+
     def test_unites_reecrites_sur_nixos(self):
         b = self.banc()
         r = b.lance("--oui")
@@ -134,6 +164,125 @@ class NixosTest(unittest.TestCase):
         self.assertIn("ExecStart=%h/.local/bin/nc-noctalia-session",
                       (b.home / ".config/systemd/user/noctalia.service").read_text())
         self.assertTrue((b.home / ".local/bin/nc-noctalia-session").stat().st_mode & stat.S_IXUSR)
+
+    def test_installeur_migre_les_variables_uwsm_avant_remplacement(self):
+        b = self.banc()
+        uwsm = b.home / ".config/uwsm"
+        uwsm.mkdir(parents=True)
+        personnalisation = "export NC_TEST_UWSM=mes-variables\n"
+        (uwsm / "env").write_text(personnalisation)
+        r = b.lance("--oui")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(personnalisation, (uwsm / "env.d/perso").read_text())
+        self.assertNotIn(personnalisation, (uwsm / "env").read_text())
+        self.assertIn('. "$HOME/.config/uwsm/env.d/perso"', (uwsm / "env").read_text())
+
+    def test_maj_puis_retour_du_bureau_avec_une_retouche_hyprland(self):
+        b = self.banc()
+        git = shutil.which("git")
+        (b.bin / "git").unlink()
+        (b.bin / "git").symlink_to(git)
+        env = dict(b.env(), GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                   GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",
+                   GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid")
+
+        def faire_git(*args):
+            return subprocess.run([git, *args], env=env, capture_output=True, text=True,
+                                  check=True, timeout=15).stdout.strip()
+
+        amont, depot = b.d / "publie", b.d / "copie"
+        amont.mkdir()
+        shutil.copy2(REPO / "install.sh", amont)
+        for dossier in ("home", "installeur", "plugins"):
+            shutil.copytree(REPO / dossier, amont / dossier, symlinks=True,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        rel = Path(".config/hypr/nc/ecrans-test.lua")
+        publie = amont / "home" / rel
+        milieu = "".join(f"-- Ligne séparatrice {i}\n" for i in range(12))
+        initial = "-- Miroir : désactivé\n" + milieu + "-- Thème : origine\n"
+        publie.write_text(initial)
+        faire_git("-C", str(amont), "init", "-q", "-b", "main")
+        faire_git("-C", str(amont), "add", ".")
+        faire_git("-C", str(amont), "commit", "-qm", "Départ")
+        faire_git("clone", "-q", str(amont), str(depot))
+        avant = faire_git("-C", str(depot), "rev-parse", "HEAD")
+
+        r = b.lance("--no-system", script=depot / "install.sh", env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        actif = b.home / rel
+        maj = b.home / ".local/bin/nc-maj"
+        outil(b.bin, "systemctl", '''
+case "$*" in
+    '--user is-active --quiet noctalia.service'|'--user daemon-reload'|'--user stop noctalia.service'|\
+'--user is-active --quiet graphical-session.target') exit 0;;
+    *) exit 1;;
+esac
+''')
+        r = b.lance("--no-system", script=maj, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("0 fichier(s) installé(s)", r.stdout)
+
+        uwsm = b.home / ".config/uwsm"
+        (uwsm / "env.d/perso").unlink()
+        ancien_env = "\n".join((uwsm / "env").read_text().splitlines()[:14]) + "\nexport NC_TEST_UWSM=conserver\n"
+        (uwsm / "env").write_text(ancien_env)
+        perso = initial.replace("Miroir : désactivé", "Miroir : HDMI")
+        actif.write_text(perso)
+        publie.write_text(initial.replace("Thème : origine", "Thème : nouveau"))
+        faire_git("-C", str(amont), "commit", "-qam", "Nouveau thème")
+
+        r = b.lance("--apercu", "--files-only", script=maj, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(rel.name, r.stdout)
+        self.assertIn("Ancien fichier UWSM", r.stdout)
+        self.assertFalse((uwsm / "env.d/perso").exists())
+        self.assertEqual(actif.read_text(), perso)
+        self.assertEqual(faire_git("-C", str(depot), "rev-parse", "HEAD"), avant)
+
+        r = b.lance("--files-only", script=maj, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(actif.read_text(), perso.replace("Thème : origine", "Thème : nouveau"))
+        self.assertEqual((uwsm / "env").read_text(), ancien_env)
+        apres = faire_git("-C", str(depot), "rev-parse", "HEAD")
+        self.assertNotEqual(apres, avant)
+        self.assertEqual((b.home / ".config/nc/version-amont").read_text().strip(), apres)
+
+        r = b.lance("--restore", tty="o", motif=rb"(Remettre|Restore)", script=maj, env=env)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("nc-maj revenir", r.stdout + r.stderr)
+        self.assertEqual(actif.read_text(), perso.replace("Thème : origine", "Thème : nouveau"))
+        self.assertEqual((b.home / ".config/nc/version-installee").read_text().strip(), apres)
+
+        service = b.d / "noctalia"
+        outil(b.bin, "systemctl", f'''
+case "$*" in
+    '--user is-active --quiet noctalia.service'|'--user daemon-reload') ;;
+    '--user stop noctalia.service'|'--user start noctalia.service')
+        printf '%s ' "$2" >> "{service}"; tail -1 "{actif}" >> "{service}";;
+    *) exit 1;;
+esac
+''')
+
+        r = b.lance("revenir", tty="o", motif=rb"(Remettre|Revenir|Restaurer|Restore|Return)", script=maj, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(actif.read_text(), perso)
+        self.assertEqual((b.home / ".config/nc/version-installee").read_text().strip(), avant)
+        self.assertEqual((b.home / ".config/nc/version-amont").read_text().strip(), avant)
+        self.assertEqual(faire_git("-C", str(depot), "rev-parse", "HEAD"), apres)
+        self.assertEqual(service.read_text().splitlines(), ["stop -- Thème : nouveau", "start -- Thème : origine"])
+
+        rendu = b.home / ".local/state/noctalia-config/rendu-installe.json"
+        rendu_avant = rendu.read_bytes()
+        r = b.lance("--files-only", script=depot / "install.sh", env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((b.home / ".config/nc/version-amont").read_text().strip(), apres)
+        self.assertNotEqual(rendu.read_bytes(), rendu_avant)
+        r = b.lance("--restore", tty="o", motif=rb"(Remettre|Restore)", script=depot / "install.sh", env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((b.home / ".config/nc/version-amont").read_text().strip(), avant)
+        self.assertEqual(rendu.read_bytes(), rendu_avant)
+        self.assertEqual(actif.read_text(), perso)
+        self.assertEqual(b.appels(), "", "aucun paquet ni accès système")
 
     def test_sources_en_lecture_seule_fichiers_modifiables(self):
         # Comme lancé depuis /nix/store : une copie du dépôt sans droit d'écriture

@@ -211,5 +211,50 @@ class Plugins(Base):
         self.assertNotIn("PLUGINS_NC", self.nc["PAR_CLE"])
 
 
+class Nouveautes(Base):
+    def setUp(self):
+        super().setUp()
+        self.nc["nouveautes"].__globals__["subprocess"] = subprocess
+        self.env.update(PATH=os.environ["PATH"], GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                        GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",
+                        GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid")
+        self.git("init", "--quiet", "--object-format=sha1")
+        self.git("commit", "--quiet", "--allow-empty", "-m", "Version publiée")
+        self.publiee = self.git("rev-parse", "HEAD")
+        self.git("commit", "--quiet", "--allow-empty", "-m", "Commit local")
+        self.head = self.git("rev-parse", "HEAD")
+        self.config = self.home / ".config/nc"
+        self.version = self.config / "version-amont"
+        cache = self.home / ".cache/nc"
+        cache.mkdir(parents=True)
+        (cache / "maj-annoncee").write_text(self.head + "\n")
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", self.depot, *args], text=True,
+                                       env={**os.environ, **self.env}).strip()
+
+    def test_nouveautes_prefere_la_version_publiee_sinon_head(self):
+        for version, titre in ((self.publiee, "Version publiée"), ("0" * 40, "Commit local")):
+            with self.subTest(version=version):
+                self.version.write_text(version + "\n")
+                self.assertEqual([x["titre"] for x in self.appel("nouveautes", 1)], [titre])
+
+    def test_maj_compare_a_head_si_la_version_publiee_est_introuvable(self):
+        (self.config / "installation-en-cours").touch()
+        (self.config / "version-installee").write_text(self.publiee + "\n")
+        self.version.write_text("0" * 40 + "\n")
+        self.assertFalse(self.appel("maj_disponible"))
+        self.version.write_text(self.publiee + "\n")
+        self.assertTrue(self.appel("maj_disponible"))
+
+    def test_maj_ancienne_installation_garde_la_version_installee_si_valide(self):
+        (self.config / "installation-en-cours").touch()
+        installee = self.config / "version-installee"
+        installee.write_text(self.publiee + "\n")
+        self.assertTrue(self.appel("maj_disponible"))
+        installee.write_text("0" * 40 + "\n")
+        self.assertFalse(self.appel("maj_disponible"))
+
+
 if __name__ == "__main__":
     unittest.main()
