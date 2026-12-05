@@ -10,6 +10,7 @@ from pathlib import Path
 
 OUTIL = Path(__file__).resolve().parents[1] / 'installeur/nc-maj-fichiers.py'
 STATE = '.local/state/noctalia-config'
+ETAT = STATE + '/rendu-installe.json'
 VERSION = '.config/nc/version-installee'
 AMONT = '.config/nc/version-amont'
 DEPOT = '.config/nc/depot'
@@ -68,9 +69,9 @@ class MajFichiers(unittest.TestCase):
         self.env['NC_MAJ_AMONT'] = sha
         return sha
 
-    def lancer(self, action, repo, *params, succes=True, **vars):
+    def lancer(self, action, repo, *params, succes=True, umask=-1, **vars):
         r = subprocess.run([sys.executable, '-I', str(OUTIL), action, str(repo), str(self.home), *map(str, params)],
-                           env=dict(self.env, **vars), capture_output=True, text=True, timeout=5)
+                           env=dict(self.env, **vars), capture_output=True, text=True, timeout=5, umask=umask)
         if succes:
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r
@@ -164,6 +165,82 @@ class MajFichiers(unittest.TestCase):
         self.assertIn(f'Conflict: unknown installed base : ~/{FICHIER}', r.stdout)
         self.assertNotIn('~/identique', r.stdout)
 
+    def test_modes_candidat_stables_entre_apercu_et_copie(self):
+        self.installer_base()
+        sources = self.candidat()
+        script = '.local/bin/test-maj'
+        config = self.ecrire(sources, FICHIER, BASE + 'changement\n')
+        executable = self.ecrire(sources, script, '#!/bin/sh\n')
+        config.chmod(0o664)
+        executable.chmod(0o775)
+        self.publier()
+        jeton = self.plan(umask=0o002).stdout.splitlines()[0]
+        config.chmod(0o600)
+        executable.chmod(0o700)
+        self.lancer('begin', self.c, self.bk, umask=0o077)
+        self.lancer('apply', self.c, self.bk, *self.rendu[:4], jeton, *self.rendu[4:], umask=0o077)
+        self.lancer('finish', self.c, self.bk, umask=0o077)
+        self.assertEqual((self.home / FICHIER).stat().st_mode & 0o777, 0o644)
+        self.assertEqual((self.home / script).stat().st_mode & 0o777, 0o755)
+
+    def test_legacy_ignore_ecriture_groupe_mais_restaure_les_modes_exacts(self):
+        script = '.local/bin/obsolete'
+        modele = '.config/hypr/ecran.conf'
+        prive = '.config/hypr/prive.conf'
+        obsolete = '.config/hypr/obsolete.conf'
+        self.ecrire(self.depot / 'home', script, '#!/bin/sh\n').chmod(0o755)
+        self.ecrire(self.depot / 'home', modele, 'output=@MONITOR@\n')
+        self.ecrire(self.depot / 'home', prive, BASE)
+        self.ecrire(self.depot / 'home', obsolete, BASE)
+        self.base = self.commit(self.depot, 'base historique')
+        self.env.update(NC_MAJ_HEAD=self.base, NC_MAJ_BASE=self.base, NC_MAJ_AMONT=self.base)
+        self.ecrire(self.home, VERSION, self.base + '\n')
+        self.ecrire(self.home, DEPOT, str(self.depot) + '\n')
+        historiques = {script: ('#!/bin/sh\n', 0o775), FICHIER: (BASE, 0o664),
+                       modele: ('output=eDP-1\n', 0o664), prive: (BASE, 0o660), obsolete: (BASE, 0o664)}
+        for rel, (contenu, mode) in historiques.items():
+            self.ecrire(self.home, rel, contenu).chmod(mode)
+        sources = self.candidat()
+        (sources / script).unlink()
+        (sources / obsolete).unlink()
+        for rel in (FICHIER, prive):
+            self.ecrire(sources, rel, BASE + 'changement\n')
+        self.publier()
+        plan = self.plan().stdout.splitlines()
+        self.assertIn(f'Remove : ~/{script}', plan)
+        self.assertIn(f'Remove : ~/{obsolete}', plan)
+        self.assertIn(f'Update : ~/{FICHIER}', plan)
+        self.assertFalse(any(modele in ligne for ligne in plan))
+        self.appliquer(plan[0])
+        self.assertFalse((self.home / script).exists())
+        self.assertFalse((self.home / obsolete).exists())
+        self.assertEqual(self.lu(prive), BASE + 'changement\n')
+        self.assertEqual((self.home / prive).stat().st_mode & 0o777, 0o660)
+        self.assertEqual((self.home / modele).stat().st_mode & 0o777, 0o664)
+        self.lancer('rollback', self.depot)
+        for rel, (contenu, mode) in historiques.items():
+            self.assertEqual(self.lu(rel), contenu)
+            self.assertEqual((self.home / rel).stat().st_mode & 0o777, mode)
+
+    def test_copie_directe_journalise_uniquement_les_changements_detat(self):
+        self.bk.mkdir(parents=True)
+        self.lancer('copy', self.depot, self.bk, *self.rendu)
+        self.assertIn(ETAT, (self.bk / '.created').read_text().splitlines())
+        ancien = (self.home / ETAT).read_bytes() + b'\n'
+        (self.home / ETAT).write_bytes(ancien)
+        (self.home / ETAT).chmod(0o640)
+        seconde = self.bk.with_name('backup-20260101-000001-1')
+        seconde.mkdir()
+        self.lancer('copy', self.depot, seconde, *self.rendu)
+        self.assertNotEqual((self.home / ETAT).read_bytes(), ancien)
+        self.assertEqual((seconde / ETAT).read_bytes(), ancien)
+        self.assertEqual((seconde / ETAT).stat().st_mode & 0o777, 0o640)
+        troisieme = self.bk.with_name('backup-20260101-000002-1')
+        troisieme.mkdir()
+        self.lancer('copy', self.depot, troisieme, *self.rendu)
+        self.assertFalse((troisieme / ETAT).exists())
+        self.assertFalse((troisieme / '.created').exists())
+
     def test_retour_exact_refuse_une_edition_puis_retablit_fichiers_et_versions(self):
         self.installer_base()
         sources = self.candidat()
@@ -236,6 +313,16 @@ class MajFichiers(unittest.TestCase):
         self.assertEqual(self.lu(FICHIER), BASE)
         self.lancer('abort', self.depot, self.bk.name)
         self.assertFalse((self.home / PENDING).exists())
+        self.assertFalse(self.bk.exists())
+
+    def test_abandon_sans_copie_conserve_une_sauvegarde_auxiliaire(self):
+        self.candidat()
+        self.lancer('begin', self.c, self.bk)
+        auxiliaire = self.ecrire(self.bk, '.config/gtk-3.0/bookmarks', 'file:///tmp\n')
+        self.lancer('abort', self.depot, self.bk.name)
+        self.assertFalse((self.home / PENDING).exists())
+        self.assertFalse((self.bk / '.maj').exists())
+        self.assertEqual(auxiliaire.read_text(), 'file:///tmp\n')
 
     def test_retour_reconstruit_le_repere_amont_dune_installation_legacy(self):
         amont_legacy = self.base

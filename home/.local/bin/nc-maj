@@ -255,6 +255,7 @@ arbre_candidat() {
   tiroir="$(mktemp -d)"
   copie="$tiroir/candidat"
   git -c core.hooksPath=/dev/null worktree add --quiet --detach "$copie" "$1"
+  chmod 0700 -- "$copie"
   source="$copie"
 }
 if [ "$retour" = 1 ] && [ "$apercu" = 0 ] && [ "$direct" = 0 ]; then
@@ -340,35 +341,44 @@ verifier_collisions() {
     "$(t "La mise à jour n'a pas pu s'appliquer : elle écraserait des fichiers à toi dans $depot." "The update could not be applied: it would overwrite files of yours in $depot.")" \
     "${caches[@]}"
 }
-# Chaque commit de HEAD a son équivalent dans l'amont (git cherry : aucun « + »). Sa sortie est lue en entier avant
-# d'être cherchée : dans un tube, grep -q s'arrêtait au premier « + », git cherry mourait de SIGPIPE (141 avec
-# pipefail) et le « ! » y voyait « aucun commit à toi ». Un git cherry en échec compte comme « des commits à toi »
+# Pas de fusion locale perdue, et chaque commit de HEAD a son équivalent dans l'amont.
+# Lire tout git cherry avant de chercher un « + » : dans un tube grep -q peut le tuer par SIGPIPE.
 sans_commit_a_toi() {
-  local plus
-  plus="$(git cherry "$amont" HEAD)" || plus="+"
-  ! grep -q '^+' <<<"$plus"
+  local fusions patches
+  fusions="$(git rev-list --max-count=1 --merges "$amont..$tete")" && [ -z "$fusions" ] || return 1
+  patches="$(git cherry "$amont" "$tete")" || return 1
+  ! grep -q '^+' <<<"$patches"
 }
 # Aucune réécriture automatique des commits personnels, y compris si l'amont a été repoussé.
 candidat="$amont"; reecrit=0; fusion=0; ref_ancienne="${ancien:-$base}"
-# Un fetch indépendant a pu remplacer origin/<branche> avant nous. La version publiée installée
-# reste un repère pour ne pas assimiler un retour forcé à une simple avance locale.
-if [ -r "$HOME/.config/nc/version-amont" ] && ! git merge-base --is-ancestor "$base" "$amont"; then
-  ref_ancienne="$base"
-fi
-if git merge-base --is-ancestor "$tete" "$amont"; then
-  :
-elif git merge-base --is-ancestor "$ref_ancienne" "$amont" &&
-     git merge-base "$tete" "$amont" >/dev/null; then
-  if git merge-base --is-ancestor "$amont" "$tete"; then
-    candidat="$tete"  # la branche est seulement en avance : ce n'est pas un retour forcé de l'amont
-  else
-    fusion=1
+if ! git merge-base --is-ancestor "$tete" "$amont"; then
+  amont_deja_recupere=0
+  if [ -r "$HOME/.config/nc/version-amont" ]; then
+    # La version installée évite de prendre un retour forcé pour une simple avance locale.
+    if ! git merge-base --is-ancestor "$base" "$amont"; then ref_ancienne="$base"; fi
+  elif [ "$ancien" = "$amont" ]; then
+    # Sur une ancienne installation, origin/<branche> a pu être déplacée par un autre fetch.
+    amont_deja_recupere=1
+    if fourche="$(git merge-base --fork-point "refs/remotes/origin/$amontbr" "$tete" 2>/dev/null)"; then
+      ancien="$fourche"
+      ref_ancienne="$fourche"
+    fi
   fi
-elif git merge-base --is-ancestor "$tete" "$ref_ancienne" ||
-     { [ -z "$(git rev-list --max-count=1 --merges "$amont..$tete")" ] && sans_commit_a_toi; }; then
-  reecrit=1
-else
-  conflit "$(t "Historique amont réécrit : tes commits à toi sont intacts. Réconcilie la branche avec origin/$amontbr avant de relancer." "Upstream history was rewritten. Your local commits are intact. Reconcile the branch with origin/$amontbr before retrying.")"
+  if git merge-base --is-ancestor "$ref_ancienne" "$amont" &&
+     git merge-base "$tete" "$amont" >/dev/null; then
+    if git merge-base --is-ancestor "$amont" "$tete"; then
+      candidat="$tete"  # la branche est seulement en avance : ce n'est pas un retour forcé de l'amont
+    elif [ "$amont_deja_recupere" = 1 ] && sans_commit_a_toi; then
+      # Même si le reflog a expiré, ne fusionne pas deux fois les mêmes changements.
+      reecrit=1
+    else
+      fusion=1
+    fi
+  elif git merge-base --is-ancestor "$tete" "$ref_ancienne" || sans_commit_a_toi; then
+    reecrit=1
+  else
+    conflit "$(t "Historique amont réécrit : tes commits à toi sont intacts. Réconcilie la branche avec origin/$amontbr avant de relancer." "Upstream history was rewritten. Your local commits are intact. Reconcile the branch with origin/$amontbr before retrying.")"
+  fi
 fi
 
 if [ "$base" = "$amont" ] || { [ "$reecrit" = 0 ] && git merge-base --is-ancestor "$amont" "$base"; }; then
@@ -429,9 +439,6 @@ if [ "$apercu" = 1 ]; then
   else
     plan "$(t "Cet ancien installateur ne propose pas d'aperçu des fichiers du bureau." "This older installer cannot preview desktop files.")"
   fi
-  exit 0
-fi
-if [ "$base" = "$amont" ] && [ "$candidat" = "$tete" ] && [ -r "$HOME/.config/nc/version-amont" ] && [ ! -e "$en_cours" ]; then
   exit 0
 fi
 ancien_marqueur=""

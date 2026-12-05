@@ -52,12 +52,13 @@ class Reecriture(unittest.TestCase):
         self.git("-C", str(depot), "add", "-A")
         self.git("-C", str(depot), "commit", "-q", "-m", sujet)
 
-    def reecrire_en_amont(self, nouveaute=True):
+    def reecrire_en_amont(self, nouveaute=True, depuis=None):
         if nouveaute:
             self.commit(self.auteur, "Nouveauté après le pseudo")
         self.git("-C", str(self.auteur), "filter-branch", "-f", "--env-filter",
                  "export GIT_AUTHOR_NAME=pseudo GIT_AUTHOR_EMAIL=pseudo@users.noreply.github.com "
-                 "GIT_COMMITTER_NAME=pseudo GIT_COMMITTER_EMAIL=pseudo@users.noreply.github.com", "--", "main")
+                 "GIT_COMMITTER_NAME=pseudo GIT_COMMITTER_EMAIL=pseudo@users.noreply.github.com",
+                 "--", f"{depuis}..main" if depuis else "main")
         self.git("-C", str(self.auteur), "push", "-q", "-f", "origin", "main")
 
     def nc_maj(self, *a):
@@ -97,6 +98,16 @@ class Reecriture(unittest.TestCase):
         self.assertEqual(self.git("-C", str(self.ami), "branch", "--list", "nc-sauvegarde-*"), "")
         self.assertIn("Déjà à jour", self.nc_maj("--no-system").stdout)
 
+    def test_racine_du_candidat_privee_sous_umask_0002(self):
+        (self.auteur / "install.sh").write_text(
+            '#!/bin/sh\nstat -c "%a" . fichier > "$HOME/modes"\n')
+        self.commit(self.auteur, "Nouveauté à installer depuis le candidat")
+        self.publier()
+        r = subprocess.run(["bash", str(NC_MAJ), "--no-system"], env=self.env, umask=0o002,
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.home / "modes").read_text().split(), ["700", "664"])
+
     def test_verifier_n_annonce_que_les_nouveautes(self):
         faux = self.d / "faux"; faux.mkdir()
         (faux / "notify-send").write_text('#!/bin/sh\necho "$*" >> "$HOME/notifs"\n'); (faux / "notify-send").chmod(0o755)
@@ -127,6 +138,12 @@ class Reecriture(unittest.TestCase):
             'if [ "${NC_MAJ_APERCU:-0}" = 1 ]; then\n'
             '    cat "tour.conf" "penombre.conf" "fichier"\n'
             '    exit 0\n'
+            'fi\n'
+            'for option; do\n'
+            '    [ "$option" != --garmin ] || touch "$HOME/garmin"\n'
+            'done\n'
+            'if [ "${NC_UI:-0}" = 1 ]; then\n'
+            '    case " ${NC_REPONSES:-} " in *" plugin-gestes=o "*) touch "$HOME/gestes" ;; esac\n'
             'fi\n'
             'cat "tour.conf" "penombre.conf" "fichier" > "$HOME/bureau"\n'
             'git rev-parse HEAD > "$HOME/.config/nc/version-installee"\n'
@@ -215,16 +232,33 @@ class Reecriture(unittest.TestCase):
         self.assertEqual((self.home / ".config/nc/version-amont").read_text(), base + "\n")
         self.assertFalse((self.home / ".config/nc/installation-en-cours").exists())
 
-    def test_commits_locaux_seuls_ne_declenchent_pas_de_retrogradation(self):
+    def test_commits_locaux_seuls_installes_sans_retrogradation(self):
         base = self.preparer_installation_personnalisee()
         avant = self.git("-C", str(self.ami), "rev-parse", "HEAD")
         r = self.nc_maj("--no-system")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Déjà à jour", r.stdout)
         self.assertEqual(self.git("-C", str(self.ami), "rev-parse", "HEAD"), avant)
-        self.assertEqual((self.home / "bureau").read_text(), "Mon bureau avant la mise à jour\n")
-        self.assertEqual((self.home / ".config/nc/version-installee").read_text(), base + "\n")
+        self.assertEqual((self.home / "bureau").read_text(),
+                         "Tour : raccourci Orion\nPénombre : accent Prune\nInstallateur témoin")
+        self.assertEqual((self.home / ".config/nc/version-installee").read_text(), avant + "\n")
         self.assertEqual((self.home / ".config/nc/version-amont").read_text(), base + "\n")
+
+    def test_options_et_reponses_appliquees_sans_nouveaute_amont(self):
+        self.preparer_installation_personnalisee()
+        tete = self.git("-C", str(self.ami), "rev-parse", "HEAD")
+        (self.home / ".config/nc/version-installee").write_text(tete + "\n")
+        self.env.update(NC_UI="0", NC_REPONSES="")
+        r = self.nc_maj("--no-system", "--garmin")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.home / "garmin").exists())
+        self.assertFalse((self.home / "gestes").exists())
+
+        self.env.pop("NC_UI_SORTIE", None)
+        self.env.update(NC_UI="1", NC_REPONSES="firefox=n plugin-gestes=o")
+        r = self.nc_maj("--terminal", "--no-system")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue((self.home / "gestes").exists())
 
     def test_fichier_non_suivi_jamais_ecrase_par_la_reecriture(self):
         """M1 : git reset --hard écrasait sans un mot un fichier non suivi au chemin d'un fichier apporté par l'amont."""
@@ -249,12 +283,14 @@ class Reecriture(unittest.TestCase):
         self.assertEqual((self.ami / "notes.txt").read_text(), "MES NOTES\n")
         self.assertIn("écraserait", r.stderr)
 
-    def test_reecriture_deja_recuperee_par_un_fetch(self):
-        """M2 : un git pull ou un éditeur a récupéré la réécriture avant nc-maj ; l'amont d'avant ce fetch est déjà le
-        nouveau : ce n'était pas des « commits à toi »."""
+    def test_reecriture_partielle_deja_recuperee_sans_reflog(self):
+        """Même après un fetch externe, ne pas fusionner des changements déjà repris en amont."""
+        commune = self.git("-C", str(self.ami), "rev-parse", "HEAD^")
         avant = self.git("-C", str(self.ami), "rev-parse", "HEAD")
-        self.reecrire_en_amont()
+        self.reecrire_en_amont(depuis=commune)
         self.git("-C", str(self.ami), "fetch", "-q", "origin")
+        self.git("-C", str(self.ami), "reflog", "expire", "--expire=all", "refs/remotes/origin/main")
+        self.assertEqual(self.git("-C", str(self.ami), "merge-base", "HEAD", "origin/main"), commune)
         r = self.nc_maj("--no-system")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn("commits à toi", r.stderr)
@@ -263,15 +299,31 @@ class Reecriture(unittest.TestCase):
         self.assertEqual(self.git("-C", str(self.ami), "rev-parse", sauvegardes.strip(" *")), avant)
         self.assertIn("• Nouveauté après le pseudo", r.stdout)
 
-    def test_commits_a_toi_apres_un_fetch_toujours_gardes(self):
+    def test_commits_a_toi_apres_un_fetch_de_reecriture_partielle_toujours_gardes(self):
+        commune = self.git("-C", str(self.ami), "rev-parse", "HEAD^")
         self.commit(self.ami, "Mon changement à moi")
         mien = self.git("-C", str(self.ami), "rev-parse", "HEAD")
-        self.reecrire_en_amont()
+        self.reecrire_en_amont(depuis=commune)
         self.git("-C", str(self.ami), "fetch", "-q", "origin")
         r = self.nc_maj("--no-system")
         self.assertEqual(r.returncode, 1)
         self.assertIn("commits à toi", r.stderr)
         self.assertEqual(self.git("-C", str(self.ami), "rev-parse", "HEAD"), mien)
+
+    def test_divergence_legacy_apres_un_fetch_fusionne_sans_recrire(self):
+        (self.ami / "mien.txt").write_text("Mes notes\n")
+        self.git("-C", str(self.ami), "add", "mien.txt")
+        self.git("-C", str(self.ami), "commit", "-q", "-m", "Mon commit à moi")
+        mien = self.git("-C", str(self.ami), "rev-parse", "HEAD")
+        self.commit(self.auteur, "Nouveauté publiée en parallèle")
+        publiee = self.publier()
+        self.git("-C", str(self.ami), "fetch", "-q", "origin")
+
+        r = self.nc_maj("--no-system")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.git("-C", str(self.ami), "merge-base", "--is-ancestor", mien, "HEAD")
+        self.git("-C", str(self.ami), "merge-base", "--is-ancestor", publiee, "HEAD")
+        self.assertEqual((self.ami / "mien.txt").read_text(), "Mes notes\n")
 
     def test_install_a_moitie_puis_relance(self):
         """La relance après un échec remonte les nouveautés et relance l'installation et le rapport ;

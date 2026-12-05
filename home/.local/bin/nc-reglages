@@ -2404,8 +2404,11 @@ def nouveautes(n=10):
             depot = f.read().strip()
     except OSError:
         return []
-    brut = sortie(["git", "-C", depot, "log", f"-{n}", "--date=format:%Y-%m-%d",
-                   "--format=%h%x1f%cd%x1f%s%x1e", _version_amont() or "HEAD"])
+    amont = _version_amont()
+    cmd = ["git", "-C", depot, "log", f"-{n}", "--date=format:%Y-%m-%d", "--format=%h%x1f%cd%x1f%s%x1e"]
+    brut = sortie(cmd + [amont or "HEAD", "--"])
+    if not brut and amont:
+        brut = sortie(cmd + ["HEAD", "--"])
     res = []
     for bloc in brut.split("\x1e"):
         p = bloc.strip().split("\x1f")
@@ -2439,18 +2442,18 @@ def maj_disponible():
     except OSError:
         return False
     # Même base que nc-maj verifier : version publiée, avec repli pour une ancienne installation.
-    amont = _version_amont()
-    base = amont or "HEAD"
-    if not amont and os.path.exists(os.path.join(HOME, ".config/nc/installation-en-cours")):
+    base = _version_amont()
+    config = Path(HOME) / ".config/nc"
+    if not base and (config / "installation-en-cours").exists():
         try:
-            v = open(os.path.join(HOME, ".config/nc/version-installee"), encoding="utf-8").read().strip()
-        except OSError:
-            v = ""
-        if v and subprocess.run(["git", "-C", depot, "rev-parse", "-q", "--verify", v + "^{commit}"],
-                                capture_output=True).returncode == 0:
-            base = v
-    return subprocess.run(["git", "-C", depot, "merge-base", "--is-ancestor", annonce, base],
-                          capture_output=True).returncode != 0
+            base = (config / "version-installee").read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeError):
+            pass
+    cmd = ["git", "-C", depot, "merge-base", "--is-ancestor", "--", annonce]
+    code = subprocess.run(cmd + [base or "HEAD"], capture_output=True).returncode
+    if base and code not in (0, 1):  # Git n'a pas pu comparer les références.
+        code = subprocess.run(cmd + ["HEAD"], capture_output=True).returncode
+    return code != 0
 
 
 # ── Fichier ─────────────────────────────────────────────────────────────────────────────────────────────────────

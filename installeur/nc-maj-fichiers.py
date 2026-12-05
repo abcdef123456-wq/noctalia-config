@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Rendu et fusion des fichiers de session ; journal indépendant du dépôt Git."""
 
+import errno
 import hashlib
 import json
 import os
@@ -307,6 +308,15 @@ class Session:
                 raise Erreur(t(f'Fichier modifié pendant la restauration : ~/{rel}', f'File changed during rollback: ~/{rel}'))
             self.ecrire(rel, self.charger_avant(bk, j, rel, avant))
         self.ecrire(PENDING, self.charger(j['avant'][PENDING]))
+        if abandon and not j['fichiers']:
+            (bk / '.maj/journal.json').unlink()
+            for dossier in (bk / '.maj', bk):
+                try:
+                    dossier.rmdir()
+                except OSError as e:
+                    if e.errno != errno.ENOTEMPTY:
+                        raise
+                    break
 
 
 def signature(f):
@@ -330,7 +340,7 @@ def sources(repo, suivi):
         rel = rel_home(p.relative_to(repo).as_posix())
         mode = type_fichier(p)
         if mode is not None and stat.S_ISREG(mode):
-            yield rel, p, stat.S_IMODE(mode) | stat.S_IWUSR
+            yield rel, p, 0o755 if mode & stat.S_IXUSR else 0o644
 
 
 def rel_home(rel):
@@ -417,10 +427,13 @@ def fusion(base, local, candidat):
         return r.stdout if r.returncode == 0 else None
 
 
-def choix(base, local, candidat):
-    if local == candidat:
+def choix(base, local, candidat, legacy=False):
+    # L'ancien installateur pouvait recopier le bit d'écriture du groupe.
+    # L'ignorer dans le rapprochement, jamais dans les données à sauvegarder.
+    comparable = (local[0], local[1] & ~stat.S_IWGRP) if legacy and local is not None else local
+    if comparable == candidat:
         return 'same', local
-    if base is not None and local == base:
+    if base is not None and comparable == base:
         return ('remove' if candidat is None else 'update'), candidat
     if base is not None and candidat == base:
         return 'keep', local
@@ -428,12 +441,12 @@ def choix(base, local, candidat):
         return ('new', candidat) if local is None else ('unknown', local)
     if local is None or candidat is None:
         return 'conflict', local
-    a, la = local
+    a, la = comparable
     b, lb = base
     c, lc = candidat
     if la != lc and la != lb and lc != lb:
         return 'conflict', local
-    mode = lc if la == lb else la
+    mode = lc if la == lb else local[1]
     contenu = c if a == b else a if c == b or a == c else fusion(b, a, c)
     return ('conflict', local) if contenu is None else ('merge', (contenu, mode))
 
@@ -505,7 +518,7 @@ class Plan:
                 ancien = self.rendu.get(rel)
                 base = (session.charger(ancien) if ancien else
                         legacy.base(rel) if legacy is not None and rel in legacy.blobs else None)
-                etat, valeur = choix(base, local, candidat)
+                etat, valeur = choix(base, local, candidat, legacy is not None)
             self.note(rel, etat)
             if etat in ('unknown', 'conflict'):
                 continue
@@ -575,6 +588,17 @@ class Plan:
                 self.rendu.pop(rel, None)
             else:
                 self.rendu[rel] = s.objet(contenu)
+        nouvel_etat = None
+        if not update:
+            head = revision(s.repo, 'HEAD') if (s.repo / '.git').exists() else None
+            valeur = (enc_json(dict(rendu=self.rendu, depot=str(s.repo), head=head)), 0o600)
+            avant = fichier(s.home, ETAT)
+            if avant != valeur:
+                nouvel_etat = valeur
+                if avant is None:
+                    nouveaux.append(ETAT)
+                else:
+                    atomique(bk / ETAT, *avant)
         if nouveaux:
             with (bk / '.created').open('a', encoding='utf-8', errors='surrogateescape') as f:
                 f.writelines(rel + '\n' for rel in nouveaux)
@@ -585,9 +609,8 @@ class Plan:
             if update and signature(fichier(s.home, rel)) != journal['fichiers'][rel][0]:
                 raise Erreur(t(f'Fichier modifié pendant la copie : ~/{rel}', f'File changed during copying: ~/{rel}'))
             s.ecrire(rel, contenu)
-        if not update:
-            head = revision(s.repo, 'HEAD') if (s.repo / '.git').exists() else None
-            s.ecrire(ETAT, (enc_json(dict(rendu=self.rendu, depot=str(s.repo), head=head)), 0o600))
+        if nouvel_etat is not None:
+            s.ecrire(ETAT, nouvel_etat)
         print(len(changements), self.same, int(any(rel.startswith('.config/hypr/') for rel in changements)))
 
 

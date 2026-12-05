@@ -859,7 +859,7 @@ if [ "$LISTER" = 1 ]; then
   exit 0
 fi
 
-MAJ=0; MAJ_COMMENCE=0
+MAJ=0; MAJ_COMMENCE=0; MAJ_COPIE=0
 [ -z "${NC_MAJ_DEPOT:-}" ] || MAJ=1
 maj_fichiers() {
   local depot="$REPO"
@@ -878,6 +878,32 @@ maj_lignes() {
     printf '   %s\n' "$ligne"
   done <<<"$1"
 }
+NOCT_ARRETEE=0
+arreter_noctalia() {
+  [ "$NOCT_ARRETEE" = 0 ] || return 0
+  systemctl --user is-active --quiet noctalia.service 2>/dev/null || return 0
+  NOCT_ARRETEE=1
+  systemctl --user stop noctalia.service
+}
+relancer_noctalia() {
+  [ "$NOCT_ARRETEE" = 1 ] || return 0
+  NOCT_ARRETEE=0
+  systemctl --user start noctalia.service 2>/dev/null || true
+}
+fin_restauration() {
+  local code=$?
+  trap - EXIT INT TERM
+  if have systemctl; then systemctl --user daemon-reload 2>/dev/null || true; fi
+  relancer_noctalia
+  exit "$code"
+}
+preparer_restauration() {
+  trap fin_restauration EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  arreter_noctalia
+}
+
 if [ "${NC_MAJ_RETOUR:-0}" = 1 ]; then
   [ "$MODE" = restore ] || die "$(t "Retour arrière : --restore est nécessaire." "Rollback requires --restore.")"
   say "$(t "Retour à la version précédente du bureau" "Roll back to the previous desktop version")"
@@ -891,13 +917,10 @@ if [ "${NC_MAJ_RETOUR:-0}" = 1 ]; then
   reponse=n; [ "$OUI" != 1 ] || reponse=o
   ask "$(t "Restaurer les fichiers et la version du bureau (ni Git, ni le système) ?" "Restore desktop files and version (not Git or the system)?")" "$reponse" || exit "$ANNULE"
   maj_verrou
+  preparer_restauration
   if ! plan="$(maj_fichiers rollback "$journal_retenu" 2>&1)"; then
     maj_lignes "$plan"
     die "$(t "Retour arrière incomplet." "Rollback did not complete.")"
-  fi
-  if have systemctl; then
-    systemctl --user daemon-reload 2>/dev/null || true
-    systemctl --user try-restart noctalia.service 2>/dev/null || true
   fi
   ok "$(t "Bureau restauré. Ferme puis rouvre ta session." "Desktop restored. Log out and back in.")"
   exit 0
@@ -905,6 +928,7 @@ fi
 
 # ── Retour arrière ───────────────────────────────────────────────────────────
 if [ "$MODE" = restore ]; then
+  maj_verrou
   if [ -e "$HOME/.config/nc/installation-en-cours" ] && have python3; then
     maj_fichiers pending || die "$(t "Utilise nc-maj revenir pour une mise à jour interrompue." "Use nc-update revenir for an interrupted update.")"
   fi
@@ -915,21 +939,7 @@ if [ "$MODE" = restore ]; then
   fi
   say "$(t "Restauration de $last" "Restoring $last")"
   ask "$(t "Remettre tes anciens fichiers et mettre de côté ceux ajoutés par l'installation (rien n'est supprimé) ?" "Put your old files back and move aside the ones added by the install (nothing is deleted)?")" n || exit "$ANNULE"
-  # Toute sortie après l'arrêt de la barre doit la relancer, sans masquer l'échec de la restauration.
-  noctalia_arrete=0
-  fin_restauration() {
-    local code=$?
-    trap - EXIT INT TERM
-    if [ "$noctalia_arrete" = 1 ]; then
-      systemctl --user daemon-reload 2>/dev/null || true
-      systemctl --user start noctalia.service 2>/dev/null || true
-    fi
-    exit "$code"
-  }
-  trap fin_restauration EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-  if have systemctl && systemctl --user stop noctalia.service 2>/dev/null; then noctalia_arrete=1; fi
+  preparer_restauration
   # Un fichier ajouté par l'installation peut avoir été modifié depuis (tes réglages, ton travail) : il est déplacé, avec
   # son chemin, dans un dossier horodaté de la sauvegarde ; rien n'est supprimé. Pour le récupérer : le remettre à sa place.
   ECARTE="$last/ecarte-$(date +%Y%m%d-%H%M%S)"
@@ -1469,9 +1479,10 @@ detecter_rendu() {
   else
     ILE_CENTRE='"nc/ile:pilule"'; NOTIF_NOCTALIA=true; NOTIF_WIDGET=', "notifications"'; PLUGIN_ILE=', "nc/ile"'
   fi
+  ICON_THEME=NC
   RENDU_ARGS=(HOME="$HOME" MONITOR="$MON" KB_LAYOUT="$KBL" KB_VARIANT="$KBV" KB_OPTIONS="$KBO" BROWSER="$BROWSER"
     LCX="$LCX" LCY1="$LCY1" LCY2="$LCY2" LCY3="$LCY3" LCY4="$LCY4" LCY5="$LCY5" DISTRO_LOGO="$DISTRO_LOGO"
-    POLKIT="$POLKIT" QT_STYLE="$QT_STYLE" ICON_THEME=NC ILE_CENTRE="$ILE_CENTRE" NOTIF_NOCTALIA="$NOTIF_NOCTALIA"
+    POLKIT="$POLKIT" QT_STYLE="$QT_STYLE" ICON_THEME="$ICON_THEME" ILE_CENTRE="$ILE_CENTRE" NOTIF_NOCTALIA="$NOTIF_NOCTALIA"
     NOTIF_WIDGET="$NOTIF_WIDGET" PLUGIN_ILE="$PLUGIN_ILE")
 }
 choix_nixos() {
@@ -1507,12 +1518,17 @@ if [ "$MAJ" = 1 ]; then
   export NC_MAJ_CANDIDAT
   NC_MAJ_CANDIDAT="$(git -C "$REPO" rev-parse --verify HEAD)" || die "$(t "Candidat Git invalide." "Invalid Git candidate.")"
   say "$(t "Fichiers installés : aperçu de la mise à jour" "Installed files: update preview")"
+  if [ -f "$HOME/.config/uwsm/env" ] && [ ! -e "$HOME/.config/uwsm/env.d/perso" ] &&
+     ! grep -qF '.config/uwsm/env.d/perso' "$HOME/.config/uwsm/env"; then
+    maj_lignes "$(t "Ancien fichier UWSM : si tu y as ajouté des variables, déplace-les dans ~/.config/uwsm/env.d/perso ; la mise à jour ne les y déplace pas." "Legacy UWSM file: if you added variables, move them to ~/.config/uwsm/env.d/perso; the update does not move them there.")"
+  fi
   detecter_configuration
   planifier_maj
   maj_lignes "$PLAN_MAJ"
   [ "${NC_MAJ_APERCU:-0}" != 1 ] || exit 0
 else
   installeur_graphique "$@"
+  maj_verrou
   if [ -e "$HOME/.config/nc/installation-en-cours" ] && have python3; then
     maj_fichiers pending || die "$(t "Une mise à jour est interrompue." "An update was interrupted.")"
   fi
@@ -1568,26 +1584,22 @@ else
   mkdir -p "$BK"
 fi
 tmp="$(mktemp)"
-# Noctalia n'est arrêtée que le temps de copier les fichiers (étape 2) ; quoi qu'il arrive (erreur, Ctrl-C, kill), la
-# sortie du script la relance. Le dossier de sauvegarde vide est retiré (pas de sauvegarde vide).
-NOCT_ARRETEE=0
-relancer_noctalia() {
-  [ "$NOCT_ARRETEE" = 1 ] || return 0
-  NOCT_ARRETEE=0
-  systemctl --user start noctalia.service 2>/dev/null || true
-}
+POLICE_STAGE=""; DOTO_STAGE=""
+# Noctalia réécrit ses réglages : elle est arrêtée le temps de copier ou restaurer les fichiers.
 sortie_install() {
   local code="${1:-$?}"
   trap - INT TERM EXIT
   if [ "${MAJ_COMMENCE:-0}" = 1 ]; then
-    local retour
-    if ! retour="$(python3 -I "$REPO/installeur/nc-maj-fichiers.py" abort "$NC_MAJ_DEPOT" "$HOME" "${BK##*/}" 2>&1)"; then
-      maj_lignes "$retour"
+    local retour=""
+    if ! { [ "$MAJ_COPIE" = 0 ] || arreter_noctalia; } ||
+       ! retour="$(python3 -I "$REPO/installeur/nc-maj-fichiers.py" abort "$NC_MAJ_DEPOT" "$HOME" "${BK##*/}" 2>&1)"; then
+      [ -z "$retour" ] || maj_lignes "$retour"
       warn "$(t "Journal conservé : utilise nc-maj revenir pour reprendre la restauration." "Journal preserved: use nc-update revenir to resume rollback.")"
     fi
+    if [ "$MAJ_COPIE" = 1 ] && have systemctl; then systemctl --user daemon-reload 2>/dev/null || true; fi
   fi
   relancer_noctalia
-  rm -f "$tmp" "$tmp.material" "$tmp.doto"
+  rm -f -- "$tmp" "$POLICE_STAGE" "$DOTO_STAGE"
   if [ "${NC_UI:-0}" = 1 ]; then nc_ui_fin "$code"; fi
   # Pas de sauvegarde vide : les dossiers laissés vides par les sauvegardes retirées (dossiers utilisateur, signets), puis
   # $BK lui-même s'il ne garde rien. rmdir ne retire qu'un dossier vide : rien d'autre n'est touché.
@@ -1703,6 +1715,12 @@ migrer_uwsm() {
     [ -z "$extra" ] || printf '%s\n' "$extra"; } | ( umask 077; ecrire_atomique "$perso" )
   chmod 600 "$perso" 2>/dev/null || true
   [ -z "$extra" ] || noter_silencieux "variables perso de ~/.config/uwsm/env reprises dans ~/.config/uwsm/env.d/perso" "ancien ~/.config/uwsm/env : $BK/.config/uwsm/env"
+}
+
+preparer_police() {
+  local dossier
+  dossier="$(dirname -- "$1")"
+  mkdir -p -- "$dossier" && mktemp "$dossier/.nc-police-XXXXXX"
 }
 
 # ── 1. Paquets ───────────────────────────────────────────────────────────────
@@ -1897,10 +1915,13 @@ if ile_modules; then
   elif [ ! -s "$POLICE_ICONES" ] && [ "$MODE" != files ] && have curl; then
     info "$(t "Icônes de l'île : police Material Symbols Rounded (Google), https://github.com/google/material-design-icons" "Island icons: Material Symbols Rounded font (Google), https://github.com/google/material-design-icons")"
     if ask "$(t "La télécharger (15 Mo) ?" "Download it (15 MB)?")" o; then
-      if curl -fsSL --retry 3 --connect-timeout 30 --max-time 900 -o "$tmp.material" 'https://github.com/google/material-design-icons/raw/master/variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.ttf'; then
-        POLICE_STAGE="$tmp.material"
+      if POLICE_STAGE="$(preparer_police "$POLICE_ICONES")" &&
+         curl -fsSL --retry 3 --connect-timeout 30 --max-time 900 -o "$POLICE_STAGE" 'https://github.com/google/material-design-icons/raw/master/variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.ttf' &&
+         [ -s "$POLICE_STAGE" ]; then
+        chmod 0644 "$POLICE_STAGE"
       else
-        rm -f "$tmp.material"; warn "$(t "Téléchargement impossible : l'île du plugin Noctalia est utilisée." "Download failed: the Noctalia plugin island is used.")"
+        rm -f -- "$POLICE_STAGE"; POLICE_STAGE=""
+        warn "$(t "Téléchargement impossible : l'île du plugin Noctalia est utilisée." "Download failed: the Noctalia plugin island is used.")"
       fi
     fi
   fi
@@ -1916,11 +1937,13 @@ if ile_modules; then
      ! fc-list : family 2>/dev/null | grep -qi '^doto'; then
     info "$(t "Île : police à points Doto (licence OFL), https://github.com/oliverlalan/Doto" "Island: Doto dot font (OFL license), https://github.com/oliverlalan/Doto")"
     if NC_QID=police-doto ask "$(t "La télécharger (450 Ko) ?" "Download it (450 KB)?")" n; then
-      if curl -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o "$tmp.doto" "$DOTO_URL" &&
-         [ "$(sha256sum "$tmp.doto" | cut -d' ' -f1)" = "$DOTO_SHA256" ]; then
-        DOTO_STAGE="$tmp.doto"
+      if DOTO_STAGE="$(preparer_police "$POLICE_DOTO")" &&
+         curl -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o "$DOTO_STAGE" "$DOTO_URL" &&
+         [ "$(sha256sum "$DOTO_STAGE" | cut -d' ' -f1)" = "$DOTO_SHA256" ]; then
+        chmod 0644 "$DOTO_STAGE"
       else
-        rm -f "$tmp.doto"; warn "$(t "Doto non installée (réseau ou empreinte) : l'île prend la police suivante de sa liste." "Doto not installed (network or checksum): the island uses the next font in its list.")"
+        rm -f -- "$DOTO_STAGE"; DOTO_STAGE=""
+        warn "$(t "Doto non installée (réseau ou empreinte) : l'île prend la police suivante de sa liste." "Doto not installed (network or checksum): the island uses the next font in its list.")"
       fi
     fi
   fi
@@ -1942,34 +1965,33 @@ else
 fi
 ok "$(t "Logo de la barre : ${DISTRO_LOGO:-icône de Noctalia}" "Bar logo: ${DISTRO_LOGO:-Noctalia icon}")"
 NOCT_WAS_ACTIVE=0
-if [ "$MODE" != files ] && systemctl --user is-active --quiet noctalia.service 2>/dev/null; then
-  NOCT_WAS_ACTIVE=1
-  NOCT_ARRETEE=1   # le trap de sortie la relance, quoi qu'il arrive
-  systemctl --user stop noctalia.service   # Noctalia réécrit ses réglages : on l'arrête pendant la copie seulement
+if [ "$MODE" != files ]; then
+  arreter_noctalia
+  NOCT_WAS_ACTIVE="$NOCT_ARRETEE"
 fi
 [ "$MAJ" = 1 ] || migrer_uwsm
 ACTION_RENDU=copy
 OPTIONS_RENDU=()
-if [ "$MAJ" = 1 ]; then ACTION_RENDU=apply; OPTIONS_RENDU=("$JETON_MAJ"); fi
+if [ "$MAJ" = 1 ]; then
+  ACTION_RENDU=apply; OPTIONS_RENDU=("$JETON_MAJ"); MAJ_COPIE=1
+fi
 if ! resultat="$(maj_fichiers "$ACTION_RENDU" "$BK" "$FAMILY" "$MODE" "$NIXOS_TERM" "$NIXOS_NVIM" "${OPTIONS_RENDU[@]}" "${RENDU_ARGS[@]}" 2>&1)"; then
   die "$resultat"
 fi
 read -r copied same hypr_changed <<<"$resultat"
 if [ -n "${POLICE_STAGE:-}" ]; then
-  mkdir -p "$(dirname "$POLICE_ICONES")"
-  mv -f -- "$POLICE_STAGE" "$POLICE_ICONES"
+  mv -fT -- "$POLICE_STAGE" "$POLICE_ICONES"
   fc-cache -f "$(dirname "$POLICE_ICONES")" >/dev/null 2>&1 || true
   ok "$(t "Police d'icônes installée." "Icon font installed.")"
 fi
 if [ -n "${DOTO_STAGE:-}" ]; then
-  mkdir -p "$(dirname "$POLICE_DOTO")"
-  mv -f -- "$DOTO_STAGE" "$POLICE_DOTO"
+  mv -fT -- "$DOTO_STAGE" "$POLICE_DOTO"
   fc-cache -f "$(dirname "$POLICE_DOTO")" >/dev/null 2>&1 || true
   ok "$(t "Police Doto installée." "Doto font installed.")"
 fi
 relancer_noctalia   # la copie est finie : Noctalia repart tout de suite (le reste de l'install ne la gêne plus)
+migrated=0
 if [ "$MAJ" = 0 ]; then  # migrations historiques hors du plan de mise à jour
-
 # Ancien cockpit QML orphelin : remplacé par Jarvis.qml, sauvegardé avant retrait.
 rel=.config/quickshell/nc-ile/JarvisDashboard.qml
 if [ -f "$HOME/$rel" ] || [ -L "$HOME/$rel" ]; then
@@ -1978,7 +2000,6 @@ if [ -f "$HOME/$rel" ] || [ -L "$HOME/$rel" ]; then
 fi
 
 # Ancienne version de ce dépôt (noms « legion ») : fichiers retirés après sauvegarde, réglages renommés
-migrated=0
 OLD_UNITS=(legion-theme-sync.path legion-theme-sync.service legion-carousel-thumbs.path legion-carousel-thumbs.service legion-profile-sync.service)
 for u in "${OLD_UNITS[@]}"; do
   if [ -e "$HOME/.config/systemd/user/$u" ]; then
@@ -2044,7 +2065,7 @@ if [ -f "$HOME/.zshrc" ] && { [ "$MAJ" = 0 ] || [ ! -L "$HOME/.zshrc" ]; } &&
 :b;n;bb}' "$HOME/.zshrc"
   fi
 fi
-[ "${migrated:-0}" = 1 ] && ok "$(t "Ancienne version (« legion ») convertie ; ses fichiers sont dans la sauvegarde." "Old version (“legion”) converted; its files are in the backup.")"
+[ "$migrated" = 1 ] && ok "$(t "Ancienne version (« legion ») convertie ; ses fichiers sont dans la sauvegarde." "Old version (“legion”) converted; its files are in the backup.")"
 fournir_jeux        # gamemode.ini et MangoHud.conf : hors de la boucle de copie, rien n'y est écrasé
 # Plugin nc-gestes oui ou non : réglage PLUGIN_GESTES de nc-reglages (oui par défaut). Case « plugin-gestes » de la
 # fenêtre de mise à jour : « non » (ou « oui » à la place d'un « non ») est écrit par nc-reglages lui-même (son
@@ -2278,6 +2299,21 @@ BASHRC_EOF
   fi
   unset nc_bash_ancien nc_bash_ancien_titre
 fi
+noter_repere() {
+  local rel="$1" valeur="$2" cible="$HOME/$1"
+  if [ -n "$valeur" ]; then
+    if cmp -s -- "$cible" <(printf '%s\n' "$valeur"); then return 0; fi
+    if [ -e "$cible" ] || [ -L "$cible" ]; then
+      backup_cible "$rel"
+    else
+      printf '%s\n' "$rel" >> "$BK/.created"
+    fi
+    printf '%s\n' "$valeur" | ecrire_atomique "$cible"
+  elif [ -e "$cible" ] || [ -L "$cible" ]; then
+    backup "$rel"
+    rm -f -- "$cible"
+  fi
+}
 
 # La version du bureau et son rendu sont journalisés avant d'effacer le marqueur de mise à jour.
 noter_version() {
@@ -2285,10 +2321,15 @@ noter_version() {
     maj_fichiers finish "$BK" || die "$(t "Impossible de noter la version installée." "Could not record the installed version.")"
     MAJ_COMMENCE=0
   else
-    if [ -e "$REPO/.git" ]; then
+    local tete amont=""
+    if [ -e "$REPO/.git" ] && tete="$(git -C "$REPO" rev-parse --verify HEAD 2>/dev/null)"; then
       mkdir -p "$HOME/.config/nc"
-      printf '%s\n' "$REPO" > "$HOME/.config/nc/depot"
-      git -C "$REPO" rev-parse HEAD > "$HOME/.config/nc/version-installee" 2>/dev/null || true
+      if git -C "$REPO" rev-parse --verify -q '@{upstream}^{commit}' >/dev/null; then
+        amont="$(git -C "$REPO" merge-base "$tete" '@{upstream}' 2>/dev/null || true)"
+      fi
+      noter_repere .config/nc/depot "$REPO"
+      noter_repere .config/nc/version-installee "$tete"
+      noter_repere .config/nc/version-amont "$amont"
     fi
     rm -f "$HOME/.config/nc/installation-en-cours"
   fi

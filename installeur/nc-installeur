@@ -213,7 +213,7 @@ def est_maj(args):
 
 def nouveautes(depot, n=10):
     """Les derniers commits du dépôt, comme nouveautes() de nc-reglages : [(date, titre)]. Jamais d'exception."""
-    version = "HEAD"
+    version = ""
     try:
         with open(os.path.expanduser("~/.config/nc/version-amont"), encoding="ascii") as f:
             publiee = f.read().strip()
@@ -222,9 +222,12 @@ def nouveautes(depot, n=10):
     except (OSError, UnicodeError):
         pass
     try:
-        r = subprocess.run(["git", "-C", depot, "log", "-%d" % n, "--date=format:%Y-%m-%d",
-                            "--format=%cd%x1f%s", version], capture_output=True, text=True, timeout=10,
-                           stdin=subprocess.DEVNULL)
+        cmd = ["git", "-C", depot, "log", "-%d" % n, "--date=format:%Y-%m-%d", "--format=%cd%x1f%s"]
+        for ref in (version, "HEAD") if version else ("HEAD",):
+            r = subprocess.run(cmd + [ref, "--"], capture_output=True, text=True, timeout=10,
+                               stdin=subprocess.DEVNULL)
+            if r.returncode == 0:
+                break
     except (OSError, subprocess.SubprocessError):
         return []
     sortie = []

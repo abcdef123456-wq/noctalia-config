@@ -68,11 +68,14 @@ class Isole(unittest.TestCase):
 
 
 class NoctaliaRelancee(Isole):
-    BLOC = entre("NOCT_ARRETEE=0\n", "# ── 1. Paquets")
-    BLOC = BLOC[:BLOC.index("trap sortie_install EXIT\n") + len("trap sortie_install EXIT\n")]
+    BLOC = (entre("NOCT_ARRETEE=0\n", 'if [ "${NC_MAJ_RETOUR:-0}" = 1 ]; then')
+            + entre("sortie_install() {", "trap sortie_install EXIT\n")
+            + "trap sortie_install EXIT\n")
 
     def lance(self, fin):
-        return self.bash(PREAMBULE + 'BK="$HOME/bk"; mkdir -p "$BK"; tmp="$(mktemp)"\n' + self.BLOC + fin)
+        return self.bash(PREAMBULE + 'have() { command -v "$1" >/dev/null; }\n'
+                         'BK="$HOME/bk"; mkdir -p "$BK"; tmp="$(mktemp)"; POLICE_STAGE=""; DOTO_STAGE=""\n'
+                         + self.BLOC + fin)
 
     def test_relancee_apres_une_erreur(self):
         r = self.lance("NOCT_ARRETEE=1\nfalse\necho jamais")
@@ -99,14 +102,18 @@ class NoctaliaRelancee(Isole):
         self.lance("NOCT_ARRETEE=1\nrelancer_noctalia\nrelancer_noctalia\nexit 0")
         self.assertEqual(self.log().count("start noctalia.service"), 1)
 
-    def test_arretee_seulement_autour_de_la_copie(self):
-        arret = SOURCE.index("systemctl --user stop noctalia.service   # Noctalia réécrit")
-        relance = SOURCE.index("relancer_noctalia   # la copie est finie")
-        copie = SOURCE.index("read -r copied same hypr_changed")
-        fin_install = SOURCE.index("noter_version\nsay")
-        self.assertLess(arret, copie)
-        self.assertLess(copie, relance)
-        self.assertLess(relance, fin_install - 5000)       # bien avant la fin du script, pas pendant tout l'install
+    def test_abort_tardif_arrete_noctalia_pendant_la_restauration(self):
+        # L'installateur l'a redémarrée après la copie. Le helper doit la trouver arrêtée lors du retour.
+        faux_outil(self.bin, "python3", f'echo "rollback" >> "{self.journal}"')
+        r = self.lance('MAJ_COMMENCE=1; MAJ_COPIE=1; REPO="$HOME"; NC_MAJ_DEPOT="$HOME"\nexit 42')
+        self.assertEqual(r.returncode, 42, r.stderr)
+        self.assertEqual(self.log().splitlines(), [
+            "systemctl --user is-active --quiet noctalia.service",
+            "systemctl --user stop noctalia.service",
+            "rollback",
+            "systemctl --user daemon-reload",
+            "systemctl --user start noctalia.service",
+        ])
 
 
 class Questions(Isole):
