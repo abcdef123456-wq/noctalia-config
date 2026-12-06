@@ -29,6 +29,7 @@ EXCLUS = {'.config/nc/assistant.conf', '.config/nc/reglages.conf', '.config/nc/f
            '.config/uwsm/env.d/perso', '.config/hypr/perso.lua', '.config/gamemode.ini',
            '.config/MangoHud/MangoHud.conf', DEPOT, VERSION, AMONT, PENDING, ETAT}
 PLUGIN = '.local/share/nc/plugins/nc-gestes/'
+RACINES = ('home', 'plugins/nc-gestes/Makefile', 'plugins/nc-gestes/src')
 
 
 class Erreur(Exception):
@@ -327,20 +328,34 @@ def ecrire_journal(bk, j):
     atomique(bk / '.maj/journal.json', enc_json(j))
 
 
+def fichiers_git(arbre):
+    for row in arbre.split(b'\0'):
+        if row:
+            spec, chemin = row.split(b'\t', 1)
+            mode, kind, oid = spec.decode().split()
+            if kind == 'blob' and mode in ('100644', '100755'):
+                yield os.fsdecode(chemin), int(mode, 8) & 0o777, oid
+
+
 def sources(repo, suivi):
-    racines = ('home', 'plugins/nc-gestes/Makefile', 'plugins/nc-gestes/src')
     if suivi:
-        r = git(repo, 'ls-files', '-z', '--', *racines)
+        r = git(repo, 'ls-tree', '-r', '-z', 'HEAD', '--', *RACINES)
         if r.returncode:
             raise Erreur(t('Lecture des fichiers Git impossible.', 'Could not read the Git files.'))
-        chemins = (repo / os.fsdecode(x) for x in r.stdout.split(b'\0') if x)
-    else:
-        chemins = (p for racine in racines for p in ([repo / racine] if (repo / racine).is_file() else (repo / racine).rglob('*')))
-    for p in chemins:
-        rel = rel_home(p.relative_to(repo).as_posix())
-        mode = type_fichier(p)
-        if mode is not None and stat.S_ISREG(mode):
-            yield rel, p, 0o755 if mode & stat.S_IXUSR else 0o644
+        # Le mode du checkout peut différer de celui du commit (core.fileMode=false).
+        for chemin, mode, _ in fichiers_git(r.stdout):
+            p = repo / chemin
+            typ = type_fichier(p)
+            if typ is not None and stat.S_ISREG(typ):
+                yield rel_home(chemin), p, mode
+        return
+    for racine in RACINES:
+        p = repo / racine
+        chemins = (p,) if p.is_file() else p.rglob('*')
+        for src in chemins:
+            mode = type_fichier(src)
+            if mode is not None and stat.S_ISREG(mode):
+                yield rel_home(src.relative_to(repo).as_posix()), src, 0o755 if mode & stat.S_IXUSR else 0o644
 
 
 def rel_home(rel):
@@ -390,17 +405,13 @@ class Legacy:
             return
         if revision(depot, inscrit) != inscrit:
             return
-        r = git(depot, 'ls-tree', '-r', '-z', inscrit, '--', 'home', 'plugins/nc-gestes/Makefile', 'plugins/nc-gestes/src')
+        r = git(depot, 'ls-tree', '-r', '-z', inscrit, '--', *RACINES)
         if r.returncode:
             return
-        for row in r.stdout.split(b'\0'):
-            if row:
-                spec, chemin = row.split(b'\t', 1)
-                mode, kind, oid = spec.decode().split()
-                if kind == 'blob' and mode in ('100644', '100755'):
-                    rel = rel_home(os.fsdecode(chemin))
-                    if rendu.eligibilite(rel) and not personnel(rel):
-                        self.blobs[rel] = (oid, int(mode, 8) & 0o777)
+        for chemin, mode, oid in fichiers_git(r.stdout):
+            rel = rel_home(chemin)
+            if rendu.eligibilite(rel) and not personnel(rel):
+                self.blobs[rel] = (oid, mode)
 
     def base(self, rel):
         oid, mode = self.blobs[rel]
@@ -428,15 +439,16 @@ def fusion(base, local, candidat):
 
 
 def choix(base, local, candidat, legacy=False):
-    # L'ancien installateur pouvait recopier le bit d'écriture du groupe.
-    # L'ignorer dans le rapprochement, jamais dans les données à sauvegarder.
-    comparable = (local[0], local[1] & ~stat.S_IWGRP) if legacy and local is not None else local
+    # Normaliser les modes hérités d'un umask 0002 à la première mise à jour.
+    # Plan garde le mode exact de local pour que le journal puisse le restaurer.
+    comparable = ((local[0], local[1] & ~stat.S_IWGRP)
+                  if legacy and local is not None and local[1] in (0o664, 0o775) else local)
     if comparable == candidat:
-        return 'same', local
+        return ('same' if local == comparable else 'update'), candidat
     if base is not None and comparable == base:
         return ('remove' if candidat is None else 'update'), candidat
     if base is not None and candidat == base:
-        return 'keep', local
+        return 'keep', comparable
     if base is None:
         return ('new', candidat) if local is None else ('unknown', local)
     if local is None or candidat is None:
@@ -446,7 +458,7 @@ def choix(base, local, candidat, legacy=False):
     c, lc = candidat
     if la != lc and la != lb and lc != lb:
         return 'conflict', local
-    mode = lc if la == lb else local[1]
+    mode = lc if la == lb else la
     contenu = c if a == b else a if c == b or a == c else fusion(b, a, c)
     return ('conflict', local) if contenu is None else ('merge', (contenu, mode))
 
