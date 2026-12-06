@@ -380,6 +380,14 @@ PanelWindow {
     }
     implicitWidth: modelData.width
     implicitHeight: pleinEcran ? modelData.height : Math.min(modelData.height, grande ? 700 : hauteurCoucheRepos)
+    // La fenêtre Qt prend la nouvelle hauteur tout de suite, sans attendre la réponse de Hyprland. Quickshell envoie la
+    // taille demandée avec l'image suivante, mais ne redimensionne la fenêtre qu'à la réponse : cette image avait encore
+    // l'ancienne hauteur, et Hyprland la dessine dans la nouvelle boîte. En repassant de 1000 à 56 après le lanceur,
+    // tout l'écran tenait sur 56 points : la pilule disparaissait une image, écrasée en haut de l'écran.
+    onImplicitHeightChanged: {
+        const w = contentItem.Window.window
+        if (w && w.height !== implicitHeight) w.height = implicitHeight
+    }
     readonly property int hauteurCoucheRepos: Math.max(56, margeIle + hauteurPilule + 5)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
