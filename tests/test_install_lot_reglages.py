@@ -7,6 +7,7 @@ import importlib.util
 import os
 from pathlib import Path
 import re
+import sys
 import stat
 import subprocess
 import tempfile
@@ -67,11 +68,14 @@ class Isole(unittest.TestCase):
 
 
 class NoctaliaRelancee(Isole):
-    BLOC = entre("NOCT_ARRETEE=0\n", "# ── 1. Paquets")
-    BLOC = BLOC[:BLOC.index("trap sortie_install EXIT\n") + len("trap sortie_install EXIT\n")]
+    BLOC = (entre("NOCT_ARRETEE=0\n", 'if [ "${NC_MAJ_RETOUR:-0}" = 1 ]; then')
+            + entre("sortie_install() {", "trap sortie_install EXIT\n")
+            + "trap sortie_install EXIT\n")
 
     def lance(self, fin):
-        return self.bash(PREAMBULE + 'BK="$HOME/bk"; mkdir -p "$BK"; tmp="$(mktemp)"\n' + self.BLOC + fin)
+        return self.bash(PREAMBULE + 'have() { command -v "$1" >/dev/null; }\n'
+                         'BK="$HOME/bk"; mkdir -p "$BK"; tmp="$(mktemp)"; POLICE_STAGE=""; DOTO_STAGE=""\n'
+                         + self.BLOC + fin)
 
     def test_relancee_apres_une_erreur(self):
         r = self.lance("NOCT_ARRETEE=1\nfalse\necho jamais")
@@ -98,14 +102,18 @@ class NoctaliaRelancee(Isole):
         self.lance("NOCT_ARRETEE=1\nrelancer_noctalia\nrelancer_noctalia\nexit 0")
         self.assertEqual(self.log().count("start noctalia.service"), 1)
 
-    def test_arretee_seulement_autour_de_la_copie(self):
-        arret = SOURCE.index("systemctl --user stop noctalia.service   # Noctalia réécrit")
-        relance = SOURCE.index("relancer_noctalia   # la copie est finie")
-        copie = SOURCE.index("done < <(find \"$root\" -type f -print0)")
-        fin_install = SOURCE.index("noter_version\nsay")
-        self.assertLess(arret, copie)
-        self.assertLess(copie, relance)
-        self.assertLess(relance, fin_install - 5000)       # bien avant la fin du script, pas pendant tout l'install
+    def test_abort_tardif_arrete_noctalia_pendant_la_restauration(self):
+        # L'installateur l'a redémarrée après la copie. Le helper doit la trouver arrêtée lors du retour.
+        faux_outil(self.bin, "python3", f'echo "rollback" >> "{self.journal}"')
+        r = self.lance('MAJ_COMMENCE=1; MAJ_COPIE=1; REPO="$HOME"; NC_MAJ_DEPOT="$HOME"\nexit 42')
+        self.assertEqual(r.returncode, 42, r.stderr)
+        self.assertEqual(self.log().splitlines(), [
+            "systemctl --user is-active --quiet noctalia.service",
+            "systemctl --user stop noctalia.service",
+            "rollback",
+            "systemctl --user daemon-reload",
+            "systemctl --user start noctalia.service",
+        ])
 
 
 class Questions(Isole):
@@ -150,9 +158,7 @@ class ArchFacultatifs(unittest.TestCase):
 
 class Silencieux(Isole):
     def test_resume_des_modifications_silencieuses(self):
-        bloc = entre("SILENCIEUX=()\n", "# ── 1. Paquets")
-        bloc = bloc[:bloc.index("# ── ")] if "# ── " in bloc else bloc
-        fin = entre("# Ce qui a été changé sans question", "info \"$(t \"Ferme puis rouvre")
+        fin = entre("# Ce qui a été changé sans question", "\nnoter_version\nsay")
         r = self.bash(PREAMBULE + 'BK="$HOME/bk"; mkdir -p "$BK"\nSILENCIEUX=()\n'
                       + SOURCE[SOURCE.index("noter_silencieux() {"):SOURCE.index("# ── 1. Paquets")].split("\n# Fedora")[0]
                       + 'noter_silencieux "gsettings" "valeurs d\'avant : x"\nnoter_silencieux ".bashrc" "ancienne version : y"\n' + fin)
@@ -205,9 +211,19 @@ class Utilitaires(Isole):
         r = self.bash(self.HELPERS + f'printf "@X@\\n" | sed -e "s|@X@|$(esc_sed \'{valeur}\')|g"')
         self.assertEqual(r.stdout.strip(), valeur)
 
-    def test_sed_des_modeles_utilise_esc_sed(self):
-        self.assertIn('sed "${SED_ARGS[@]}" "$src" > "$tmp"', SOURCE)
-        self.assertNotIn('sed -e "s|@HOME@|$HOME|g"', SOURCE)
+    def test_le_rendu_des_modeles_garde_les_caracteres_litteraux(self):
+        depot = self.home.parent / "depot"
+        modele = depot / "home/exemple"
+        modele.parent.mkdir(parents=True)
+        modele.write_text("@HOME@\n", encoding="utf-8")
+        bk = self.home.parent / "backup"
+        bk.mkdir()
+        valeur = r"/home/user/a|b&c\d"
+        r = subprocess.run([sys.executable, "-I", str(REPO / "installeur/nc-maj-fichiers.py"), "copy",
+                            str(depot), str(self.home), str(bk), "arch", "full", "n", "n", f"HOME={valeur}"],
+                           env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.home / "exemple").read_text(encoding="utf-8"), valeur + "\n")
 
     def test_dpkg_query_et_apt_update_une_fois(self):
         self.assertNotIn("dpkg -l", SOURCE)
@@ -222,15 +238,14 @@ class Utilitaires(Isole):
 
 class UwsmPerso(Isole):
     def test_variables_perso_reprises_et_jamais_ecrasees(self):
-        bloc = entre('# Variables d\'environnement perso de uwsm', "# Ancien cockpit QML orphelin")
         depot = self.r / "depot"
         (depot / "home/.config/uwsm").mkdir(parents=True)
         (depot / "home/.config/uwsm/env").write_text("export QT_QPA_PLATFORMTHEME=qt6ct\n")
         uw = self.home / ".config/uwsm"
         uw.mkdir(parents=True)
         (uw / "env").write_text("export QT_QPA_PLATFORMTHEME=qt6ct\nexport MA_VARIABLE=1\nexport PATH=/x:$PATH\n# commentaire\n")
-        script = (PREAMBULE + self.helpers() + f'REPO="{depot}"; MODE=full; BK="$HOME/bk"; mkdir -p "$BK"; SILENCIEUX=()\n' + bloc
-                  + 'printf "%s\\n" "${SILENCIEUX[@]}"')
+        script = (PREAMBULE + self.helpers() + f'REPO="{depot}"; MODE=full; BK="$HOME/bk"; mkdir -p "$BK"; SILENCIEUX=()\n'
+                  + 'migrer_uwsm\nprintf "%s\\n" "${SILENCIEUX[@]}"')
         r = self.bash(script)
         self.assertEqual(r.returncode, 0, r.stderr)
         perso = (uw / "env.d/perso").read_text()
