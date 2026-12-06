@@ -477,7 +477,7 @@ return { profil = \"${profile:-balanced}\", batterie = $batterie, hz = \"$hz\" }
   # seulement si c'est ce script qui l'avait coupé.
   local rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
   if [ "$profile" = power-saver ] && [ "$last_profile" != power-saver ] && [ "$ECO_BLUETOOTH" = oui ]; then
-    if timeout 3 bluetoothctl show </dev/null 2>/dev/null | grep -q "Powered: yes" && [ -z "$(timeout 3 bluetoothctl devices Connected </dev/null 2>/dev/null)" ]; then
+    if timeout 3 bluetoothctl show </dev/null 2>/dev/null | grep "Powered: yes" >/dev/null && [ -z "$(timeout 3 bluetoothctl devices Connected </dev/null 2>/dev/null)" ]; then
       timeout 3 bluetoothctl power off </dev/null >/dev/null 2>&1 && touch "$rt/nc-bt-off" && log "$(t "Bluetooth coupé (aucun appareil connecté)" "Bluetooth off (no device connected)")"
     fi
   elif [ "$profile" != power-saver ] && [ "$last_profile" = power-saver ]; then
