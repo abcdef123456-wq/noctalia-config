@@ -103,7 +103,9 @@ class NcMajFenetre(unittest.TestCase):
                 self.assertEqual(self.fenetres(), [], self.journal())
                 self.assertEqual([l for l in self.journal() if l.startswith("install ")], [attendu])
 
+    d: pathlib.Path
     ami: pathlib.Path
+    faux: pathlib.Path
     j: pathlib.Path
 
     def sans_preparation_gtk(self, retour, message):
@@ -143,12 +145,12 @@ class NcMajFenetre(unittest.TestCase):
         self.assertNotIn("mise à jour annulée", sortie)
         code, sortie = self.nc_maj_terminal("--terminal", WAYLAND_DISPLAY="w")
         self.assertEqual(code, 1, sortie)
-        self.assertIn("contient des modifications locales", sortie)
+        self.verifier_message_refus_modifications(sortie)
 
     def verifier_message_refus_modifications(self, sortie):
-        message = f"Le dépôt {self.ami} contient des modifications locales : mise à jour annulée pour ne pas les écraser."
+        message = (f"Conflits : modifications non commitées dans {self.ami}. "
+                   "Consulte git status et enregistre tes changements avant de relancer.")
         self.assertEqual(sortie.splitlines().count(message), 1, sortie)
-        self.assertIn("(git status pour les voir ; git stash pour les mettre de côté)", sortie)
 
     def test_depot_modifie_sans_gtk_refuse_avant_la_preparation(self):
         installeur = self.ami / "installeur/nc-installeur"
@@ -164,6 +166,137 @@ class NcMajFenetre(unittest.TestCase):
                 self.assertEqual(self.journal(), [], sortie)
                 self.assertNotIn("Installer les paquets GTK4", sortie)
                 self.verifier_message_refus_modifications(sortie)
+
+    def publier_amont(self, nom, contenu):
+        auteur = self.d / "auteur"
+        (auteur / nom).write_text(contenu)
+        self.git("-C", str(auteur), "add", "--", nom)
+        self.git("-C", str(auteur), "commit", "-qm", "Mise à jour de test")
+        self.git("-C", str(auteur), "push", "-q", "origin", "main")
+
+    def test_collision_sans_gtk_refuse_avant_la_preparation(self):
+        f = self.ami / "fichier.txt"
+        f.write_text("personnel")
+        self.publier_amont(f.name, "amont")
+        for notifier in (False, True):
+            with self.subTest(notifier=notifier):
+                self.j.unlink(missing_ok=True)
+                env = dict(GI_OK="0", JOURNAL_GTK="1", GTK_RESTE_INDISPONIBLE="1")
+                if notifier:
+                    code, sortie = self.annoncer_depuis_un_terminal(**env)
+                else:
+                    code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", reponse="o\n", **env)
+                self.assertEqual(code, 0 if notifier else 1, (sortie, self.journal()))
+                self.assertEqual(sortie.count("elle écraserait des fichiers à toi"), 1, sortie)
+                self.assertIn(f.name, sortie)
+                self.assertEqual(f.read_text(), "personnel")
+                self.assertEqual(self.journal(), ["terminal"] if notifier else [], sortie)
+                self.assertNotIn("Installer les paquets GTK4", sortie)
+
+    def test_reponse_preparation_gtk_dans_un_terminal(self):
+        for notifier in (False, True):
+            # En mode canonique, le premier Ctrl+D libère « oui » sans retour à la ligne ; le second finit le read.
+            for reponse, accord in (("\n", True), ("o\n", True), ("n\n", False), ("\x04", False), ("oui\x04\x04", False)):
+                with self.subTest(notifier=notifier, reponse=reponse):
+                    self.j.unlink(missing_ok=True)
+                    env = dict(GI_OK="0", GTK_RESTE_INDISPONIBLE="1", JOURNAL_GTK="1")
+                    if notifier:
+                        code, sortie = self.annoncer_depuis_un_terminal(reponse=reponse, **env)
+                    else:
+                        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", reponse=reponse, **env)
+                    self.assertEqual(code, 0, (sortie, self.journal()))
+                    self.assertEqual(sortie.count("Installer les paquets GTK4"), 1, sortie)
+                    attendu = ["terminal"] if notifier else []
+                    attendu.append("install.sh --preparer-gtk")
+                    if accord:
+                        attendu.append("sudo pacman -S --needed python-gobject gtk4 libadwaita")
+                    self.assertEqual(self.journal(), attendu + ["install |||"], sortie)
+
+    def test_collision_ignoree_sans_gtk_n_installe_rien(self):
+        self.publier_amont("ignore.txt", "amont")
+        (self.ami / ".git/info/exclude").write_text("ignore.txt\n")
+        fichier = self.ami / "ignore.txt"
+        fichier.write_text("personnel")
+        self.sans_preparation_gtk(1, "ignoré par git ici, mais la mise à jour se met à le suivre")
+        self.assertEqual(fichier.read_text(), "personnel")
+
+    def test_gtk_prepare_libere_le_verrou_et_le_candidat_avant_la_fenetre(self):
+        self.publier_amont("neuf.txt", "amont")
+        python = self.faux / "python3"
+        python.write_text(python.read_text() + 'flock -n .git/nc-maj.lock true || exit 29\n'
+                          'test "$(git worktree list --porcelain | grep -c "^worktree ")" -eq 1 || exit 30\n')
+        trace = self.d / "git.trace"
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", reponse="o\n", GIT_TRACE=str(trace))
+        self.assertEqual(code, 0, (sortie, self.journal()))
+        self.assertEqual(len(self.fenetres()), 1, self.journal())
+        self.assertEqual(trace.read_text().count("fetch -q origin main"), 1)
+        self.assertFalse((self.ami / "neuf.txt").exists())
+
+    def test_amont_injoignable_sans_gtk_n_installe_rien(self):
+        self.git("-C", str(self.ami), "remote", "set-url", "origin", str(self.d / "absent"))
+        self.sans_preparation_gtk(2, "GitHub injoignable")
+
+    def test_reference_amont_introuvable_sans_gtk_n_installe_rien(self):
+        self.git("-C", str(self.ami), "config", "remote.origin.fetch", "refs/heads/main:refs/remotes/origin/autre")
+        self.git("-C", str(self.ami), "update-ref", "-d", "refs/remotes/origin/main")
+        self.sans_preparation_gtk(128, "refs/remotes/origin/main")
+
+    def test_index_verrouille_sans_gtk_n_installe_rien(self):
+        (self.ami / ".git/index.lock").touch()
+        self.sans_preparation_gtk(1, "le dépôt a changé ou est verrouillé")
+
+    def test_maj_deja_verrouillee_sans_gtk_n_installe_rien(self):
+        with (self.ami / ".git/nc-maj.lock").open("w") as verrou:
+            fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.sans_preparation_gtk(1, "Une mise à jour ou une restauration est déjà en cours")
+
+    def test_recul_amont_sans_gtk_reste_dans_le_terminal(self):
+        self.git("-C", str(self.ami), "commit", "--allow-empty", "-qm", "Ancien amont plus récent")
+        self.git("-C", str(self.ami), "update-ref", "refs/remotes/origin/main", "HEAD")
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", reponse="n\nn\n", JOURNAL_GTK="1")
+        self.assertEqual(code, 1, (sortie, self.journal()))
+        self.assertIn("Rien n'a changé", sortie)
+        self.assertEqual(self.journal(), [], sortie)
+        self.assertNotIn("Installer les paquets GTK4", sortie)
+
+    def test_fusion_en_conflit_sans_gtk_n_installe_rien(self):
+        fichier = self.ami / "installeur/nc-installeur"
+        fichier.write_text("#!/bin/sh\necho perso\n")
+        self.git("-C", str(self.ami), "commit", "-qam", "Commit personnel")
+        self.publier_amont("installeur/nc-installeur", "#!/bin/sh\necho amont\n")
+        self.sans_preparation_gtk(1, "Conflits entre l'amont et tes commits locaux")
+
+    def test_historique_reecrit_avec_commit_local_sans_gtk_n_installe_rien(self):
+        self.git("-C", str(self.ami), "commit", "--allow-empty", "-qm", "Ancien amont")
+        self.git("-C", str(self.ami), "update-ref", "refs/remotes/origin/main", "HEAD")
+        (self.ami / "local.txt").write_text("perso")
+        self.git("-C", str(self.ami), "add", "--", "local.txt")
+        self.git("-C", str(self.ami), "commit", "-qm", "Commit personnel")
+        self.publier_amont("amont.txt", "amont")
+        self.sans_preparation_gtk(1, "Historique amont réécrit : tes commits à toi sont intacts")
+
+    def test_installeur_supprime_ou_non_executable_sans_gtk_n_installe_rien(self):
+        auteur = self.d / "auteur"
+        for supprimer in (False, True):
+            with self.subTest(supprimer=supprimer):
+                self.j.unlink(missing_ok=True)
+                if supprimer:
+                    self.git("-C", str(auteur), "rm", "-q", "install.sh")
+                else:
+                    (auteur / "install.sh").chmod(0o644)
+                    self.git("-C", str(auteur), "add", "--", "install.sh")
+                self.git("-C", str(auteur), "commit", "-qm", "Installeur indisponible")
+                self.git("-C", str(auteur), "push", "-q", "origin", "main")
+                self.sans_preparation_gtk(127 if supprimer else 126, "install.sh")
+
+    def test_un_seul_fetch_si_les_paquets_sont_refuses(self):
+        self.publier_amont("amont.txt", "amont")
+        trace = self.d / "git.trace"
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", reponse="n\n", GIT_TRACE=str(trace))
+        self.assertEqual(code, 0, (sortie, self.journal()))
+        self.assertEqual(self.journal(), ["install |||"])
+        self.assertEqual(trace.read_text().count("fetch -q origin main"), 1)
+        self.assertEqual((self.ami / "amont.txt").read_text(), "amont")
 
     def test_sans_gtk_propose_les_paquets_et_ouvre_la_fenetre_apres_installation(self):
         cas = {
@@ -254,14 +387,14 @@ class NcMajFenetre(unittest.TestCase):
         self.assertEqual(len(j), 1, j)
         self.assertTrue(j[0].startswith("terminal "), j)
 
-    def annoncer_depuis_un_terminal(self, **env):
+    def annoncer_depuis_un_terminal(self, reponse="o\n", **env):
         dossier = self.home / ".local/bin"
         dossier.mkdir(parents=True, exist_ok=True)
         nc_maj_installe = dossier / "nc-maj"
         shutil.copy(G.NC_MAJ, nc_maj_installe)
         G.ecrire(self.faux / "kitty", 'echo "terminal" >> "$J"; shift; exec "$@"')
         return self.nc_maj_terminal("annoncer", "texte", prog=nc_maj_installe, WAYLAND_DISPLAY="w",
-                                    reponse="o\n\n", **env)
+                                    reponse=reponse + "\n", **env)
 
     def test_notification_depot_modifie_avec_et_sans_gtk(self):
         installeur = self.ami / "installeur/nc-installeur"

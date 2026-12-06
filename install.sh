@@ -117,6 +117,7 @@ sudo_peut_demander() { [ -n "${SUDO_ASKPASS:-}" ] || { true </dev/tty; } 2>/dev/
 if ! sudo_peut_demander; then sudo() { command sudo -n "$@"; }; export -f sudo; fi
 ask() { # ask "question" [o|n] [sensible] -> vrai si oui (o, oui, y, yes ; en anglais, [Y/n] au lieu de [O/n])
   # « sensible » : démarrage, connexion, pilotes. Sans terminal, la réponse par défaut y est NON, sauf avec --oui.
+  # Le quatrième argument « refuser-fin-saisie » demande une vraie validation au terminal, même pour le défaut.
   local d="${2:-n}" r hint sens=false
   # Fenêtre de mise à jour : réponse cochée ou décochée d'avance (NC_REPONSES="id=o id=n …", d'après --lister-choix)
   # pour une question marquée « NC_QID=id ask … ». Seulement en mode fenêtre ; toute autre question est posée
@@ -138,7 +139,11 @@ ask() { # ask "question" [o|n] [sensible] -> vrai si oui (o, oui, y, yes ; en an
   hint="$(t "[o/N]" "[y/N]")"
   [ "$d" = o ] && hint="$(t "[O/n]" "[Y/n]")"
   r=""
-  if ! sans_tty; then read -r -p "   $1 $hint " r </dev/tty || r=""
+  if ! sans_tty; then
+    if ! read -r -p "   $1 $hint " r </dev/tty; then
+      [ "${4:-}" != refuser-fin-saisie ] || return 1
+      r=""
+    fi
   else
     [ "${3:-}" = sensible ] && [ "$OUI" != 1 ] && d=n
     info "$1 -> $(t "réponse par défaut ($d)" "default answer ($([ "$d" = o ] && echo y || echo n))")$([ "${3:-}" = sensible ] && [ "$d" = n ] && t " : étape sensible sans terminal (--oui pour l'accepter)" " : sensitive step without a terminal (--oui to accept it)")"

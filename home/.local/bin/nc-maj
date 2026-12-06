@@ -30,10 +30,18 @@ base_installee() {
   [ -n "$v" ] && git rev-parse -q --verify "$v^{commit}" 2>/dev/null || git rev-parse HEAD
 }
 
+# Lance avec le Python déjà testé par python_gtk.
+lancer_graphique() {
+  local python="$1"; shift
+  [ -t 1 ] && echo "$(t "Mise à jour dans la fenêtre de l'installeur (nc-maj --terminal pour la faire ici)." "Updating in the installer window (nc-maj --terminal to do it here).")"
+  exec "$python" "$depot/installeur/nc-installeur" --maj "$@"
+}
+
+gtk_a_preparer=0
 # Ouvre l'installeur graphique en mode mise à jour ; ne revient que si ce n'est pas possible.
 # La fenêtre relance nc-maj avec --terminal (et NC_UI=1) : jamais de fenêtre dans la fenêtre
 ouvrir_graphique() {
-  local python a etat
+  local python a
   [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -f "$depot/installeur/nc-installeur" ] || return 1
   [ -r "$depot/installeur/gtk.sh" ] || return 1
   . "$depot/installeur/gtk.sh"
@@ -41,14 +49,11 @@ ouvrir_graphique() {
     # Depuis la notification, la question doit être visible dans le terminal qu'elle ouvre.
     [ "${notification_maj:-0}" != 1 ] && [ "${NC_UI:-0}" != 1 ] || return 1
     for a in "$@"; do case "$a" in --fr|--en) ;; *) return 1 ;; esac; done
-    # Contrôles locaux seulement ; le chemin texte explique le refus. Le sous-shell garde ses variables à part.
-    etat="$(GIT_OPTIONAL_LOCKS=0 git status --porcelain --untracked-files=no 2>/dev/null)" || return 1
-    [ -z "$etat" ] && (suivre_branche) || return 1
-    bash "$depot/install.sh" --preparer-gtk "$@" || return 1
-    python="$(python_gtk)" || return 1
+    # Le chemin texte vérifie l'amont et le candidat avant de proposer les paquets.
+    gtk_a_preparer=1
+    return 1
   fi
-  [ -t 1 ] && echo "$(t "Mise à jour dans la fenêtre de l'installeur (nc-maj --terminal pour la faire ici)." "Updating in the installer window (nc-maj --terminal to do it here).")"
-  exec "$python" "$depot/installeur/nc-installeur" --maj "$@"
+  lancer_graphique "$python" "$@"
 }
 
 # nc-maj annoncer <texte> : interne (lancé à part par « verifier »). La notification et le traitement du choix
@@ -413,6 +418,8 @@ else
      { [ -z "$nouveautes" ] && ! git diff --quiet "$base" "$amont"; }; then
     plan "$(t "La version sur GitHub est plus ancienne ou réécrite : ce n'est pas une mise à jour (origin/$amontbr)." "The version on GitHub is older or rewritten: this is not an update (origin/$amontbr).")" >&2
     if [ "$apercu" = 0 ]; then
+      # Cette reprise demande un accord dans le terminal ; la fenêtre ne pourrait pas le réutiliser.
+      gtk_a_preparer=0
       rep_oui=""
       if [ -t 0 ] && [ -t 1 ] && [ "${NC_UI:-0}" != 1 ]; then
         read -r -p "$(t "La reprendre quand même ? [o/N] " "Take it anyway? [y/N] ")" rep_oui || true
@@ -439,6 +446,22 @@ fi
 depot_inchange || conflit "$(t "La mise à jour n'a pas pu s'appliquer : le dépôt a changé ou est verrouillé, rien n'a changé dans le bureau." "The update could not be applied: the repository changed or is locked; the desktop is unchanged.")"
 verifier_collisions
 if [ "$source" = "$depot" ] && [ "$candidat" != "$tete" ]; then arbre_candidat "$candidat"; fi
+# Le dépôt courant fournit la préparation GTK ; c'est l'installateur du candidat qui doit pouvoir démarrer.
+if [ "$gtk_a_preparer" = 1 ] && [ -f "$source/install.sh" ] && [ -x "$source/install.sh" ]; then
+  python_maj=""
+  if bash "$depot/install.sh" --preparer-gtk "$@" {verrou}>&-; then
+    python_maj="$(python_gtk)" || python_maj=""
+  fi
+  # La question et l'installation peuvent prendre du temps : revoir les gardes, sans refaire le fetch.
+  depot_inchange || conflit "$(t "La mise à jour n'a pas pu s'appliquer : le dépôt a changé ou est verrouillé, rien n'a changé dans le bureau." "The update could not be applied: the repository changed or is locked; the desktop is unchanged.")"
+  verifier_collisions
+  if [ -n "$python_maj" ]; then
+    # La fenêtre relance nc-maj : ne pas lui laisser le candidat temporaire ni le verrou.
+    nettoyer 0
+    copie=""; tiroir=""
+    lancer_graphique "$python_maj" "$@" {verrou}>&-
+  fi
+fi
 export NC_MAJ_DEPOT="$depot" NC_MAJ_HEAD="$tete" NC_MAJ_BRANCHE="$branche" NC_MAJ_AMONT="$amont" NC_MAJ_BASE="$base_bureau"
 if [ -r "$HOME/.config/nc/version-amont" ]; then
   NC_MAJ_BASE_AMONT="$base"

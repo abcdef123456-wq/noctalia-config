@@ -28,6 +28,6 @@ installer_gtk() {
     fi
   fi
   [ "${#gtk_pkgs[@]}" -gt 0 ] && [ -t 0 ] && [ -t 1 ] && ! sans_tty || return 1
-  ask "$(t "Installer les paquets GTK4 de l'installeur graphique (${gtk_pkgs[*]}) ?" "Install the GTK4 packages for the graphical installer (${gtk_pkgs[*]})?")" o &&
+  ask "$(t "Installer les paquets GTK4 de l'installeur graphique (${gtk_pkgs[*]}) ?" "Install the GTK4 packages for the graphical installer (${gtk_pkgs[*]})?")" o "" refuser-fin-saisie &&
     pkg_install "${gtk_pkgs[@]}"
 }
