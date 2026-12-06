@@ -107,7 +107,7 @@ jobs:
             while IFS= read -r m; do
               m="${m#"${m%%[![:space:]]*}"}"
               [ -n "$m" ] || continue
-              if grep -aiE -- "$m" "$j" | grep -aviE -- "$autorise" | grep -a . >/dev/null; then
+              if grep -aiE -- "$m" "$j" | grep -aviE -- "$autorise" | head -n 3 | grep -aq .; then
                 echo "::error::un motif secret sort dans $(basename "$j") : $m"
                 trouve=1
               fi
