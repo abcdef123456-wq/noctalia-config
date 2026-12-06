@@ -68,7 +68,7 @@ class Session(unittest.TestCase):
         ok, texte = M.message_fin(2, "fr", False, True)
         self.assertFalse(ok)
         self.assertIn("GitHub injoignable", texte)
-        self.assertIn("introuvable", M.message_fin(1, "fr", False, True)[1])
+        self.assertIn("détails", M.message_fin(1, "fr", False, True)[1])
         self.assertIn("annulée", M.message_fin(10, "fr", False, True)[1])
         self.assertTrue(M.message_fin(0, "fr", False, True)[0])
 

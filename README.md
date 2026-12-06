@@ -713,6 +713,8 @@ nc-maj        # récupère la dernière version depuis GitHub, puis ne refait qu
               # nc-reglages, Animations (PLUGIN_GESTES=non : ni compilé ni chargé, animations natives d'Hyprland)
 nc-maj --terminal # la même mise à jour ici, dans le terminal (sans fenêtre aussi : --no-system, --files-only,
               # ou lancé par un script, un service ou un agent)
+nc-maj --apercu   # affiche les nouveautés, les personnalisations conservées et les conflits sans rien installer
+nc-maj revenir    # revient avant la dernière mise à jour du bureau utilisateur, sans réinitialiser Git ni le système
 nc-reglages   # tes réglages, dans la fenêtre (aux flèches par SSH, sans île, ou nc-reglages terminal) : île et
               # Spotlight, apparence, animations, lumière nocturne, barre et dock, fenêtres, fonds d'écran, énergie,
               # son et luminosité, clavier et souris, veille et couvercle, terminal, captures, raccourcis — gardés à
@@ -724,11 +726,25 @@ nc-anim liste # les animations du bouton d'arrêt (nc-anim NOM pour en voir une)
 Tes fichiers personnels (`perso.lua`, `~/.zshrc.perso`, `perso.conf`), tes fonds d'écran, ta photo de profil et tes couleurs
 ne sont jamais remplacés.
 
-Si `nc-maj` s'arrête sur « Not possible to fast-forward » et que tu n'as rien modifié toi-même dans le dépôt :
+`nc-maj` intègre les commits personnels compatibles sans les réécrire. Un conflit indique les chemins concernés
+et interrompt la mise à jour avant la copie. Si tu as retouché un fichier fourni directement dans ton dossier
+personnel, la mise à jour garde les modifications compatibles. Pour les anciennes installations sans référence sûre,
+elle signale les différences qu'elle ne peut pas attribuer. Privilégie `perso.lua` pour tes règles Hyprland et tes écrans,
+et `nc-raccourci` pour tes raccourcis : ces fichiers ne sont pas à refusionner à chaque mise à jour.
+
+Si une ancienne version de `nc-maj` refuse tes commits et ne connaît pas `--apercu`, tu peux lancer
+le nouvel outil publié sur `main` sans déplacer ta branche :
 
 ```bash
-git -C ~/noctalia-config branch sauvegarde && git -C ~/noctalia-config fetch && git -C ~/noctalia-config reset --hard origin/main && ~/noctalia-config/install.sh
+depot=$(cat ~/.config/nc/depot)
+git -C "$depot" fetch origin main &&
+  bash <(git -C "$depot" show origin/main:home/.local/bin/nc-maj) --apercu
 ```
+
+Si le plan te convient, relance la commande sans `--apercu` et avec `--terminal` pour l’appliquer.
+
+Après une interruption, `nc-maj revenir` restaure la sauvegarde liée à cette mise à jour. Il ne revient pas sur les
+paquets ni les réglages système, et ne remplace pas une retouche ultérieure sans la signaler.
 
 **Sessions** (`nc-session`, **Super + Maj + W** ou `session ` dans le Spotlight) : enregistre la disposition du moment
 — applis ouvertes, leur bureau, leur place si elles sont libres, le dossier et le programme des terminaux (Neovim…) —

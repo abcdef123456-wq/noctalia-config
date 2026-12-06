@@ -851,9 +851,6 @@ assert(launched[4] == "a 'quote' and $(false)")
             self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_copy_pass_preserves_secret_and_installs_client_on_all_families(self):
-        script = (REPO / "install.sh").read_text()
-        copie = script[script.index('copied=0; same=0; hypr_changed=0'):script.index('relancer_noctalia   # la copie est finie')]
-        esc_sed = script[script.index('esc_sed() {'):script.index('\n', script.index('esc_sed() {'))]
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             depot = root / "repo/home"
@@ -883,14 +880,10 @@ assert(launched[4] == "a 'quote' and $(false)")
                     conf.chmod(0o600)
                     bk = root / (famille + "-backup")
                     bk.mkdir()
-                    prelude = 'tmp="$HOME/tmp"\nbackup() { return 42; }\n' + esc_sed + '\n'
-                    env = dict(os.environ, HOME=str(home), REPO=str(root / "repo"), BK=str(bk), FAMILY=famille)
-                    for cle in ("MON", "KBL", "KBV", "KBO", "BROWSER", "LCX", "LCY1", "LCY2", "LCY3", "LCY4", "LCY5", "LCY6",
-                                "DISTRO_LOGO", "POLKIT", "QT_STYLE", "ICON_THEME", "ILE_CENTRE", "NOTIF_NOCTALIA",
-                                "NOTIF_WIDGET", "PLUGIN_ILE"):
-                        env[cle] = "test"
+                    copie = [sys.executable, "-I", str(REPO / "installeur/nc-maj-fichiers.py"), "copy",
+                             str(depot.parent), str(home), str(bk), famille, "full", "n", "n", f"HOME={home}"]
                     for _ in range(2):
-                        r = subprocess.run(["bash", "-euc", prelude + copie], env=env, capture_output=True, text=True)
+                        r = subprocess.run(copie, capture_output=True, text=True, timeout=20)
                         self.assertEqual(r.returncode, 0, r.stderr)
                         self.assertEqual(conf.read_text(), "PERSONAL SECRET")
                         self.assertEqual(conf.stat().st_mode & 0o777, 0o600)

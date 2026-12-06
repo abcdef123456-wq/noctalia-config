@@ -51,7 +51,7 @@ A_TAPER = [
                                    "ou avec nc-reglages terminal : île, apparence, animations, énergie, clavier, veille, terminal, raccourcis… "
                                    "Gardés à chaque mise à jour."),
     ("nc-raccourci", "nc-raccourci", "Tes raccourcis clavier : changer les touches, en désactiver, en ajouter."),
-    ("nc-maj", "nc-maj", "Met la config à jour depuis GitHub (ne refait que ce qui a changé)."),
+    ("nc-maj", "nc-maj", "Met le bureau à jour sans perdre tes personnalisations ; --apercu pour voir, revenir pour annuler la dernière mise à jour du bureau."),
     ("nc-diag", "nc-diag rapport", "Vérifie toute l'installation et dit quoi faire si quelque chose cloche ; "
                                    "« rapport » copie le bilan, prêt à envoyer pour avoir de l'aide."),
     ("nc-aide", "nc-aide nc-anim", "Cette aide ; avec un nom, le détail d'une commande."),
@@ -169,7 +169,7 @@ ANGLAIS = {
                                    "the terminal over SSH, without the island or with nc-settings terminal: island, appearance, "
                                    "animations, power, keyboard, sleep, terminal, shortcuts… Kept across updates."),
     "nc-raccourci": ("nc-shortcut", "Your keyboard shortcuts: change keys, disable some, add new ones."),
-    "nc-maj": ("nc-update", "Updates the config from GitHub (only redoes what changed)."),
+    "nc-maj": ("nc-update", "Updates the desktop while preserving customizations; --apercu previews, revenir rolls back the last desktop update."),
     "nc-diag": ("nc-diag report", "Checks the whole installation and tells you what to do if something is wrong; "
                                   "“report” copies the summary, ready to send when asking for help."),
     "nc-aide": ("nc-help nc-anim", "This help; with a name, the details of one command."),

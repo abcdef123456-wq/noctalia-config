@@ -5,6 +5,7 @@ import os
 import pathlib
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -100,6 +101,29 @@ class Pur(Isole):
         self.assertTrue(M.chemin_script({}).endswith("install.sh"))
         self.assertEqual(M.analyser_args(["--files-only", "--en", "--autre"], {}), ("files-only", "en", ["--autre"]))
         self.assertEqual(M.options_install("complet", "fr", ["--x"]), ["--fr", "--x"])
+
+    def test_nouveautes_prefere_la_version_publiee_sinon_head(self):
+        with tempfile.TemporaryDirectory(dir=_TMP) as d, mock.patch.dict(os.environ, HOME=d):
+            depot = pathlib.Path(d, "depot")
+            depot.mkdir()
+            env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                       GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",
+                       GIT_COMMITTER_NAME="Test", GIT_COMMITTER_EMAIL="test@example.invalid",
+                       GIT_AUTHOR_DATE="2025-01-03T12:00:00+00:00", GIT_COMMITTER_DATE="2025-01-03T12:00:00+00:00")
+
+            def git(*args):
+                return subprocess.check_output(["git", "-C", depot, *args], env=env, text=True).strip()
+
+            git("init", "--quiet", "--object-format=sha1")
+            git("commit", "--quiet", "--allow-empty", "-m", "Version publiée")
+            publiee = git("rev-parse", "HEAD")
+            git("commit", "--quiet", "--allow-empty", "-m", "Commit local")
+            version = pathlib.Path(d, ".config/nc/version-amont")
+            version.parent.mkdir(parents=True)
+            for ref, titre in ((publiee, "Version publiée"), ("0" * 40, "Commit local")):
+                with self.subTest(ref=ref):
+                    version.write_text(ref + "\n")
+                    self.assertEqual(M.nouveautes(depot, 1), [("2025-01-03", titre)])
 
     def test_fin(self):
         self.assertEqual(M.message_fin(0), (True, "Installation terminée"))
@@ -243,6 +267,7 @@ class Fenetre(Isole):
             self.skipTest("pas d'écran")
         M.Adw.init()
         app = M.Adw.Application(application_id="org.noctalia.config.installeur.test")
+        app.register(None)
         ui = M.Interface(app, ["--files-only", "--en"], {"NC_OS_RELEASE": "/nulle/part", "LANG": "fr_FR.UTF-8"})
         self.assertEqual((ui.mode, ui.langue), ("files-only", "en"))
         self.assertEqual(ui.win.get_title(), "Installation")     # « Update » seulement avec --maj
@@ -251,6 +276,36 @@ class Fenetre(Isole):
         self.assertEqual(len(ui.lignes_etapes), 1)
         ui._terminer(130, False)
         self.assertEqual(ui.fin_page.get_title(), M.T["en"]["annulee"])
+
+    def interface_maj(self, *args):
+        M.charger_gtk()
+        if not M.Gtk.init_check():
+            self.skipTest("pas d'écran")
+        M.Adw.init()
+        from gi.repository import Gio
+        app = M.Adw.Application(application_id=f"org.noctalia.config.installeur.{self._testMethodName}",
+                                flags=Gio.ApplicationFlags.NON_UNIQUE)
+        app.register(None)
+        with mock.patch.object(M, "lister_choix", return_value=[]), mock.patch.object(M, "nouveautes", return_value=[]):
+            ui = M.Interface(app, ["--maj", "--fr", *args], {"NC_OS_RELEASE": "/nulle/part"})
+            if not ui.apercu:
+                self.assertTrue(ui._choix_prets.wait(5))
+        self.addCleanup(ui.win.close)
+        return ui
+
+    def test_le_conflit_reste_visible_apres_arret(self):
+        ui = self.interface_maj()
+        ui._evenement({"type": "plan", "texte": "Conflit : .config/hypr/nc/ecrans.lua"})
+        ui._terminer(1, False)
+        self.assertEqual(ui.pile.get_visible_child_name(), "install")
+        self.assertEqual(ui.liste.get_row_at_index(0).get_title(), "Conflit : .config/hypr/nc/ecrans.lua")
+        self.assertEqual(ui.btn_annuler.get_label(), "Fermer")
+
+    def test_apercu_reste_visible_apres_succes(self):
+        ui = self.interface_maj("--apercu")
+        ui._terminer(0, False)
+        self.assertEqual(ui.pile.get_visible_child_name(), "install")
+        self.assertEqual(ui.etat.get_label(), M.T["fr"]["maj_apercu_fin"])
 
 
 if __name__ == "__main__":
