@@ -108,7 +108,7 @@ esac
 # choix : sinon elle prenait le clic de la sélection.
 choisir_zone() {
   local vue=0 rc
-  hyprctl layers -j 2>/dev/null | grep -q '"namespace": *"nc-vue"' && vue=1
+  hyprctl layers -j 2>/dev/null | grep '"namespace": *"nc-vue"' >/dev/null && vue=1
   [ "$vue" = 1 ] && qs -c nc-ile ipc call ile vuePause true >/dev/null 2>&1
   slurp -d 2>/dev/null; rc=$?
   [ "$vue" = 1 ] && qs -c nc-ile ipc call ile vuePause false >/dev/null 2>&1

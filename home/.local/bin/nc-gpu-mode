@@ -140,7 +140,7 @@ methode() {
   famille="$(dmi product_family) $(dmi product_name) $(dmi product_version)"
   case "$vendeur" in
     ASUS*|asus*)
-      if command -v supergfxctl >/dev/null 2>&1 && supergfxctl --supported 2>/dev/null | grep -qw AsusMuxDgpu; then
+      if command -v supergfxctl >/dev/null 2>&1 && supergfxctl --supported 2>/dev/null | grep -w AsusMuxDgpu >/dev/null; then
         echo supergfxctl; return
       fi ;;
     System76*|system76*)

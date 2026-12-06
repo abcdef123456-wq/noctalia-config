@@ -435,7 +435,7 @@ apt_maj() {
 }
 bpo_on() {
   [ "$OSID" = debian ] && [ "$OSCODE" = trixie ] || return 1
-  if ! apt-cache policy 2>/dev/null | grep -qE 'o=Debian Backports.*n=trixie-backports'; then
+  if ! apt-cache policy 2>/dev/null | grep -E 'o=Debian Backports.*n=trixie-backports' >/dev/null; then
     info "$(t "Hyprland 0.55 ou plus, TLP 1.9 ou plus : seulement dans « trixie-backports », la source officielle de Debian pour les" "Hyprland 0.55 or later, TLP 1.9 or later: only in “trixie-backports”, Debian's official source for")"
     info "$(t "versions récentes (https://backports.debian.org). Seuls les paquets demandés en viennent, le reste du système ne change pas." "recent versions (https://backports.debian.org). Only the requested packages come from it; the rest of the system doesn't change.")"
     ask "$(t "Activer trixie-backports ?" "Enable trixie-backports?")" o || return 1
@@ -444,7 +444,7 @@ bpo_on() {
     APT_A_JOUR=0; apt_maj || return 1
   fi
 }
-bpo_actif() { [ "$OSID" = debian ] && [ "$OSCODE" = trixie ] && apt-cache policy 2>/dev/null | grep -qE 'o=Debian Backports.*n=trixie-backports'; }
+bpo_actif() { [ "$OSID" = debian ] && [ "$OSCODE" = trixie ] && apt-cache policy 2>/dev/null | grep -E 'o=Debian Backports.*n=trixie-backports' >/dev/null; }
 bpo_install() { local r=0; BPO="-t trixie-backports"; pkg_install "$@" || r=$?; BPO=""; return $r; }
 
 # Sans terminal (CI, ssh sans tty, nc-maj en tâche de fond) la confirmation de pacman lirait une entrée vide et annulerait
@@ -744,7 +744,7 @@ if [ "$LISTER" = 1 ]; then
   POLICE_ICONES="$HOME/.local/share/fonts/MaterialSymbolsRounded.ttf"
   ile_qs=0; have qs && [ -s "$POLICE_ICONES" ] && ile_qs=1   # l'île Quickshell (à peu près)
   if [ "$ile_qs" = 1 ] && [ "$FAMILY" != nixos ] && [ "$MODE" != files ] && [ ! -s "$HOME/.local/share/fonts/Doto.ttf" ] &&
-     have curl && have sha256sum && ! fc-list : family 2>/dev/null | grep -qi '^doto'; then
+     have curl && have sha256sum && ! fc-list : family 2>/dev/null | grep -i '^doto' >/dev/null; then
     lc police-doto plus n 0 "$(t "Police à points Doto pour l'île" "Doto dot font for the island")" "$(t "Téléchargement de 450 Ko (licence OFL)" "450 KB download (OFL license)")"
   fi
   if [ "$MODE" != files ] && [ "$FAMILY" != nixos ]; then
@@ -754,7 +754,7 @@ if [ "$LISTER" = 1 ]; then
              "$HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting" "$HOME/.oh-my-zsh/custom/plugins/fzf-tab"; do
       if [ ! -e "$d" ] && [ ! -L "$d" ] || { have git && [ -d "$d/.git" ] && ! git -C "$d" rev-parse --verify HEAD >/dev/null 2>&1; }; then fait=0; fi
     done
-    fc-list : family 2>/dev/null | grep -qi "CaskaydiaCove Nerd Font" || fait=0
+    fc-list : family 2>/dev/null | grep -i "CaskaydiaCove Nerd Font" >/dev/null || fait=0
     cmp -s "$REPO/home/.zshrc" "$HOME/.zshrc" && cmp -s "$REPO/home/.p10k.zsh" "$HOME/.p10k.zsh" || fait=0
     [ "$(basename "$(getent passwd "$(id -un)" | cut -d: -f7)")" = zsh ] || fait=0
     [ "$fait" = 1 ] || lc terminal plus o 0 "$(t "Config du terminal (zsh, oh-my-zsh, powerlevel10k)" "Terminal config (zsh, oh-my-zsh, powerlevel10k)")" "$(t "Seulement ce qui manque, téléchargements compris" "Only what's missing, downloads included")"
@@ -796,7 +796,7 @@ if [ "$LISTER" = 1 ]; then
         arch) pacman -Si tlp-pd >/dev/null 2>&1 && tlp=1 ;;
         fedora) { rpm -q tlp-pd || dnf -q list --available --cacheonly tlp-pd; } >/dev/null 2>&1 && tlp=1 ;;
         debian) [ -n "$(apt-cache madison tlp-pd 2>/dev/null)" ] && tlp=1 ;;
-        suse) zypper -q --no-refresh info tlp-pd 2>/dev/null | grep -q '^Name' && tlp=1 ;;
+        suse) zypper -q --no-refresh info tlp-pd 2>/dev/null | grep '^Name' >/dev/null && tlp=1 ;;
       esac
     fi
     if [ "$tlp" = 1 ] || [ -z "$ppd" ]; then
@@ -1548,7 +1548,7 @@ verifier_verrouillage() {
 BOOT_TITLE="$( { [ "$(dmi sys_vendor)" = LENOVO ] && dmi product_version || dmi product_name; } | tr -cd 'A-Za-z0-9 ._-' | sed -E 's/ +/ /g; s/^ //; s/ $//')"
 w_last="${BOOT_TITLE##* }"
 [[ "$w_last" =~ [0-9] && "$w_last" =~ [A-Za-z] && ${#w_last} -ge 5 && "$BOOT_TITLE" == *" "* ]] && BOOT_TITLE="${BOOT_TITLE% *}"
-if [ -z "$BOOT_TITLE" ] || [ ${#BOOT_TITLE} -gt 24 ] || echo "$BOOT_TITLE" | grep -qiE 'o\.?e\.?m|system product|default string|to be filled|not specified|not applicable|^[0-9. -]+$'; then
+if [ -z "$BOOT_TITLE" ] || [ ${#BOOT_TITLE} -gt 24 ] || echo "$BOOT_TITLE" | grep -iE 'o\.?e\.?m|system product|default string|to be filled|not specified|not applicable|^[0-9. -]+$' >/dev/null; then
   BOOT_TITLE="$(echo "$OSNAME" | tr -cd 'A-Za-z0-9 ._-')"
 fi
 
@@ -1941,7 +1941,7 @@ if ile_modules; then
   DOTO_SHA256=6f4fe7d37853b91df3698daa84cde2dbe1c9695d88c986e6510134910337d426
   if { [ -s "$POLICE_ICONES" ] || [ -n "${POLICE_STAGE:-}" ]; } &&
      [ "$FAMILY" != nixos ] && [ "$MODE" != files ] && [ ! -s "$POLICE_DOTO" ] && have curl && have sha256sum &&
-     ! fc-list : family 2>/dev/null | grep -qi '^doto'; then
+     ! fc-list : family 2>/dev/null | grep -i '^doto' >/dev/null; then
     info "$(t "Île : police à points Doto (licence OFL), https://github.com/oliverlalan/Doto" "Island: Doto dot font (OFL license), https://github.com/oliverlalan/Doto")"
     if NC_QID=police-doto ask "$(t "La télécharger (450 Ko) ?" "Download it (450 KB)?")" n; then
       if DOTO_STAGE="$(preparer_police "$POLICE_DOTO")" &&
@@ -2834,9 +2834,9 @@ if [ "$MODE" = full ]; then
     case "$FAMILY" in
       arch) pacman -Si tlp-pd >/dev/null 2>&1 ;;
       fedora) dnf -q list --available tlp-pd >/dev/null 2>&1 || rpm -q tlp-pd >/dev/null 2>&1 ;;
-      debian) { [ "$OSCODE" != trixie ] || apt-cache policy 2>/dev/null | grep -qE 'o=Debian Backports.*n=trixie-backports' || bpo_on; } &&
+      debian) { [ "$OSCODE" != trixie ] || apt-cache policy 2>/dev/null | grep -E 'o=Debian Backports.*n=trixie-backports' >/dev/null || bpo_on; } &&
               [ -n "$(apt-cache madison tlp-pd 2>/dev/null)" ] ;;
-      suse) zypper -q info tlp-pd 2>/dev/null | grep -q '^Name' ;;
+      suse) zypper -q info tlp-pd 2>/dev/null | grep '^Name' >/dev/null ;;
       *) false ;;
     esac
   }
@@ -3081,7 +3081,7 @@ if [ "$MODE" = full ]; then
     # choisir, 1 s sinon) ; une attente que tu as déjà réglée plus courte n'est pas touchée
     if grep -qE '^GRUB_TIMEOUT=([5-9]|[1-9][0-9]+)\s*$' /etc/default/grub; then
       if grep -qiE "menuentry '[^']*(windows|\((on|sur) /dev)" "$GRUBDIR/grub.cfg" 2>/dev/null ||
-         { have os-prober && sudo os-prober 2>/dev/null | grep -q .; }; then t=3; else t=1; fi
+         { have os-prober && sudo os-prober 2>/dev/null | grep . >/dev/null; }; then t=3; else t=1; fi
       sudo sed -i -E "s/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=$t/" /etc/default/grub
     fi
     # Fedora : sortie texte par défaut (GRUB_TERMINAL_OUTPUT="console"), qui ignore le thème : sortie graphique
@@ -3091,7 +3091,7 @@ if [ "$MODE" = full ]; then
     sudo "$GRUBMK" -o "$GRUBDIR/grub.cfg" && ok "$(t "Thème GRUB installé (visible au prochain redémarrage)." "GRUB theme installed (visible at the next restart).")"
     if have restorecon; then sudo restorecon -RF "$GRUBDIR/themes/nc" >/dev/null 2>&1 || true; fi   # SELinux (Fedora)
     if grep -qE '^GRUB_TIMEOUT_STYLE=hidden' /etc/default/grub ||
-       { have grub2-editenv && sudo grub2-editenv - list 2>/dev/null | grep -q '^menu_auto_hide=1'; }; then
+       { have grub2-editenv && sudo grub2-editenv - list 2>/dev/null | grep '^menu_auto_hide=1' >/dev/null; }; then
       info "$(t "Le menu GRUB est masqué sur ta distribution : maintiens Maj (ou Échap, F8) au démarrage pour le voir." "The GRUB menu is hidden on your distribution: hold Shift (or Esc, F8) at boot to see it.")"
     fi
     return 0
