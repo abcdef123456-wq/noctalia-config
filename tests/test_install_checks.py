@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,7 +16,11 @@ import warnings
 REPO = Path(__file__).resolve().parents[1]
 SOURCE = (REPO / 'install.sh').read_text()
 SONDE = SOURCE[SOURCE.index('sonder() {'):SOURCE.index('choisir() {')]
-CHECKS = SOURCE[SOURCE.index('# ── Vérifications'):SOURCE.index('\necho\ninfo "$(t "Ce script va :')]
+CHECKS = (
+    SOURCE[SOURCE.index('verifications() {'):SOURCE.index('\nplanifier_maj() {')]
+    + '\n' + SOURCE[SOURCE.index('verifier_verrouillage() {'):SOURCE.index('\n[ "$MAJ" = 1 ] || verifier_verrouillage')]
+    + '\nverifications\ndetecter_configuration\nverifier_verrouillage\n'
+)
 
 OUTIL = r'''#!/usr/bin/env python3
 import json,os,signal,sys,time
@@ -77,7 +82,7 @@ have(){ if [ "${NC_TEST_MISSING:-}" = 1 ] && [ "$1" = jq ]; then return 1; fi; c
 ask(){ case "${NC_TEST_CASE:-}" in dnf-*) return 0;; *) echo 'UNEXPECTED_QUESTION' >&2; return 1;; esac; }
 pkg_install(){ echo 'PACKAGE_INSTALL' >&2; return 99; }
 pkg_installed(){ return 1; }
-FAMILY="$NC_TEST_FAMILY"; MODE="$NC_TEST_MODE"; OSID="$FAMILY"; OSNAME=Test; OSVER=44; OSCODE=other; OSLOGO=''; HYPR_MIN=0.55.0
+FAMILY="$NC_TEST_FAMILY"; MODE="$NC_TEST_MODE"; OSID="$FAMILY"; OSNAME=Test; OSVER=44; OSCODE=other; OSLOGO=''; HYPR_MIN=0.55.0; MAJ=0
 NOCT_DOCS=https://example.invalid; APT_OPT=''; BPO=''
 '''
             script=root/'test.sh'; script.write_text(prelude+SONDE+CHECKS+'\necho CHECKS_FINISHED\n')
@@ -277,8 +282,31 @@ class ClavierVariante(unittest.TestCase):
                          ['us,fr', ',bepo', 'ctrl:nocaps,grp:win_space_toggle'])
         self.assertEqual(self.relever('X11 Layout: us,fr\nX11 Variant: bepo,\nX11 Options: n/a'), ['us,fr', '', 'grp:win_space_toggle'])
 
-    def test_marqueur_rempli_dans_le_sed_de_copie(self):
-        self.assertIn('KB_VARIANT:"$KBV"', SOURCE)
+    def test_variante_relevee_dans_le_clavier_installe(self):
+        layout, variante, options = self.relever('X11 Layout: fr\nX11 Variant: bepo\nX11 Options: ctrl:nocaps')
+        rendu = SOURCE[SOURCE.index('detecter_rendu() {'):SOURCE.index('\nchoix_nixos() {')]
+        rel = Path('.config/hypr/nc/clavier.lua')
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            depot, home, bk = (root / nom for nom in ('depot', 'home', 'backup'))
+            modele = depot / 'home' / rel
+            modele.parent.mkdir(parents=True)
+            bk.mkdir()
+            shutil.copyfile(REPO / 'home' / rel, modele)
+            script = (
+                'set -eu\nOSID=arch; MON=eDP-1; BROWSER=firefox; POLKIT=true\n'
+                'KBL="$5"; KBV="$6"; KBO="$7"; LCX=0; LCY1=0; LCY2=0; LCY3=0; LCY4=0; LCY5=0\n'
+                'ile_modules() { return 1; }\n' + rendu
+                + '\ndetecter_rendu\n"$1" -I "$2" copy "$3" "$HOME" "$4" arch files n n "${RENDU_ARGS[@]}"\n'
+            )
+            r = subprocess.run(['bash', '-c', script, 'test', sys.executable,
+                                str(REPO / 'installeur/nc-maj-fichiers.py'), str(depot), str(bk),
+                                layout, variante, options], env=dict(os.environ, HOME=str(home)),
+                               capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            clavier = (home / rel).read_text()
+            self.assertIn('disposition == "fr" and "bepo"', clavier)
+            self.assertIn('"ctrl:nocaps"', clavier)
 
 
 @unittest.skipUnless(shutil.which('lua'), 'lua requis')

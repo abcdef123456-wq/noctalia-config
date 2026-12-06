@@ -28,6 +28,13 @@ def lignes_utiles(conf):
     return [l.strip() for l in conf.splitlines() if l.strip() and not l.lstrip().startswith("#")]
 
 
+class Configuration(unittest.TestCase):
+    def test_bip_coupe_par_defaut_mais_modifiable(self):
+        lignes = lignes_utiles(CONF.read_text())
+        self.assertIn("enable_audio_bell no", lignes)
+        self.assertLess(lignes.index("enable_audio_bell no"), lignes.index("globinclude perso.conf"))
+
+
 class Pilotage(unittest.TestCase):
     def test_socket_seulement_et_socket_declare(self):
         lignes = lignes_utiles(CONF.read_text())

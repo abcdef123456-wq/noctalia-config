@@ -133,8 +133,8 @@ class Lua(unittest.TestCase):
     def bloc(self):
         i = ECRANS.index("-- ── XWayland : l'écran primaire suit l'écran actif")
         j = ECRANS.index("-- ── fin du primaire de XWayland")
-        virtuel = re.search(r"^local function virtuel\(m\).*$", ECRANS, re.M)[0]
-        return virtuel + "\n" + ECRANS[i:j]
+        filtres = re.findall(r"^local function (?:nom_virtuel|virtuel)\([^\n]+", ECRANS, re.M)
+        return "\n".join([*filtres, ECRANS[i:j]])
 
     def lua(self, corps):
         r = subprocess.run([LUA, "-"], input=ENTETE_LUA + self.bloc() + corps + "\nprint('FINI')\n", text=True, capture_output=True, timeout=20)

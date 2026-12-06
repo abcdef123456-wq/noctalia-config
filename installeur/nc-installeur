@@ -19,7 +19,7 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-TYPES = ("etape", "info", "ok", "avert", "erreur", "progres", "question", "choix", "saisie", "fin")
+TYPES = ("etape", "info", "ok", "avert", "erreur", "plan", "progres", "question", "choix", "saisie", "fin")
 LIGNE_MAX = 65536
 LANCEUR_PTY = ("import fcntl, os, sys, termios\n"
                "fcntl.ioctl(1, termios.TIOCSCTTY, 0)\n"
@@ -41,7 +41,9 @@ T = {
         "maj_titre": "Mise à jour", "maj_go": "Mettre à jour", "maj_rien": "Aucune nouveauté lisible.",
         "maj_reussi": "Mise à jour terminée", "maj_annulee": "Mise à jour annulée",
         "maj_echec": "La mise à jour a échoué (code {code})",
-        "maj_c1": "Dépôt introuvable ou modifications locales : rien n'a été changé (code 1).",
+        "maj_c1": "Impossible de poursuivre. Consultez les détails (dépôt introuvable, conflit ou erreur).",
+        "maj_apercu": "Aperçu de la mise à jour", "maj_apercu_fin": "Aperçu terminé : rien n’a été installé.",
+        "maj_retour": "Revenir à la version précédente", "maj_retour_fin": "Bureau restauré",
         "maj_c2": "GitHub injoignable : vérifiez la connexion, puis réessayez (code 2).",
         "maj_script_absent": "nc-maj est introuvable.",
         "choix_titre": "Ce que tu acceptes",
@@ -64,7 +66,9 @@ T = {
         "maj_titre": "Update", "maj_go": "Update", "maj_rien": "No readable news.",
         "maj_reussi": "Update complete", "maj_annulee": "Update cancelled",
         "maj_echec": "The update failed (code {code})",
-        "maj_c1": "Repository not found or local changes: nothing was changed (code 1).",
+        "maj_c1": "Cannot continue. See the details (repository not found, conflict, or error).",
+        "maj_apercu": "Update preview", "maj_apercu_fin": "Preview complete: nothing was installed.",
+        "maj_retour": "Return to the previous version", "maj_retour_fin": "Desktop restored",
         "maj_c2": "GitHub unreachable: check the connection, then try again (code 2).",
         "maj_script_absent": "nc-maj was not found.",
         "choix_titre": "What you accept",
@@ -122,7 +126,7 @@ def parse_evenement(ligne):
     if not isinstance(e, dict) or e.get("type") not in TYPES:
         return None
     t = e["type"]
-    if t in ("info", "ok", "avert", "erreur"):
+    if t in ("info", "ok", "avert", "erreur", "plan"):
         if not isinstance(e.get("texte"), str):
             return None
         return {"type": t, "texte": nettoyer_ligne(e["texte"])}
@@ -209,10 +213,21 @@ def est_maj(args):
 
 def nouveautes(depot, n=10):
     """Les derniers commits du dépôt, comme nouveautes() de nc-reglages : [(date, titre)]. Jamais d'exception."""
+    version = ""
     try:
-        r = subprocess.run(["git", "-C", depot, "log", "-%d" % n, "--date=format:%Y-%m-%d",
-                            "--format=%cd%x1f%s"], capture_output=True, text=True, timeout=10,
-                           stdin=subprocess.DEVNULL)
+        with open(os.path.expanduser("~/.config/nc/version-amont"), encoding="ascii") as f:
+            publiee = f.read().strip()
+        if re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", publiee):
+            version = publiee
+    except (OSError, UnicodeError):
+        pass
+    try:
+        cmd = ["git", "-C", depot, "log", "-%d" % n, "--date=format:%Y-%m-%d", "--format=%cd%x1f%s"]
+        for ref in (version, "HEAD") if version else ("HEAD",):
+            r = subprocess.run(cmd + [ref, "--"], capture_output=True, text=True, timeout=10,
+                               stdin=subprocess.DEVNULL)
+            if r.returncode == 0:
+                break
     except (OSError, subprocess.SubprocessError):
         return []
     sortie = []
@@ -522,6 +537,8 @@ class Interface:
         self.env = os.environ if env is None else env
         self.mode, self.langue, self.reste = analyser_args(args, self.env)
         self.maj = est_maj(args)
+        self.apercu = self.maj and "--apercu" in self.reste
+        self.retour = self.maj and "revenir" in self.reste
         self.t = T[self.langue]
         self.osr = lire_os_release(self.env)
         self.session = None
@@ -529,9 +546,10 @@ class Interface:
         self.fini = False
         self.fermer_apres = False
         self.lignes_etapes = []
+        self.lignes_plan = []
         self.choix, self.cases = [], {}
         self._choix_prets = threading.Event()
-        if self.maj:  # pendant la lecture des nouveautés : ce que la mise à jour demanderait (quelques secondes)
+        if self.maj and not (self.apercu or self.retour):
             threading.Thread(target=self._preparer_choix, daemon=True).start()
         self._appliquer_accent()
         self.win = Adw.ApplicationWindow(application=app, title=titre_fenetre(self.t, self.maj), default_width=560,
@@ -567,7 +585,10 @@ class Interface:
 
     def _page_bienvenue(self):
         p = Adw.StatusPage(title=nom_distribution(self.osr), description=self.t["intro"])
-        if self.maj:
+        if self.apercu or self.retour:
+            p.set_title(self.t["maj_apercu" if self.apercu else "maj_retour"])
+            p.set_description("")
+        elif self.maj:
             news = nouveautes(os.path.dirname(HERE))
             p.set_title(self.t["maj_titre"])
             p.set_description("\n".join("%s  %s" % x for x in news) or self.t["maj_rien"])
@@ -582,10 +603,14 @@ class Interface:
                 p.set_icon_name("system-software-install-symbolic")
         else:
             p.set_icon_name("system-software-install-symbolic")
-        b = Gtk.Button(label=self.t["maj_go" if self.maj else "go"], halign=Gtk.Align.CENTER)
+        action = ("maj_apercu" if self.apercu else "maj_retour" if self.retour else
+                  "maj_go" if self.maj else "go")
+        b = Gtk.Button(label=self.t[action], halign=Gtk.Align.CENTER)
         b.add_css_class("pill")
         b.add_css_class("suggested-action")
-        b.connect("clicked", self._suite_maj if self.maj else (lambda *_: self.pile.set_visible_child_name("choix")))
+        suite = (self._lancer if self.apercu or self.retour else self._suite_maj if self.maj
+                 else lambda *_: self.pile.set_visible_child_name("choix"))
+        b.connect("clicked", suite)
         p.set_child(b)
         return p
 
@@ -695,7 +720,7 @@ class Interface:
         exp = Gtk.Expander(label=self.t["journal"])
         exp.set_child(j)
         self.btn_annuler = Gtk.Button(label=self.t["annuler"], halign=Gtk.Align.CENTER)
-        self.btn_annuler.connect("clicked", lambda *_: self.session and self.session.annuler())
+        self.btn_annuler.connect("clicked", lambda *_: self.win.close() if self.fini else self.session.annuler())
         for w in (fen, self.barre, self.etat, exp, self.btn_annuler):
             boite.append(w)
         return boite
@@ -745,6 +770,10 @@ class Interface:
             row.add_suffix(spin)
             self.liste.append(row)
             self.lignes_etapes.append((row, spin))
+        elif t == "plan":
+            self.lignes_plan.append(e["texte"])
+            self.liste.append(Adw.ActionRow(title=e["texte"], use_markup=False))
+            self._journal(e["texte"])
         elif t == "progres":
             self.dernier_progres = time.monotonic()
             self.barre.set_fraction(max(0.0, min(1.0, e["x"] / e["y"])))
@@ -768,6 +797,17 @@ class Interface:
         if not inattendu and code == 0:
             self._marquer_fait()
         ok, msg = message_fin(code, self.langue, inattendu, self.maj)
+        if ok and self.retour:
+            msg = self.t["maj_retour_fin"]
+        if self.apercu or (self.maj and not ok and self.lignes_plan):
+            self.etat.set_label(texte or (self.t["maj_apercu_fin"] if ok else msg))
+            self.barre.set_visible(False)
+            self.btn_annuler.set_label(self.t["fermer"])
+            self.btn_annuler.set_sensitive(True)
+            self.pile.set_visible_child_name("install")
+            if self.fermer_apres:
+                self.win.close()
+            return False
         self.fin_page.set_title(texte or msg)
         self.fin_page.set_icon_name("emblem-ok-symbolic" if ok else "dialog-error-symbolic")
         self.pile.set_visible_child_name("fin")
@@ -797,6 +837,13 @@ class Interface:
             if e["sensible"]:
                 d.set_response_appearance("oui", Adw.ResponseAppearance.DESTRUCTIVE)
             d.set_default_response("oui" if e["defaut"] == "o" else "non")
+            if self.lignes_plan:
+                liste = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR)
+                liste.get_buffer().set_text("\n".join(self.lignes_plan))
+                panneau = Gtk.ScrolledWindow(max_content_height=220, propagate_natural_height=True)
+                panneau.set_child(liste)
+                d.set_extra_child(panneau)
+                self.lignes_plan.clear()
             d.set_close_response("non")
         else:
             d.add_response("ok", t["ok"])

@@ -37,7 +37,7 @@ class Banc:
             outil(self.bin, n, f'echo "{n} $*" >> "{self.journal}"; '
                                f'echo "DF=${{DEBIAN_FRONTEND:-}} GTP=${{GIT_TERMINAL_PROMPT:-}}" >> "{self.d / "vars"}"; exit 1')
         outil(self.bin, "git", 'for a in "$@"; do case "$a" in rev-parse) echo 0123456789abcdef0123456789abcdef01234567; exit 0;; '
-                               'log|diff|ls-files|status|show) exit 0;; esac; done; '
+                               'log|diff|ls-files|status|show) exit 0;; merge-base) exit 1;; esac; done; '
                                f'echo "git $*" >> "{self.journal}"; exit 1')
         outil(self.bin, "fc-match", 'echo "MaterialSymbolsRounded.ttf: Material Symbols Rounded"')
         for n in BASE:

@@ -30,7 +30,7 @@ if ! . "$REPO/home/.local/bin/nc-langue" 2>/dev/null; then
 fi
 STATE="$HOME/.local/state/noctalia-config"
 OLD_STATE="$HOME/.local/state/legion-dotfiles"   # sauvegardes des versions « legion » de ce dépôt
-BK="$STATE/backup-$(date +%Y%m%d-%H%M%S)"
+BK="$STATE/backup-$(date +%Y%m%d-%H%M%S)-$$"
 MODE=full
 SEULEMENT=""   # --seulement killswitch | energie : une seule étape root facultative, rien d'autre
 GARMIN=0   # --garmin : tableau de bord Santé Garmin (connecteur non officiel), sans poser la question
@@ -86,7 +86,7 @@ if [ "${NC_UI:-0}" = 1 ]; then
     # sudo sans terminal : SUDO_ASKPASS + une enveloppe « sudo -A » en tête du PATH (couvre aussi les sous-scripts)
     NC_VRAI_SUDO="$(command -v sudo 2>/dev/null || true)"
     if [ -n "$NC_VRAI_SUDO" ]; then
-      NC_UI_BIN="$(mktemp -d 2>/dev/null || true)"
+      NC_UI_BIN="$(TMPDIR=/tmp mktemp -d 2>/dev/null || true)"
       if [ -n "$NC_UI_BIN" ]; then
         printf '#!/bin/sh\nexec "%s" -A "$@"\n' "$NC_VRAI_SUDO" >"$NC_UI_BIN/sudo"
         chmod 700 "$NC_UI_BIN/sudo"
@@ -278,7 +278,7 @@ avec_progres() {
   local msg="$1" log="$2" pid t0=$SECONDS i=0 roue='|/-\' pc="" fpc xy
   fpc="$(t ' · %d %%' ' · %d%%')"
   shift 2
-  "$@" >"$log" 2>&1 &
+  "$@" >"$log" 2>&1 5>&- &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     pc="$(grep -ao '\[[0-9]*/[0-9]*\]' "$log" 2>/dev/null | tail -1 | awk -F'[][/]' -v f="$fpc" '$3 > 0 { printf f, 100 * $2 / $3 }' || true)"
@@ -868,27 +868,87 @@ if [ "$LISTER" = 1 ]; then
   exit 0
 fi
 
-# ── Retour arrière ───────────────────────────────────────────────────────────
-if [ "$MODE" = restore ]; then
-  last="$(ls -1d "$STATE"/backup-* "$OLD_STATE"/backup-* 2>/dev/null | awk -F/ '{ print $NF "\t" $0 }' | sort | tail -1 | cut -f2- || true)"
-  [ -n "$last" ] || die "$(t "aucune sauvegarde trouvée dans $STATE" "no backup found in $STATE")"
-  say "$(t "Restauration de $last" "Restoring $last")"
-  ask "$(t "Remettre tes anciens fichiers et mettre de côté ceux ajoutés par l'installation (rien n'est supprimé) ?" "Put your old files back and move aside the ones added by the install (nothing is deleted)?")" n || exit "$ANNULE"
-  # Toute sortie après l'arrêt de la barre doit la relancer, sans masquer l'échec de la restauration.
-  noctalia_arrete=0
-  fin_restauration() {
-    local code=$?
-    trap - EXIT INT TERM
-    if [ "$noctalia_arrete" = 1 ]; then
-      systemctl --user daemon-reload 2>/dev/null || true
-      systemctl --user start noctalia.service 2>/dev/null || true
-    fi
-    exit "$code"
-  }
+MAJ=0; MAJ_COMMENCE=0; MAJ_COPIE=0
+[ -z "${NC_MAJ_DEPOT:-}" ] || MAJ=1
+maj_fichiers() {
+  local depot="$REPO"
+  case "$1" in rollback|rollback-plan) depot="${NC_MAJ_DEPOT:-$REPO}" ;; esac
+  python3 -I "$REPO/installeur/nc-maj-fichiers.py" "$1" "$depot" "$HOME" "${@:2}"
+}
+maj_verrou() {
+  mkdir -p "$STATE"
+  exec 5>"$STATE/verrou-maj"
+  flock -n 5 || die "$(t "Une installation ou une restauration est déjà en cours." "An install or rollback is already running.")"
+}
+maj_lignes() {
+  local ligne
+  while IFS= read -r ligne; do
+    nc_ui_txt plan "$ligne"
+    printf '   %s\n' "$ligne"
+  done <<<"$1"
+}
+NOCT_ARRETEE=0
+arreter_noctalia() {
+  [ "$NOCT_ARRETEE" = 0 ] || return 0
+  systemctl --user is-active --quiet noctalia.service 2>/dev/null || return 0
+  NOCT_ARRETEE=1
+  systemctl --user stop noctalia.service
+}
+relancer_noctalia() {
+  [ "$NOCT_ARRETEE" = 1 ] || return 0
+  NOCT_ARRETEE=0
+  systemctl --user start noctalia.service 2>/dev/null || true
+}
+fin_restauration() {
+  local code=$?
+  trap - EXIT INT TERM
+  if have systemctl; then systemctl --user daemon-reload 2>/dev/null || true; fi
+  relancer_noctalia
+  exit "$code"
+}
+preparer_restauration() {
   trap fin_restauration EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  if have systemctl && systemctl --user stop noctalia.service 2>/dev/null; then noctalia_arrete=1; fi
+  arreter_noctalia
+}
+
+if [ "${NC_MAJ_RETOUR:-0}" = 1 ]; then
+  [ "$MODE" = restore ] || die "$(t "Retour arrière : --restore est nécessaire." "Rollback requires --restore.")"
+  say "$(t "Retour à la version précédente du bureau" "Roll back to the previous desktop version")"
+  if plan="$(maj_fichiers rollback-plan 2>&1)"; then
+    journal_retenu="${plan%%$'\n'*}"
+    maj_lignes "${plan#*$'\n'}"
+  else
+    maj_lignes "$plan"
+    die "$(t "Aucun fichier n'a été restauré." "No files were restored.")"
+  fi
+  reponse=n; [ "$OUI" != 1 ] || reponse=o
+  ask "$(t "Restaurer les fichiers et la version du bureau (ni Git, ni le système) ?" "Restore desktop files and version (not Git or the system)?")" "$reponse" || exit "$ANNULE"
+  maj_verrou
+  preparer_restauration
+  if ! plan="$(maj_fichiers rollback "$journal_retenu" 2>&1)"; then
+    maj_lignes "$plan"
+    die "$(t "Retour arrière incomplet." "Rollback did not complete.")"
+  fi
+  ok "$(t "Bureau restauré. Ferme puis rouvre ta session." "Desktop restored. Log out and back in.")"
+  exit 0
+fi
+
+# ── Retour arrière ───────────────────────────────────────────────────────────
+if [ "$MODE" = restore ]; then
+  maj_verrou
+  if [ -e "$HOME/.config/nc/installation-en-cours" ] && have python3; then
+    maj_fichiers pending || die "$(t "Utilise nc-maj revenir pour une mise à jour interrompue." "Use nc-update revenir for an interrupted update.")"
+  fi
+  last="$(ls -1d "$STATE"/backup-* "$OLD_STATE"/backup-* 2>/dev/null | awk -F/ '{ print $NF "\t" $0 }' | sort | tail -1 | cut -f2- || true)"
+  [ -n "$last" ] || die "$(t "aucune sauvegarde trouvée dans $STATE" "no backup found in $STATE")"
+  if [ -f "$last/.maj/journal.json" ]; then
+    die "$(t "Cette sauvegarde est liée à une mise à jour : utilise nc-maj revenir pour restaurer aussi la version du bureau." "This backup belongs to an update: use nc-update revenir to restore the desktop version too.")"
+  fi
+  say "$(t "Restauration de $last" "Restoring $last")"
+  ask "$(t "Remettre tes anciens fichiers et mettre de côté ceux ajoutés par l'installation (rien n'est supprimé) ?" "Put your old files back and move aside the ones added by the install (nothing is deleted)?")" n || exit "$ANNULE"
+  preparer_restauration
   # Un fichier ajouté par l'installation peut avoir été modifié depuis (tes réglages, ton travail) : il est déplacé, avec
   # son chemin, dans un dossier horodaté de la sauvegarde ; rien n'est supprimé. Pour le récupérer : le remettre à sa place.
   ECARTE="$last/ecarte-$(date +%Y%m%d-%H%M%S)"
@@ -920,7 +980,7 @@ if [ "$MODE" = restore ]; then
     mkdir -p "$HOME/$(dirname "$rel")"
     cp -a -- "$last/$rel" "$HOME/$rel"
   done
-  (cd "$last" && find . -path ./system -prune -o -path ./silencieux -prune -o -path './ecarte-*' -prune -o \( -type f -o -type l \) ! -name .created ! -path ./.remplaces -print0 |
+  (cd "$last" && find . -path ./system -prune -o -path ./silencieux -prune -o -path ./.maj -prune -o -path './ecarte-*' -prune -o \( -type f -o -type l \) ! -name .created ! -path ./.remplaces -print0 |
     while IFS= read -r -d '' f; do
       for rel in "${blocs[@]}"; do
         [[ "$f" != "./$rel" && "$f" != "./$rel/"* ]] || continue 2
@@ -945,6 +1005,7 @@ if [ "$MODE" = seulement ]; then
   exit 0
 fi
 
+installeur_graphique() {
 # ── --graphique : l'installeur GTK4 s'il est possible, sinon on continue ici, dans le terminal ───────────────────────────────────
 if [ "$GRAPHIQUE" = 1 ]; then
   if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -r "$REPO/installeur/gtk.sh" ]; then
@@ -960,6 +1021,9 @@ if [ "$GRAPHIQUE" = 1 ]; then
   fi
   info "$(t "Installeur graphique indisponible : on continue dans le terminal." "Graphical installer unavailable: continuing in the terminal.")"
 fi
+}
+
+verifications() {
 
 # ── Vérifications ────────────────────────────────────────────────────────────
 say "$(t "Vérifications" "Checks")"
@@ -970,7 +1034,7 @@ if [ "$FAMILY" = nixos ] && [ "$MODE" != files ]; then
   if [ ${#manque[@]} -gt 0 ]; then
     # Sans root (ni root ni groupe wheel, comme un poste partagé) : pas de configuration Nix à modifier
     if [ "$(id -u)" != 0 ] && [[ " $(id -nG 2>/dev/null) " != *" wheel "* ]]; then
-      if [[ "$ADAPTATEUR_REV" =~ ^[0-9a-f]{40}$ ]] && have nix; then
+      if [ "$MAJ" = 0 ] && [[ "$ADAPTATEUR_REV" =~ ^[0-9a-f]{40}$ ]] && have nix; then
         adaptateur="github:${NIXOS_LIEN#https://github.com/}/$ADAPTATEUR_REV#$ADAPTATEUR_APP"
         info "$(t "Possible sans root : lancer l'adaptateur communautaire (non officiel, pas tenu par nous) à la révision relue $ADAPTATEUR_REV, par nix run ($adaptateur). Rien n'est installé dans le système." "Possible without root: run the community adapter (unofficial, not maintained by us) at the reviewed revision $ADAPTATEUR_REV, with nix run ($adaptateur). Nothing is installed system-wide.")"
         # Réponse par défaut non, sans « sensible » : --oui ne l'accepte jamais
@@ -1037,7 +1101,6 @@ for d in /sys/bus/pci/devices/*; do
   if [ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ]; then NVIDIA=1; else OTHER_GPU=1; fi
 done
 HYBRID=$((NVIDIA && OTHER_GPU))
-dmi() { cat "/sys/class/dmi/id/$1" 2>/dev/null || true; }
 # Faut-il proposer de couper nvidia-persistenced (étape 5e) ? Ce service des paquets NVIDIA (Arch, Fedora, Debian)
 # garde la carte initialisée, donc allumée (environ 5 W) même quand rien ne s'en sert. Seulement sur un portable
 # hybride : batterie, NVIDIA et carte intégrée (nc_pc_hybride), écran interne sur la carte intégrée (nc-gpu-mode
@@ -1068,7 +1131,6 @@ hypr_version() {
   fi
   echo "$v"
 }
-ver_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }   # ver_ge A B : A >= B
 
 if [ "$MODE" != files ]; then
   # Fedora : Noctalia v5 n'est dans les dépôts qu'à partir de Fedora 44 ; vérifié avant de toucher à quoi que ce soit
@@ -1241,6 +1303,13 @@ if [ "$MODE" != files ]; then
   [ -n "$nv" ] || warn "$(t "Noctalia est présent mais sa version ne répond pas ; poursuite des autres vérifications." "Noctalia is present but its version is unavailable; continuing the other checks.")"
   ok "Hyprland $hv · Noctalia (${nv:-$(t 'version inconnue' 'unknown version')})"
 fi
+}
+
+dmi() { cat "/sys/class/dmi/id/$1" 2>/dev/null || true; }
+ver_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }   # ver_ge A B : A >= B
+qs_ver() { qs --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1; }
+
+detecter_configuration() {
 
 # ── Écran ────────────────────────────────────────────────────────────────────
 # Écran principal : l'écran interne d'un portable (eDP), sinon le premier branché.
@@ -1248,7 +1317,8 @@ fi
 # seuils que Hyprland, sans descendre sous 1600 x 900 points) et donc sa taille « logique » en points.
 info "$(t "Détection des écrans…" "Detecting displays…")"
 MON=""; PXW=0; PXH=0; MMW=0; MMH=0
-if have hyprctl && mj="$(sonder 5s 'hyprctl monitors' hyprctl monitors all -j)"; then
+if have jq && have hyprctl &&
+   mj="$(sonder 5s 'hyprctl monitors' hyprctl monitors all -j)"; then
   mj="$(jq -c '([.[] | select(.name | startswith("eDP"))][0]) // .[0] // empty' <<<"$mj" 2>/dev/null || true)"
   if [ -n "$mj" ]; then
     MON="$(jq -r .name <<<"$mj")"
@@ -1368,6 +1438,106 @@ info "$(t "Vérification de l’agent polkit…" "Checking the polkit agent…")
 # list-unit-files, pas « cat » : « cat » réussit aussi avec le seul dossier .service.d du dépôt (nc-apres-session.conf), et
 # l'agent de Noctalia serait coupé dès le 2e passage alors qu'aucun agent KDE n'est installé
 if [ -n "$(sonder 5s 'systemctl polkit' systemctl --user list-unit-files plasma-polkit-agent.service --no-legend)" ]; then POLKIT=false; KDE_POLKIT=1; fi
+}
+
+# L'aperçu et la copie prennent les mêmes entrées. Les paquets et polices peuvent changer
+# la détection : le plan est refait avant de toucher aux fichiers de la session.
+ile_modules() {
+  have qs && ver_ge "$(qs_ver || true)" 0.3 &&
+    TMPDIR=/tmp XDG_CONFIG_HOME=/dev/null XDG_DATA_HOME=/dev/null XDG_STATE_HOME=/dev/null bash "$REPO/home/.local/bin/nc-qs-capture" --modules
+}
+ile_police() {
+  POLICE_ICONES="$HOME/.local/share/fonts/MaterialSymbolsRounded.ttf"
+  if [ "$FAMILY" = nixos ] && [ ! -s "$POLICE_ICONES" ]; then
+    POLICE_ICONES=""
+    case "$(XDG_CACHE_HOME=/dev/null fc-match -f '%{family}' 'Material Symbols Rounded' 2>/dev/null || true)" in
+      *"Material Symbols Rounded"*) POLICE_ICONES="$(XDG_CACHE_HOME=/dev/null fc-match -f '%{file}' 'Material Symbols Rounded' 2>/dev/null || true)" ;;
+    esac
+  fi
+}
+detecter_rendu() {
+  DISTRO_LOGO=""
+  if [ "$OSID" = arch ]; then
+    DISTRO_LOGO="$HOME/.config/noctalia/arch-logo.png"
+  else
+    local n f
+    for n in ${OSLOGO:+"$OSLOGO"} "${OSID}-logo" "${OSID}-logo-icon" "distributor-logo-${OSID}" "${OSID}"; do
+      for f in "/usr/share/pixmaps/$n.svg" "/usr/share/pixmaps/$n.png" "/usr/share/icons/hicolor/scalable/apps/$n.svg" \
+               "/usr/share/icons/hicolor/256x256/apps/$n.png" "/usr/share/icons/hicolor/128x128/apps/$n.png"; do
+        [ -r "$f" ] && { DISTRO_LOGO="$f"; break 2; }
+      done
+    done
+  fi
+  QT_STYLE=Fusion
+  if [ -n "$(find /usr/lib /usr/lib64 -path '*qt6/plugins/styles/breeze*.so' -print -quit 2>/dev/null || true)" ]; then QT_STYLE=Breeze; fi
+  ILE=noctalia
+  if ile_modules; then
+    ile_police
+    if [ -s "$POLICE_ICONES" ] || [ -n "${POLICE_STAGE:-}" ]; then ILE=quickshell; fi
+  fi
+  if [ "$ILE" = quickshell ]; then
+    ILE_CENTRE=""; NOTIF_NOCTALIA=false; NOTIF_WIDGET=""; PLUGIN_ILE=""
+  else
+    ILE_CENTRE='"nc/ile:pilule"'; NOTIF_NOCTALIA=true; NOTIF_WIDGET=', "notifications"'; PLUGIN_ILE=', "nc/ile"'
+  fi
+  ICON_THEME=NC
+  RENDU_ARGS=(HOME="$HOME" MONITOR="$MON" KB_LAYOUT="$KBL" KB_VARIANT="$KBV" KB_OPTIONS="$KBO" BROWSER="$BROWSER"
+    LCX="$LCX" LCY1="$LCY1" LCY2="$LCY2" LCY3="$LCY3" LCY4="$LCY4" LCY5="$LCY5" DISTRO_LOGO="$DISTRO_LOGO"
+    POLKIT="$POLKIT" QT_STYLE="$QT_STYLE" ICON_THEME="$ICON_THEME" ILE_CENTRE="$ILE_CENTRE" NOTIF_NOCTALIA="$NOTIF_NOCTALIA"
+    NOTIF_WIDGET="$NOTIF_WIDGET" PLUGIN_ILE="$PLUGIN_ILE")
+}
+choix_nixos() {
+  NIXOS_TERM=o; NIXOS_NVIM=o
+  [ "$FAMILY" = nixos ] && [ "$MODE" != files ] || return 0
+  local f
+  for f in .zshrc .p10k.zsh; do
+    if { [ -e "$HOME/$f" ] || [ -L "$HOME/$f" ]; } && { [ -L "$HOME/$f" ] || ! cmp -s "$root/$f" "$HOME/$f"; }; then NIXOS_TERM=n; fi
+  done
+  if { [ -e "$HOME/.config/nvim" ] || [ -L "$HOME/.config/nvim" ]; } &&
+     { [ -L "$HOME/.config/nvim" ] || ! diff -rq "$root/.config/nvim" "$HOME/.config/nvim" >/dev/null 2>&1; }; then NIXOS_NVIM=n; fi
+  if [ "$MAJ" = 0 ]; then
+    if [ "$NIXOS_TERM" = n ] && ask "$(t "Remplacer ton ~/.zshrc et ton ~/.p10k.zsh (ils seront sauvegardés) ?" "Replace your ~/.zshrc and ~/.p10k.zsh (they will be backed up)?")" n; then NIXOS_TERM=o; fi
+    if [ "$NIXOS_NVIM" = n ] && ask "$(t "Remplacer ta config ~/.config/nvim (elle sera sauvegardée) ?" "Replace your ~/.config/nvim config (it will be backed up)?")" n; then NIXOS_NVIM=o; fi
+  fi
+}
+planifier_maj() {
+  local resultat code=0 action="${1:-plan}"
+  detecter_rendu
+  choix_nixos
+  resultat="$(maj_fichiers "$action" "$BK" "$FAMILY" "$MODE" "$NIXOS_TERM" "$NIXOS_NVIM" "${RENDU_ARGS[@]}" 2>&1)" || code=$?
+  if [ "$code" = 1 ]; then die "$resultat"; fi
+  PLAN_MAJ="${resultat#*$'\n'}"; JETON_MAJ="${resultat%%$'\n'*}"
+  if [ "$code" != 0 ]; then
+    maj_lignes "$PLAN_MAJ"
+    die "$(t "Conflits dans les fichiers installés : aucun fichier n'a été remplacé." "Conflicts in installed files: no files were replaced.")"
+  fi
+}
+root="$REPO/home"
+if [ "$MAJ" = 1 ]; then
+  case "$MODE" in restore|seulement) die "$(t "Cette option ne met pas à jour le bureau." "This option does not update the desktop.")" ;; esac
+  have python3 && have timeout || die "$(t "Python 3 et timeout sont nécessaires à l'aperçu." "Python 3 and timeout are required for the preview.")"
+  export NC_MAJ_CANDIDAT
+  NC_MAJ_CANDIDAT="$(git -C "$REPO" rev-parse --verify HEAD)" || die "$(t "Candidat Git invalide." "Invalid Git candidate.")"
+  say "$(t "Fichiers installés : aperçu de la mise à jour" "Installed files: update preview")"
+  if [ -f "$HOME/.config/uwsm/env" ] && [ ! -e "$HOME/.config/uwsm/env.d/perso" ] &&
+     ! grep -qF '.config/uwsm/env.d/perso' "$HOME/.config/uwsm/env"; then
+    maj_lignes "$(t "Ancien fichier UWSM : si tu y as ajouté des variables, déplace-les dans ~/.config/uwsm/env.d/perso ; la mise à jour ne les y déplace pas." "Legacy UWSM file: if you added variables, move them to ~/.config/uwsm/env.d/perso; the update does not move them there.")"
+  fi
+  detecter_configuration
+  planifier_maj
+  maj_lignes "$PLAN_MAJ"
+  [ "${NC_MAJ_APERCU:-0}" != 1 ] || exit 0
+else
+  installeur_graphique "$@"
+  maj_verrou
+  if [ -e "$HOME/.config/nc/installation-en-cours" ] && have python3; then
+    maj_fichiers pending || die "$(t "Une mise à jour est interrompue." "An update was interrupted.")"
+  fi
+  verifications
+  detecter_configuration
+fi
+
+verifier_verrouillage() {
 # Nom affiché au démarrage (GRUB) : modèle du PC s'il est lisible, sinon nom de la distribution
 BOOT_TITLE="$( { [ "$(dmi sys_vendor)" = LENOVO ] && dmi product_version || dmi product_name; } | tr -cd 'A-Za-z0-9 ._-' | sed -E 's/ +/ /g; s/^ //; s/ $//')"
 w_last="${BOOT_TITLE##* }"
@@ -1389,6 +1559,8 @@ if [ "$MODE" != files ] && have noctalia; then
     die "$(t "l'écran est verrouillé : relance l'installation une fois la session déverrouillée." "the screen is locked: run the install again once the session is unlocked.")"
   fi
 fi
+}
+[ "$MAJ" = 1 ] || verifier_verrouillage
 
 echo
 info "$(t "Ce script va :" "This script will:")"
@@ -1400,21 +1572,35 @@ info "$(t "  4. activer les services de ta session (barre, couleurs, miniatures,
 [ "$MODE" = full ] && info "$(t "  5. te proposer, une par une, les étapes système pas encore faites (énergie, Wi-Fi, démarrage, écran de connexion, pilote NVIDIA)." "  5. offer you, one by one, the system steps not done yet (power, Wi-Fi, boot, login screen, NVIDIA driver).")"
 ask "$(t "On y va ?" "Ready to go?")" o || exit "$ANNULE"
 
-mkdir -p "$BK"
+if [ "$MAJ" = 1 ]; then
+  premier_jeton="$JETON_MAJ"
+  planifier_maj
+  if [ "$premier_jeton" != "$JETON_MAJ" ]; then
+    info "$(t "Les fichiers ont changé depuis l'aperçu : voici le nouveau plan." "Files changed since the preview: here is the revised plan.")"
+    maj_lignes "$PLAN_MAJ"
+    ask "$(t "Appliquer ce nouveau plan de fichiers ?" "Apply this revised file plan?")" n || exit "$ANNULE"
+  fi
+  maj_verrou
+else
+  mkdir -p "$BK"
+fi
 tmp="$(mktemp)"
-# Noctalia n'est arrêtée que le temps de copier les fichiers (étape 2) ; quoi qu'il arrive (erreur, Ctrl-C, kill), la
-# sortie du script la relance. Le dossier de sauvegarde vide est retiré (pas de sauvegarde vide).
-NOCT_ARRETEE=0
-relancer_noctalia() {
-  [ "$NOCT_ARRETEE" = 1 ] || return 0
-  NOCT_ARRETEE=0
-  systemctl --user start noctalia.service 2>/dev/null || true
-}
+POLICE_STAGE=""; DOTO_STAGE=""
+# Noctalia réécrit ses réglages : elle est arrêtée le temps de copier ou restaurer les fichiers.
 sortie_install() {
   local code="${1:-$?}"
   trap - INT TERM EXIT
+  if [ "${MAJ_COMMENCE:-0}" = 1 ]; then
+    local retour=""
+    if ! { [ "$MAJ_COPIE" = 0 ] || arreter_noctalia; } ||
+       ! retour="$(python3 -I "$REPO/installeur/nc-maj-fichiers.py" abort "$NC_MAJ_DEPOT" "$HOME" "${BK##*/}" 2>&1)"; then
+      [ -z "$retour" ] || maj_lignes "$retour"
+      warn "$(t "Journal conservé : utilise nc-maj revenir pour reprendre la restauration." "Journal preserved: use nc-update revenir to resume rollback.")"
+    fi
+    if [ "$MAJ_COPIE" = 1 ] && have systemctl; then systemctl --user daemon-reload 2>/dev/null || true; fi
+  fi
   relancer_noctalia
-  rm -f "$tmp"
+  rm -f -- "$tmp" "$POLICE_STAGE" "$DOTO_STAGE"
   if [ "${NC_UI:-0}" = 1 ]; then nc_ui_fin "$code"; fi
   # Pas de sauvegarde vide : les dossiers laissés vides par les sauvegardes retirées (dossiers utilisateur, signets), puis
   # $BK lui-même s'il ne garde rien. rmdir ne retire qu'un dossier vide : rien d'autre n'est touché.
@@ -1424,6 +1610,12 @@ sortie_install() {
 trap 'sortie_install 130' INT
 trap 'sortie_install 143' TERM
 trap sortie_install EXIT
+if [ "$MAJ" = 1 ]; then
+  maj_fichiers begin "$BK" || die "$(t "Impossible d'ouvrir le journal de mise à jour." "Could not open the update journal.")"
+  MAJ_COMMENCE=1
+  verifications
+  verifier_verrouillage
+fi
 
 # Sauvegarde d'un fichier ou dossier de ta session avant de le remplacer ou de le supprimer
 declare -A SAUVEGARDES_FAITES=()
@@ -1461,7 +1653,7 @@ ecrire_atomique() { # ecrire_atomique FICHIER < contenu
   if [ -e "$reel" ]; then chmod --reference="$reel" "$tmpf" 2>/dev/null || true; else chmod 0644 "$tmpf"; fi
   mv -f -- "$tmpf" "$reel"
 }
-# Valeur sûre dans le texte de remplacement d'un « s|…|…| » de sed (la barre oblique inverse, & et | y ont un sens)
+# Valeur sûre dans le texte de remplacement d'une commande « s|…|…| » de sed (fragments système).
 esc_sed() { printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g'; }
 
 # Fusion du hook gamemode dans ~/.config/gamemode.ini sans rien écraser : ajoute seulement start= et end= de [custom]
@@ -1509,10 +1701,32 @@ noter_silencieux() { # noter_silencieux "ce qui a changé" "où est la sauvegard
   SILENCIEUX+=("$1"$'\t'"$2")
 }
 
+migrer_uwsm() {
+  # Migration historique, avant remplacement d'uwsm/env. Ce dernier lit env.d/perso, jamais remplacé.
+  local env_uwsm="$HOME/.config/uwsm/env" perso="$HOME/.config/uwsm/env.d/perso" extra=""
+  [ ! -e "$perso" ] || return 0
+  mkdir -p "$(dirname "$perso")"
+  if [ -f "$env_uwsm" ] && [ "$MODE" != files ]; then
+    extra="$( { grep -E '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$env_uwsm" || true; } |
+              { grep -vE '^[[:space:]]*(export[[:space:]]+)?(PATH|_nc_p|QT_QPA_PLATFORMTHEME)=' || true; } |
+              { grep -vxFf "$REPO/home/.config/uwsm/env" || true; } )"
+  fi
+  { printf '# Tes variables d'"'"'environnement pour toute la session (uwsm), une par ligne : export NOM=valeur\n'
+    printf '# Ce fichier est à toi : noctalia-config ne le remplace jamais (uwsm/env le lit).\n'
+    [ -z "$extra" ] || printf '%s\n' "$extra"; } | ( umask 077; ecrire_atomique "$perso" )
+  chmod 600 "$perso" 2>/dev/null || true
+  [ -z "$extra" ] || noter_silencieux "variables perso de ~/.config/uwsm/env reprises dans ~/.config/uwsm/env.d/perso" "ancien ~/.config/uwsm/env : $BK/.config/uwsm/env"
+}
+
+preparer_police() {
+  local dossier
+  dossier="$(dirname -- "$1")"
+  mkdir -p -- "$dossier" && mktemp "$dossier/.nc-police-XXXXXX"
+}
+
 # ── 1. Paquets ───────────────────────────────────────────────────────────────
 # Fedora : l'île dynamique demande Quickshell 0.3 ; Fedora 44 n'a qu'un instantané plus ancien (0.2), Fedora 43 rien.
 # Dépôt communautaire (COPR) errornointernet/quickshell, tenu à jour (0.3.x)
-qs_ver() { qs --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1; }
 if [ "$MODE" != files ] && [ "$FAMILY" = fedora ] && ! ver_ge "$(qs_ver || true)" 0.3; then
   info "$(t "L'île dynamique utilise Quickshell 0.3, absent des dépôts de Fedora : dépôt communautaire COPR errornointernet/quickshell" "The dynamic island uses Quickshell 0.3, which isn't in Fedora's repositories: community COPR repository errornointernet/quickshell")"
   avertir_depot_tiers "COPR errornointernet/quickshell" "dnf -y copr enable"
@@ -1614,130 +1828,12 @@ elif [ "$MODE" != files ]; then
   esac
 fi
 
-# Logo de la distribution dans la barre (coloré aux couleurs du thème) ; vide = icône de Noctalia.
-# Cherché APRÈS l'installation des paquets : le logo (Fedora…) peut venir d'un paquet installé à l'étape 1
-DISTRO_LOGO=""
-if [ "$OSID" = arch ]; then
-  DISTRO_LOGO="$HOME/.config/noctalia/arch-logo.png"
-else
-  for n in ${OSLOGO:+"$OSLOGO"} "${OSID}-logo" "${OSID}-logo-icon" "distributor-logo-${OSID}" "${OSID}"; do
-    for f in "/usr/share/pixmaps/$n.svg" "/usr/share/pixmaps/$n.png" "/usr/share/icons/hicolor/scalable/apps/$n.svg" \
-             "/usr/share/icons/hicolor/256x256/apps/$n.png" "/usr/share/icons/hicolor/128x128/apps/$n.png"; do
-      [ -r "$f" ] && { DISTRO_LOGO="$f"; break 2; }
-    done
-  done
-fi
-ok "$(t "Logo de la barre : ${DISTRO_LOGO:-icône de Noctalia}" "Bar logo: ${DISTRO_LOGO:-Noctalia icon}")"
-
 # ── 2. Fichiers ──────────────────────────────────────────────────────────────
 say "$(t "2. Fichiers de configuration" "2. Configuration files")"
-NOCT_WAS_ACTIVE=0
-if [ "$MODE" != files ] && systemctl --user is-active --quiet noctalia.service 2>/dev/null; then
-  NOCT_WAS_ACTIVE=1
-  NOCT_ARRETEE=1   # le trap de sortie la relance, quoi qu'il arrive
-  systemctl --user stop noctalia.service   # Noctalia réécrit ses réglages : on l'arrête pendant la copie seulement
-fi
-
-# Variables d'environnement perso de uwsm : ~/.config/uwsm/env.d/perso (lu par uwsm/env, jamais écrasé). Ce que tu avais
-# ajouté à la main dans ~/.config/uwsm/env y est repris avant que ce fichier soit remplacé (l'ancien reste dans la sauvegarde).
-UENV="$HOME/.config/uwsm/env"; UPERSO="$HOME/.config/uwsm/env.d/perso"
-if [ ! -e "$UPERSO" ]; then
-  mkdir -p "$(dirname "$UPERSO")"
-  uextra=""
-  if [ -f "$UENV" ] && [ "$MODE" != files ]; then
-    uextra="$( { grep -E '^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$UENV" || true; } |
-               { grep -vE '^[[:space:]]*(export[[:space:]]+)?(PATH|_nc_p|QT_QPA_PLATFORMTHEME)=' || true; } |
-               { grep -vxFf "$REPO/home/.config/uwsm/env" || true; } )"
-  fi
-  { printf '# Tes variables d'"'"'environnement pour toute la session (uwsm), une par ligne : export NOM=valeur\n'
-    printf '# Ce fichier est à toi : noctalia-config ne le remplace jamais (uwsm/env le lit).\n'
-    [ -z "$uextra" ] || printf '%s\n' "$uextra"; } | ( umask 077; ecrire_atomique "$UPERSO" )
-  chmod 600 "$UPERSO" 2>/dev/null || true
-  [ -z "$uextra" ] || noter_silencieux "variables perso de ~/.config/uwsm/env reprises dans ~/.config/uwsm/env.d/perso" "ancien ~/.config/uwsm/env : $BK/.config/uwsm/env"
-fi
-unset UENV UPERSO uextra
-
-# Ancien cockpit QML orphelin : remplacé par Jarvis.qml, sauvegardé avant retrait.
-rel=.config/quickshell/nc-ile/JarvisDashboard.qml
-if [ -f "$HOME/$rel" ] || [ -L "$HOME/$rel" ]; then
-  backup "$rel"
-  rm -f -- "$HOME/$rel"
-fi
-
-# Ancienne version de ce dépôt (noms « legion ») : fichiers retirés après sauvegarde, réglages renommés
-migrated=0
-OLD_UNITS=(legion-theme-sync.path legion-theme-sync.service legion-carousel-thumbs.path legion-carousel-thumbs.service legion-profile-sync.service)
-for u in "${OLD_UNITS[@]}"; do
-  if [ -e "$HOME/.config/systemd/user/$u" ]; then
-    systemctl --user disable --now "$u" >/dev/null 2>&1 || true
-    backup ".config/systemd/user/$u"; rm -f "$HOME/.config/systemd/user/$u"; migrated=1
-  fi
-done
-for rel in .local/bin/legion-{apps,boot-wallpaper,brightness,carousel-thumbs,finger,greeting,keys,kill,launch,pin,profile,profile-sync,shell,shell-msg,size,sysinfo,term-logo,theme-sync,tosp,wallpaper-colors} \
-           .local/share/noctalia/plugins/legion-{launcher,carousel,keys} .config/legion .local/share/legion \
-           .config/fastfetch/legion.jsonc .config/kitty/themes/legion-midnight.conf; do
-  if [ -e "$HOME/$rel" ]; then backup "$rel"; rm -rf "${HOME:?}/$rel"; migrated=1; fi
-done
-rm -rf "$HOME/.cache/legion"
-PDATA="$HOME/.local/state/noctalia/plugins/data"
-if [ -d "$PDATA/legion" ] && [ ! -e "$PDATA/nc" ]; then mv "$PDATA/legion" "$PDATA/nc"; migrated=1; fi
-[ -f "$HOME/.config/legion-profile.conf" ] && [ ! -e "$HOME/.config/nc-profile.conf" ] && mv "$HOME/.config/legion-profile.conf" "$HOME/.config/nc-profile.conf"
-NSET="$HOME/.local/state/noctalia/settings.toml"
-if [ -f "$NSET" ] && grep -qE 'legion-(time|date|media)' "$NSET"; then
-  backup .local/state/noctalia/settings.toml
-  sed -i -E 's/legion-(time|date|media)/nc-\1/g' "$NSET"; migrated=1
-fi
-# Écran de verrouillage : Noctalia garde sa propre disposition (settings.toml), qui passe avant config.toml ; celle
-# des anciennes versions (lecteur nc-media de Noctalia) est retirée pour que la capsule de musique s'applique
-if [ -f "$NSET" ] && grep -qF 'lockscreen_widgets.widget.nc-media]' "$NSET"; then
-  backup .local/state/noctalia/settings.toml
-  python3 -I - "$NSET" <<'PYEOF'
-import os, re, sys
-p = sys.argv[1]; out, saute = [], False
-for l in open(p).read().splitlines():
-    if re.match(r'^\s*\[', l):
-        saute = bool(re.match(r'^\s*\[lockscreen_widgets', l))
-    if not saute:
-        out.append(l)
-tmp = p + ".nc-tmp"
-with open(tmp, "w") as f:
-    f.write("\n".join(out) + "\n")
-os.replace(tmp, p)                      # d'un seul coup
-PYEOF
-  migrated=1
-fi
-if [ -f "$HOME/.zshrc" ] && grep -qF '.config/legion/greeting.zsh' "$HOME/.zshrc"; then
-  backup .zshrc
-  sed -i 's#\.config/legion/greeting\.zsh#.config/nc/greeting.zsh#g' "$HOME/.zshrc"; migrated=1
-fi
-# Ton ~/.zshrc (copié d'une version plus ancienne) charge ia.zsh mais pas outils.zsh : une seule ligne de plus, juste après
-if [ -f "$HOME/.zshrc" ] && grep -qE 'source.*\.config/nc/ia\.zsh' "$HOME/.zshrc" && ! grep -qF '.config/nc/outils.zsh' "$HOME/.zshrc"; then
-  if NC_QID=zsh-outils ask "$(t "Ajouter une ligne à ton ~/.zshrc pour les outils modernes du terminal (fzf, zoxide, eza, bat…) ?" "Add one line to your ~/.zshrc for the modern terminal tools (fzf, zoxide, eza, bat…)?")" n; then
-    backup .zshrc
-    sed -i --follow-symlinks '/source.*\.config\/nc\/ia\.zsh/{a\
-[[ -r ~/.config/nc/outils.zsh ]] \&\& source ~/.config/nc/outils.zsh
-:b;n;bb}' "$HOME/.zshrc"
-  fi
-fi
-# De même pour terminal.zsh (commandes longues montrées dans l'île), juste après outils.zsh
-if [ -f "$HOME/.zshrc" ] && grep -qF '.config/nc/outils.zsh' "$HOME/.zshrc" && ! grep -qF '.config/nc/terminal.zsh' "$HOME/.zshrc"; then
-  if NC_QID=zsh-terminal ask "$(t "Ajouter une ligne à ton ~/.zshrc pour montrer les commandes longues du terminal dans l'île ?" "Add one line to your ~/.zshrc to show long terminal commands in the island?")" n; then
-    backup .zshrc
-    sed -i --follow-symlinks '/source.*\.config\/nc\/outils\.zsh/{a\
-[[ -r ~/.config/nc/terminal.zsh ]] \&\& source ~/.config/nc/terminal.zsh
-:b;n;bb}' "$HOME/.zshrc"
-  fi
-fi
-[ "$migrated" = 1 ] && ok "$(t "Ancienne version (« legion ») convertie ; ses fichiers sont dans la sauvegarde." "Old version (“legion”) converted; its files are in the backup.")"
-
-# Icônes : thème « NC » dessiné par nc-icones aux couleurs du fond d'écran (dossiers, corbeille, Terminal,
-# Fichiers), le reste vient de Papirus
-ICON_THEME=NC
 
 # Île dynamique : version Quickshell (dessinée par-dessus la barre, au plus près de l'iPhone) si Quickshell est là,
 # sinon celle du plugin Noctalia. La version Quickshell utilise la police d'icônes Material Symbols Rounded (Google,
 # licence Apache 2.0), téléchargée une fois dans ~/.local/share/fonts.
-ILE=noctalia
 # Debian / Ubuntu : chaque module QML de Qt est un paquet à part. Un seul module importé par l'île sans son paquet, et
 # toute l'île refuse de se charger : cette liste est installée à la compilation et à chaque passage si Quickshell est
 # déjà là (un module ajouté à l'île plus tard). tests/test_connexion_ile.py vérifie qu'elle couvre tous les imports.
@@ -1811,32 +1907,25 @@ if [ "$FAMILY" = debian ] && [ "$MODE" != files ]; then
 fi
 # La capture ne sert qu'aux aperçus de la vue des fenêtres (Super + A) : sans elle, l'île Quickshell reste (avant, un
 # Quickshell compilé sans capture faisait perdre toute l'île et ses réglages à la mise à jour, sur Debian)
-if have qs && ver_ge "$(qs_ver || true)" 0.3 && bash "$REPO/home/.local/bin/nc-qs-capture" --modules; then
-  ILE=quickshell
+if ile_modules; then
   bash "$REPO/home/.local/bin/nc-qs-capture" ||
     warn "$(t "Quickshell sans capture ou sans réseau : la vue des fenêtres (Super + A) ou le suivi de la connexion est indisponible ; relance nc-maj et accepte sa recompilation." "Quickshell without capture or networking: the window overview (Super + A) or connection tracking is unavailable; run nc-update again and accept rebuilding it.")"
-  POLICE_ICONES="$HOME/.local/share/fonts/MaterialSymbolsRounded.ttf"
+  ile_police
   if [ "$FAMILY" = nixos ]; then
-    # NixOS : jamais de téléchargement ; la police vient de la configuration Nix (fontconfig)
-    if [ ! -s "$POLICE_ICONES" ]; then
-      POLICE_ICONES="$(fc-match -f '%{file}' 'Material Symbols Rounded' 2>/dev/null || true)"
-      case "$(fc-match -f '%{family}' 'Material Symbols Rounded' 2>/dev/null || true)" in *"Material Symbols Rounded"*) ;; *) POLICE_ICONES="" ;; esac
-      [ -n "$POLICE_ICONES" ] || info "$(t "Police Material Symbols Rounded absente : déclare-la dans ta configuration Nix (fonts.packages) ; l'île du plugin Noctalia est utilisée." "Material Symbols Rounded font missing: declare it in your Nix configuration (fonts.packages); the Noctalia plugin island is used.")"
-    fi
+    [ -s "$POLICE_ICONES" ] || info "$(t "Police Material Symbols Rounded absente : déclare-la dans ta configuration Nix (fonts.packages) ; l'île du plugin Noctalia est utilisée." "Material Symbols Rounded font missing: declare it in your Nix configuration (fonts.packages); the Noctalia plugin island is used.")"
   elif [ ! -s "$POLICE_ICONES" ] && [ "$MODE" != files ] && have curl; then
     info "$(t "Icônes de l'île : police Material Symbols Rounded (Google), https://github.com/google/material-design-icons" "Island icons: Material Symbols Rounded font (Google), https://github.com/google/material-design-icons")"
     if ask "$(t "La télécharger (15 Mo) ?" "Download it (15 MB)?")" o; then
-      mkdir -p "$(dirname "$POLICE_ICONES")"
-      if curl -fsSL --retry 3 --connect-timeout 30 --max-time 900 -o "$POLICE_ICONES.tmp" 'https://github.com/google/material-design-icons/raw/master/variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.ttf'; then
-        mv "$POLICE_ICONES.tmp" "$POLICE_ICONES"; fc-cache -f "$(dirname "$POLICE_ICONES")" >/dev/null 2>&1 || true; ok "$(t "Police d'icônes installée." "Icon font installed.")"
+      if POLICE_STAGE="$(preparer_police "$POLICE_ICONES")" &&
+         curl -fsSL --retry 3 --connect-timeout 30 --max-time 900 -o "$POLICE_STAGE" 'https://github.com/google/material-design-icons/raw/master/variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.ttf' &&
+         [ -s "$POLICE_STAGE" ]; then
+        chmod 0644 "$POLICE_STAGE"
       else
-        rm -f "$POLICE_ICONES.tmp"; warn "$(t "Téléchargement impossible : l'île du plugin Noctalia est utilisée." "Download failed: the Noctalia plugin island is used.")"; ILE=noctalia
+        rm -f -- "$POLICE_STAGE"; POLICE_STAGE=""
+        warn "$(t "Téléchargement impossible : l'île du plugin Noctalia est utilisée." "Download failed: the Noctalia plugin island is used.")"
       fi
-    else
-      ILE=noctalia
     fi
   fi
-  [ -s "$POLICE_ICONES" ] || ILE=noctalia
   # Police à points Doto, pour l'île d'un thème (ILE_POLICE « Doto, JetBrains Mono, Inter ») : facultative,
   # sans elle (refus, pas de réseau) la police suivante de la liste est prise. Doto : The Doto Project Authors
   # (https://github.com/oliverlalan/Doto), licence SIL Open Font License 1.1 ; le fichier du dépôt google/fonts à un
@@ -1844,112 +1933,140 @@ if have qs && ver_ge "$(qs_ver || true)" 0.3 && bash "$REPO/home/.local/bin/nc-q
   POLICE_DOTO="$HOME/.local/share/fonts/Doto.ttf"
   DOTO_URL='https://raw.githubusercontent.com/google/fonts/2c982e6bdf88fefbe9e34e78695d8e9e02d788ec/ofl/doto/Doto%5BROND,wght%5D.ttf'
   DOTO_SHA256=6f4fe7d37853b91df3698daa84cde2dbe1c9695d88c986e6510134910337d426
-  if [ "$ILE" = quickshell ] && [ "$FAMILY" != nixos ] && [ "$MODE" != files ] && [ ! -s "$POLICE_DOTO" ] && have curl && have sha256sum &&
+  if { [ -s "$POLICE_ICONES" ] || [ -n "${POLICE_STAGE:-}" ]; } &&
+     [ "$FAMILY" != nixos ] && [ "$MODE" != files ] && [ ! -s "$POLICE_DOTO" ] && have curl && have sha256sum &&
      ! fc-list : family 2>/dev/null | grep -qi '^doto'; then
     info "$(t "Île : police à points Doto (licence OFL), https://github.com/oliverlalan/Doto" "Island: Doto dot font (OFL license), https://github.com/oliverlalan/Doto")"
     if NC_QID=police-doto ask "$(t "La télécharger (450 Ko) ?" "Download it (450 KB)?")" n; then
-      mkdir -p "$(dirname "$POLICE_DOTO")"
-      if curl -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o "$POLICE_DOTO.tmp" "$DOTO_URL" &&
-         [ "$(sha256sum "$POLICE_DOTO.tmp" | cut -d' ' -f1)" = "$DOTO_SHA256" ]; then
-        mv "$POLICE_DOTO.tmp" "$POLICE_DOTO"; fc-cache -f "$(dirname "$POLICE_DOTO")" >/dev/null 2>&1 || true; ok "$(t "Police Doto installée." "Doto font installed.")"
+      if DOTO_STAGE="$(preparer_police "$POLICE_DOTO")" &&
+         curl -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o "$DOTO_STAGE" "$DOTO_URL" &&
+         [ "$(sha256sum "$DOTO_STAGE" | cut -d' ' -f1)" = "$DOTO_SHA256" ]; then
+        chmod 0644 "$DOTO_STAGE"
       else
-        rm -f "$POLICE_DOTO.tmp"; warn "$(t "Doto non installée (réseau ou empreinte) : l'île prend la police suivante de sa liste." "Doto not installed (network or checksum): the island uses the next font in its list.")"
+        rm -f -- "$DOTO_STAGE"; DOTO_STAGE=""
+        warn "$(t "Doto non installée (réseau ou empreinte) : l'île prend la police suivante de sa liste." "Doto not installed (network or checksum): the island uses the next font in its list.")"
       fi
     fi
   fi
 elif have qs; then
   warn "$(t "Quickshell est incompatible ou ses modules sont incomplets : l'île du plugin Noctalia est utilisée." "Quickshell is incompatible or its modules are incomplete: the Noctalia plugin island is used.")"
 fi
-if [ "$ILE" = quickshell ]; then ILE_CENTRE=""; else ILE_CENTRE='"nc/ile:pilule"'; fi
-# Notifications : affichées par l'île Quickshell (bannière qui sort de la pilule, historique dans l'île) ; sinon par
-# Noctalia, avec son icône dans la barre
-if [ "$ILE" = quickshell ]; then NOTIF_NOCTALIA=false; NOTIF_WIDGET=""; else NOTIF_NOCTALIA=true; NOTIF_WIDGET=', "notifications"'; fi
-# Ancienne île (plugin Noctalia nc/ile) : seulement sans l'île Quickshell
-if [ "$ILE" = quickshell ]; then PLUGIN_ILE=""; else PLUGIN_ILE=', "nc/ile"'; fi
+if [ "$MAJ" = 1 ]; then
+  detecter_configuration
+  premier_jeton="$JETON_MAJ"
+  planifier_maj replan
+  if [ "$premier_jeton" != "$JETON_MAJ" ]; then
+    info "$(t "Les entrées du rendu ont changé : voici le nouveau plan." "Rendering inputs changed: here is the revised plan.")"
+    maj_lignes "$PLAN_MAJ"
+    ask "$(t "Appliquer ce nouveau plan de fichiers ?" "Apply this revised file plan?")" o || exit "$ANNULE"
+  fi
+else
+  detecter_rendu
+  choix_nixos
+fi
+ok "$(t "Logo de la barre : ${DISTRO_LOGO:-icône de Noctalia}" "Bar logo: ${DISTRO_LOGO:-Noctalia icon}")"
+NOCT_WAS_ACTIVE=0
+if [ "$MODE" != files ]; then
+  arreter_noctalia
+  NOCT_WAS_ACTIVE="$NOCT_ARRETEE"
+fi
+[ "$MAJ" = 1 ] || migrer_uwsm
+ACTION_RENDU=copy
+OPTIONS_RENDU=()
+if [ "$MAJ" = 1 ]; then
+  ACTION_RENDU=apply; OPTIONS_RENDU=("$JETON_MAJ"); MAJ_COPIE=1
+fi
+if ! resultat="$(maj_fichiers "$ACTION_RENDU" "$BK" "$FAMILY" "$MODE" "$NIXOS_TERM" "$NIXOS_NVIM" "${OPTIONS_RENDU[@]}" "${RENDU_ARGS[@]}" 2>&1)"; then
+  die "$resultat"
+fi
+read -r copied same hypr_changed <<<"$resultat"
+if [ -n "${POLICE_STAGE:-}" ]; then
+  mv -fT -- "$POLICE_STAGE" "$POLICE_ICONES"
+  fc-cache -f "$(dirname "$POLICE_ICONES")" >/dev/null 2>&1 || true
+  ok "$(t "Police d'icônes installée." "Icon font installed.")"
+fi
+if [ -n "${DOTO_STAGE:-}" ]; then
+  mv -fT -- "$DOTO_STAGE" "$POLICE_DOTO"
+  fc-cache -f "$(dirname "$POLICE_DOTO")" >/dev/null 2>&1 || true
+  ok "$(t "Police Doto installée." "Doto font installed.")"
+fi
+relancer_noctalia   # la copie est finie : Noctalia repart tout de suite (le reste de l'install ne la gêne plus)
+migrated=0
+if [ "$MAJ" = 0 ]; then  # migrations historiques hors du plan de mise à jour
+# Ancien cockpit QML orphelin : remplacé par Jarvis.qml, sauvegardé avant retrait.
+rel=.config/quickshell/nc-ile/JarvisDashboard.qml
+if [ -f "$HOME/$rel" ] || [ -L "$HOME/$rel" ]; then
+  backup "$rel"
+  rm -f -- "$HOME/$rel"
+fi
 
-# Style des applis Qt / KDE (Dolphin…) : Breeze, le style moderne de KDE, s'il est installé ; sinon Fusion
-QT_STYLE=Fusion
-[ -n "$(find /usr/lib /usr/lib64 -path '*qt6/plugins/styles/breeze*.so' -print -quit 2>/dev/null || true)" ] && QT_STYLE=Breeze
-
-copied=0; same=0; hypr_changed=0
-root="$REPO/home"
-# Les marqueurs @…@ des modèles, remplacés par leurs valeurs ; chaque valeur est échappée pour sed (une valeur avec « | »,
-# « & » ou une barre oblique inverse ne casse plus le fichier)
-SED_ARGS=()
-for paire in HOME:"$HOME" MONITOR:"$MON" KB_LAYOUT:"$KBL" KB_VARIANT:"$KBV" KB_OPTIONS:"$KBO" BROWSER:"$BROWSER" LCX:"$LCX" \
-             LCY1:"$LCY1" LCY2:"$LCY2" LCY3:"$LCY3" LCY4:"$LCY4" LCY5:"$LCY5" DISTRO_LOGO:"$DISTRO_LOGO" POLKIT:"$POLKIT" \
-             QT_STYLE:"$QT_STYLE" ICON_THEME:"$ICON_THEME" ILE_CENTRE:"$ILE_CENTRE" NOTIF_NOCTALIA:"$NOTIF_NOCTALIA" \
-             NOTIF_WIDGET:"$NOTIF_WIDGET" PLUGIN_ILE:"$PLUGIN_ILE"; do
-  SED_ARGS+=(-e "s|@${paire%%:*}@|$(esc_sed "${paire#*:}")|g")
+# Ancienne version de ce dépôt (noms « legion ») : fichiers retirés après sauvegarde, réglages renommés
+OLD_UNITS=(legion-theme-sync.path legion-theme-sync.service legion-carousel-thumbs.path legion-carousel-thumbs.service legion-profile-sync.service)
+for u in "${OLD_UNITS[@]}"; do
+  if [ -e "$HOME/.config/systemd/user/$u" ]; then
+    systemctl --user disable --now "$u" >/dev/null 2>&1 || true
+    backup ".config/systemd/user/$u"; rm -f "$HOME/.config/systemd/user/$u"; migrated=1
+  fi
 done
-# NixOS : ces fichiers viennent souvent de Home Manager (liens vers le store) ; remplacés seulement sur ta réponse (non par défaut)
-NIXOS_TERM=o; NIXOS_NVIM=o
-if [ "$FAMILY" = nixos ] && [ "$MODE" != files ]; then
-  for f in .zshrc .p10k.zsh; do
-    if { [ -e "$HOME/$f" ] || [ -L "$HOME/$f" ]; } && { [ -L "$HOME/$f" ] || ! cmp -s "$root/$f" "$HOME/$f"; }; then NIXOS_TERM=n; fi
-  done
-  if [ "$NIXOS_TERM" = n ] && ask "$(t "Remplacer ton ~/.zshrc et ton ~/.p10k.zsh (ils seront sauvegardés) ?" "Replace your ~/.zshrc and ~/.p10k.zsh (they will be backed up)?")" n; then NIXOS_TERM=o; fi
-  if { [ -e "$HOME/.config/nvim" ] || [ -L "$HOME/.config/nvim" ]; } && { [ -L "$HOME/.config/nvim" ] || ! diff -rq "$root/.config/nvim" "$HOME/.config/nvim" >/dev/null 2>&1; }; then
-    ask "$(t "Remplacer ta config ~/.config/nvim (elle sera sauvegardée) ?" "Replace your ~/.config/nvim config (it will be backed up)?")" n || NIXOS_NVIM=n
+for rel in .local/bin/legion-{apps,boot-wallpaper,brightness,carousel-thumbs,finger,greeting,keys,kill,launch,pin,profile,profile-sync,shell,shell-msg,size,sysinfo,term-logo,theme-sync,tosp,wallpaper-colors} \
+           .local/share/noctalia/plugins/legion-{launcher,carousel,keys} .config/legion .local/share/legion \
+           .config/fastfetch/legion.jsonc .config/kitty/themes/legion-midnight.conf; do
+  if [ -e "$HOME/$rel" ]; then backup "$rel"; rm -rf "${HOME:?}/$rel"; migrated=1; fi
+done
+rm -rf "$HOME/.cache/legion"
+PDATA="$HOME/.local/state/noctalia/plugins/data"
+if [ -d "$PDATA/legion" ] && [ ! -e "$PDATA/nc" ]; then mv "$PDATA/legion" "$PDATA/nc"; migrated=1; fi
+[ -f "$HOME/.config/legion-profile.conf" ] && [ ! -e "$HOME/.config/nc-profile.conf" ] && mv "$HOME/.config/legion-profile.conf" "$HOME/.config/nc-profile.conf"
+NSET="$HOME/.local/state/noctalia/settings.toml"
+if [ -f "$NSET" ] && grep -qE 'legion-(time|date|media)' "$NSET"; then
+  backup .local/state/noctalia/settings.toml
+  sed -i -E 's/legion-(time|date|media)/nc-\1/g' "$NSET"; migrated=1
+fi
+# Écran de verrouillage : Noctalia garde sa propre disposition (settings.toml), qui passe avant config.toml ; celle
+# des anciennes versions (lecteur nc-media de Noctalia) est retirée pour que la capsule de musique s'applique
+if [ -f "$NSET" ] && grep -qF 'lockscreen_widgets.widget.nc-media]' "$NSET"; then
+  backup .local/state/noctalia/settings.toml
+  python3 -I - "$NSET" <<'PYEOF'
+import os, re, sys
+p = sys.argv[1]; out, saute = [], False
+for l in open(p).read().splitlines():
+    if re.match(r'^\s*\[', l):
+        saute = bool(re.match(r'^\s*\[lockscreen_widgets', l))
+    if not saute:
+        out.append(l)
+tmp = p + ".nc-tmp"
+with open(tmp, "w") as f:
+    f.write("\n".join(out) + "\n")
+os.replace(tmp, p)                      # d'un seul coup
+PYEOF
+  migrated=1
+fi
+if [ -f "$HOME/.zshrc" ] && grep -qF '.config/legion/greeting.zsh' "$HOME/.zshrc"; then
+  backup .zshrc
+  sed -i 's#\.config/legion/greeting\.zsh#.config/nc/greeting.zsh#g' "$HOME/.zshrc"; migrated=1
+fi
+fi
+# Ton ~/.zshrc (copié d'une version plus ancienne) charge ia.zsh mais pas outils.zsh : une seule ligne de plus, juste après
+if [ -f "$HOME/.zshrc" ] && { [ "$MAJ" = 0 ] || [ ! -L "$HOME/.zshrc" ]; } &&
+   grep -qE 'source.*\.config/nc/ia\.zsh' "$HOME/.zshrc" && ! grep -qF '.config/nc/outils.zsh' "$HOME/.zshrc"; then
+  if NC_QID=zsh-outils ask "$(t "Ajouter une ligne à ton ~/.zshrc pour les outils modernes du terminal (fzf, zoxide, eza, bat…) ?" "Add one line to your ~/.zshrc for the modern terminal tools (fzf, zoxide, eza, bat…)?")" n; then
+    backup .zshrc
+    sed -i --follow-symlinks '/source.*\.config\/nc\/ia\.zsh/{a\
+[[ -r ~/.config/nc/outils.zsh ]] \&\& source ~/.config/nc/outils.zsh
+:b;n;bb}' "$HOME/.zshrc"
   fi
 fi
-while IFS= read -r -d '' src; do
-  rel="${src#"$root/"}"
-  dst="$HOME/$rel"
-  # assistant.conf contient la clé privée : aucun modèle du dépôt ne doit remplacer ce fichier personnel.
-  case "$rel" in .config/nc/assistant.conf) continue ;; esac
-  # gamemode.ini et MangoHud.conf : fournis ou fusionnés plus bas (fournir_jeux), seulement si le programme est là
-  case "$rel" in .config/gamemode.ini | .config/MangoHud/MangoHud.conf) continue ;; esac
-  # Étapes 3 et 3b (terminal, Neovim) : elles écrivent ces fichiers ; sur NixOS elles sont sautées, donc copiés ici
-  if [ "$FAMILY" != nixos ] || [ "$MODE" = files ]; then
-    case "$rel" in .zshrc|.p10k.zsh|.config/nvim/*) continue ;; esac
-  else
-    case "$rel" in
-      .zshrc|.p10k.zsh) [ "$NIXOS_TERM" = o ] || continue ;;
-      .config/nvim/*) [ "$NIXOS_NVIM" = o ] || continue ;;
-    esac
+# De même pour terminal.zsh (commandes longues montrées dans l'île), juste après outils.zsh
+if [ -f "$HOME/.zshrc" ] && { [ "$MAJ" = 0 ] || [ ! -L "$HOME/.zshrc" ]; } &&
+   grep -qF '.config/nc/outils.zsh' "$HOME/.zshrc" && ! grep -qF '.config/nc/terminal.zsh' "$HOME/.zshrc"; then
+  if NC_QID=zsh-terminal ask "$(t "Ajouter une ligne à ton ~/.zshrc pour montrer les commandes longues du terminal dans l'île ?" "Add one line to your ~/.zshrc to show long terminal commands in the island?")" n; then
+    backup .zshrc
+    sed -i --follow-symlinks '/source.*\.config\/nc\/outils\.zsh/{a\
+[[ -r ~/.config/nc/terminal.zsh ]] \&\& source ~/.config/nc/terminal.zsh
+:b;n;bb}' "$HOME/.zshrc"
   fi
-  if grep -Iq . "$src" 2>/dev/null; then
-    sed "${SED_ARGS[@]}" "$src" > "$tmp"
-  else
-    cp "$src" "$tmp"
-  fi
-  # NixOS : pas de /usr/bin, les programmes du système sont dans /run/current-system/sw/bin (copie installée seulement)
-  if [ "$FAMILY" = nixos ]; then
-    case "$rel" in .config/systemd/user/*) sed -i 's|/usr/bin/|/run/current-system/sw/bin/|g' "$tmp" ;; esac
-  fi
-  if [ -f "$dst" ] && cmp -s "$tmp" "$dst"; then
-    # Copié avant depuis /nix/store (lecture seule) : rendu modifiable ; un lien (home-manager) n'est pas suivi
-    [ -L "$dst" ] || [ -w "$dst" ] || chmod u+w "$dst" 2>/dev/null || true
-    same=$((same + 1)); continue
-  fi
-  case "$rel" in
-    # Jamais écrasés : tes images (fonds d'écran, photo de profil) et les fichiers régénérés automatiquement sur ce PC
-    Pictures/Wallpapers/* | .face | .config/hypr/nc/couleurs.lua | .config/hypr/nc/profil.lua | .config/kdeglobals \
-    | .config/noctalia/colors.json | .config/kitty/themes/noctalia-dynamic.conf)
-      [ -e "$dst" ] && { same=$((same + 1)); continue; }
-      # Un fond que tu as masqué (« Masquer ce fond », nc-fonds) : jamais recopié ; « Réafficher » vide la liste
-      case "$rel" in
-        Pictures/Wallpapers/*) grep -qxF -- "${rel#Pictures/Wallpapers/}" "$HOME/.config/nc/fonds-masques.conf" 2>/dev/null &&
-          { same=$((same + 1)); continue; } ;;
-      esac ;;
-  esac
-  if [ -e "$dst" ] || [ -L "$dst" ]; then
-    backup "$rel"
-  else
-    echo "$rel" >> "$BK/.created"
-  fi
-  # Remplacement d'un seul coup (renommage) : le fichier n'est jamais absent ni à moitié écrit, même pour
-  # Hyprland qui recharge sa config dès qu'un fichier change
-  mkdir -p "$(dirname "$dst")"
-  cp "$tmp" "$dst.nc-new"
-  chmod --reference="$src" "$dst.nc-new"
-  chmod u+w "$dst.nc-new"   # source en lecture seule (lancé depuis /nix/store) : le fichier installé reste modifiable
-  mv -f "$dst.nc-new" "$dst"
-  copied=$((copied + 1))
-  case "$rel" in .config/hypr/*) hypr_changed=1 ;; esac
-done < <(find "$root" -type f -print0)
-relancer_noctalia   # la copie est finie : Noctalia repart tout de suite (le reste de l'install ne la gêne plus)
+fi
+[ "$migrated" = 1 ] && ok "$(t "Ancienne version (« legion ») convertie ; ses fichiers sont dans la sauvegarde." "Old version (“legion”) converted; its files are in the backup.")"
 fournir_jeux        # gamemode.ini et MangoHud.conf : hors de la boucle de copie, rien n'y est écrasé
 # Plugin nc-gestes oui ou non : réglage PLUGIN_GESTES de nc-reglages (oui par défaut). Case « plugin-gestes » de la
 # fenêtre de mise à jour : « non » (ou « oui » à la place d'un « non ») est écrit par nc-reglages lui-même (son
@@ -1977,15 +2094,7 @@ if [ -n "$pg" ]; then
     if [ "$pg" = non ]; then "$HOME/.local/bin/nc-plugin-sync" || true; fi
   fi
 fi
-# Sources du plugin Hyprland nc-gestes (gestes d'ouverture du thème) : nc-plugin-sync les recompile pour chaque nouvel
-# Hyprland. Copiées d'un bloc (dossier temporaire puis mv), jamais à moitié ; toujours, même avec PLUGIN_GESTES=non
-# (c'est nc-plugin-sync qui ne compile ni ne charge alors rien) : repasser à « oui » suffit pour l'avoir
-PG="$HOME/.local/share/nc/plugins/nc-gestes"
-if ! diff -r "$REPO/plugins/nc-gestes/src" "$PG/src" >/dev/null 2>&1 || ! cmp -s "$REPO/plugins/nc-gestes/Makefile" "$PG/Makefile"; then
-  { rm -rf "$PG.nc-new" && mkdir -p "$PG.nc-new" && cp -R "$REPO/plugins/nc-gestes/Makefile" "$REPO/plugins/nc-gestes/src" "$PG.nc-new/" \
-      && chmod -R u+w "$PG.nc-new" && rm -rf "$PG" && mv "$PG.nc-new" "$PG"; } \
-    || warn "$(t "Sources du plugin nc-gestes non copiées : gestes d'ouverture natifs." "nc-gestes plugin sources not copied: native opening gestures.")"
-fi
+# Les sources du plugin nc-gestes font partie du plan des fichiers, même avec PLUGIN_GESTES=non.
 ok "$(t "$copied fichier(s) installé(s), $same déjà à jour." "$copied file(s) installed, $same already up to date.")$([ "$copied" -gt 0 ] && echo " $(t "Sauvegarde : $BK" "Backup: $BK")")"
 # Noms anglais des commandes (nc-settings = nc-reglages…) : liens, quelle que soit la langue choisie
 # (NOMS_ANGLAIS : défini par nc-langue, lu en haut du script)
@@ -2005,7 +2114,7 @@ fi
 # Ancienne config Hyprland (format hyprlang) : remplacée par hyprland.lua, donc retirée après sauvegarde.
 # hypridle.conf reste : hypridle ne lit que ce format.
 HC="$HOME/.config/hypr"
-if [ -f "$HC/hyprland.conf" ]; then
+if [ "$MAJ" = 0 ] && [ -f "$HC/hyprland.conf" ]; then
   for rel in hyprland.conf conf.d/{00-monitors,10-env,20-autostart,30-look,35-colors,40-input,50-binds,60-rules,90-profile}.conf noctalia/noctalia-colors.conf; do
     [ -e "$HC/$rel" ] && { backup ".config/hypr/$rel"; rm -f "$HC/$rel"; }
   done
@@ -2191,15 +2300,40 @@ BASHRC_EOF
   fi
   unset nc_bash_ancien nc_bash_ancien_titre
 fi
+noter_repere() {
+  local rel="$1" valeur="$2" cible="$HOME/$1"
+  if [ -n "$valeur" ]; then
+    if cmp -s -- "$cible" <(printf '%s\n' "$valeur"); then return 0; fi
+    if [ -e "$cible" ] || [ -L "$cible" ]; then
+      backup_cible "$rel"
+    else
+      printf '%s\n' "$rel" >> "$BK/.created"
+    fi
+    printf '%s\n' "$valeur" | ecrire_atomique "$cible"
+  elif [ -e "$cible" ] || [ -L "$cible" ]; then
+    backup "$rel"
+    rm -f -- "$cible"
+  fi
+}
 
-# Emplacement de ce dépôt, pour nc-maj (mise à jour en une commande)
-if [ -d "$REPO/.git" ]; then mkdir -p "$HOME/.config/nc"; printf '%s\n' "$REPO" > "$HOME/.config/nc/depot"; fi
-# La version installée, notée seulement une fois l'installation menée à bout (juste avant « Terminé ») : après un
-# échec à moitié, nc-maj repart d'elle (nouveautés, rapport, annonce) au lieu de dire « Déjà à jour ». Le marqueur
-# installation-en-cours (écrit par nc-maj juste avant de lancer install.sh) est effacé ici : l'installation est au bout
+# La version du bureau et son rendu sont journalisés avant d'effacer le marqueur de mise à jour.
 noter_version() {
-  [ -d "$REPO/.git" ] && git -C "$REPO" rev-parse HEAD > "$HOME/.config/nc/version-installee" 2>/dev/null || true
-  rm -f "$HOME/.config/nc/installation-en-cours"
+  if [ "$MAJ" = 1 ]; then
+    maj_fichiers finish "$BK" || die "$(t "Impossible de noter la version installée." "Could not record the installed version.")"
+    MAJ_COMMENCE=0
+  else
+    local tete amont=""
+    if [ -e "$REPO/.git" ] && tete="$(git -C "$REPO" rev-parse --verify HEAD 2>/dev/null)"; then
+      mkdir -p "$HOME/.config/nc"
+      if git -C "$REPO" rev-parse --verify -q '@{upstream}^{commit}' >/dev/null; then
+        amont="$(git -C "$REPO" merge-base "$tete" '@{upstream}' 2>/dev/null || true)"
+      fi
+      noter_repere .config/nc/depot "$REPO"
+      noter_repere .config/nc/version-installee "$tete"
+      noter_repere .config/nc/version-amont "$amont"
+    fi
+    rm -f "$HOME/.config/nc/installation-en-cours"
+  fi
 }
 
 # Clé de chiffrement de l'historique du presse-papiers : Noctalia ne la crée pas elle-même (64 caractères hexadécimaux
@@ -2444,7 +2578,7 @@ elif NC_QID=neovim ask "$nv_q" o; then
     nv_total="$(grep -c '"branch"' "$NV/lazy-lock.json" 2>/dev/null || echo '?')"
     nv_lazy="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy"
     info "$(t "Téléchargement des plugins Neovim ($nv_total, une à cinq minutes selon la connexion)…" "Downloading Neovim plugins ($nv_total, one to five minutes depending on the connection)…")"
-    timeout 600 "$(nv_bin)" --headless "+Lazy! restore" +qa >/dev/null 2>&1 &
+    timeout 600 "$(nv_bin)" --headless "+Lazy! restore" +qa >/dev/null 2>&1 5>&- &
     nv_pid=$!
     while kill -0 "$nv_pid" 2>/dev/null; do
       printf '\r   %s / %s plugins' "$(find "$nv_lazy" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)" "$nv_total"
@@ -3151,8 +3285,6 @@ if [ "$MODE" = full ]; then
   fi
 fi
 
-noter_version
-say "$(t "Terminé" "Done")"
 # Ce qui a été changé sans question, avec où est la sauvegarde ou comment revenir
 if [ ${#SILENCIEUX[@]} -gt 0 ]; then
   info "$(t "Modifications faites sans te demander (chacune avec sa sauvegarde ou son retour) :" "Changes made without asking (each with its backup or way back):")"
@@ -3163,10 +3295,16 @@ if [ ${#SILENCIEUX[@]} -gt 0 ]; then
     printf '%s\n    %s\n' "${ligne%%$'\t'*}" "${ligne#*$'\t'}" >> "$BK/silencieux/resume.txt"
   done
 fi
+noter_version
+say "$(t "Terminé" "Done")"
 info "$(t "Ferme puis rouvre ta session pour que tout s'applique (choisis « Hyprland (uwsm-managed) » sur l'écran de connexion)." "Log out and back in for everything to apply (pick “Hyprland (uwsm-managed)” on the login screen).")"
 info "$(t "Raccourcis : Super+/ affiche la fiche · Super+R recherche · Super+W fonds d'écran · Super+Entrée terminal (liste complète : RACCOURCIS.md)." "Shortcuts: Super+/ shows the cheat sheet · Super+R search · Super+W wallpapers · Super+Enter terminal (full list: RACCOURCIS.md).")"
 [ "$HYBRID" = 1 ] && info "$(t "PC hybride : lancer une appli sur la carte NVIDIA avec « nvidia-run <commande> » (Steam : nvidia-run %command%)." "Hybrid PC: run an app on the NVIDIA card with “nvidia-run <command>” (Steam: nvidia-run %command%).")"
-[ -n "$(ls -A "$BK" 2>/dev/null)" ] && info "$(t "Retour arrière : ./install.sh --restore   (sauvegarde : $BK)" "Undo: ./install.sh --restore   (backup: $BK)")"
+if [ "$MAJ" = 1 ]; then
+  info "$(t "Retour à la version précédente du bureau : nc-maj revenir (sauvegarde : $BK)" "Roll back to the previous desktop version: nc-update revenir (backup: $BK)")"
+elif [ -n "$(ls -A "$BK" 2>/dev/null)" ]; then
+  info "$(t "Retour arrière : ./install.sh --restore   (sauvegarde : $BK)" "Undo: ./install.sh --restore   (backup: $BK)")"
+fi
 info "$(t "Mise à jour plus tard, en une commande : nc-maj" "Update later with one command: nc-update")"
 info "$(t "Tes réglages (écran, fenêtres, île, veille, clavier, terminal…) : nc-reglages (gardés à chaque mise à jour)" "Your settings (display, windows, island, sleep, keyboard, terminal…): nc-settings (kept on every update)")"
 info "$(t "Un souci ? nc-diag vérifie tout et dit quoi faire (nc-diag rapport : le bilan, prêt à envoyer). Les commandes : nc-aide" "A problem? nc-diag checks everything and tells you what to do (nc-diag report: the summary, ready to send). The commands: nc-help")"
