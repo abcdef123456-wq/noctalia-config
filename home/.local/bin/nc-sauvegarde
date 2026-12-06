@@ -413,7 +413,8 @@ def reglages_pour_le_cloud(donnees):
     l = filtre_cloud(donnees, exporter=True)
     lignes = sum(1 for x in donnees.decode("utf-8", "replace").splitlines() if x.strip())
     cles_entree = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)\s*=", donnees.decode("utf-8", "replace")))
-    reprises = sum(1 for k, _ in l if k in cles_entree)  # les lignes ajoutées à l'export ne masquent aucun rejet
+    reprises = sum(1 for k, v in l if k in cles_entree and not (k == "BUREAUX_TRANSITION" and v == ""))
+    # Une transition vide est un marqueur de rejet, pas une valeur reprise.
     return "".join(f"{k}={v}\n" for k, v in l).encode("utf-8"), max(0, lignes - reprises), [k for k, _ in l]
 
 

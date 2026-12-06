@@ -11,7 +11,7 @@ import tarfile
 import warnings
 from unittest.mock import patch
 
-from tests.test_themes import BIN
+from tests.test_themes import BIN, REPO
 from tests.test_transition_par_theme import BaseTransition, CLE, MEMOIRE
 
 
@@ -262,6 +262,32 @@ class ConservationTransition(BaseTransition):
     def test_reset_theme_actif_illisible(self):
         self.verifier_ecriture_refusee("reset", CLE)
 
+    def verifier_autre_commande_theme_illisible(self, *args):
+        self.preparer()
+        self.theme("oled")
+        attendu = self.memoire()
+        p = self.themes / "oled.json"
+        original = p.read_bytes()
+        p.write_text("{invalide")
+        try:
+            r = self.nc(*args)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(self.memoire(), attendu)
+        finally:
+            p.write_bytes(original)
+        return {"commande": list(args), "code": r.returncode, "stdout": r.stdout.strip(), "stderr": r.stderr.strip()}
+
+    def test_autre_cle_reste_modifiable_avec_theme_illisible(self):
+        self.verifier_autre_commande_theme_illisible("set", "DOCK", "non")
+        self.assertEqual(self.commande("get", "DOCK"), "non")
+
+    def test_style_permet_de_sortir_du_theme_illisible(self):
+        self.verifier_autre_commande_theme_illisible("set", "STYLE", "nord")
+        self.assertEqual(self.commande("get", "STYLE"), "nord")
+
+    def test_remise_autre_cle_reste_possible_avec_theme_illisible(self):
+        self.verifier_autre_commande_theme_illisible("reset", "DOCK")
+
     def test_valeur_inconnue_retrouvee_apres_mise_a_jour(self):
         self.conf.write_text('STYLE=nord\n' + MEMOIRE + '={"nord":"futur","oled":"fondu"}\n')
         self.commande("appliquer")
@@ -503,14 +529,96 @@ class ExportTransition(BaseTransition):
         self.assertNotIn(CLE, lignes)
         self.assertFalse(source.conf.exists())
 
-    def test_export_choix_inconnu_refuse_sans_perte(self):
-        self.conf.write_text('STYLE=nord\n' + MEMOIRE + '={"nord":"future","oled":"fondu"}\n')
-        avant = self.conf.read_bytes()
+    def verifier_export_inconnu(self, contenu, theme, ecartes=1, theme_invalide=False, autres=None):
+        source = self.source()
+        source.conf.write_text(contenu)
+        if theme_invalide:
+            (source.themes / "nord.json").write_text("{invalide")
+        avant = source.conf.read_bytes()
         archive = self.r / "inconnue.tar.gz"
-        r = self.nc("creer", "--pour-le-cloud", "--sortie", str(archive), script="nc-sauvegarde")
-        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertFalse(archive.exists())
-        self.assertEqual(self.conf.read_bytes(), avant)
+        r = source.nc("creer", "--pour-le-cloud", "--sortie", str(archive), script="nc-sauvegarde")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(source.conf.read_bytes(), avant)
+        with tarfile.open(str(archive)) as t:
+            membre = t.extractfile(".config/nc/reglages.conf")
+            assert membre is not None
+            brut = membre.read().decode()
+        lignes = dict(l.split("=", 1) for l in brut.splitlines() if "=" in l)
+        attendu = dict(autres or {}) if theme is None else {"STYLE": theme, CLE: ""}
+        self.assertEqual(lignes, attendu)
+        self.assertNotIn("future", brut)
+        self.assertNotIn(MEMOIRE, brut)
+        self.assertIn(str(ecartes) + " ligne(s) de réglages écartée(s)", r.stdout)
+        memoire = {"noctalia": "page", "nord": "pluie", "oled": "fondu"}
+        self.conf.write_text("STYLE=oled\n" + CLE + "=fondu\n" + MEMOIRE + "=" + json.dumps(memoire) + "\n")
+        self.commande("appliquer")
+        retour = self.nc("restaurer", "--pour-le-cloud", str(archive), script="nc-sauvegarde")
+        self.assertEqual(retour.returncode, 0, retour.stdout + retour.stderr)
+        style = theme or "oled"
+        self.assertEqual(self.commande("get", "STYLE"), style)
+        self.verifier(memoire[style])
+        self.assertEqual(self.memoire(), memoire)
+        if theme is None:
+            for cle, valeur in (autres or {}).items():
+                self.assertEqual(self.commande("get", cle), valeur)
+            self.assertNotIn("non repris", retour.stdout)
+        else:
+            self.assertRegex(retour.stdout, r"1 réglage\(s\).*non repris.*BUREAUX_TRANSITION")
+        return {"export_code": r.returncode, "export_sortie": r.stdout.strip(), "archive": lignes,
+                "import_code": retour.returncode, "import_sortie": retour.stdout.strip(),
+                "theme_destination": self.commande("get", "STYLE"), "transition_destination": self.commande("get", CLE),
+                "memoire_destination": self.memoire(), "source_intacte": source.conf.read_bytes() == avant}
+
+    def test_export_theme_inconnu_ne_perd_pas_la_sauvegarde(self):
+        self.verifier_export_inconnu("STYLE=fantome\nHALO=non\n", None, ecartes=2)
+
+    def test_export_theme_inconnu_garde_les_autres_reglages_valides(self):
+        self.verifier_export_inconnu("STYLE=fantome\nDOCK=non\n", None, autres={"DOCK": "non"})
+
+    def test_export_choix_inconnu_noctalia_ne_perd_pas_la_sauvegarde(self):
+        self.verifier_export_inconnu(MEMOIRE + '={"noctalia":"future"}\n', "noctalia")
+
+    def test_export_choix_inconnu_ne_perd_pas_la_sauvegarde(self):
+        self.verifier_export_inconnu('STYLE=nord\n' + MEMOIRE + '={"nord":"future","oled":"page"}\n', "nord")
+
+    def test_export_theme_invalide_ecarte_aussi_sa_transition(self):
+        self.verifier_export_inconnu("STYLE=nord\n" + CLE + "=page\nHALO=non\n", None,
+                                     ecartes=3, theme_invalide=True)
+
+    def test_export_transition_effective_inconnue_comptee_comme_ecartee(self):
+        self.verifier_export_inconnu("STYLE=nord\n" + CLE + "=future\n", "nord")
+
+    def test_export_choix_non_chaine_ne_perd_pas_la_sauvegarde(self):
+        for valeur in (None, True, 12, ["future"], {"future": "interdit"}):
+            with self.subTest(valeur=valeur):
+                self.verifier_export_inconnu("STYLE=nord\n" + MEMOIRE + "=" + json.dumps({"nord": valeur}) + "\n", "nord")
+
+    def verifier_import_main_transition_vide(self, theme):
+        source = self.source()
+        source.conf.write_text("STYLE=" + theme + "\n" + MEMOIRE + "=" + json.dumps({theme: "future"}) + "\n")
+        archive, lignes = self.exporter(source)
+        self.assertEqual(lignes, {"STYLE": theme, CLE: ""})
+        memoire = {"noctalia": "page", "nord": "pluie", "oled": "fondu"}
+        self.conf.write_text("STYLE=nord\n" + CLE + "=pluie\n" + MEMOIRE + "=" + json.dumps(memoire) + "\n")
+        for nom in ("nc-reglages", "nc-sauvegarde"):
+            r = subprocess.run(["git", "-C", str(REPO), "show", "origin/main:home/.local/bin/" + nom],
+                               env=self.env, capture_output=True, timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            (self.home / ".local/bin" / nom).write_bytes(r.stdout)
+        r = self.nc("restaurer", "--pour-le-cloud", str(archive), script="nc-sauvegarde")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.commande("get", "STYLE"), theme)
+        self.assertEqual(self.commande("get", CLE), "pluie")  # main n'a qu'une transition globale
+        self.assertEqual(self.memoire(), memoire)
+        self.assertRegex(r.stdout, r"1 réglage\(s\).*non repris.*BUREAUX_TRANSITION")
+        return {"theme_source": theme, "archive": lignes, "code": r.returncode,
+                "stdout": r.stdout.strip(), "transition_locale": self.commande("get", CLE)}
+
+    def test_import_main_transition_vide_noctalia(self):
+        self.verifier_import_main_transition_vide("noctalia")
+
+    def test_import_main_transition_vide_nord(self):
+        self.verifier_import_main_transition_vide("nord")
 
     def test_export_commande_et_filtre_import_separes(self):
         donnees = 'STYLE=oled\n' + MEMOIRE + '={"oled":"fondu","nord":"page"}\n'

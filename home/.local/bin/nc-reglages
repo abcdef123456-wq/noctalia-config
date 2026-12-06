@@ -6634,16 +6634,14 @@ def cli(a):
             style = brut.get("STYLE") or "noctalia"
             v = pour_le_cloud("STYLE", style)
             if v is None:
-                sys.exit(T("nc-reglages : thème source inconnu : export refusé.",
-                           "nc-settings: unknown source theme: export refused."))
-            garde["STYLE"] = v
-            memoire = transitions_memorisees(brut, valides=False)
-            if style in memoire:
-                v = pour_le_cloud("BUREAUX_TRANSITION", memoire[style]) if isinstance(memoire[style], str) else None
-                if v is None:
-                    sys.exit(T("nc-reglages : transition mémorisée inconnue : export refusé.",
-                               "nc-settings: unknown saved transition: export refused."))
-                garde["BUREAUX_TRANSITION"] = v
+                garde.pop("STYLE", None)
+                garde.pop("BUREAUX_TRANSITION", None)   # thème inconnu : les autres réglages partent quand même
+            else:
+                garde["STYLE"] = v
+                memoire = transitions_memorisees(brut, valides=False)
+                if style in memoire:
+                    v = pour_le_cloud("BUREAUX_TRANSITION", memoire[style]) if isinstance(memoire[style], str) else None
+                    garde["BUREAUX_TRANSITION"] = v if v is not None else ""  # présente mais refusée à l'import : choix local gardé
         sys.stdout.write("".join(f"{k}={v}\n" for k, v in garde.items()))
     elif a[0] in ("appliquer", "apply"):
         echecs = appliquer(["style", "veille", "terminal", "noctalia"] + (["curseur"] if "CURSEUR_TAILLE" in vals else []), vals)
