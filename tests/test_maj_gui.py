@@ -108,6 +108,7 @@ class NcMaj(unittest.TestCase):
         os_release = self.d / "os-release"
         os_release.write_text("ID=arch\n")
         ecrire(self.faux / "sudo", 'echo "sudo $*" >> "$J"\n'
+               'if [ -n "${MODIFIER_APRES_GTK:-}" ]; then echo "# modification pendant la question" >> "$MODIFIER_APRES_GTK"; fi\n'
                'case "$1" in pacman|apt-get|dnf|zypper) exec "$@";; *) exit 1;; esac')
         for g in ("pacman", "apt-get", "dnf", "zypper"):
             ecrire(self.faux / g, 'if [ "${ECHEC_GTK:-0}" = 1 ]; then exit 1; fi\n'
@@ -142,7 +143,9 @@ class NcMaj(unittest.TestCase):
         aide_gtk = REPO / "installeur/gtk.sh"
         if aide_gtk.exists():
             (auteur / "installeur/gtk.sh").write_text(aide_gtk.read_text().replace("/usr/bin/python3", str(self.python_systeme)))
-        ecrire(auteur / "install.sh", 'if [ "$1" = --preparer-gtk ]; then exec bash "$INSTALL_SH_REEL" "$@"; fi\n'
+        ecrire(auteur / "install.sh", 'if [ "$1" = --preparer-gtk ]; then\n'
+               '  [ "${JOURNAL_GTK:-0}" != 1 ] || echo "install.sh $*" >> "$J"\n'
+               '  exec bash "$INSTALL_SH_REEL" "$@"\nfi\n'
                'echo "install $NC_UI|$NC_UI_SORTIE|$NC_UI_ENTREE|$*" >> "$J"')
         self.git("-C", str(auteur), "add", "installeur", "install.sh")
         self.git("-C", str(auteur), "commit", "-q", "-m", "Départ")
