@@ -117,6 +117,7 @@ sudo_peut_demander() { [ -n "${SUDO_ASKPASS:-}" ] || { true </dev/tty; } 2>/dev/
 if ! sudo_peut_demander; then sudo() { command sudo -n "$@"; }; export -f sudo; fi
 ask() { # ask "question" [o|n] [sensible] -> vrai si oui (o, oui, y, yes ; en anglais, [Y/n] au lieu de [O/n])
   # « sensible » : démarrage, connexion, pilotes. Sans terminal, la réponse par défaut y est NON, sauf avec --oui.
+  # Le quatrième argument « refuser-fin-saisie » demande une vraie validation au terminal, même pour le défaut.
   local d="${2:-n}" r hint sens=false
   # Fenêtre de mise à jour : réponse cochée ou décochée d'avance (NC_REPONSES="id=o id=n …", d'après --lister-choix)
   # pour une question marquée « NC_QID=id ask … ». Seulement en mode fenêtre ; toute autre question est posée
@@ -138,7 +139,11 @@ ask() { # ask "question" [o|n] [sensible] -> vrai si oui (o, oui, y, yes ; en an
   hint="$(t "[o/N]" "[y/N]")"
   [ "$d" = o ] && hint="$(t "[O/n]" "[Y/n]")"
   r=""
-  if ! sans_tty; then read -r -p "   $1 $hint " r </dev/tty || r=""
+  if ! sans_tty; then
+    if ! read -r -p "   $1 $hint " r </dev/tty; then
+      [ "${4:-}" != refuser-fin-saisie ] || return 1
+      r=""
+    fi
   else
     [ "${3:-}" = sensible ] && [ "$OUI" != 1 ] && d=n
     info "$1 -> $(t "réponse par défaut ($d)" "default answer ($([ "$d" = o ] && echo y || echo n))")$([ "${3:-}" = sensible ] && [ "$d" = n ] && t " : étape sensible sans terminal (--oui pour l'accepter)" " : sensitive step without a terminal (--oui to accept it)")"
@@ -293,7 +298,7 @@ avec_progres() {
   wait "$pid"
 }
 
-ATTENDS_ETAPE=0; DEMANDE_SEULEMENT=0; GRAPHIQUE=0
+ATTENDS_ETAPE=0; DEMANDE_SEULEMENT=0; GRAPHIQUE=0; PREPARER_GTK=0
 LISTER=0   # --lister-choix (interne, fenêtre de mise à jour) : affiche les choix proposés sur ce PC, sans rien faire
 for a in "$@"; do
   if [ "$ATTENDS_ETAPE" = 1 ]; then SEULEMENT="$a"; ATTENDS_ETAPE=0; continue; fi
@@ -306,6 +311,7 @@ for a in "$@"; do
     --oui|--yes) OUI=1 ;;
     --garmin) GARMIN=1 ;;
     --graphique) GRAPHIQUE=1 ;;
+    --preparer-gtk) PREPARER_GTK=1 ;;   # interne : seulement les paquets de la fenêtre de mise à jour
     --lister-choix) LISTER=1 ;;
     --terminal) ;;   # option de nc-maj (rester dans le terminal) : un ancien nc-maj la laisse passer, sans effet ici
     --en|--fr) ;;   # langue : prise en compte plus haut
@@ -867,9 +873,8 @@ maj_fichiers() {
   python3 -I "$REPO/installeur/nc-maj-fichiers.py" "$1" "$depot" "$HOME" "${@:2}"
 }
 maj_verrou() {
-  mkdir -p "$STATE"
-  exec 5>"$STATE/verrou-maj"
-  flock -n 5 || die "$(t "Une installation ou une restauration est déjà en cours." "An install or rollback is already running.")"
+  mkdir -p "$STATE" && exec 5>"$STATE/verrou-maj" && flock -n 5 ||
+    die "$(t "Une installation ou une restauration est déjà en cours." "An install or rollback is already running.")"
 }
 maj_lignes() {
   local ligne
@@ -996,26 +1001,28 @@ if [ "$MODE" = seulement ]; then
   exit 0
 fi
 
+# nc-maj : ne lancer ni les vérifications ni l'installation du bureau pour préparer la fenêtre.
+if [ "$PREPARER_GTK" = 1 ]; then
+  [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -r "$REPO/installeur/gtk.sh" ] || exit 1
+  . "$REPO/installeur/gtk.sh"
+  # Code 2 : ne pas relancer l'installation dans le terminal. Sans terminal, afficher seulement le diagnostic.
+  if [ -t 0 ] && [ -t 1 ] && ! sans_tty; then (maj_verrou) || exit 2; fi
+  installer_gtk maj && exit 0
+  exit 1
+fi
+
 installeur_graphique() {
 # ── --graphique : l'installeur GTK4 s'il est possible, sinon on continue ici, dans le terminal ───────────────────────────────────
 if [ "$GRAPHIQUE" = 1 ]; then
-  gtk_ok() { python3 -c 'import gi; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); from gi.repository import Gtk, Adw' >/dev/null 2>&1; }
-  if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
-    if ! gtk_ok && [ "$FAMILY" != nixos ] && [ "$FAMILY" != other ]; then
-      # suse : python3-gobject* sont des provides de python313-*/python314-*, zypper prend la saveur du python3 du système
-      case "$FAMILY" in
-        arch) gtk_pkgs=(python-gobject gtk4 libadwaita) ;;
-        debian) gtk_pkgs=(python3-gi gir1.2-gtk-4.0 gir1.2-adw-1) ;;
-        fedora) gtk_pkgs=(python3-gobject gtk4 libadwaita) ;;
-        suse) gtk_pkgs=(python3-gobject python3-gobject-Gdk typelib-1_0-Gtk-4_0 typelib-1_0-Adw-1) ;;
-      esac
-      if ask "$(t "Installer les paquets GTK4 de l'installeur graphique (${gtk_pkgs[*]}) ?" "Install the GTK4 packages for the graphical installer (${gtk_pkgs[*]})?")" o; then
-        pkg_install "${gtk_pkgs[@]}" || true
-      fi
+  if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -r "$REPO/installeur/gtk.sh" ]; then
+    . "$REPO/installeur/gtk.sh"
+    python="$(python_gtk)" || python=""
+    if [ -z "$python" ] && installer_gtk; then
+      python="$(python_gtk)" || python=""
     fi
-    if gtk_ok && [ -f "$REPO/installeur/nc-installeur" ]; then
+    if [ -n "$python" ] && [ -f "$REPO/installeur/nc-installeur" ]; then
       args=(); for a in "$@"; do [ "$a" = --graphique ] || args+=("$a"); done
-      exec python3 "$REPO/installeur/nc-installeur" "${args[@]}"
+      exec "$python" "$REPO/installeur/nc-installeur" "${args[@]}"
     fi
   fi
   info "$(t "Installeur graphique indisponible : on continue dans le terminal." "Graphical installer unavailable: continuing in the terminal.")"
