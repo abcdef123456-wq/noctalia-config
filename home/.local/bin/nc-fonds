@@ -187,7 +187,7 @@ case "${1:-}" in
       refus "$(t "Un fond à toi ne se masque pas : mets-le à la corbeille." "Your own wallpaper is not hidden: move it to the trash.")"
     rel="${p#"$FONDS"/}"
     # Seulement un fond LIVRÉ, sous ~/Pictures/Wallpapers : une image à toi n'est jamais mise à la corbeille par ici
-    { [ "$rel" != "$p" ] && livres | grep -qxF -- "$rel"; } ||
+    { [ "$rel" != "$p" ] && livres | grep -xF -- "$rel" >/dev/null; } ||
       refus "$(t "« ${p##*/} » n'est pas un fond livré : rien n'est masqué. Une image à toi se range avec « Ranger dans Mes fonds », puis se met à la corbeille depuis Mes fonds." "\"${p##*/}\" is not a bundled wallpaper: nothing hidden. Your own picture goes with \"Move to My wallpapers\", then to the trash from My wallpapers.")"
     # D'abord la liste (install.sh ne le recopiera plus), puis le fond suivant, puis la corbeille
     mkdir -p -- "${MASQUES%/*}" || refus "$(t "Impossible d'écrire $MASQUES." "Cannot write $MASQUES.")"
