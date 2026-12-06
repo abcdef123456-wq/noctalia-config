@@ -157,9 +157,11 @@ class MajFichiers(unittest.TestCase):
         sources = self.candidat()
         self.ecrire(sources, FICHIER, BASE.replace('amont=1', 'amont=2'))
         self.ecrire(sources, 'identique', 'candidat\n')
-        self.ecrire(self.home, 'identique', 'candidat\n')
+        self.ecrire(self.home, 'identique', 'candidat\n').chmod(0o664)
         nouveau = self.publier()
-        self.assertIn(f'Merge your customizations : ~/{FICHIER}', self.plan().stdout)
+        plan = self.plan().stdout
+        self.assertIn(f'Merge your customizations : ~/{FICHIER}', plan)
+        self.assertNotIn('~/identique', plan)
         r = self.plan(succes=False, NC_MAJ_BASE=nouveau)
         self.assertEqual(r.returncode, 2, r.stderr)
         self.assertIn(f'Conflict: unknown installed base : ~/{FICHIER}', r.stdout)
