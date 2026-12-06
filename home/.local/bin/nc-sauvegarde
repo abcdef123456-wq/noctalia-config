@@ -383,16 +383,17 @@ def fusion_reglages(donnees):
 _FILTRES = {}
 
 
-def filtre_cloud(donnees):
+def filtre_cloud(donnees, exporter=False):
     """[(CLE, valeur)] d'un reglages.conf qui partent sur le cloud ou en reviennent : la liste blanche de nc-reglages
     (pour-le-cloud : réglage connu, section qui part, valeur valide), lancé à côté de ce script ; en plus, jamais un nom
     de secret ni une valeur de plus de 512 caractères. Sans nc-reglages, rien ne part ni n'est remis. Le résultat est
     gardé : la reprise trie AVANT toute écriture, et l'écriture reprend ce tri."""
-    if donnees[:MAX_REGLAGE] in _FILTRES:
-        return _FILTRES[donnees[:MAX_REGLAGE]]
+    cle_filtre = (exporter, donnees[:MAX_REGLAGE])
+    if cle_filtre in _FILTRES:
+        return _FILTRES[cle_filtre]
     try:
         r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.realpath(__file__)), "nc-reglages"),
-                            "pour-le-cloud"], input=donnees[:MAX_REGLAGE], capture_output=True, timeout=120)
+                            "pour-le-cloud"] + (["--export"] if exporter else []), input=donnees[:MAX_REGLAGE], capture_output=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired):
         r = None
     if r is None or r.returncode != 0:
@@ -403,15 +404,17 @@ def filtre_cloud(donnees):
         mm = re.fullmatch(r"([A-Z0-9_]+)=(.*)", x)
         if mm and not NOM_SECRET.fullmatch(mm[1]) and len(mm[2]) <= CLOUD_VALEUR_MAX:
             l.append((mm[1], mm[2]))
-    _FILTRES[donnees[:MAX_REGLAGE]] = l
+    _FILTRES[cle_filtre] = l
     return l
 
 
 def reglages_pour_le_cloud(donnees):
     """reglages.conf pour le cloud : seulement la liste blanche (filtre_cloud). (octets, lignes écartées, noms envoyés)"""
-    l = filtre_cloud(donnees)
+    l = filtre_cloud(donnees, exporter=True)
     lignes = sum(1 for x in donnees.decode("utf-8", "replace").splitlines() if x.strip())
-    return "".join(f"{k}={v}\n" for k, v in l).encode("utf-8"), max(0, lignes - len(l)), [k for k, _ in l]
+    cles_entree = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)\s*=", donnees.decode("utf-8", "replace")))
+    reprises = sum(1 for k, _ in l if k in cles_entree)  # les lignes ajoutées à l'export ne masquent aucun rejet
+    return "".join(f"{k}={v}\n" for k, v in l).encode("utf-8"), max(0, lignes - reprises), [k for k, _ in l]
 
 
 def fusion_cloud(donnees):
@@ -420,8 +423,10 @@ def fusion_cloud(donnees):
     if reglages_local_trop_gros():
         raise Refus(T("reglages.conf de ce PC trop gros : jamais coupé", "this PC's reglages.conf is too big: never cut"))
     venus = dict(filtre_cloud(donnees))
-    cles_reprises = set(venus)
     cles = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)\s*=", donnees.decode("utf-8", "replace")))
+    if "STYLE" not in venus:
+        venus.pop("BUREAUX_TRANSITION", None)      # thème refusé ou ancienne archive sans thème : ne pas deviner
+    cles_reprises = set(venus)
     souple = re.compile(r"\s*([A-Z0-9_]+)\s*=.*")
     local = lire_local(REGLAGES).splitlines()
     retirer = set()
@@ -440,11 +445,11 @@ def fusion_cloud(donnees):
         if not isinstance(memoire, dict):
             memoire = {}
         if cle not in anciens and "BUREAUX_TRANSITION" in anciens:
-            memoire[anciens.get("STYLE", "noctalia")] = anciens["BUREAUX_TRANSITION"]
-        style = venus.get("STYLE", anciens.get("STYLE", "noctalia"))
+            memoire[anciens.get("STYLE") or "noctalia"] = anciens["BUREAUX_TRANSITION"]
+        style = venus.get("STYLE") or anciens.get("STYLE") or "noctalia"
         if "BUREAUX_TRANSITION" in venus:
             memoire[style] = venus["BUREAUX_TRANSITION"]
-        else:
+        elif "BUREAUX_TRANSITION" not in cles:
             memoire.pop(style, None)              # pas de ligne importée : retour à l'origine du thème
             retirer.add("BUREAUX_TRANSITION")
         venus[cle] = json.dumps(memoire, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
@@ -509,14 +514,16 @@ def creer_pour_le_cloud(sortie):
     for arc, maxi, un_lien in ((REGLAGES, MAX_REGLAGE, False), (RACCOURCIS, MAX_REGLAGE, False), (".face", MAX_FACE, True)):
         brut, st = lire_sur(os.path.join(*reel(arc)), maxi, un_lien)
         if brut is None:
-            continue
+            if arc != REGLAGES or os.path.lexists(os.path.join(*reel(arc))):
+                continue
+            brut = b""                           # même sans fichier local, le thème source doit être explicite
         if arc == REGLAGES:
             brut, ecartees, _ = reglages_pour_le_cloud(brut)
         elif arc == RACCOURCIS:
             brut, retirees = sans_raccourcis_risques(brut, locales=set(), commentaires=False)
         elif not image_valide(brut[:16]):
             continue
-        a_poser.append((arc, brut, st.st_mtime))
+        a_poser.append((arc, brut, st.st_mtime if st else 0))
     dossier = os.path.join(*reel(PALETTES))
     palettes = []
     if os.path.isdir(dossier) and not os.path.islink(dossier):

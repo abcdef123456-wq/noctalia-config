@@ -61,7 +61,7 @@ if sys.argv[1:2]==['supprimer']: (H/'sessions').unlink(missing_ok=True); print("
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class FenetreReglages(unittest.TestCase):
-    def executer(self, scenario, evenements=False, raccourcis=False, gpu=False, sessions=False, longue=False, resultats=False, snippets=False, transition=None, anglais=False):
+    def executer(self, scenario, evenements=False, raccourcis=False, gpu=False, sessions=False, longue=False, resultats=False, snippets=False, transition=None, anglais=False, vrai=None):
         with tempfile.TemporaryDirectory(prefix="nc-reglages-qml-") as d:
             root = Path(d); shutil.copytree(QML, root / "qml"); (root / "runtime").mkdir(mode=0o700)
             (root / "qml/Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property bool sobre: false; function t(fr,en){return fr} function val(k,d){return d}}')
@@ -110,9 +110,11 @@ ShellRoot {
  }}
  Timer {interval:9000;running:true;onTriggered:Qt.exit(9)}
 }''').replace('// TEST_INPUT', 'TestCase {id:clavier;name:"Reglages";when:false}' if evenements else ''))
-            env = dict(os.environ, HOME=d, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", XDG_RUNTIME_DIR=str(root / "runtime"), XDG_CACHE_HOME=str(root / "cache"))
-            env.pop("WAYLAND_DISPLAY", None)
-            r = subprocess.run(["qs", "--no-color", "-p", str(root / "qml/shell.qml")], env=env, text=True, capture_output=True, timeout=12)
+            env = dict(vrai.env if vrai else os.environ, HOME=str(vrai.home) if vrai else d, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", XDG_RUNTIME_DIR=str(root / "runtime"), XDG_CACHE_HOME=str(root / "cache"))
+            for k in ("HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY"):
+                env.pop(k, None)
+            programme_qs = shutil.which("qs") or "qs"   # le faux HOME peut avoir son propre faux qs
+            r = subprocess.run([programme_qs, "--no-color", "-p", str(root / "qml/shell.qml")], env=env, text=True, capture_output=True, timeout=12)
             sortie = r.stdout + r.stderr
             self.assertEqual(r.returncode, 0, sortie)
             for erreur in ("ReferenceError", "TypeError", "Cannot assign", "Binding loop", "is not a type"):
@@ -467,6 +469,50 @@ Qt.quit()
 from tests.test_transition_relecture import ETATS_MODIFIE
 for _etat in ETATS_MODIFIE:
     setattr(FenetreReglages, "test_transition_memoire_" + _etat, cas_transition_memoire(_etat))
+
+
+def cas_transition_commande_reelle(action, egale):
+    def test(self):
+        from tests.test_transition_par_theme import BaseTransition, CLE, MEMOIRE
+        base = BaseTransition()
+        base.setUp()
+        try:
+            origine = base.origine("nord")
+            v = origine if egale else "page"
+            base.conf.write_text("STYLE=nord\n" + MEMOIRE + "=" + json.dumps({"nord": v, "oled": "fondu"}) + "\n")
+            catalogue = json.loads(base.commande("catalogue", "--fenetre"))
+            transition = next(r for r in catalogue if r["cle"] == CLE)
+            self.executer('''
+if(etape===0){creer("Animations");etape++;return}
+if(fen.enCours || fen.commandeEnCours || fen.file.length)return
+var r=fen.reglage("BUREAUX_TRANSITION")
+if(!r)return
+if(etape===1){
+ verifier(r.modifie,"préférence présente avant la commande")
+ ACTION
+ etape++;return
+}
+verifier(!fen.erreur,"commande exécutée sans erreur")
+verifier(!r.modifie,"préférence absente après la vraie commande et relecture")
+verifier(r.valeur===ORIGINE,"origine relue après la commande")
+function chercherRemise(item){if(item.icone==="restart_alt")return item;for(var i=0;i<item.children.length;i++){var b=chercherRemise(item.children[i]);if(b)return b}return null}
+var bouton=chercherRemise(fen.contentItem)
+if(!bouton)return
+verifier(!bouton.visible,"bouton absent après relecture")
+Qt.quit()
+'''.replace("ACTION", 'fen.remettre("BUREAUX_TRANSITION")' if action == "reset" else 'fen.regler("BUREAUX_TRANSITION",r.defaut)').replace("ORIGINE", json.dumps(origine)), transition=transition, vrai=base)
+            base.verifier(origine)
+            base_catalogue = json.loads(base.commande("catalogue", "--fenetre"))
+            self.assertFalse(next(r for r in base_catalogue if r["cle"] == CLE)["modifie"])
+            self.assertEqual(base.memoire(), {"oled": "fondu"})
+        finally:
+            base.doCleanups()
+    return test
+
+
+for _action, _egale in (("reset", False), ("reset", True), ("set", True)):
+    setattr(FenetreReglages, "test_transition_reelle_%s_%s" % (_action, "origine" if _egale else "choix"),
+            cas_transition_commande_reelle(_action, _egale))
 
 
 if __name__ == "__main__":

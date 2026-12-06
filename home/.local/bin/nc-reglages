@@ -3174,7 +3174,7 @@ TRANSITIONS_THEMES = "BUREAUX_TRANSITION_THEMES"
 
 def transition_origine(vals):
     try:
-        return theme_choisi(vals.get("STYLE", "noctalia"))["reglages"].get("BUREAUX_TRANSITION", "auto")
+        return theme_choisi(vals.get("STYLE") or "noctalia")["reglages"].get("BUREAUX_TRANSITION", "auto")
     except ValueError:
         return "auto"                             # thème supprimé : pas de transition héritée d'un autre
 
@@ -3188,7 +3188,7 @@ def transitions_memorisees(vals, valides=True):
     if not isinstance(memoire, dict):
         memoire = {}
     if TRANSITIONS_THEMES not in vals and "BUREAUX_TRANSITION" in vals:
-        memoire[vals.get("STYLE", "noctalia")] = vals["BUREAUX_TRANSITION"]
+        memoire[vals.get("STYLE") or "noctalia"] = vals["BUREAUX_TRANSITION"]
     if not valides:
         return memoire                          # écrire une projection ne purge jamais les préférences
     themes = charger_themes()[0]
@@ -3200,7 +3200,7 @@ def transitions_memorisees(vals, valides=True):
 def synchroniser_transition(vals, choix=None):
     """Sous verrou : mémoire par thème et ligne effective pour les lecteurs existants."""
     memoire = transitions_memorisees(vals, valides=False)
-    style = vals.get("STYLE", "noctalia")
+    style = vals.get("STYLE") or "noctalia"
     origine = transition_origine(vals)
     if choix is not None:
         if choix == origine:
@@ -3218,13 +3218,13 @@ def synchroniser_transition(vals, choix=None):
 
 def reglage_modifie(vals, cle):
     if cle == "BUREAUX_TRANSITION":
-        return vals.get("STYLE", "noctalia") in transitions_memorisees(vals, valides=False)
+        return (vals.get("STYLE") or "noctalia") in transitions_memorisees(vals, valides=False)
     return cle in vals
 
 
 def valeur(vals, cle):
     if cle == "BUREAUX_TRANSITION":
-        return transitions_memorisees(vals).get(vals.get("STYLE", "noctalia"), transition_origine(vals))
+        return transitions_memorisees(vals).get(vals.get("STYLE") or "noctalia", transition_origine(vals))
     if cle in vals:
         return vals[cle]
     st = style_vals()
@@ -3295,6 +3295,8 @@ def regler(vals, cle, v):
         frais = lire()
         vals.clear()
         vals.update(frais)
+        if cle == "BUREAUX_TRANSITION":
+            theme_choisi(vals.get("STYLE") or "noctalia")   # un thème indisponible ne permet aucune modification
         if cle == "STYLE":
             synchroniser_transition(vals)        # reprendre l'ancien choix AVANT de changer son thème
         base = style_vals().get(cle, r.defaut) if cle != "STYLE" else r.defaut
@@ -4186,7 +4188,7 @@ def appliquer_style(vals):
     de Noctalia (Apple), en gardant celle d'avant pour la remettre."""
     with verrou():
         frais = lire()                           # installation, mise à jour ou sauvegarde : fichier actuel
-        style = frais.get("STYLE", "noctalia")
+        style = frais.get("STYLE") or "noctalia"
         theme = theme_choisi(style)               # valider AVANT toute écriture, même de la mémoire
         avant = dict(frais)
         synchroniser_transition(frais)
@@ -4751,7 +4753,7 @@ class Ecran:
                 st = style_vals()
                 du_style = cur.cle in st and cur.cle != "STYLE"
                 if reglage_modifie(self.vals, cur.cle):
-                    base = st[cur.cle] if du_style else cur.defaut
+                    base = transition_origine(self.vals) if cur.cle == "BUREAUX_TRANSITION" else st[cur.cle] if du_style else cur.defaut
                     if EN:
                         origine = "Desktop style" if du_style else "Config"
                         aide = (aide + "  " if aide else "") + f"{origine} value: {cur.montrer(base)} (r to restore it)."
@@ -5394,7 +5396,8 @@ class Ecran:
                     self.entree(cur)
                 elif c in ("r", "R") and reglage_modifie(self.vals, cur.cle):
                     st = style_vals()
-                    if self.poser(cur, st[cur.cle] if cur.cle in st and cur.cle != "STYLE" else cur.defaut):
+                    base = transition_origine(self.vals) if cur.cle == "BUREAUX_TRANSITION" else st[cur.cle] if cur.cle in st and cur.cle != "STYLE" else cur.defaut
+                    if self.poser(cur, base):
                         du = cur.cle in st and cur.cle != "STYLE"
                         self.statut(T(f"{cur.nom} : valeur {'du style' if du else 'de la config'}",
                                       f"{cur.nom}: {'desktop style' if du else 'config'} value"))
@@ -6593,6 +6596,11 @@ def cli(a):
             vals = lire()                        # relu sous le verrou : rien d'écrasé entre-temps
             barre_reset = a[1:] == ["BARRE_MODULAIRE"] or len(a) == 1 and "BARRE_MODULAIRE" in vals
             if len(a) == 2:
+                if a[1] == "BUREAUX_TRANSITION":
+                    try:
+                        theme_choisi(vals.get("STYLE") or "noctalia")
+                    except ValueError as e:
+                        sys.exit(f"nc-reglages : {e}")
                 if a[1] == "STYLE":
                     synchroniser_transition(vals)
                 vals.pop(a[1], None)
@@ -6612,14 +6620,30 @@ def cli(a):
                 sys.exit(f"nc-reglages : {e}")
         appliquer([g for g in groupes if g], vals)
         print(T("Valeur de la config remise.", "Config value restored."))
-    elif a[0] == "pour-le-cloud" and len(a) == 1:
-        # Entrée : un reglages.conf (1 Mo au plus) ; sortie : les seules lignes CLE=valeur qui partent sur le cloud
-        garde = {}
+    elif a[0] == "pour-le-cloud" and a[1:] in ([], ["--export"]):
+        # Le filtre d'import reste pur ; --export ajoute seulement le thème source et son choix actif.
+        garde, brut = {}, {}
         for l in sys.stdin.buffer.read(1024 ** 2).decode("utf-8", "replace").splitlines():
             m = re.fullmatch(r"\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*", l)
+            if m:
+                brut[m[1]] = re.sub(r'^"(.*)"$', r"\1", m[2])
             v = pour_le_cloud(m[1], m[2]) if m else None
             if v is not None:
                 garde[m[1]] = v
+        if a[1:]:
+            style = brut.get("STYLE") or "noctalia"
+            v = pour_le_cloud("STYLE", style)
+            if v is None:
+                sys.exit(T("nc-reglages : thème source inconnu : export refusé.",
+                           "nc-settings: unknown source theme: export refused."))
+            garde["STYLE"] = v
+            memoire = transitions_memorisees(brut, valides=False)
+            if style in memoire:
+                v = pour_le_cloud("BUREAUX_TRANSITION", memoire[style]) if isinstance(memoire[style], str) else None
+                if v is None:
+                    sys.exit(T("nc-reglages : transition mémorisée inconnue : export refusé.",
+                               "nc-settings: unknown saved transition: export refused."))
+                garde["BUREAUX_TRANSITION"] = v
         sys.stdout.write("".join(f"{k}={v}\n" for k, v in garde.items()))
     elif a[0] in ("appliquer", "apply"):
         echecs = appliquer(["style", "veille", "terminal", "noctalia"] + (["curseur"] if "CURSEUR_TAILLE" in vals else []), vals)

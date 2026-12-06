@@ -1,11 +1,15 @@
 """Régressions de revue : commandes réelles, faux HOME, aucune session ni réseau."""
 import io
+import importlib.machinery
+import importlib.util
 import itertools
 import json
 import os
 import shutil
 import subprocess
 import tarfile
+import warnings
+from unittest.mock import patch
 
 from tests.test_themes import BIN
 from tests.test_transition_par_theme import BaseTransition, CLE, MEMOIRE
@@ -53,13 +57,15 @@ class ImportsTransition(BaseTransition):
             contenu += CLE + "=" + ("page" if transition == "avec" else "retiree") + "\n"
         if archive_memoire:
             contenu += MEMOIRE + '={"nord":"paravent","oled":"paravent","apple":"fondu"}\n'
-        self.restaurer(contenu)
+        r = self.restaurer(contenu)
         if transition == "avec":
             attendu[style] = "page"
-        else:
+        elif transition == "sans":
             attendu.pop(style, None)              # sans ligne : l'archive dit « origine de ce thème »
-        self.assertEqual(self.memoire(), attendu)
-        self.verifier("page" if transition == "avec" else self.origine(style))
+        else:
+            self.assertRegex(r.stdout, r"non repris.*BUREAUX_TRANSITION")
+        self.assertEqual(self.memoire(), attendu, r.stdout + r.stderr)
+        self.verifier(attendu.get(style, self.origine(style)))
         self.commande("appliquer")
         self.assertEqual(self.memoire(), attendu)
 
@@ -80,17 +86,71 @@ class ImportsTransition(BaseTransition):
             {style: "page" if transition == "avec" else "retiree"} if transition != "sans" else {})
         self.assertEqual(self.memoire(), attendu)
 
-    def test_cloud_sans_style_avec_transition(self):
-        self.etat_local("active")
-        self.restaurer(CLE + "=page\n")
+    def verifier_style_refuse(self, style):
+        attendu = self.etat_local("active")
+        r = self.restaurer("STYLE=" + style + "\n" + CLE + "=page\n")
+        self.assertEqual(self.memoire(), attendu, r.stdout + r.stderr)
+        self.verifier("pluie")
+        self.assertEqual(self.commande("get", "STYLE"), "nord")
+        self.assertRegex(r.stdout, r"non repris.*BUREAUX_TRANSITION")
+        self.assertRegex(r.stdout, r"non repris.*STYLE")
+
+    def test_cloud_style_refuse_absent(self):
+        self.verifier_style_refuse("theme-plus-recent")
+
+    def test_cloud_style_refuse_guillemets(self):
+        self.verifier_style_refuse('"nord"')
+
+    def test_cloud_style_local_vide(self):
+        self.conf.write_text("STYLE=\n" + CLE + "=pluie\n")
+        self.restaurer("STYLE=nord\n" + CLE + "=page\n")
+        self.assertEqual(self.memoire(), {"noctalia": "pluie", "nord": "page"})
         self.verifier("page")
-        self.assertEqual(self.memoire(), {"nord": "page", "apple": "page"})
+
+    def test_cloud_sans_style_avec_transition(self):
+        attendu = self.etat_local("active")
+        r = self.restaurer(CLE + "=page\n")
+        self.verifier("pluie")
+        self.assertEqual(self.memoire(), attendu)
+        self.assertRegex(r.stdout, r"non repris.*BUREAUX_TRANSITION")
 
     def test_cloud_sans_style_ni_transition_ne_change_pas_la_memoire(self):
         self.etat_local("active")
         self.restaurer("DOCK=non\n")
         self.verifier("pluie")
         self.assertEqual(self.memoire(), {"nord": "pluie", "apple": "page"})
+
+    def test_cloud_choix_egal_au_defaut_est_memorise(self):
+        self.choix("pluie")
+        origine = self.origine("nord")
+        self.restaurer("STYLE=nord\n" + CLE + "=" + origine + "\n")
+        self.verifier(origine)
+        self.assertEqual(self.memoire(), {"nord": origine})
+        ligne = next(r for r in json.loads(self.commande("catalogue", "--fenetre")) if r["cle"] == CLE)
+        self.assertTrue(ligne["modifie"])
+
+    def test_cloud_inconnue_theme_cible_deja_memorise(self):
+        self.theme("oled")
+        self.choix("fondu")
+        self.theme("nord")
+        self.choix("pluie")
+        attendu = self.memoire()
+        self.restaurer("STYLE=oled\n" + CLE + "=retiree\n")
+        self.verifier("fondu")
+        self.assertEqual(self.memoire(), attendu)
+
+    def test_cloud_ancienne_sans_style_meme_sur_noctalia(self):
+        self.theme("noctalia")
+        self.choix("pluie")
+        self.restaurer(CLE + "=page\n")
+        self.verifier("pluie")
+        self.assertEqual(self.memoire(), {"noctalia": "pluie"})
+
+    def test_cloud_style_noctalia_explicite_change_theme(self):
+        self.etat_local("active")
+        self.restaurer("STYLE=noctalia\n" + CLE + "=page\n")
+        self.assertEqual(self.commande("get", "STYLE"), "noctalia")
+        self.assertEqual(self.commande("get", CLE), "page")
 
     def test_cloud_creation_reelle_puis_restauration_sans_transition(self):
         self.commande("reset", CLE)
@@ -177,6 +237,31 @@ class ConservationTransition(BaseTransition):
         self.theme("oled")
         self.verifier("fondu")
 
+    def verifier_ecriture_refusee(self, *args):
+        avant, memoire = self.preparer()
+        theme = self.themes / "nord.json"
+        original = theme.read_bytes()
+        theme.write_text("{invalide")
+        try:
+            r = self.nc(*args)
+            self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual(self.conf.read_bytes(), avant)
+        finally:
+            theme.write_bytes(original)
+        self.commande("appliquer")
+        self.verifier("page")
+        self.assertEqual(self.memoire(), memoire)
+
+    def test_set_theme_actif_illisible(self):
+        self.verifier_ecriture_refusee("set", CLE, "pluie")
+
+    def test_set_auto_theme_actif_illisible(self):
+        self.verifier_ecriture_refusee("set", CLE, "auto")
+
+    def test_reset_theme_actif_illisible(self):
+        self.verifier_ecriture_refusee("reset", CLE)
+
     def test_valeur_inconnue_retrouvee_apres_mise_a_jour(self):
         self.conf.write_text('STYLE=nord\n' + MEMOIRE + '={"nord":"futur","oled":"fondu"}\n')
         self.commande("appliquer")
@@ -226,6 +311,24 @@ def preparer_modifie(base, etat):
 
 
 class IndicateurTransition(BaseTransition):
+    def test_style_vide_set_et_remise(self):
+        self.conf.write_text('STYLE=\n' + MEMOIRE + '={"oled":"fondu"}\n')
+        self.choix("page")
+        self.assertEqual(self.memoire(), {"noctalia": "page", "oled": "fondu"})
+        self.assertEqual(self.commande("get", CLE), "page")
+        ligne = next(r for r in json.loads(self.commande("catalogue", "--json")) if r["cle"] == CLE)
+        self.assertTrue(ligne["modifie"])
+        self.commande("reset", CLE)
+        self.assertEqual(self.memoire(), {"oled": "fondu"})
+        self.assertEqual(self.commande("get", CLE), "auto")
+
+    def test_style_vide_migration_et_reapplication(self):
+        self.conf.write_text("STYLE=\n" + CLE + "=page\n")
+        self.commande("appliquer")
+        self.assertEqual(self.memoire(), {"noctalia": "page"})
+        self.assertEqual(self.lignes_style()["STYLE"], "noctalia")
+        self.assertEqual(self.commande("get", CLE), "page")
+
     def verifier_indicateur(self, etat):
         modifie, valeur, origine = preparer_modifie(self, etat)
         catalogue = json.loads(self.commande("catalogue", "--json"))
@@ -249,3 +352,177 @@ def cas_indicateur(etat):
 
 for _etat in ETATS_MODIFIE:
     setattr(IndicateurTransition, "test_" + _etat, cas_indicateur(_etat))
+
+
+class TerminalTransition:
+    """Même approche que les tests Ecran voisins : curses remplacé, boucle et écritures réelles."""
+    def __init__(self):
+        self.textes = []
+        self.touches = iter(("r", "q"))
+
+    def getmaxyx(self):
+        return 60, 600
+
+    def timeout(self, valeur):
+        pass
+
+    def erase(self):
+        self.textes = []
+
+    def refresh(self):
+        pass
+
+    def addstr(self, y, x, texte, *args):
+        self.textes.append((y, texte))
+
+    def get_wch(self):
+        return next(self.touches)
+
+
+class EcranTransition(BaseTransition):
+    def verifier_ecran(self, style, aide):
+        self.choix("page")
+        fichier = self.home / ".config/nc/style.conf"
+        if style == "absent":
+            fichier.unlink()
+        else:
+            fichier.write_text("STYLE=nord\n" + CLE + "=fondu\n")
+        with patch.dict(os.environ, self.env, clear=True):
+            chargeur = importlib.machinery.SourceFileLoader("reglages_ecran_transition", str(self.home / ".local/bin/nc-reglages"))
+            spec = importlib.util.spec_from_loader(chargeur.name, chargeur)
+            assert spec is not None
+            m = importlib.util.module_from_spec(spec)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", ResourceWarning)  # lecture matérielle préexistante à l'import
+                chargeur.exec_module(m)
+            # Pas de wrapper curses : on pilote la vraie boucle et le vrai dessin avec un terminal de test.
+            e = m.Ecran.__new__(m.Ecran)
+            e.e, e.vals, e.pos = TerminalTransition(), m.lire(), {}
+            e.sec = m.SECTIONS.index("Animations")
+            e.focus, e.haut, e.attente, e.derniere = "items", 0, set(), 0.0
+            e.msg, e.msg_err, e.msg_fin, e.lignes_r = "", False, 0.0, None
+            e.ACC = e.MOD = e.OK = e.ERR = 0
+            e.pos[e.sec] = next(i for i, r in enumerate(e.items()) if isinstance(r, m.R) and r.cle == CLE)
+            if aide:
+                e.dessiner()
+                pied = " ".join(t for y, t in e.e.textes if y in (56, 57))
+                self.assertIn(m.PAR_CLE[CLE].montrer(self.origine("nord")) + " (r ", pied)
+            else:
+                e.boucle()
+                self.assertNotIn("nord", self.memoire())
+                self.assertFalse(m.reglage_modifie(m.lire(), CLE))
+        if not aide:
+            self.assertEqual(self.commande("get", CLE), self.origine("nord"))
+
+
+def cas_ecran(style, aide):
+    def test(self):
+        self.verifier_ecran(style, aide)
+    return test
+
+
+for _style, _aide in itertools.product(("absent", "retard"), (False, True)):
+    setattr(EcranTransition, "test_%s_%s" % (_style, "aide" if _aide else "remise"), cas_ecran(_style, _aide))
+
+
+class ExportTransition(BaseTransition):
+    def setUp(self):
+        super().setUp()
+        shutil.copy(BIN / "nc-sauvegarde", self.home / ".local/bin/nc-sauvegarde")
+
+    def source(self):
+        source = BaseTransition()
+        source.setUp()
+        self.addCleanup(source.doCleanups)
+        shutil.copy(BIN / "nc-sauvegarde", source.home / ".local/bin/nc-sauvegarde")
+        return source
+
+    def exporter(self, source):
+        avant = source.conf.read_bytes() if source.conf.exists() else None
+        archive = self.r / "source.tar.gz"
+        r = source.nc("creer", "--pour-le-cloud", "--sortie", str(archive), script="nc-sauvegarde")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(source.conf.read_bytes() if source.conf.exists() else None, avant,
+                         "l'export ne doit pas écrire les choix locaux")
+        with tarfile.open(str(archive)) as t:
+            membre = t.extractfile(".config/nc/reglages.conf")
+            assert membre is not None
+            lignes = dict(l.split("=", 1) for l in membre.read().decode().splitlines() if "=" in l)
+        self.assertNotIn(MEMOIRE, lignes)
+        return archive, lignes
+
+    def importer(self, archive):
+        r = self.nc("restaurer", "--pour-le-cloud", str(archive), script="nc-sauvegarde")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_theme_par_defaut_aller_retour(self):
+        source = self.source()
+        source.theme("noctalia")
+        source.choix("page")
+        self.assertNotIn("STYLE", source.lignes())
+        self.choix("pluie")
+        archive, lignes = self.exporter(source)
+        self.assertEqual(lignes.get("STYLE"), "noctalia")
+        self.assertEqual(lignes.get(CLE), "page")
+        self.importer(archive)
+        self.assertEqual(self.commande("get", "STYLE"), "noctalia")
+        self.verifier("page")
+        self.assertEqual(self.memoire(), {"nord": "pluie", "noctalia": "page"})
+
+    def test_choix_egal_au_defaut_aller_retour(self):
+        source = self.source()
+        source.choix("page")                      # une préférence d'un autre thème ne doit pas partir
+        source.theme("oled")
+        source.choix("fondu")
+        p = source.themes / "oled.json"
+        theme = json.loads(p.read_text()); theme["reglages"][CLE] = "fondu"
+        p.write_text(json.dumps(theme))
+        source.commande("appliquer")
+        self.assertNotIn(CLE, source.lignes())
+        self.choix("pluie")
+        archive, lignes = self.exporter(source)
+        self.assertEqual(lignes.get("STYLE"), "oled")
+        self.assertEqual(lignes.get(CLE), "fondu")
+        self.importer(archive)
+        self.verifier("fondu")                     # le défaut du thème diffère sur le PC de destination
+        attendu = {"nord": "pluie", "oled": "fondu"}
+        self.assertEqual(self.memoire(), attendu)
+        p = self.themes / "oled.json"
+        for origine in ("fondu", "paravent"):
+            theme = json.loads(p.read_text()); theme["reglages"][CLE] = origine
+            p.write_text(json.dumps(theme))
+            self.commande("appliquer")
+            self.verifier("fondu")
+            self.assertEqual(self.memoire(), attendu)
+
+    def test_export_sans_fichier_de_reglages(self):
+        source = self.source()
+        source.conf.unlink()
+        archive, lignes = self.exporter(source)
+        self.assertEqual(lignes.get("STYLE"), "noctalia")
+        self.assertNotIn(CLE, lignes)
+        self.assertFalse(source.conf.exists())
+
+    def test_export_choix_inconnu_refuse_sans_perte(self):
+        self.conf.write_text('STYLE=nord\n' + MEMOIRE + '={"nord":"future","oled":"fondu"}\n')
+        avant = self.conf.read_bytes()
+        archive = self.r / "inconnue.tar.gz"
+        r = self.nc("creer", "--pour-le-cloud", "--sortie", str(archive), script="nc-sauvegarde")
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertFalse(archive.exists())
+        self.assertEqual(self.conf.read_bytes(), avant)
+
+    def test_export_commande_et_filtre_import_separes(self):
+        donnees = 'STYLE=oled\n' + MEMOIRE + '={"oled":"fondu","nord":"page"}\n'
+        self.commande("set", "STYLE", "nord")       # le stdin, pas le thème de ce processus, fait foi
+        script = str(self.home / ".local/bin/nc-reglages")
+        r = subprocess.run([script, "pour-le-cloud", "--export"], input=donnees, env=self.env,
+                           text=True, capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("STYLE=oled\n", r.stdout)
+        self.assertIn(CLE + "=fondu\n", r.stdout)
+        self.assertNotIn(MEMOIRE, r.stdout)
+        r = subprocess.run([script, "pour-le-cloud"], input="DOCK=non\n", env=self.env,
+                           text=True, capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.stdout, "DOCK=non\n", "le filtre d'import ne doit rien ajouter du PC local")

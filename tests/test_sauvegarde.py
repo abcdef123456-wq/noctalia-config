@@ -613,7 +613,7 @@ class PourLeCloud(Base):
                 self.assertEqual(m.mode, 0o600 if m.name.startswith(".config/nc/") else 0o644, m.name)
             regl = t.extractfile(".config/nc/reglages.conf").read().decode()
             racc = t.extractfile(".config/nc/raccourcis.conf").read().decode()
-        self.assertEqual(regl, "LANGUE=fr\nDOCK=oui\n")             # la liste blanche de nc-reglages, valeurs valides
+        self.assertEqual(regl, "LANGUE=fr\nDOCK=oui\nSTYLE=noctalia\n")  # le thème source est explicite, sans style.conf
         self.assertEqual(racc, "ajout\tSUPER + B\tappli\tfirefox\tNavigateur\n")
         self.assertIn("10 ligne(s) de réglages écartée(s)", r.stdout)    # 12 lignes, 2 parties
         self.assertIn("4 palette(s) écartée(s)", r.stdout)               # lien, lien dur, cachée, dossier
@@ -623,7 +623,7 @@ class PourLeCloud(Base):
         r = self.lancer(env, "voir", "--pour-le-cloud", str(sortie))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("~/.config/nc/reglages.conf", r.stdout)
-        self.assertIn("2 réglage(s)", r.stdout)
+        self.assertIn("3 réglage(s)", r.stdout)
         self.assertIn("LANGUE, DOCK", r.stdout)
         # Une photo qui n'est pas une image ne part pas
         (home / ".face").write_bytes(b"#!/bin/sh\necho x\n" * 4)
