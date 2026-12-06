@@ -428,5 +428,46 @@ if(etape===6&&(!titre||!titre.visible)){verifier(fen.visible,"la fenêtre des r�
                          [["action-test", "avertissement"], ["action-test", "echec"], ["set", "GESTES", "non"]])
 
 
+def cas_transition_memoire(etat):
+    def test(self):
+        from tests.test_transition_par_theme import BaseTransition, CLE
+        from tests.test_transition_relecture import preparer_modifie
+        base = BaseTransition()
+        base.setUp()
+        try:
+            modifie, valeur, origine = preparer_modifie(base, etat)
+            catalogue = json.loads(base.commande("catalogue", "--json"))
+            transition = next(r for r in catalogue if r["cle"] == CLE)
+            self.executer('''
+if(etape===0){creer("Animations");etape++;return}
+if(fen.enCours || !fen.reglage("BUREAUX_TRANSITION"))return
+function chercherRemise(item){if(item.icone==="restart_alt")return item;for(var i=0;i<item.children.length;i++){var b=chercherRemise(item.children[i]);if(b)return b}return null}
+var bouton=chercherRemise(fen.contentItem)
+if(!bouton)return
+verifier(fen.reglage("BUREAUX_TRANSITION").modifie===MODIFIE,"modifie du catalogue")
+verifier(fen.reglage("BUREAUX_TRANSITION").valeur===VALEUR,"transition affichée")
+verifier(bouton.visible===MODIFIE,"présence du bouton de remise")
+verifier(fen.nbModifies===(MODIFIE ? 1 : 0),"compteur des préférences")
+fen.filtreModifies=true
+verifier(fen.visibles.some(r=>r.cle==="BUREAUX_TRANSITION")===MODIFIE,"filtre des préférences")
+fen.commandeEnCours=true
+fen.remettre("BUREAUX_TRANSITION")
+verifier(!fen.reglage("BUREAUX_TRANSITION").modifie,"remise locale de la préférence")
+verifier(fen.reglage("BUREAUX_TRANSITION").valeur===ORIGINE,"origine après remise")
+verifier(fen.nbModifies===0,"compteur après remise")
+Qt.quit()
+'''.replace("MODIFIE", "true" if modifie else "false").replace("ORIGINE", json.dumps(origine)).replace("VALEUR", json.dumps(valeur)), transition=transition)
+            base.commande("reset", CLE)
+            base.verifier(origine)
+        finally:
+            base.doCleanups()
+    return test
+
+
+from tests.test_transition_relecture import ETATS_MODIFIE
+for _etat in ETATS_MODIFIE:
+    setattr(FenetreReglages, "test_transition_memoire_" + _etat, cas_transition_memoire(_etat))
+
+
 if __name__ == "__main__":
     unittest.main()

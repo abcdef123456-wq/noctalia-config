@@ -12,7 +12,7 @@ CLE = "BUREAUX_TRANSITION"
 MEMOIRE = CLE + "_THEMES"
 
 
-class TransitionParTheme(Base):
+class BaseTransition(Base):
     def setUp(self):
         super().setUp()
         self.conf = self.home / ".config/nc/reglages.conf"
@@ -49,6 +49,8 @@ class TransitionParTheme(Base):
         # Même valeur pour les lecteurs de fichiers (Hyprland et l'île).
         self.assertEqual(self.lignes().get(CLE, self.lignes_style().get(CLE, "auto")), attendu)
 
+
+class TransitionParTheme(BaseTransition):
     def test_regle_01_choix_limite_au_theme(self):
         self.choix("page")
         self.verifier("page")
@@ -141,6 +143,8 @@ class TransitionParTheme(Base):
                 self.verifier(self.origine("nord"))
                 self.theme("oled")
                 self.verifier("fondu" if '"oled"' in memoire else self.origine("oled"))
+                attendu = json.loads(memoire) if memoire.startswith("{") else {}
+                self.assertEqual(self.memoire(), attendu)  # ignoré à la lecture ne veut pas dire effacé
 
     def test_regle_09_remise_totale_efface_toute_la_memoire(self):
         self.choix("page")

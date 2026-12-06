@@ -3179,8 +3179,8 @@ def transition_origine(vals):
         return "auto"                             # thème supprimé : pas de transition héritée d'un autre
 
 
-def transitions_memorisees(vals):
-    """JSON sur une ligne ; entrées inconnues ignorées, ancien choix repris une seule fois."""
+def transitions_memorisees(vals, valides=True):
+    """Ancien choix repris une seule fois ; les entrées inutilisables restent dans la mémoire."""
     try:
         memoire = json.loads(vals.get(TRANSITIONS_THEMES, "{}"))
     except (ValueError, RecursionError):
@@ -3189,6 +3189,8 @@ def transitions_memorisees(vals):
         memoire = {}
     if TRANSITIONS_THEMES not in vals and "BUREAUX_TRANSITION" in vals:
         memoire[vals.get("STYLE", "noctalia")] = vals["BUREAUX_TRANSITION"]
+    if not valides:
+        return memoire                          # écrire une projection ne purge jamais les préférences
     themes = charger_themes()[0]
     permis = {k for k, _ in PAR_CLE["BUREAUX_TRANSITION"].choix()}
     return {k: v for k, v in memoire.items() if (k in themes or k == "noctalia")
@@ -3197,7 +3199,7 @@ def transitions_memorisees(vals):
 
 def synchroniser_transition(vals, choix=None):
     """Sous verrou : mémoire par thème et ligne effective pour les lecteurs existants."""
-    memoire = transitions_memorisees(vals)
+    memoire = transitions_memorisees(vals, valides=False)
     style = vals.get("STYLE", "noctalia")
     origine = transition_origine(vals)
     if choix is not None:
@@ -3206,12 +3208,18 @@ def synchroniser_transition(vals, choix=None):
         else:
             memoire[style] = choix
     garder = TRANSITIONS_THEMES in vals or "BUREAUX_TRANSITION" in vals or bool(memoire)
-    v = memoire.get(style, origine)
+    if garder:
+        vals[TRANSITIONS_THEMES] = json.dumps(memoire, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+    v = transitions_memorisees(vals).get(style, origine)
     vals.pop("BUREAUX_TRANSITION", None)
     if v != origine:
         vals["BUREAUX_TRANSITION"] = v
-    if garder:
-        vals[TRANSITIONS_THEMES] = json.dumps(memoire, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+
+
+def reglage_modifie(vals, cle):
+    if cle == "BUREAUX_TRANSITION":
+        return vals.get("STYLE", "noctalia") in transitions_memorisees(vals, valides=False)
+    return cle in vals
 
 
 def valeur(vals, cle):
@@ -4178,14 +4186,14 @@ def appliquer_style(vals):
     de Noctalia (Apple), en gardant celle d'avant pour la remettre."""
     with verrou():
         frais = lire()                           # installation, mise à jour ou sauvegarde : fichier actuel
+        style = frais.get("STYLE", "noctalia")
+        theme = theme_choisi(style)               # valider AVANT toute écriture, même de la mémoire
         avant = dict(frais)
         synchroniser_transition(frais)
         if frais != avant:
             ecrire(frais)
         vals.clear()
         vals.update(frais)
-    style = vals.get("STYLE", "noctalia")
-    theme = theme_choisi(style)                    # thème mal écrit : ValueError ici, style.conf reste comme avant
     texte = "# Écrit par nc-reglages : valeurs du style du bureau. Ne pas éditer (nc-reglages → Apparence).\n"
     texte += f"STYLE={style}\n"
     prereglage = dict(theme["reglages"])
@@ -4685,7 +4693,7 @@ class Ecran:
                 continue
             if y >= h - 4:
                 break
-            n = len(rc.read_conf()) if (s == "Raccourcis" and rc) else sum(1 for r in reglages if r.section == s and r.cle in self.vals)
+            n = len(rc.read_conf()) if (s == "Raccourcis" and rc) else sum(1 for r in reglages if r.section == s and reglage_modifie(self.vals, r.cle))
             if i == self.sec:
                 attr = (curses.A_REVERSE | self.ACC | curses.A_BOLD) if self.focus == "sections" else (curses.A_BOLD | self.ACC)
                 e.addstr(y, 1, couper(f" {nom_section(s)}", lg - 3).ljust(lg - 3), attr)
@@ -4716,7 +4724,7 @@ class Ecran:
                     v = f"‹ {v} ›"
                 elif sel:
                     v = f"{v}   ↵"
-                self.ligne(y, x0, iw, col, it.nom, v, sel, it.cle in self.vals)
+                self.ligne(y, x0, iw, col, it.nom, v, sel, reglage_modifie(self.vals, it.cle))
             elif it["genre"] == "titre":
                 e.addstr(y, x0, couper(it["nom"], iw), curses.A_BOLD | self.ACC)
             elif it["genre"] == "assistant":
@@ -4742,7 +4750,7 @@ class Ecran:
                 aide = cur.aide
                 st = style_vals()
                 du_style = cur.cle in st and cur.cle != "STYLE"
-                if cur.cle in self.vals:
+                if reglage_modifie(self.vals, cur.cle):
                     base = st[cur.cle] if du_style else cur.defaut
                     if EN:
                         origine = "Desktop style" if du_style else "Config"
@@ -5384,7 +5392,7 @@ class Ecran:
                     self.changer(cur, 1)
                 elif c in ("\n", "\r", " ", curses.KEY_ENTER):
                     self.entree(cur)
-                elif c in ("r", "R") and cur.cle in self.vals:
+                elif c in ("r", "R") and reglage_modifie(self.vals, cur.cle):
                     st = style_vals()
                     if self.poser(cur, st[cur.cle] if cur.cle in st and cur.cle != "STYLE" else cur.defaut):
                         du = cur.cle in st and cur.cle != "STYLE"
@@ -5593,7 +5601,7 @@ def catalogue(vals, tous_themes=False):
                         defaut=transition_origine(vals) if r.cle == "BUREAUX_TRANSITION" else r.defaut,
                         aide=r.aide, choix=[[a, b] for a, b in r.choix()] if r.genre in ("ouinon", "choix", "hz") else [],
                         mini=r.mini, maxi=r.maxi, pas=r.pas, unite=r.unite, zero=r.zero, valeur=v, affiche=montrer_sure(vals, r.cle),
-                        modifie=r.cle in vals, groupe=r.groupe))
+                        modifie=reglage_modifie(vals, r.cle), groupe=r.groupe))
     # Actions qui ouvrent une fenêtre (pas des valeurs) : en tête de leur section
     actions = [dict(cle="action:jarvis-connexion", section="Agents IA (coucou)", sectionNom=nom_section("Agents IA (coucou)"),
                     nom=T("Connexion à l'assistant JARVIS", "JARVIS assistant connection"), genre="action", defaut="",
@@ -6530,7 +6538,7 @@ def cli(a):
             if r.section != sec:
                 print(f"\n  {nom_section(r.section)}")
                 sec = r.section
-            m = "●" if r.cle in vals else " "
+            m = "●" if reglage_modifie(vals, r.cle) else " "
             print(f"   {m} {r.nom:<44} {montrer_sure(vals, r.cle):<30} {r.cle}")
         print()
     elif a[0] in ("vpn-un-indicateur", "vpn-single-indicator") and len(a) == 1:

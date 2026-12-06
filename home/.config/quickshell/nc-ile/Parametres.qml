@@ -371,7 +371,7 @@ FloatingWindow {
     function remettre(cle) { var r = reglage(cle); if (r) localement(cle, r.defaut); commande(["reset", cle]) }
     function localement(cle, v) {
         var r = reglage(cle)
-        if (!r || r.valeur === v) return
+        if (!r || (r.valeur === v && !(cle === "BUREAUX_TRANSITION" && r.modifie && v === String(r.defaut)))) return
         var n = Object.assign({}, r)
         n.valeur = v; n.modifie = v !== String(r.defaut)
         if (r.genre === "ouinon" || r.genre === "choix" || r.genre === "hz") {

@@ -19,6 +19,7 @@ import datetime
 import errno
 import fcntl
 import io
+import json
 import os
 import re
 import shutil
@@ -419,11 +420,39 @@ def fusion_cloud(donnees):
     if reglages_local_trop_gros():
         raise Refus(T("reglages.conf de ce PC trop gros : jamais coupé", "this PC's reglages.conf is too big: never cut"))
     venus = dict(filtre_cloud(donnees))
+    cles_reprises = set(venus)
     cles = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)\s*=", donnees.decode("utf-8", "replace")))
     souple = re.compile(r"\s*([A-Z0-9_]+)\s*=.*")
+    local = lire_local(REGLAGES).splitlines()
+    retirer = set()
+    if "STYLE" in venus or "BUREAUX_TRANSITION" in venus:
+        # Sous le verrou de l'import : l'archive fait foi pour ce thème seulement.
+        anciens = {}
+        for l in local:
+            mm = re.fullmatch(r'\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*', l)
+            if mm:
+                anciens[mm[1]] = re.sub(r'^"(.*)"$', r'\1', mm[2])
+        cle = "BUREAUX_TRANSITION_THEMES"
+        try:
+            memoire = json.loads(anciens.get(cle, "{}"))
+        except (ValueError, RecursionError):
+            memoire = {}
+        if not isinstance(memoire, dict):
+            memoire = {}
+        if cle not in anciens and "BUREAUX_TRANSITION" in anciens:
+            memoire[anciens.get("STYLE", "noctalia")] = anciens["BUREAUX_TRANSITION"]
+        style = venus.get("STYLE", anciens.get("STYLE", "noctalia"))
+        if "BUREAUX_TRANSITION" in venus:
+            memoire[style] = venus["BUREAUX_TRANSITION"]
+        else:
+            memoire.pop(style, None)              # pas de ligne importée : retour à l'origine du thème
+            retirer.add("BUREAUX_TRANSITION")
+        venus[cle] = json.dumps(memoire, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
     sortie, faits = [], set()
-    for l in lire_local(REGLAGES).splitlines():
+    for l in local:
         mm = souple.fullmatch(l)
+        if mm and mm[1] in retirer:
+            continue
         if mm and mm[1] in venus:
             if mm[1] not in faits:
                 sortie.append(f"{mm[1]}={venus[mm[1]]}")
@@ -431,7 +460,7 @@ def fusion_cloud(donnees):
             continue
         sortie.append(l)
     sortie += [f"{k}={v}" for k, v in venus.items() if k not in faits]
-    return ("\n".join(sortie) + "\n").encode("utf-8"), sorted(cles - set(venus))
+    return ("\n".join(sortie) + "\n").encode("utf-8"), sorted(cles - cles_reprises)
 
 
 def reglages_local_trop_gros():
