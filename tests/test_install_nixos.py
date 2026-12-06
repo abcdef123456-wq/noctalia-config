@@ -222,6 +222,13 @@ esac
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("0 fichier(s) installé(s)", r.stdout)
 
+        # Le checkout peut perdre le droit d'exécution sans que Git le signale.
+        faire_git("-C", str(depot), "config", "core.fileMode", "false")
+        (depot / "home/.local/bin/nc-maj").chmod(0o644)
+        r = b.lance("--files-only", script=maj, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(stat.S_IMODE(maj.stat().st_mode), 0o755)
+
         uwsm = b.home / ".config/uwsm"
         (uwsm / "env.d/perso").unlink()
         ancien_env = "\n".join((uwsm / "env").read_text().splitlines()[:14]) + "\nexport NC_TEST_UWSM=conserver\n"
