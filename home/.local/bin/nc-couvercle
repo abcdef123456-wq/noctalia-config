@@ -18,10 +18,11 @@ PID="$RUN/nc-couvercle-inactivite.pid"
 reglage() { sed -n "s/^$1=//p" "$HOME/.config/nc/reglages.conf" 2>/dev/null | tail -1 | tr -d '"'; }
 mode="$(reglage COUVERCLE)"; [ "$mode" = ecran ] || mode=veille
 
-tous="$(hyprctl monitors all -j 2>/dev/null | jq -r '.[].name' 2>/dev/null)"
-internes="$(grep -E '^(eDP|LVDS|DSI)' <<< "$tous")"
+moniteurs="$(hyprctl monitors all -j 2>/dev/null)"
+internes="$(jq -r '.[] | select(.name | test("^(eDP|LVDS|DSI)")) | .name' <<< "$moniteurs" 2>/dev/null)"
 # Écran externe : ni interne, ni virtuel (HEADLESS : partage de bureau, FALLBACK : écran de secours de Hyprland)
-autres="$(grep -vE '^(eDP|LVDS|DSI|HEADLESS|FALLBACK)' <<< "$tous")"
+autres="$(jq -r '.[] | select((.name | test("^(eDP|LVDS|DSI|HEADLESS|FALLBACK)") | not)
+  and (.disabled | not) and ((.mirrorOf // "none") | . == "none" or . == "")) | .name' <<< "$moniteurs" 2>/dev/null)"
 externe=0; [ -n "$internes" ] && [ -n "$autres" ] && externe=1
 couvercle_ferme() { grep -qs closed /proc/acpi/button/lid/*/state; }
 

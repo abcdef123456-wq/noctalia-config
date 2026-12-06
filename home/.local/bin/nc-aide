@@ -109,7 +109,8 @@ RACCOURCIS = [
     ("nc-presentation", "nc-presentation basculer", "Mode Présentation (Spotlight, Super + R) : l'écran ne s'éteint pas et les notifications se taisent ; même geste pour tout remettre comme avant."),
     ("nc-video", "nc-video", "Vidéo de l'écran (Super + Maj + R) : zone ou écran entier ; même raccourci pour arrêter."),
     ("nc-ecrans", "nc-ecrans miroir", "Projeter sur un second écran ou un projecteur (Super + O), comme Windows + P : "
-                                      "écran du PC seulement, dupliquer, étendre (à droite, à gauche…), second écran seulement."),
+                                      "portable seul, dupliquer, étendre, second écran seul, mode compatible et profils nommés. "
+                                      "Garde ou annule un changement depuis la notification (15 s)."),
     ("nc-brightness", "nc-brightness set 50", "Luminosité de l'écran (touches de luminosité, F5 / F6)."),
     ("nc-media", "nc-media play-pause", "Touches de musique : visent le lecteur qu'on entend."),
     ("nc-touches", "nc-touches pave bascule", "Touches spéciales des portables : clavier lumineux, pavé tactile, calculatrice, disposition du clavier."),
@@ -217,7 +218,8 @@ ANGLAIS = {
     "nc-capture": ("nc-screenshot area", "Screenshots (Print Screen, Super + P…), saved and copied."),
     "nc-pipette": ("nc-color-picker", "Color picker (Super + Shift + C): click a point on the screen, its #rrggbb color is copied."),
     "nc-ecrans": ("nc-displays mirror", "Project to a second display or a projector (Super + O), like Windows + P: "
-                                        "PC screen only, duplicate, extend (right, left…), second screen only."),
+                                        "laptop only, duplicate, extend, second screen only, compatible mode and named profiles. "
+                                        "Keep or cancel a change from the notification (15 s)."),
     "nc-note": ("nc-note ouvrir", "Quick note (Spotlight, Super + R): “note buy bread” adds a line to your local notes file; “notes” shows them."),
     "nc-presentation": ("nc-presentation basculer", "Presentation mode (Spotlight, Super + R): the screen stays awake and notifications go quiet; same gesture restores everything."),
     "nc-video": ("nc-video", "Screen recording (Super + Shift + R): an area or the whole screen; same shortcut to stop."),

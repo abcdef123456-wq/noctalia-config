@@ -98,7 +98,7 @@ hl = {
 nc = { profil = { hz = "max" } }
 dofile(FICHIER)
 print("AVANT", regles["DP-1"].mode, regles["DP-1"].scale)
-assert(#commandes == 1 and commandes[1]:find("hyprctl monitors %-j"), "les infos demandées une fois, en arrière-plan")
+assert(#commandes == 1 and commandes[1]:find("hyprctl monitors all %-j"), "les infos demandées une fois, en arrière-plan")
 nc.ecrans_infos_poser({ ["DP-1"] = { modes = { "3840x2160@60.00Hz", "2560x1440@59.95Hz" }, pw = 600, ph = 340, reserved = { 0, 42, 0, 0 } } })
 print("APRES", regles["DP-1"].mode, regles["DP-1"].scale)
 '''.replace("FICHIER", json.dumps(str(LUA)))
