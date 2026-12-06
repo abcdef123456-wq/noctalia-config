@@ -341,8 +341,7 @@ class Export(unittest.TestCase):
 class Installation(unittest.TestCase):
     def test_island_selection_needs_modules_not_capture(self):
         script = (REPO / 'install.sh').read_text()
-        selection = script[script.index('if have qs && ver_ge "$(qs_ver || true)" 0.3 &&'):]
-        selection = selection[:selection.index('if [ "$ILE" = quickshell ]; then ILE_CENTRE=')]
+        selection = script[script.index('ile_modules() {'):script.index('\nchoix_nixos() {')]
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             checker = root / 'home/.local/bin/nc-qs-capture'; checker.parent.mkdir(parents=True)
@@ -351,17 +350,16 @@ class Installation(unittest.TestCase):
             common = '''have() { [ "$1" = qs ]; }
 qs_ver() { echo 0.3.2; }
 ver_ge() { return 0; }
-warn() { :; }
-t() { printf %s "$1"; }
-ILE=noctalia
-MODE=files
+OSID=arch FAMILY=arch MODE=files
+MON=eDP-1 KBL=us KBV='' KBO='' BROWSER=firefox POLKIT=true
+LCX=0 LCY1=0 LCY2=0 LCY3=0 LCY4=0 LCY5=0
 '''
             # Modules absents : l'île du plugin ; capture seule absente (Quickshell compilé sans elle, ancienne
             # installation Debian) : l'île Quickshell reste, avec un avertissement
             for corps, expected in [('exit 1', 'noctalia'), ('exit 0', 'quickshell'),
                                     ('[ "${1:-}" = --modules ] && exit 0; exit 1', 'quickshell')]:
                 checker.write_text(corps + '\n')
-                r = subprocess.run(['bash', '-c', common + selection + '\nprintf "%s" "$ILE"'],
+                r = subprocess.run(['bash', '-c', common + selection + '\ndetecter_rendu\nprintf "%s" "$ILE"'],
                                    env=dict(os.environ, HOME=d, REPO=d), capture_output=True, text=True, timeout=10)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertEqual(r.stdout, expected)

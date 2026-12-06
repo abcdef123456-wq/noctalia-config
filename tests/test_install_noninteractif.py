@@ -16,7 +16,8 @@ SOURCE = (REPO / "install.sh").read_text()
 # De sans_tty() à pkg_installed() : sans_tty, ask, ANNULE, sonder, pacman_s… (jusqu'avant les familles de paquets)
 DEBUT = SOURCE[SOURCE.index("sans_tty() {"):SOURCE.index("choisir() {")]
 PACMAN_S = SOURCE[SOURCE.index("pacman_s() {"):SOURCE.index("pkg_installed() {")]
-POLKIT = SOURCE[SOURCE.index("POLKIT=true; KDE_POLKIT=0"):SOURCE.index("# Nom affiché au démarrage (GRUB)")]
+DEBUT_POLKIT = SOURCE.index("POLKIT=true; KDE_POLKIT=0")
+POLKIT = SOURCE[DEBUT_POLKIT:SOURCE.index("\n}\n", DEBUT_POLKIT)] + "\n"
 PREAMBULE = r'''
 set -euo pipefail
 OUI="${OUI:-0}"; NC_LANGUE=fr

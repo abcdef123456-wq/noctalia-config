@@ -8,8 +8,8 @@
 --
 -- Forcer une échelle ou un mode : dans ~/.config/hypr/perso.lua, par exemple
 --   hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "auto", scale = 1 })
--- perso.lua garde le matériel de l'écran (mode, échelle, rotation…) ; la projection (Super + O) garde le placement
--- (côté, miroir, éteint), mais seulement si elle a une entrée pour cet écran. Sans entrée, perso.lua passe tel quel.
+-- perso.lua garde le réglage de fond. Les anciens choix de projection règlent le placement ; un profil essayé
+-- dans Super + O peut aussi choisir le mode et l'échelle pour la session, sans réécrire perso.lua.
 
 local MIN_W, MIN_H = 1600, 900
 nc.ecrans_infos = nc.ecrans_infos or {}         -- Hyprland 0.55 : modes, taille, réservé (lus par hyprctl, plus bas)
@@ -123,7 +123,7 @@ local function mode_hz(m, voulu, externe)
 end
 
 -- ── Projection, comme Windows + P (fenêtre : Super + O, commande nc-ecrans) ──
--- ~/.config/nc/ecrans.conf, écrit par nc-ecrans :
+-- Ancien ~/.config/nc/ecrans.conf (lecture seule) :
 --   PRINCIPAL=nom                                   l'écran du PC (celui du portable, sinon celui choisi)
 --   ECRAN<tab>MODE<tab>CÔTÉ<tab>modèle de l'écran   un écran déjà branché et son mode, retenus par son modèle
 -- MODE : pc (cet écran éteint), miroir, etendre (vers CÔTÉ : droite, gauche, haut, bas), externe (celui du PC éteint).
@@ -144,7 +144,8 @@ end
 local COTES = { droite = "auto-right", gauche = "auto-left", haut = "auto-up", bas = "auto-down" }
 
 -- Écran virtuel (partage de bureau) ou de secours (créé par Hyprland quand aucun écran ne reste allumé)
-local function virtuel(m) return m.name:match("^HEADLESS") ~= nil or m.name == "FALLBACK" end
+local function nom_virtuel(nom) return nom:match("^HEADLESS") ~= nil or nom:match("^FALLBACK") ~= nil end
+local function virtuel(m) return nom_virtuel(m.name) end
 -- Un écran est retenu par son modèle (description), sinon par sa prise
 local function retenu(m)
     local cle = (m.description or "") ~= "" and m.description or m.name
@@ -234,12 +235,107 @@ end
 -- reste alors retiré après un rechargement de la config (nc-couvercle l'avait retiré à la fermeture)
 local function externe_allume(p)
     for _, m in ipairs(hl.get_monitors()) do
-        if m.name ~= p and not virtuel(m) and not est_interne(m) and retenu(m).mode ~= "pc" then return true end
+        local mode = retenu(m).mode
+        if m.name ~= p and not virtuel(m) and not est_interne(m) and mode ~= "pc" and mode ~= "miroir" then return true end
     end
     return false
 end
 
-local function regle(m)
+-- Règles d'une projection essayée/confirmée pour cette instance seulement. L'ancien ecrans.conf reste lisible.
+-- Ne jamais appliquer le plan partiellement : une destination absente ne doit pas laisser l'interne éteint.
+local liste_complete = not nc.hypr_min or nc.hypr_min(0, 57, 0)
+local retires = {}
+local function moniteurs()
+    if liste_complete then return hl.get_monitors({ all = true }) end
+    return hl.get_monitors()
+end
+
+local function charger_projection()
+    local instance = os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
+    if not instance or not instance:match("^[%w_.-]+$") then return end
+    local runtime = os.getenv("XDG_RUNTIME_DIR")
+    if not runtime or runtime == "" then runtime = (os.getenv("HOME") or "") .. "/.cache/nc" end
+    local f = io.open(runtime .. "/nc-ecrans-" .. instance .. ".conf", "r")
+    if not f then return end
+    local lignes = {}
+    for ligne in f:lines() do lignes[#lignes + 1] = ligne end
+    f:close()
+    return lignes
+end
+
+-- Seul un reload charge les règles du disque. Un réveil différé ne doit pas relire le fichier
+-- déjà nettoyé après une annulation, ni écraser l'état que ce reload vient de rétablir.
+local projection_chargee = charger_projection()
+local function lire_projection(liste)
+    if not projection_chargee then return {} end
+    local sorties, plan, absents = {}, {}, {}
+    for _, m in ipairs(liste) do
+        if not virtuel(m) then sorties[m.name] = (m.description or ""):gsub("[\t\r\n]", " ") end
+    end
+    for _, ligne in ipairs(projection_chargee) do
+        local champs = {}
+        for v in (ligne .. "\t"):gmatch("([^\t]*)\t") do champs[#champs + 1] = v end
+        local genre, nom, desc, off, mode, pos, scale, transform, mirror, cm, depth, vrr = table.unpack(champs)
+        if genre ~= "SORTIE" or #champs ~= 12 or (sorties[nom] and sorties[nom] ~= desc)
+            or (liste_complete and (sorties[nom] == nil or (mirror ~= "" and sorties[mirror] == nil))) then
+            projection_chargee = nil
+            return {}
+        end
+        local s = { output = nom, disabled = off == "1" }
+        if not s.disabled then
+            s.mode = mode ~= "" and mode or nil
+            s.position = pos
+            s.scale = tonumber(scale)
+            s.transform = tonumber(transform)
+            s.mirror = mirror ~= "" and mirror or nil
+            s.cm = cm ~= "" and cm or nil
+            s.bitdepth = tonumber(depth)
+            s.vrr = tonumber(vrr)
+        end
+        plan[nom] = s
+        -- Sur l'ancienne API, seule une sortie de bureau attendue permet de distinguer retrait et extinction.
+        if not liste_complete and not sorties[nom] and retires[nom] and not s.disabled and not s.mirror
+            and not (est_interne({ name = nom }) and couvercle_ferme()) then
+            projection_chargee = nil
+            return {}
+        end
+        if not sorties[nom] then absents[#absents + 1] = { name = nom, description = desc } end
+    end
+    for nom in pairs(sorties) do
+        if not plan[nom] then projection_chargee = nil; return {} end
+    end
+    -- Un plan de source doit toujours offrir au moins un bureau non miroir.
+    for nom, s in pairs(plan) do
+        if not s.disabled and not s.mirror and (sorties[nom] ~= nil or not retires[nom]) then return plan, absents end
+    end
+    projection_chargee = nil
+    return {}
+end
+
+local dernier = {}
+local function poser(spec, changements)
+    local avant = dernier[spec.output]
+    if changements and avant then
+        local identique = true
+        for k, v in pairs(spec) do if avant[k] ~= v then identique = false; break end end
+        if identique then
+            for k in pairs(avant) do if spec[k] == nil then identique = false; break end end
+        end
+        if identique then return end
+    end
+    hl.monitor(spec)
+    dernier[spec.output] = spec
+end
+
+local function materiel(m, perso)
+    if perso and perso.mode and perso.scale then return perso.mode, perso.scale end
+    local interne = est_interne(m)
+    local repli = not interne and not (perso and perso.mode) and not virtuel(m)
+    local mode, w, h = mode_hz(m, interne and nc.profil.hz or "max", repli)
+    return mode, echelle_retenue(m, w, h)
+end
+
+local function regle(m, force, changements)
     -- Écran réglé à la main dans perso.lua (hl.monitor avec son nom, ou « desc:… »).
     -- Comme Hyprland, « desc:… » désigne un écran dont la description COMMENCE par ce texte
     local desc = m.description or ""
@@ -248,19 +344,35 @@ local function regle(m)
         local d = cle:match("^desc:%s*(.-)%s*$")
         if cle == m.name or (d and d ~= "" and desc:sub(1, #d) == d) then perso = spec; break end
     end
+    if force then
+        if force.disabled then poser(force, changements); return end
+        local s = {}
+        for k, v in pairs(perso or {}) do s[k] = v end
+        for k, v in pairs(force) do s[k] = v end
+        -- nil dans la nouvelle disposition signifie « pas de miroir », pas celui de perso.lua.
+        s.mirror = force.mirror
+        if not (s.mode and s.scale) then
+            local mode, scale = materiel(m, perso)
+            s.mode, s.scale = s.mode or mode, s.scale or scale
+        end
+        if force.cm == "srgb" and force.bitdepth == 8 and force.vrr == 0 then
+            s.icc, s.supports_hdr, s.supports_wide_color = nil, -1, -1
+        end
+        poser(s, changements)
+        return
+    end
     -- Sans entrée dans ecrans.conf (l'écran du PC n'en a jamais : sauf s'il doit s'éteindre), perso.lua passe tel quel
     if perso and not proj.ecrans[desc ~= "" and desc or m.name]
        and not (m.name == principal() and externe_seul(m.name))
        and not (est_interne(m) and couvercle_ferme() and externe_allume(m.name)) then return end
     local interne = est_interne(m)
     local p = principal()
-    local repli = not interne and not (perso and perso.mode) and not virtuel(m)
-    local mode, w, h = mode_hz(m, interne and nc.profil.hz or "max", repli)
+    local mode, scale = materiel(m, perso)
     local spec = {
         output   = m.name,
         mode     = mode,
         position = "auto",
-        scale    = echelle_retenue(m, w, h),
+        scale    = scale,
     }
     if virtuel(m) or not p then
         -- écran virtuel (partage de bureau…) : placé automatiquement
@@ -283,15 +395,34 @@ local function regle(m)
         end
         spec = final
     end
-    hl.monitor(spec)
+    poser(spec, changements)
 end
 
 -- Tous les écrans, le principal d'abord (les autres se placent par rapport à lui)
-local function tout()
+local function tout(changements)
     local p = principal()
-    local liste = hl.get_monitors()
+    local liste = moniteurs()
+    local plan, absents = lire_projection(liste)
+    -- En 0.55/0.56 seuls les écrans actifs sont visibles en Lua ; le plan vient de « monitors all ».
+    -- Poser aussi les règles des sorties désactivées permet de les rallumer au prochain reload.
+    if absents and #absents > 0 then
+        for _, m in ipairs(liste) do absents[#absents + 1] = m end
+        liste = absents
+    end
+    if next(plan) and couvercle_ferme() then
+        local externe = false
+        for _, m in ipairs(liste) do
+            local s = plan[m.name]
+            if s and not est_interne(m) and not s.disabled and not s.mirror then externe = true; break end
+        end
+        if externe then
+            for _, m in ipairs(liste) do
+                if plan[m.name] and est_interne(m) then plan[m.name] = { output = m.name, disabled = true } end
+            end
+        end
+    end
     table.sort(liste, function(a, b) return (a.name == p) and b.name ~= p end)
-    for _, m in ipairs(liste) do regle(m) end
+    for _, m in ipairs(liste) do regle(m, plan[m.name], changements) end
 end
 
 -- Rappelé par hyprland.lua après perso.lua : la projection se superpose alors aux écrans qu'il règle
@@ -301,12 +432,12 @@ nc.ecrans_appliquer = tout
 -- pendant le chargement de la config), puis tout réappliqué ; dès 0.56, Hyprland les donne directement
 function nc.ecrans_infos_poser(t)
     nc.ecrans_infos = t or {}
-    tout()
+    tout(projection_chargee ~= nil)
 end
 local function demander_infos()
-    for _, m in ipairs(hl.get_monitors()) do
+    for _, m in ipairs(moniteurs()) do
         if m.available_modes == nil then
-            hl.exec_cmd([[sh -c 'command -v jq >/dev/null || exit 0; t=$(hyprctl monitors -j | jq -r '"'"'"nc.ecrans_infos_poser({" + (map("[\"" + .name + "\"] = { modes = {" + ((.availableModes // []) | map("\"" + . + "\"") | join(",")) + "}, pw = " + ((.physicalWidth // 0) | tostring) + ", ph = " + ((.physicalHeight // 0) | tostring) + ", reserved = {" + ((.reserved // []) | map(tostring) | join(",")) + "} }") | join(",")) + "})"'"'"') && hyprctl eval "$t" >/dev/null']])
+            hl.exec_cmd([[sh -c 'command -v jq >/dev/null || exit 0; t=$(hyprctl monitors all -j | jq -r '"'"'"nc.ecrans_infos_poser({" + (map("[\"" + .name + "\"] = { modes = {" + ((.availableModes // []) | map("\"" + . + "\"") | join(",")) + "}, pw = " + ((.physicalWidth // 0) | tostring) + ", ph = " + ((.physicalHeight // 0) | tostring) + ", reserved = {" + ((.reserved // []) | map(tostring) | join(",")) + "} }") | join(",")) + "})"'"'"') && hyprctl eval "$t" >/dev/null']])
             return
         end
     end
@@ -316,19 +447,38 @@ end
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 tout()
 demander_infos()
+local sequence = 0
+local function topologie_changee()
+    sequence = sequence + 1
+    local ticket = sequence
+    hl.timer(function()
+        if ticket ~= sequence then return end
+        -- Après la rafale, seules les règles qui changent sont reposées. La récupération a son propre verrou.
+        tout(true)
+        demander_infos()
+        hl.exec_cmd("~/.local/bin/nc-ecrans verifier")
+    end, { timeout = 350, type = "oneshot" })
+end
+local function nom_evenement(m)
+    if type(m) == "string" then return m end
+    local lu, nom = pcall(function() return m.name end)
+    return lu and nom or ""
+end
 hl.on("monitor.added", function(m)
-    tout()
-    demander_infos()
     -- Écran de verrouillage recentré sur l'écran (sa taille réelle, échelle comprise) ; pas pour un écran virtuel
     -- (FALLBACK, HEADLESS-*), que nc-verrou-place ne compte pas
-    local lu, nom = pcall(function() return tostring(m.name or "") end)
-    nom = lu and nom or ""
-    if nom:find("^FALLBACK") or nom:find("^HEADLESS") then return end
+    local nom = nom_evenement(m)
+    if nom_virtuel(nom) then return end
+    retires[nom] = nil
+    topologie_changee()
     hl.exec_cmd("sleep 2; ~/.local/bin/nc-verrou-place")
 end)
-hl.on("monitor.removed", function()
-    -- Second écran débranché alors que celui du PC était éteint : nc-ecrans le rallume
-    hl.exec_cmd("~/.local/bin/nc-ecrans verifier; sleep 1; ~/.local/bin/nc-verrou-place")
+hl.on("monitor.removed", function(m)
+    local nom = nom_evenement(m)
+    if nom_virtuel(nom) then return end
+    if nom ~= "" then retires[nom] = true end
+    topologie_changee()
+    hl.exec_cmd("sleep 1; ~/.local/bin/nc-verrou-place")
 end)
 hl.on("hyprland.start", function() hl.exec_cmd("sleep 3; ~/.local/bin/nc-verrou-place") end)
 

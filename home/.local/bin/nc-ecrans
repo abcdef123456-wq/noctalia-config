@@ -1,180 +1,738 @@
-#!/usr/bin/env bash
-# nc-ecrans : projection sur un second écran ou un projecteur, comme Windows + P (fenêtre : Super + O).
-#   nc-ecrans                     ouvre la fenêtre de projection
-#   nc-ecrans pc                  écran du PC seulement (le second écran s'éteint)
-#   nc-ecrans miroir              le même bureau sur les deux écrans
-#   nc-ecrans etendre [CÔTÉ]      un bureau plus grand, le second écran à droite (par défaut), gauche, haut ou bas
-#   nc-ecrans externe             second écran seulement (celui du PC s'éteint)
-#   nc-ecrans suivant             mode suivant, dans cet ordre
-#   nc-ecrans sans-fil            projeter sans fil (Miracast, avec gnome-network-displays)
-#   nc-ecrans etat                l'état en JSON (pour la fenêtre)
-# Le choix est retenu pour chaque écran (par son modèle), dans ~/.config/nc/ecrans.conf, lu par
-# ~/.config/hypr/nc/ecrans.lua : rebranché, l'écran reprend son mode ; un écran jamais vu étend le bureau.
-# Second écran débranché alors que celui du PC est éteint : il se rallume tout seul.
-set -uo pipefail
-. "$HOME/.local/bin/nc-langue" 2>/dev/null || t() { printf '%s' "$1"; }
-CONF="$HOME/.config/nc/ecrans.conf"
-MODES=(pc miroir etendre externe)
+#!/usr/bin/env python3
+"""Projection Hyprland : choix rapides, essai réversible, profils nommés (Super + O)."""
 
-# Noms anglais (nc-displays pc | mirror | extend | second | next | wireless | state)
-action="${1:-fenetre}"
-case "$action" in
-  mirror|duplicate) action=miroir ;; extend) action=etendre ;; second|external) action=externe ;;
-  next) action=suivant ;; wireless) action=sans-fil ;; state|status) action=etat ;;
-esac
-cote="${2:-}"
-case "$cote" in right) cote=droite ;; left) cote=gauche ;; up|above) cote=haut ;; down|below) cote=bas ;; esac
+from decimal import Decimal
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
 
-ecrans() { hyprctl monitors all -j 2>/dev/null || echo '[]'; }
-# Un écran est retenu par son modèle (description), sinon par sa prise
-CLE='def cle: if (.description // "") == "" then .name else .description end; '
 
-# Écran principal : celui du portable, sinon celui retenu, sinon celui où l'on est
-principal() {
-  local json="$1" p
-  p="$(jq -r '[.[] | select(.name | test("^(eDP|LVDS|DSI)"))][0].name // empty' <<< "$json")"
-  [ -n "$p" ] || { p="$(sed -n 's/^PRINCIPAL=//p' "$CONF" 2>/dev/null | tail -1)"
-                   jq -e --arg p "$p" 'any(.[]; .name == $p)' <<< "$json" >/dev/null 2>&1 || p=""; }
-  [ -n "$p" ] || p="$(jq -r '([.[] | select(.focused)][0] // .[0]).name // empty' <<< "$json")"
-  echo "$p"
+HOME = Path.home()
+CONFIG = HOME / ".config/nc"
+PROFILS = CONFIG / "profils-ecrans.json"
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or HOME / ".cache/nc")
+INSTANCE = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+SESSION = RUNTIME / f"nc-ecrans-{INSTANCE}.conf"
+DRM = Path(os.environ.get("NC_DRM_DIR") or "/sys/class/drm")
+MODES = ("pc", "miroir", "etendre", "externe")
+COTES_AUTO = {"droite": "auto-right", "gauche": "auto-left", "haut": "auto-up", "bas": "auto-down"}
+COTES = tuple(COTES_AUTO)
+CONNECTEUR = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*")
+MODE = re.compile(r"(\d+)x(\d+)@(\d+(?:\.\d+)?)(?:Hz)?")
+CHAMPS = ("name", "desc", "disabled", "mode", "position", "scale", "transform", "mirror", "cm", "depth", "vrr")
+MATERIEL = ("mode", "scale", "transform", "cm", "depth", "vrr")
+ESSAI = 15
+ALIAS = {
+    "mirror": "miroir", "duplicate": "miroir", "extend": "etendre", "second": "externe", "external": "externe",
+    "next": "suivant", "wireless": "sans-fil", "state": "etat", "status": "etat",
 }
+COTES_EN = {"right": "droite", "left": "gauche", "up": "haut", "above": "haut", "down": "bas", "below": "bas"}
 
-# Mode et côté retenus pour un écran (par sa description) : « mode côté »
-retenu() {
-  [ -r "$CONF" ] || { echo "etendre droite"; return; }
-  # ENVIRON et non -v : awk -v lirait les « \ » d'une description d'écran comme des échappements
-  D="$1" awk -F'\t' '$1 == "ECRAN" && $4 == ENVIRON["D"] { m = $2; c = $3 } END { print (m ? m : "etendre") " " (c ? c : "droite") }' "$CONF"
-}
 
-etat() {
-  local json p
-  json="$(ecrans)"
-  p="$(principal "$json")"
-  local logo="$HOME/.cache/nc/logo-distribution.png"
-  NC_DESSIN="$logo" "$HOME/.local/bin/nc-term-logo" dessin distribution >/dev/null 2>&1 || logo=""
-  . /etc/os-release 2>/dev/null
-  local premier="" mode="etendre" c="droite"
-  premier="$(jq -r --arg p "$p" "$CLE"'[.[] | select(.name != $p and (.name | test("^(HEADLESS|FALLBACK)") | not))][0] | cle // empty' <<< "$json")"
-  [ -n "$premier" ] && read -r mode c <<< "$(retenu "$premier")"
-  jq -c --arg p "$p" --arg mode "$mode" --arg cote "$c" --arg logo "$logo" --arg distrib "${PRETTY_NAME:-${NAME:-Linux}}" \
-        --argjson sansfil "$(command -v gnome-network-displays >/dev/null && echo true || echo false)" '
-    def ecran: { nom: .name, description: .description, actif: (.disabled | not), miroir: (.mirrorOf != "none"),
-                 interne: (.name | test("^(eDP|LVDS|DSI)")), largeur: .width, hauteur: .height,
-                 hz: ((.refreshRate // 0) | round) };
-    { mode: $mode, position: $cote, logo: $logo, distribution: $distrib, sansfil: $sansfil,
-      principal: ([.[] | select(.name == $p) | ecran][0]),
-      externes: [.[] | select(.name != $p and (.name | test("^(HEADLESS|FALLBACK)") | not)) | ecran] }' <<< "$json"
-}
+class Erreur(Exception):
+    pass
 
-appliquer() {
-  local mode="$1" c="$2" json p descs ancien="" avant_erreurs="" apres_erreurs=""
-  json="$(ecrans)"
-  p="$(principal "$json")"
-  descs="$(jq -r --arg p "$p" "$CLE"'.[] | select(.name != $p and (.name | test("^(HEADLESS|FALLBACK)") | not)) | cle' <<< "$json")"
-  if [ -z "$descs" ]; then
-    notify-send -a "$(t "Écrans" "Displays")" -i video-display -- "$(t "Aucun autre écran branché" "No other display connected")" \
-      "$(t "Branche un écran ou un projecteur, puis recommence." "Connect a display or a projector, then try again.")" 2>/dev/null
-    exit 1
-  fi
-  if [ "$mode" = externe ]; then
-    # Le mode d'avant (pas de question si l'écran du PC était déjà éteint) et les erreurs de configuration d'avant
-    read -r ancien _ <<< "$(retenu "$(head -n 1 <<< "$descs")")"
-    avant_erreurs="$(hyprctl configerrors 2>/dev/null || true)"
-    [ -r "$CONF" ] && cp -f -- "$CONF" "$CONF.avant" 2>/dev/null
-  fi
-  mkdir -p "$(dirname "$CONF")"
-  local tmp="$CONF.tmp"
-  {
-    echo "# Projection (nc-ecrans, Super + O) : mode de chaque écran, retenu par son modèle. Lu par ~/.config/hypr/nc/ecrans.lua."
-    echo "PRINCIPAL=$p"
-    # Les autres écrans retenus, puis ceux branchés maintenant avec le nouveau mode
-    LISTE="$descs" awk -F'\t' 'BEGIN { n = split(ENVIRON["LISTE"], l, "\n"); for (i = 1; i <= n; i++) ici[l[i]] = 1 }
-         $1 == "ECRAN" && !($4 in ici) { print }' "$CONF" 2>/dev/null
-    while IFS= read -r d; do printf 'ECRAN\t%s\t%s\t%s\n' "$mode" "$c" "$d"; done <<< "$descs"
-  } > "$tmp" && mv "$tmp" "$CONF"
-  hyprctl reload >/dev/null
-  # En sortant du miroir, Hyprland place d'abord l'écran tout seul (à droite) : une seconde fois pour le bon côté
-  if [ "$mode" != miroir ] && jq -e 'any(.[]; .mirrorOf != "none")' <<< "$json" >/dev/null; then
-    sleep 0.5; hyprctl reload >/dev/null
-  fi
-  if [ "$mode" = externe ]; then
-    # Une erreur nouvelle après le rechargement : l'ancien réglage revient, l'écran du PC reste allumé
-    apres_erreurs="$(hyprctl configerrors 2>/dev/null || true)"
-    case "$apres_erreurs" in ""|ok) ;; *)
-      if [ "$apres_erreurs" != "$avant_erreurs" ]; then
-        if [ -r "$CONF.avant" ]; then mv -f -- "$CONF.avant" "$CONF"; else rm -f -- "$CONF"; fi
-        hyprctl reload >/dev/null
-        notify-send -a "$(t "Écrans" "Displays")" -i video-display -- "$(t "Hyprland a refusé ce mode" "Hyprland refused this mode")" \
-          "$(printf '%s' "$apres_erreurs" | head -n 3)" 2>/dev/null
-        exit 1
-      fi ;;
-    esac
-    rm -f -- "$CONF.avant"
-    # Écran du PC éteint : sur la mauvaise entrée d'un projecteur, plus rien ne s'affiche. La question est posée à part
-    # (cet appel rend la main) ; sans « Garder » en 15 secondes, retour à « étendre »
-    if [ "$ancien" != externe ]; then
-      setsid -f "$(readlink -f "$0" 2>/dev/null || echo "$0")" confirmer-externe "$c" >/dev/null 2>&1 < /dev/null
-    fi
-  fi
-}
 
-case "$action" in
-  fenetre) exec qs -c nc-ile ipc call ile projection ;;
-  etat) etat ;;
-  pc|miroir|etendre|externe)
-    if [ -z "$cote" ]; then
-      json="$(ecrans)"; p="$(principal "$json")"
-      d="$(jq -r --arg p "$p" "$CLE"'[.[] | select(.name != $p and (.name | test("^(HEADLESS|FALLBACK)") | not))][0] | cle // empty' <<< "$json")"
-      read -r _ cote <<< "$(retenu "$d")"
-    fi
-    case "$cote" in droite|gauche|haut|bas) ;; *) cote=droite ;; esac
-    appliquer "$action" "$cote" ;;
-  suivant)
-    read -r m c <<< "$(etat | jq -r '"\(.mode) \(.position)"')"
-    for i in "${!MODES[@]}"; do [ "${MODES[$i]}" = "$m" ] && break; done
-    appliquer "${MODES[$(( (i + 1) % ${#MODES[@]} ))]}" "$c" ;;
-  confirmer-externe)
-    # Interne (lancé à part par « externe ») : « Garder ? » avec un bouton ; fermée, expirée ou sans réponse, l'écran
-    # du PC se rallume (retour à « étendre » du côté retenu). timeout : un serveur de notifications muet ne retient rien
-    choix="$(timeout 20 notify-send -a "$(t "Écrans" "Displays")" -i video-display -t 15000 -A garder="$(t "Garder" "Keep")" \
-      -- "$(t "Garder cet affichage ?" "Keep this display?")" \
-      "$(t "L'écran du PC est éteint. Sans réponse en 15 secondes, il se rallume." "The PC screen is off. With no answer in 15 seconds, it turns back on.")" 2>/dev/null)" || choix=""
-    [ "$choix" = garder ] || appliquer etendre "${cote:-droite}" ;;
-  sans-fil)
-    if command -v gnome-network-displays >/dev/null; then
-      setsid -f gnome-network-displays >/dev/null 2>&1
-    else
-      notify-send -a "$(t "Écrans" "Displays")" -i video-display -- "$(t "Projection sans fil" "Wireless projection")" \
-        "$(t "Installe gnome-network-displays pour projeter sans fil (Miracast) sur une télé ou un projecteur." "Install gnome-network-displays to project wirelessly (Miracast) to a TV or a projector.")" 2>/dev/null
-    fi ;;
-  verifier)
-    # Appelé quand un écran est débranché : l'écran du PC est éteint alors qu'aucun autre écran n'est branché → on le
-    # rallume ; plusieurs essais (le débranchement met parfois quelques secondes à se finir, avec NVIDIA surtout)
-    for _ in 1 2 3 4 5; do
-      sleep 1
-      json="$(ecrans)"
-      jq -e 'any(.[]; (.name | test("^(eDP|LVDS|DSI)")) and .disabled)
-             and ([.[] | select((.name | test("^(eDP|LVDS|DSI|HEADLESS|FALLBACK)") | not) and (.disabled | not))] | length == 0)' <<< "$json" >/dev/null ||
-        jq -e 'any(.[]; (.name | test("^(HEADLESS|FALLBACK)") | not) and (.disabled | not)) | not' <<< "$json" >/dev/null || break
-      hyprctl reload >/dev/null
-    done ;;
-  *)
-    if [ "${NC_LANGUE:-fr}" = en ]; then
-      cat <<'FIN'
-# nc-displays: project to a second display or a projector, like Windows + P (window: Super + O).
-#   nc-displays                   open the projection window
-#   nc-displays pc                PC screen only (the second display turns off)
-#   nc-displays mirror            the same desktop on both displays
-#   nc-displays extend [SIDE]     a bigger desktop, second display on the right (default), left, up or down
-#   nc-displays second            second screen only (the PC screen turns off)
-#   nc-displays next              next mode, in this order
-#   nc-displays wireless          project wirelessly (Miracast, with gnome-network-displays)
-#   nc-displays state             the state as JSON (for the window)
-# The choice is remembered for each display (by its model) in ~/.config/nc/ecrans.conf, read by
-# ~/.config/hypr/nc/ecrans.lua: plugged in again, a display gets its mode back; a new display extends the desktop.
-FIN
-    else
-      sed -n '2,13p' "$0"
-    fi
-    exit 1 ;;
-esac
+def commande(*args, timeout=2):
+    return subprocess.run(args, text=True, capture_output=True, timeout=timeout, check=True).stdout.strip()
+
+
+def langue():
+    if "NC_LANGUE" in os.environ:
+        return os.environ["NC_LANGUE"]
+    try:
+        return commande(str(HOME / ".local/bin/nc-langue"))
+    except (OSError, subprocess.SubprocessError):
+        return "fr"
+
+
+def t(fr, en):
+    return en if LANGUE == "en" else fr
+
+
+def echec(fr, en):
+    raise Erreur(t(fr, en))
+
+
+def notify(message):
+    try:
+        commande("notify-send", "-a", t("Écrans", "Displays"), "-i", "video-display", "--", message)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def interne(nom):
+    return nom.startswith(("eDP", "LVDS", "DSI"))
+
+
+def couvercle_ferme():
+    base = Path(os.environ.get("NC_LID_DIR") or "/proc/acpi/button/lid")
+    return any("closed" in (lire(base / nom / "state") or "") for nom in ("LID", "LID0", "LID1", "LID2"))
+
+
+def description(e):
+    return re.sub(r"[\t\r\n]", " ", e.get("description") or "")
+
+
+def inventaire():
+    sorties = json.loads(commande("hyprctl", "monitors", "all", "-j"))
+    # Selon la version, hyprctl donne le nom de la source du miroir ou son ID (en texte).
+    noms = {str(e["id"]): e["name"] for e in sorties if "id" in e}
+    for e in sorties:
+        miroir = e.get("mirrorOf")
+        e["mirrorOf"] = "" if miroir in (None, "", "none") else noms.get(str(miroir), str(miroir))
+    return {e["name"]: e for e in sorties
+            if CONNECTEUR.fullmatch(e["name"]) and not e["name"].startswith(("HEADLESS", "FALLBACK"))}
+
+
+def lire(fichier):
+    try:
+        return fichier.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+
+
+def ecrire(fichier, texte):
+    if texte is None:
+        fichier.unlink(missing_ok=True)
+        return
+    fichier.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=fichier.parent, encoding="utf-8", delete=False) as f:
+        try:
+            f.write(texte)
+            f.close()
+            os.replace(f.name, fichier)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+
+
+def principal(sorties):
+    if not sorties:
+        return None
+    for nom in sorties:
+        if interne(nom):
+            return nom
+    texte = lire(CONFIG / "ecrans.conf") or ""
+    ancien = next((ligne[10:] for ligne in texte.splitlines() if ligne.startswith("PRINCIPAL=")), "")
+    return ancien if ancien in sorties else next((n for n, e in sorties.items() if e.get("focused")), next(iter(sorties)))
+
+
+def signal_actuel(e):
+    w, h, hz = e.get("width", 0), e.get("height", 0), e.get("refreshRate", 0)
+    return f"{w}x{h}@{hz:.2f}" if w and h and hz else ""
+
+
+def modes_annonces(e):
+    return (m for texte in e.get("availableModes", ()) if (m := MODE.fullmatch(texte)))
+
+
+def signal_compatible(e):
+    # À définition égale, le mode le plus proche l'emporte ; 60 > 59,94 > 50 à écart égal.
+    definitions = {(1920, 1080): 0, (1280, 720): 1}
+    frequences = (Decimal("60"), Decimal("59.94"), Decimal("50"))
+    tolerance = Decimal("0.1")
+    meilleur, resultat = None, ""
+    for m in modes_annonces(e):
+        definition = definitions.get((int(m[1]), int(m[2])))
+        if definition is None:
+            continue
+        hz = Decimal(m[3])
+        for preference, cible in enumerate(frequences):
+            ecart = abs(hz - cible)
+            rang = (definition, ecart, preference)
+            if ecart <= tolerance and (meilleur is None or rang < meilleur):
+                meilleur, resultat = rang, m.string[:m.end(3)]
+    return resultat
+
+
+def meme_signal(a, b):
+    m, n = MODE.fullmatch(a), MODE.fullmatch(b)
+    return bool(m and n and m.group(1, 2) == n.group(1, 2) and abs(float(m[3]) - float(n[3])) < 0.035)
+
+
+def etat_effectif(sorties):
+    return {
+        nom: dict(name=nom, desc=description(e), disabled=int(e.get("disabled", False)),
+                  mode=signal_actuel(e), position=f"{e.get('x', 0)}x{e.get('y', 0)}", scale=e.get("scale") or 1,
+                  transform=e.get("transform", 0), mirror=e["mirrorOf"],
+                  cm=e.get("colorManagementPreset") or "",
+                  depth=10 if "2101010" in (e.get("currentFormat") or "") else 8 if "8888" in (e.get("currentFormat") or "") else "",
+                  vrr="")
+        for nom, e in sorties.items()
+    }
+
+
+def regles(texte):
+    return {valeurs[0]: dict(zip(CHAMPS, valeurs))
+            for ligne in (texte or "").splitlines()
+            if (valeurs := ligne.split("\t")[1:]) and ligne.startswith("SORTIE\t") and len(valeurs) == len(CHAMPS)}
+
+
+def serialiser(plan):
+    return "".join("SORTIE\t" + "\t".join(str(spec[k]) for k in CHAMPS) + "\n"
+                   for spec in (plan[nom] for nom in sorted(plan)))
+
+
+def topologie(plan, sorties):
+    return plan.keys() == sorties.keys() and all(spec["desc"] == description(sorties[n]) for n, spec in plan.items())
+
+
+def conforme(plan, sorties):
+    if not topologie(plan, sorties):
+        return False
+    externe = any(est_bureau(s) and not interne(n) for n, s in plan.items()) and couvercle_ferme()
+    for nom, e in etat_effectif(sorties).items():
+        s = plan[nom]
+        if bool(e["disabled"]) != bool(int(s["disabled"]) or (externe and interne(nom))):
+            return False
+        if e["disabled"]:
+            continue
+        if s["mirror"] != e["mirror"] or (not s["mirror"] and not s["position"].startswith("auto") and s["position"] != e["position"]):
+            return False
+        if ((s["mode"] and not meme_signal(s["mode"], e["mode"]))
+                or (s["scale"] and abs(float(s["scale"]) - e["scale"]) > 0.005)):
+            return False
+        if ((s["transform"] != "" and s["transform"] != e["transform"]) or (s["cm"] and e["cm"] and s["cm"] != e["cm"])
+                or (s["depth"] and e["depth"] and s["depth"] != e["depth"])
+                or (s["vrr"] == 0 and sorties[nom].get("vrr"))):
+            return False
+    return True
+
+
+def identites(sorties):
+    resultat = {}
+    for nom, e in sorties.items():
+        edids = set()
+        for chemin in DRM.glob(f"card*-{nom}/edid"):
+            try:
+                edid = chemin.read_bytes()
+            except OSError:
+                continue
+            if (len(edid) >= 128 and edid.startswith(b"\x00\xff\xff\xff\xff\xff\xff\x00")
+                    and len(edid) == 128 * (1 + edid[126])
+                    and all(sum(edid[i:i + 128]) % 256 == 0 for i in range(0, len(edid), 128))):
+                edids.add(hashlib.sha256(edid).hexdigest())
+        serie = (e.get("serial") or "").strip().lower()
+        # Des projecteurs Epson, entre autres, réutilisent ce numéro sur plusieurs appareils.
+        unique = bool(serie and serie not in {"0", "1", "unknown", "none", "n/a", "123456", "12345678"}
+                      and not re.fullmatch(r"(?:0x)?(?:00|01|ff){4}", serie))
+        modele = " ".join(v for k in ("make", "model") if (v := e.get(k))) or description(e)
+        resultat[nom] = dict(edid=next(iter(edids)) if len(edids) == 1 else "", serie=serie if unique else "",
+                             modele=modele, interne=interne(nom))
+    return resultat
+
+
+def rang_identite(ancien, e):
+    if e["interne"] != ancien["interne"]:
+        return 0
+    if e["edid"] and e["edid"] == ancien["edid"]:
+        return 3
+    if not ancien["modele"] or e["modele"] != ancien["modele"]:
+        return 0
+    if e["serie"] and ancien["serie"]:
+        return 2 if e["serie"] == ancien["serie"] else 0
+    if e["serie"] or ancien["serie"] or (e["edid"] and ancien["edid"]):
+        return -1  # modèle commun, mais preuves insuffisantes pour une association
+    return 1
+
+
+def associer(profil, ident):
+    anciennes = profil["identites"]
+    if not anciennes:
+        return None, False
+    assoc, ambigu = {}, False
+    for nom, ancien in anciennes.items():
+        meilleur, candidat, ex_aequo, faible = 0, None, False, False
+        for n, e in ident.items():
+            rang = rang_identite(ancien, e)
+            if rang > meilleur:
+                meilleur, candidat, ex_aequo = rang, n, False
+            elif rang > 0 and rang == meilleur:
+                ex_aequo = True
+            elif rang < 0:
+                faible = True
+        ambigu |= ex_aequo or (not ancien["interne"] and (meilleur == 1 or (not meilleur and faible)))
+        if candidat is not None and not ex_aequo:
+            assoc[nom] = candidat
+    nombre = len(set(assoc.values()))
+    ambigu |= nombre < len(assoc)
+    return (assoc if nombre == len(anciennes) == len(ident) else None), ambigu
+
+
+def texte_profil(valeur):
+    return isinstance(valeur, str) and not re.search(r"[\ud800-\udfff]", valeur)
+
+
+def identite_valide(e, nom):
+    return (isinstance(e, dict) and e.keys() == {"edid", "serie", "modele", "interne"}
+            and texte_profil(e["edid"]) and (not e["edid"] or re.fullmatch(r"[a-f0-9]{64}", e["edid"]))
+            and texte_profil(e["serie"]) and texte_profil(e["modele"])
+            and type(e["interne"]) is bool and e["interne"] == interne(nom))
+
+
+def ecran_valide(s, nom):
+    return (isinstance(s, dict) and len(s) == len(CHAMPS) and all(k in s for k in CHAMPS)
+            and s["name"] == nom
+            and all(texte_profil(s[k]) and not re.search(r"[\t\r\n]", s[k])
+                    for k in ("desc", "mode", "position", "mirror", "cm"))
+            and type(s["disabled"]) is int and s["disabled"] in (0, 1)
+            and (not s["mode"] or MODE.fullmatch(s["mode"]))
+            and re.fullmatch(r"-?\d+x-?\d+", s["position"])
+            and type(s["scale"]) in (int, float) and 0 < s["scale"] <= sys.float_info.max
+            and type(s["transform"]) is int and 0 <= s["transform"] <= 7
+            and (s["depth"] == "" or (type(s["depth"]) is int and s["depth"] in (8, 10)))
+            and (s["vrr"] == "" or (type(s["vrr"]) is int and 0 <= s["vrr"] <= 3)))
+
+
+def profil_valide(profil):
+    if not isinstance(profil, dict) or profil.keys() != {"identites", "ecrans"}:
+        return False
+    ident, ecrans = profil["identites"], profil["ecrans"]
+    return (isinstance(ident, dict) and isinstance(ecrans, dict) and ident and ident.keys() == ecrans.keys()
+            and all(CONNECTEUR.fullmatch(nom) and identite_valide(e, nom) and ecran_valide(ecrans[nom], nom)
+                    for nom, e in ident.items()))
+
+
+def profils_lire():
+    try:
+        texte = lire(PROFILS)
+        if texte is None:
+            return {}
+        profils = json.loads(texte)
+    except (OSError, ValueError, RecursionError):
+        profils = None
+    if isinstance(profils, dict) and all(0 < len(nom) <= 80 and nom.isprintable() and profil_valide(profil)
+                                        for nom, profil in profils.items()):
+        return profils
+    echec("Fichier profils-ecrans.json illisible ou invalide : il est laissé intact.",
+          "Cannot read profiles: profils-ecrans.json is unreadable or invalid and was left unchanged.")
+
+
+def profils_ecrire(profils):
+    ecrire(PROFILS, json.dumps(profils, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+
+def profils_disponibles(profils, sorties):
+    ident = identites(sorties)
+    for nom, profil in sorted(profils.items(), key=lambda p: p[0].casefold()):
+        assoc, ambigu = associer(profil, ident)
+        disponible = bool(assoc and modes_valides(plan_profil(profil, assoc, sorties), sorties))
+        yield dict(nom=nom, disponible=disponible, ambigu=ambigu)
+
+
+def plan_profil(profil, assoc, sorties):
+    return {nom: dict(profil["ecrans"][ancien], name=nom, desc=description(sorties[nom]),
+                      mirror=assoc.get(profil["ecrans"][ancien]["mirror"], ""))
+            for ancien, nom in assoc.items()}
+
+
+def modes_valides(plan, sorties):
+    return all(s["disabled"] or not s["mode"] or meme_signal(s["mode"], signal_actuel(sorties[n]))
+               or any(meme_signal(s["mode"], m[0]) for m in modes_annonces(sorties[n])) for n, s in plan.items())
+
+
+def configuration_actuelle(sorties, courant=None):
+    plan = etat_effectif(sorties)
+    if courant is None:
+        courant = regles(lire(SESSION))
+    if topologie(courant, sorties):
+        for nom, s in courant.items():
+            if s["vrr"]:
+                plan[nom]["vrr"] = int(s["vrr"])
+    return plan
+
+
+def est_bureau(s):
+    return not s["disabled"] and not s["mirror"]
+
+
+def reveiller(s):
+    s.update(disabled=0, mirror="")
+
+
+def taille(s):
+    if not (m := MODE.fullmatch(s["mode"])):
+        return None
+    w, h = int(m[1]), int(m[2])
+    if s["transform"] % 2:
+        w, h = h, w
+    return round(w / s["scale"]), round(h / s["scale"])
+
+
+def etendre(plan, p, noms, cote):
+    # Hyprland place les écrans avec le mode, la rotation et l'échelle effectivement retenus.
+    # L'origine commune garantit que les bords automatiques touchent le bureau de référence.
+    plan[p]["position"] = "0x0"
+    for nom in noms:
+        plan[nom]["position"] = COTES_AUTO[cote]
+
+
+def etendre_compatible(plan, p, cible, cote, ferme):
+    # Le projecteur prend le bord libre, sans déplacer les bureaux existants.
+    x, y = map(int, plan[p]["position"].split("x"))
+    dimensions = taille(plan[cible])
+    bord = []
+    for n, s in plan.items():
+        if n == cible or not est_bureau(s) or (ferme and interne(n)):
+            continue
+        if not (t := taille(s)):
+            break
+        sx, sy = map(int, s["position"].split("x"))
+        bord.append((sx, sy, sx + t[0], sy + t[1]))
+    else:
+        if dimensions and bord:
+            w, h = dimensions
+            x, y = {
+                "droite": (max(b[2] for b in bord), y), "gauche": (min(b[0] for b in bord) - w, y),
+                "haut": (x, min(b[1] for b in bord) - h), "bas": (x, max(b[3] for b in bord)),
+            }[cote]
+            plan[cible]["position"] = f"{x}x{y}"
+            return
+    plan[cible]["position"] = COTES_AUTO[cote]
+
+
+def sans_materiel(plan, courant, cible=None):
+    for n, s in plan.items():
+        if n != cible:
+            regler = courant.get(n, {})
+            for cle in MATERIEL:
+                if regler.get(cle, "") == "":
+                    s[cle] = ""
+    return plan
+
+
+def rapide(sorties, mode, cote, cible=None):
+    p = principal(sorties)
+    externes = [n for n in sorties if n != p]
+    if not p or (not externes and mode != "pc"):
+        echec("Aucun autre écran branché.", "No other display connected.")
+    courant = regles(lire(SESSION))
+    plan = configuration_actuelle(sorties, courant)
+    if not topologie(courant, sorties):
+        courant = {}
+    if cible:
+        if mode not in ("miroir", "etendre") or cible not in externes or not (signal := signal_compatible(sorties[cible])):
+            echec("Aucun mode de projection compatible pour cette sortie.", "No compatible projection mode for this output.")
+        plan[cible].update(mode=signal, scale=1, transform=0, cm="srgb", depth=8, vrr=0)
+        externes = [cible]  # ni éteindre ni reconfigurer les autres écrans
+    source = p
+    ferme = interne(p) and couvercle_ferme()
+    if ferme and mode in ("etendre", "miroir") and externes:
+        references = [n for n, s in plan.items() if not interne(n) and n != cible and est_bureau(s)]
+        if mode == "miroir" and (not references or (not cible and len(externes) < 2)):
+            echec("Ouvre le couvercle pour dupliquer le portable, ou utilise Étendre.",
+                  "Open the lid to mirror the laptop, or use Extend.")
+        source = references[0] if references else externes[0]
+        # Le plan garde l'interne disponible à la réouverture ; Lua le masque quand le couvercle est fermé.
+        plan[p]["position"] = "auto-left"
+        externes = [n for n in externes if n != source]
+        if not est_bureau(plan[source]):
+            plan[source]["position"] = "0x0"
+    reveiller(plan[p])
+    if source != p:
+        reveiller(plan[source])
+    for nom in externes:
+        e = plan[nom]
+        e.update(disabled=int(mode == "pc"), mirror=source if mode == "miroir" else "")
+    if mode == "etendre":
+        if cible and cible != source:
+            etendre_compatible(plan, source, cible, cote, ferme)
+        else:
+            etendre(plan, source, externes, cote)
+    elif mode == "externe":
+        plan[p]["disabled"] = 1
+        etendre(plan, externes[0], externes[1:], cote)
+    return sans_materiel(plan, courant, cible)
+
+
+def disposition(sorties, p):
+    plan = etat_effectif(sorties)
+    externes = [s for n, s in plan.items() if n != p]
+    premier = externes[0] if externes else None
+    if not premier:
+        mode = "pc"
+    elif plan[p]["disabled"]:
+        mode = "externe"
+    elif all(s["disabled"] for s in externes):
+        mode = "pc"
+    else:
+        mode = "miroir" if any(s["mirror"] for s in externes) else "etendre"
+    cote = "droite"
+    if premier:
+        x, y = (sorties[premier["name"]].get(k, 0) - sorties[p].get(k, 0) for k in ("x", "y"))
+        cote = "gauche" if x < 0 else "haut" if not x and y < 0 else "bas" if not x and y > 0 else "droite"
+    return plan, externes, mode, cote
+
+
+def etat(sorties):
+    p = principal(sorties)
+    plan, externes, mode, cote = disposition(sorties, p)
+
+    def afficher(s):
+        e = sorties[s["name"]]
+        return dict(nom=s["name"], description=s["desc"], actif=not s["disabled"], miroir=bool(s["mirror"]),
+                    interne=interne(s["name"]), largeur=e.get("width", 0), hauteur=e.get("height", 0),
+                    hz=round(e.get("refreshRate", 0)))
+
+    logo = HOME / ".cache/nc/logo-distribution.png"
+    if not logo.is_file() and (outil := HOME / ".local/bin/nc-term-logo").is_file():
+        subprocess.run([outil, "dessin", "distribution"], env=dict(os.environ, NC_DESSIN=str(logo)),
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    try:
+        distribution = getattr(platform, "freedesktop_os_release", dict)()
+    except OSError:
+        distribution = {}
+    try:
+        profils = profils_lire()
+    except Erreur:
+        profils = {}
+    return dict(mode=mode, position=cote, logo=str(logo) if logo.is_file() else "",
+                distribution=distribution.get("PRETTY_NAME", distribution.get("NAME", "Linux")),
+                sansfil=bool(shutil.which("gnome-network-displays")), principal=afficher(plan[p]) if p else None,
+                externes=[afficher(s) for s in externes],
+                compatibles=[dict(nom=s["name"], description=s["desc"], mode=signal)
+                             for s in externes if (signal := signal_compatible(sorties[s["name"]]))],
+                profils=list(profils_disponibles(profils, sorties)),
+                peutEnregistrer=any(map(est_bureau, plan.values())) and not essai_en_cours())
+
+
+def appliquer(texte):
+    ecrire(SESSION, texte)
+    if commande("hyprctl", "reload", timeout=8) not in ("ok", ""):
+        echec("Hyprland a refusé la configuration.", "Hyprland refused the configuration.")
+
+
+def attendre(plan):
+    # Le changement de miroir et le réarrangement des écrans prennent parfois plusieurs images.
+    limite = time.monotonic() + 4
+    while True:
+        sorties = inventaire()
+        if conforme(plan, sorties):
+            return
+        if not topologie(plan, sorties):
+            echec("Une sortie a changé pendant l’essai.", "An output changed during the test.")
+        if time.monotonic() >= limite:
+            echec("Hyprland n’a pas appliqué le mode demandé.", "Hyprland did not apply the requested mode.")
+        time.sleep(0.15)
+
+
+def confirmer(plan):
+    try:
+        notification = subprocess.Popen(
+            ["notify-send", "-a", t("Écrans", "Displays"), "-i", "video-display", "-t", str(ESSAI * 1000),
+             "-A", "garder=" + t("Garder", "Keep"), "-A", "annuler=" + t("Annuler", "Cancel"), "--",
+             t("Garder cet affichage ?", "Keep this display?"),
+             t("Confirme seulement si l’image est stable. Retour automatique dans 15 secondes.",
+               "Keep only if the picture is stable. Reverting automatically in 15 seconds.")],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+        )
+    except FileNotFoundError:
+        notification_absente()
+    limite = time.monotonic() + ESSAI
+    try:
+        while (reste := limite - time.monotonic()) > 0:
+            try:
+                choix, _ = notification.communicate(timeout=min(reste, 0.25))
+                return choix.strip() == "garder" and time.monotonic() < limite and conforme(plan, inventaire())
+            except subprocess.TimeoutExpired:
+                if not conforme(plan, inventaire()):
+                    break
+        return False
+    finally:
+        if notification.poll() is None:
+            notification.kill()
+            notification.communicate()
+
+
+def notification_absente():
+    echec("Installe notify-send pour confirmer les changements d’affichage.",
+          "Install notify-send to confirm display changes.")
+
+
+def recuperer(sorties, precedent=None):
+    plan = etat_effectif(sorties)
+    if precedent:
+        for n, s in plan.items():
+            if n in precedent and precedent[n]["desc"] == s["desc"]:
+                plan[n] = dict(precedent[n])
+            if plan[n]["mirror"] not in plan:
+                plan[n]["mirror"] = ""
+    return plan
+
+
+def secours(plan, sorties):
+    p = principal(sorties)
+    reveiller(plan[p])
+    plan[p]["position"] = "0x0"
+    return sans_materiel(plan, {})
+
+
+def essai(sorties, plan):
+    sauvegarde = lire(SESSION)
+    courant = regles(sauvegarde)
+    avant = configuration_actuelle(sorties, courant)
+    if (conforme(plan, sorties)
+            and all(s["vrr"] == avant[n]["vrr"] for n, s in plan.items())
+            and all(not est_bureau(s) or s["position"] not in COTES_AUTO.values()
+                    or courant.get(n, {}).get("position") == s["position"] for n, s in plan.items())):
+        return
+    if not shutil.which("notify-send"):
+        notification_absente()
+    if couvercle_ferme() and any(interne(s["mirror"]) and not interne(n) for n, s in plan.items() if not s["disabled"]):
+        echec("Ouvre le couvercle pour utiliser le portable comme source du miroir.",
+              "Open the lid to use the laptop as the mirror source.")
+    erreurs = commande("hyprctl", "configerrors")
+    garde = False
+    try:
+        appliquer(serialiser(plan))
+        attendre(plan)
+        nouvelles = commande("hyprctl", "configerrors")
+        if nouvelles not in ("ok", "", erreurs):
+            echec("Hyprland a signalé une nouvelle erreur de configuration.", "Hyprland reported a new configuration error.")
+        garde = confirmer(plan)
+    finally:
+        if not garde:
+            restaurer(avant, sauvegarde)
+
+
+def restaurer(avant, sauvegarde):
+    try:
+        actuelles = inventaire()
+    except (Erreur, OSError, subprocess.SubprocessError, ValueError):
+        appliquer(sauvegarde)  # même si IPC ne répond plus, le prochain reload ne lit pas l'essai
+        raise
+    if not actuelles:
+        appliquer(None)
+        return
+    plan = recuperer(actuelles, avant)
+    if not any(map(est_bureau, plan.values())):
+        appliquer(serialiser(secours(plan, actuelles)))
+        return
+    # Rétablir l'état vécu sans en faire une règle : le prochain reload lit de nouveau la configuration d'avant.
+    try:
+        appliquer(serialiser(plan))
+        attendre(plan)
+    finally:
+        ecrire(SESSION, sauvegarde if topologie(avant, actuelles) else None)
+
+
+def verifier_sorties(sorties):
+    precedent = regles(lire(SESSION))
+    bureau = any(not e.get("disabled") and not e["mirrorOf"] for e in sorties.values())
+    if bureau:
+        if precedent and not topologie(precedent, sorties):
+            appliquer(None)  # efface les règles d'une sortie retirée
+    elif sorties:
+        appliquer(serialiser(secours(etat_effectif(sorties), sorties)))
+    elif precedent:
+        appliquer(None)
+
+
+def essai_en_cours():
+    try:
+        with SESSION.with_suffix(".lock").open() as verrou:
+            fcntl.flock(verrou, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except FileNotFoundError:
+        pass
+    except BlockingIOError:
+        return True
+    return False
+
+
+def agir(action, args):
+    if action == "fenetre":
+        os.execvp("qs", ["qs", "-c", "nc-ile", "ipc", "call", "ile", "projection"])
+    if action == "sans-fil":
+        if shutil.which("gnome-network-displays"):
+            subprocess.Popen(["gnome-network-displays"], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            echec("Installe gnome-network-displays pour projeter sans fil (Miracast).",
+                  "Install gnome-network-displays to project wirelessly (Miracast).")
+        return
+    if action == "etat":
+        print(json.dumps(etat(inventaire()), ensure_ascii=False))
+        return
+    if action not in (*MODES, "suivant", "verifier", "compatible", "profil-appliquer", "profil-enregistrer", "profil-supprimer"):
+        echec("Usage : nc-ecrans {etat|pc|miroir|etendre|externe|suivant|sans-fil|compatible|profil-*}",
+              "Usage: nc-displays {state|pc|mirror|extend|second|next|wireless|compatible|profil-*}")
+    if not re.fullmatch(r"[a-zA-Z0-9_.-]+", INSTANCE):
+        echec("Aucune session Hyprland.", "No Hyprland session.")
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    with SESSION.with_suffix(".lock").open("a") as verrou:
+        try:
+            fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if action == "verifier":
+                return  # le processus d’essai surveille déjà les écrans
+            echec("Un essai d’affichage est déjà en cours.", "A display test is already running.")
+        sorties = inventaire()
+        if action == "verifier":
+            verifier_sorties(sorties)
+        elif action.startswith("profil-"):
+            nom = args[0].strip() if args else ""
+            if not nom or len(nom) > 80 or not nom.isprintable():
+                echec("Donne un nom de profil (80 caractères maximum).", "Enter a profile name (up to 80 characters).")
+            profils = profils_lire()
+            if action == "profil-enregistrer":
+                plan = configuration_actuelle(sorties)
+                if not any(map(est_bureau, plan.values())):
+                    echec("Aucun affichage actif à enregistrer.", "No active display to save.")
+                profils[nom] = dict(ecrans=plan, identites=identites(sorties))
+                profils_ecrire(profils)
+            elif nom not in profils:
+                echec("Profil introuvable.", "Profile not found.")
+            elif action == "profil-supprimer":
+                del profils[nom]
+                profils_ecrire(profils)
+            else:
+                profil = profils[nom]
+                assoc, _ = associer(profil, identites(sorties))
+                if not assoc or not modes_valides(plan := plan_profil(profil, assoc, sorties), sorties):
+                    echec("Les écrans ou les modes de ce profil ne sont pas disponibles.",
+                          "The displays or modes for this profile are not available.")
+                essai(sorties, plan)
+        else:
+            if action == "compatible":
+                if len(args) < 2:
+                    echec("Choisis un projecteur et le mode miroir ou étendu.", "Select a projector and mirror or extend.")
+                mode, cible, *args = args
+                mode = ALIAS.get(mode, mode)
+            else:
+                mode, cible = action, None
+            if mode == "suivant" or not args:
+                _, _, courant, cote = disposition(sorties, principal(sorties))
+            if mode == "suivant":
+                mode = MODES[(MODES.index(courant) + 1) % len(MODES)]
+            if args:
+                cote = args[0]
+            cote = COTES_EN.get(cote, cote)
+            essai(sorties, rapide(sorties, mode, cote if cote in COTES else "droite", cible))
+
+
+def interrompre(_signal, _frame):
+    echec("Essai d’affichage interrompu.", "Display test interrupted.")
+
+
+if __name__ == "__main__":
+    LANGUE = langue()
+    signal.signal(signal.SIGTERM, interrompre)
+    signal.signal(signal.SIGHUP, interrompre)
+    action, *args = sys.argv[1:] or ["fenetre"]
+    try:
+        agir(ALIAS.get(action, action), args)
+    except (Erreur, OSError, subprocess.SubprocessError, ValueError) as err:
+        print(err, file=sys.stderr)
+        if action not in ("etat", "state", "status", "verifier") and isinstance(err, Erreur):
+            notify(str(err))
+        sys.exit(1)

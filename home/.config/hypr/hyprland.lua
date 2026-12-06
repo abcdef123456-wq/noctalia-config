@@ -105,7 +105,7 @@ function nc.hypr_min(a, b, c)
 end
 
 -- Ce que Hyprland 0.55 ne donne pas aux écrans en Lua (modes, taille physique, place réservée à la barre ; arrivés en
--- 0.56) : lu une fois par « hyprctl monitors -j », en arrière-plan, rangé ici par nc/ecrans.lua (nc.ecrans_infos)
+-- 0.56) : lu par « hyprctl monitors all -j », en arrière-plan, rangé ici par nc/ecrans.lua (nc.ecrans_infos)
 nc.ecrans_infos = {}
 function nc.reserve(m)
     if m and type(m.reserved) == "table" and next(m.reserved) ~= nil then return m.reserved end
@@ -124,8 +124,8 @@ for _, nom in ipairs({
 end
 nc.charger("nc.zones")          -- la disposition des bureaux rangés par l'IA (hl.layout.register, si Hyprland l'a)
 
--- Tes réglages personnels, s'il y en a. Pour un écran que tu y règles (hl.monitor), perso.lua garde le matériel (mode, échelle…) et la projection
--- (Super + O) le placement, si elle a une entrée pour cet écran ; sinon perso.lua s'applique tel quel.
+-- Tes réglages personnels gardent le mode de fond. Les anciens choix de projection règlent le placement ;
+-- une disposition essayée dans Super + O peut aussi choisir le matériel pour cette session.
 local perso = os.getenv("HOME") .. "/.config/hypr/perso.lua"
 local f = io.open(perso, "r")
 if f then
@@ -141,7 +141,7 @@ if f then
     end
     nc.charger("perso")
     hl.monitor = monitor
-    if next(nc.ecrans_perso) and nc.ecrans_appliquer then nc.ecrans_appliquer() end   -- la projection se superpose à perso.lua
+    if next(nc.ecrans_perso) and nc.ecrans_appliquer then nc.ecrans_appliquer() end
 end
 
 nc.signaler_echecs()
