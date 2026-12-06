@@ -25,7 +25,8 @@ INSTANCE = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
 SESSION = RUNTIME / f"nc-ecrans-{INSTANCE}.conf"
 DRM = Path(os.environ.get("NC_DRM_DIR") or "/sys/class/drm")
 MODES = ("pc", "miroir", "etendre", "externe")
-COTES = ("droite", "gauche", "haut", "bas")
+COTES_AUTO = {"droite": "auto-right", "gauche": "auto-left", "haut": "auto-up", "bas": "auto-down"}
+COTES = tuple(COTES_AUTO)
 CONNECTEUR = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*")
 MODE = re.compile(r"(\d+)x(\d+)@(\d+(?:\.\d+)?)(?:Hz)?")
 CHAMPS = ("name", "desc", "disabled", "mode", "position", "scale", "transform", "mirror", "cm", "depth", "vrr")
@@ -355,10 +356,8 @@ def est_bureau(s):
     return not s["disabled"] and not s["mirror"]
 
 
-def reveiller(s, e):
+def reveiller(s):
     s.update(disabled=0, mirror="")
-    if not s["mode"] and (m := next(modes_annonces(e), None)):
-        s["mode"] = m.string[:m.end(3)]
 
 
 def taille(s):
@@ -371,26 +370,11 @@ def taille(s):
 
 
 def etendre(plan, p, noms, cote):
-    precedent = taille(plan[p])
-    auto = {"droite": "auto-right", "gauche": "auto-left", "haut": "auto-up", "bas": "auto-down"}[cote]
-
-    x, y = map(int, plan[p]["position"].split("x"))
+    # Hyprland place les écrans avec le mode, la rotation et l'échelle effectivement retenus.
+    # L'origine commune garantit que les bords automatiques touchent le bureau de référence.
+    plan[p]["position"] = "0x0"
     for nom in noms:
-        s = plan[nom]
-        dimensions = taille(s)
-        if precedent is None or dimensions is None:
-            s["position"] = auto
-            precedent = None
-            continue
-        w, h = precedent
-        sw, sh = dimensions
-        s.update(position={"droite": f"{x+w}x{y}", "gauche": f"{x-sw}x{y}",
-                           "haut": f"{x}x{y-sh}", "bas": f"{x}x{y+h}"}[cote])
-        if cote in ("droite", "gauche"):
-            x += w if cote == "droite" else -sw
-        else:
-            y += h if cote == "bas" else -sh
-        precedent = dimensions
+        plan[nom]["position"] = COTES_AUTO[cote]
 
 
 def etendre_compatible(plan, p, cible, cote, ferme):
@@ -414,7 +398,7 @@ def etendre_compatible(plan, p, cible, cote, ferme):
             }[cote]
             plan[cible]["position"] = f"{x}x{y}"
             return
-    plan[cible]["position"] = {"droite": "auto-right", "gauche": "auto-left", "haut": "auto-up", "bas": "auto-down"}[cote]
+    plan[cible]["position"] = COTES_AUTO[cote]
 
 
 def sans_materiel(plan, courant, cible=None):
@@ -454,13 +438,11 @@ def rapide(sorties, mode, cote, cible=None):
         externes = [n for n in externes if n != source]
         if not est_bureau(plan[source]):
             plan[source]["position"] = "0x0"
-    reveiller(plan[p], sorties[p])
+    reveiller(plan[p])
     if source != p:
-        reveiller(plan[source], sorties[source])
+        reveiller(plan[source])
     for nom in externes:
         e = plan[nom]
-        if mode != "pc":
-            reveiller(e, sorties[nom])
         e.update(disabled=int(mode == "pc"), mirror=source if mode == "miroir" else "")
     if mode == "etendre":
         if cible and cible != source:
@@ -469,7 +451,6 @@ def rapide(sorties, mode, cote, cible=None):
             etendre(plan, source, externes, cote)
     elif mode == "externe":
         plan[p]["disabled"] = 1
-        plan[externes[0]]["position"] = "0x0"
         etendre(plan, externes[0], externes[1:], cote)
     return sans_materiel(plan, courant, cible)
 
@@ -591,15 +572,19 @@ def recuperer(sorties, precedent=None):
 
 def secours(plan, sorties):
     p = principal(sorties)
-    reveiller(plan[p], sorties[p])
+    reveiller(plan[p])
     plan[p]["position"] = "0x0"
     return sans_materiel(plan, {})
 
 
 def essai(sorties, plan):
-    avant = configuration_actuelle(sorties)
     sauvegarde = lire(SESSION)
-    if conforme(plan, sorties) and all(s["vrr"] == avant[n]["vrr"] for n, s in plan.items()):
+    courant = regles(sauvegarde)
+    avant = configuration_actuelle(sorties, courant)
+    if (conforme(plan, sorties)
+            and all(s["vrr"] == avant[n]["vrr"] for n, s in plan.items())
+            and all(not est_bureau(s) or s["position"] not in COTES_AUTO.values()
+                    or courant.get(n, {}).get("position") == s["position"] for n, s in plan.items())):
         return
     if not shutil.which("notify-send"):
         notification_absente()
@@ -623,7 +608,7 @@ def essai(sorties, plan):
 def restaurer(avant, sauvegarde):
     try:
         actuelles = inventaire()
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (Erreur, OSError, subprocess.SubprocessError, ValueError):
         appliquer(sauvegarde)  # même si IPC ne répond plus, le prochain reload ne lit pas l'essai
         raise
     if not actuelles:

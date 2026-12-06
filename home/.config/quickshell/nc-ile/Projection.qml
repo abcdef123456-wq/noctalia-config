@@ -721,7 +721,11 @@ PanelWindow {
                 ActionProjection {
                     texte: Reglages.t("Actualiser", "Refresh")
                     enabled: !w.occupe
-                    onClic: w.actualiser()
+                    onClic: {
+                        w.echec = false
+                        w.message = ""
+                        w.actualiser()
+                    }
                 }
                 ActionProjection {
                     visible: w.etat !== null && w.etat.sansfil === true

@@ -57,11 +57,17 @@ if Path(sys.argv[0]).name == "notify-send":
         os.kill(os.getppid(), signal.SIGHUP)
     if scenario.get("notification_muette"):
         signal.pause()
+    if scenario.get("signal_pendant_restauration"):
+        (racine / "interrompre").touch()
     if choix := scenario.get("choix"):
         print(choix)
     sys.exit(0)
 
 if args == ["monitors", "all", "-j"]:
+    a_interrompre = racine / "interrompre"
+    if a_interrompre.exists():
+        a_interrompre.unlink()
+        os.kill(os.getppid(), getattr(signal, scenario["signal_pendant_restauration"]))
     note("moniteurs", branches=[m["name"] for m in actuels])
     print(json.dumps(actuels))
 elif args == ["configerrors"]:
@@ -92,25 +98,50 @@ elif args == ["reload"]:
                     maj["colorManagementPreset"] = cm
                 if depth:
                     maj["currentFormat"] = {"8": "XRGB8888", "10": "XRGB2101010"}[depth]
+                auto = pos if pos.startswith("auto-") else ""
                 if vrr:
                     maj["vrr"] = int(vrr) != 0
-                cibles[nom] = maj
+                cibles[nom] = (maj, auto)
     lid = Path(os.environ["NC_LID_DIR"]) / "LID0/state"
     if lid.exists() and "closed" in lid.read_text() and any(
-        not nom.startswith("eDP-") and not s["disabled"] and s["mirrorOf"] == "none" for nom, s in cibles.items()
+        not nom.startswith("eDP-") and not s["disabled"] and s["mirrorOf"] == "none" for nom, (s, _) in cibles.items()
     ):
-        for nom, s in cibles.items():
+        for nom, (s, _) in cibles.items():
             if nom.startswith("eDP-"):
                 s["disabled"] = True
     defauts = {m["name"]: m for m in branches("defauts.json")}
+    fixes, automatiques = [], []
     for i, m in enumerate(actuels):
         if m["name"] not in cibles:
             actuels[i] = defauts[m["name"]]
             continue
-        maj = cibles[m["name"]]
+        maj, auto = cibles[m["name"]]
+        materiel = scenario.get("materiel_par_defaut", {}).get(m["name"], {})
+        m.update({k: v for k, v in materiel.items() if k not in maj})
         if scenario.get("ignorer_sur") == m["name"]:
             maj.pop(scenario["ignorer"], None)
         m.update(maj)
+        if not m["disabled"] and m["mirrorOf"] == "none":
+            if auto:
+                automatiques.append((m, auto))
+            else:
+                fixes.append(m)
+
+    def taille(m):
+        w, h = m["width"], m["height"]
+        if m["transform"] % 2:
+            w, h = h, w
+        return round(w / m["scale"]), round(h / m["scale"])
+
+    for m, auto in automatiques:
+        w, h = taille(m)
+        m["x"], m["y"] = {
+            "auto-left": (min([0] + [e["x"] for e in fixes]) - w, 0),
+            "auto-right": (max([0] + [e["x"] + taille(e)[0] for e in fixes]), 0),
+            "auto-up": (0, min([0] + [e["y"] for e in fixes]) - h),
+            "auto-down": (0, max([0] + [e["y"] + taille(e)[1] for e in fixes])),
+        }[auto]
+        fixes.append(m)
     (racine / "actuels.json").write_text(json.dumps(actuels))
     note("reload", sorties=actuels)
     print("ok")
@@ -183,14 +214,12 @@ class Projection(unittest.TestCase):
             defauts.append(m | signal | dict(x=i * 2560, y=0, scale=1, transform=0, disabled=False, mirrorOf="none"))
         self.ecrire("defauts.json", defauts)
 
-    def lancer(self, *args):
-        return self.executer([str(NC_ECRANS), *args])
-
-    def executer(self, cmd):
+    def lancer(self, *args, delai=8):
+        cmd = [str(NC_ECRANS), *args]
         with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               text=True, env=self.env, start_new_session=True) as p:
             try:
-                stdout, stderr = p.communicate(timeout=8)
+                stdout, stderr = p.communicate(timeout=delai)
             except subprocess.TimeoutExpired:
                 os.killpg(p.pid, signal.SIGKILL)
                 stdout, stderr = p.communicate()
@@ -250,14 +279,7 @@ class Projection(unittest.TestCase):
     def test_expiration_sans_reponse_ni_signal_ne_fige_pas_la_session(self):
         self.scenario(notification_muette=True)
         avant = self.actuels()
-        # Raccourcit la durée de l'essai, mais laisse la boucle attendre un vrai processus silencieux.
-        resultat = self.executer([sys.executable, "-c", """
-import runpy
-import sys
-m = runpy.run_path(sys.argv[1])["agir"].__globals__
-m.update(LANGUE="fr", ESSAI=1)
-m["agir"]("externe", [])
-""", str(NC_ECRANS)])
+        resultat = self.lancer("externe", delai=22)
         self.assertEqual(resultat.returncode, 0, resultat.stderr)
         self.assertEqual([e["actifs"] for e in self.evenements("confirmation")], [[PROJECTEUR]])
         self.assertEqual(self.actuels(), avant)
@@ -272,6 +294,48 @@ m["agir"]("externe", [])
         self.assertEqual(self.confirmation()["actifs"], [PROJECTEUR])
         self.assertEqual(self.actuels(), avant)
         self.assertFalse(self.overlay.exists())
+
+    def test_signal_pendant_la_restauration_remet_la_regle_precedente(self):
+        for signal_, sauvegarde in (("SIGTERM", False), ("SIGHUP", True)):
+            with self.subTest(signal=signal_, sauvegarde=sauvegarde):
+                self.brancher(self.pc, self.projecteur)
+                self.scenario(choix="garder")
+                if sauvegarde:
+                    self.reussit("mirror")
+                precedent = self.overlay.read_bytes() if sauvegarde else None
+                self.scenario(choix="annuler", signal_pendant_restauration=signal_)
+                resultat = self.lancer("externe")
+                self.assertNotEqual(resultat.returncode, 0)
+                self.assertIn("Essai d’affichage interrompu", resultat.stderr)
+                self.assertEqual(self.overlay.read_bytes() if self.overlay.exists() else None, precedent)
+                self.assertFalse(self.actuels()[PC]["disabled"])
+
+    def test_extension_reveille_et_place_selon_le_mode_et_l_echelle_reels(self):
+        pj_reel = definition("1920x1080@60") | {"scale": 1.5, "transform": 0}
+        pc_reel = definition("2560x1600@60") | {"scale": 1.6}
+        sans_signal = {"width": 0, "height": 0, "refreshRate": 0, "scale": 1, "disabled": True}
+        pj = self.projecteur | sans_signal
+        for cote, position in (("gauche", (-1280, 0)), ("haut", (0, -720))):
+            with self.subTest(cote=cote):
+                self.overlay.unlink(missing_ok=True)
+                self.brancher(self.pc, pj | {"availableModes": ["4096x2160@24.00Hz", "1920x1080@60Hz"]})
+                self.scenario(choix="garder", materiel_par_defaut={PROJECTEUR: pj_reel})
+                self.reussit("etendre", cote)
+                apres = self.actuels()
+                self.assertEqual((apres[PROJECTEUR]["x"], apres[PROJECTEUR]["y"]), position)
+                self.assertEqual((apres[PC]["x"], apres[PC]["y"]), (0, 0))
+        self.overlay.unlink()
+        self.brancher(self.pc | sans_signal, self.projecteur)
+        self.scenario(choix="garder", materiel_par_defaut={PC: pc_reel})
+        self.reussit("etendre", "droite")
+        self.assertEqual(self.actuels()[PROJECTEUR]["x"], 1600)
+
+    def test_extension_change_de_cote_sans_rejouer_la_meme_disposition(self):
+        self.scenario(choix="garder")
+        for cote in ("gauche", "haut", "haut"):
+            self.reussit("etendre", cote)
+        self.assertEqual(len(self.evenements("confirmation")), 2)
+        self.assertLess(self.actuels()[PROJECTEUR]["y"], self.actuels()[PC]["y"])
 
     def test_notify_send_absent_ne_change_pas_l_affichage(self):
         faux = self.d / "bin"

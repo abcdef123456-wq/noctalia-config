@@ -292,21 +292,57 @@ print(specs["eDP-1"].mode, specs["HDMI-A-1"].scale, specs["HDMI-A-1"].position)
 
     def test_ancienne_api_rejette_une_source_retiree_avant_le_secours(self):
         avant = '''
-local p = mons[1]
-p.name = "eDP-1"
+mons[1] = nil
+mons = { mons[2] }
 hl.get_monitors = function(...) assert(select("#", ...) == 0, "API 0.55 sans options"); return mons end
 '''
         session = ("SORTIE\teDP-1\ta\t1\t\t0x0\t\t\t\t\t\t\n"
                    "SORTIE\tHDMI-A-1\tb\t0\t\t0x0\t\t\t\t\t\t\n")
         apres = '''
 assert(specs["eDP-1"].disabled)
-mons[2] = nil
+mons = {}
+specs["eDP-1"] = nil
 for _, f in ipairs(handlers["monitor.removed"]) do f("HDMI-A-1") end
 declencher_minuteries()
-print(specs["eDP-1"].disabled, #nc.echecs)
+local secours = false
+for _, c in ipairs(execs) do if c == "~/.local/bin/nc-ecrans verifier" then secours = true end end
+print(specs["eDP-1"], secours, #nc.echecs)
 '''
         s = self.lancer(apres, avant=avant, session=session).strip().splitlines()
-        self.assertEqual(s[-1], "nil\t0")
+        self.assertEqual(s[-1], "nil\ttrue\t0")
+
+    def test_reveil_apres_annulation_ne_repose_pas_la_disposition_par_defaut(self):
+        avant = '''
+mons[1].name = "eDP-1"
+mons[1].available_modes = { "2560x1600@60Hz" }
+mons[2].available_modes = { "3840x2160@60Hz" }
+local portable = mons[1]
+mons = { mons[2] } -- en 0.55, le portable éteint n'est pas visible au reload de restauration
+'''
+        session = ("SORTIE\teDP-1\ta\t0\t2560x1600@60.00\t80x-40\t1.6\t0\t\tsrgb\t8\t\n"
+                   "SORTIE\tHDMI-A-1\tb\t0\t1920x1080@60.00\t1680x-40\t1\t0\t\tsrgb\t8\t\n")
+        apres = '''
+assert(specs["eDP-1"].position == "80x-40")
+table.insert(mons, 1, portable)
+for _, f in ipairs(handlers["monitor.added"]) do f(portable) end
+assert(os.remove(os.getenv("XDG_RUNTIME_DIR") .. "/nc-ecrans-projection-test.conf"))
+local restauree = specs["eDP-1"]
+declencher_minuteries()
+nc.ecrans_infos_poser({})
+assert(specs["eDP-1"] == restauree, "le réveil ne doit pas remplacer la règle restaurée")
+-- Un vrai retrait invalide ce plan ; un vrai reload relit lui aussi le fichier (absent).
+table.remove(mons, 1)
+for _, f in ipairs(handlers["monitor.removed"]) do f("eDP-1") end
+declencher_minuteries()
+local autre = specs["HDMI-A-1"].position
+table.insert(mons, 1, portable)
+for _, f in ipairs(handlers["monitor.added"]) do f(portable) end
+declencher_minuteries()
+for k in pairs(package.loaded) do if k:match("^nc%.") then package.loaded[k] = nil end end
+dofile(os.getenv("CFG") .. "/hyprland.lua")
+print(autre, specs["eDP-1"].position)
+'''
+        self.assertEqual(self.lancer(apres, avant=avant, session=session).strip().splitlines()[-1], "0x0\t0x0")
 
     def test_une_rafale_ne_repose_pas_de_regle_et_ignore_les_sorties_virtuelles(self):
         apres = '''

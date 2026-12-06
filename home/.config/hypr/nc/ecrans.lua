@@ -250,24 +250,35 @@ local function moniteurs()
     return hl.get_monitors()
 end
 
-local function lire_projection(liste)
+local function charger_projection()
     local instance = os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
-    if not instance or not instance:match("^[%w_.-]+$") then return {} end
+    if not instance or not instance:match("^[%w_.-]+$") then return end
     local runtime = os.getenv("XDG_RUNTIME_DIR")
     if not runtime or runtime == "" then runtime = (os.getenv("HOME") or "") .. "/.cache/nc" end
     local f = io.open(runtime .. "/nc-ecrans-" .. instance .. ".conf", "r")
-    if not f then return {} end
+    if not f then return end
+    local lignes = {}
+    for ligne in f:lines() do lignes[#lignes + 1] = ligne end
+    f:close()
+    return lignes
+end
+
+-- Seul un reload charge les règles du disque. Un réveil différé ne doit pas relire le fichier
+-- déjà nettoyé après une annulation, ni écraser l'état que ce reload vient de rétablir.
+local projection_chargee = charger_projection()
+local function lire_projection(liste)
+    if not projection_chargee then return {} end
     local sorties, plan, absents = {}, {}, {}
     for _, m in ipairs(liste) do
         if not virtuel(m) then sorties[m.name] = (m.description or ""):gsub("[\t\r\n]", " ") end
     end
-    for ligne in f:lines() do
+    for _, ligne in ipairs(projection_chargee) do
         local champs = {}
         for v in (ligne .. "\t"):gmatch("([^\t]*)\t") do champs[#champs + 1] = v end
         local genre, nom, desc, off, mode, pos, scale, transform, mirror, cm, depth, vrr = table.unpack(champs)
         if genre ~= "SORTIE" or #champs ~= 12 or (sorties[nom] and sorties[nom] ~= desc)
             or (liste_complete and (sorties[nom] == nil or (mirror ~= "" and sorties[mirror] == nil))) then
-            f:close()
+            projection_chargee = nil
             return {}
         end
         local s = { output = nom, disabled = off == "1" }
@@ -282,14 +293,22 @@ local function lire_projection(liste)
             s.vrr = tonumber(vrr)
         end
         plan[nom] = s
+        -- Sur l'ancienne API, seule une sortie de bureau attendue permet de distinguer retrait et extinction.
+        if not liste_complete and not sorties[nom] and retires[nom] and not s.disabled and not s.mirror
+            and not (est_interne({ name = nom }) and couvercle_ferme()) then
+            projection_chargee = nil
+            return {}
+        end
         if not sorties[nom] then absents[#absents + 1] = { name = nom, description = desc } end
     end
-    f:close()
-    for nom in pairs(sorties) do if not plan[nom] then return {} end end
+    for nom in pairs(sorties) do
+        if not plan[nom] then projection_chargee = nil; return {} end
+    end
     -- Un plan de source doit toujours offrir au moins un bureau non miroir.
     for nom, s in pairs(plan) do
         if not s.disabled and not s.mirror and (sorties[nom] ~= nil or not retires[nom]) then return plan, absents end
     end
+    projection_chargee = nil
     return {}
 end
 
@@ -413,7 +432,7 @@ nc.ecrans_appliquer = tout
 -- pendant le chargement de la config), puis tout réappliqué ; dès 0.56, Hyprland les donne directement
 function nc.ecrans_infos_poser(t)
     nc.ecrans_infos = t or {}
-    tout()
+    tout(projection_chargee ~= nil)
 end
 local function demander_infos()
     for _, m in ipairs(moniteurs()) do

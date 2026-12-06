@@ -118,6 +118,43 @@ esac
             "nc-ecrans profil-supprimer Salon", "nc-ecrans etat",
         ])
 
+    def test_actualiser_remplace_une_erreur_de_profil_puis_efface_le_bandeau(self):
+        self.lancer("""
+            if (etape === 0) {
+                const action = bouton("Supprimer : Bureau")
+                if (!action?.enabled) return
+                action.Accessible.pressAction()
+                etape++
+            } else if (etape === 1) {
+                const refresh = bouton("Actualiser")
+                if (!refresh?.enabled || !affiche("Refus de supprimer")) return
+                refresh.Accessible.pressAction()
+                etape++
+            } else if (etape === 2) {
+                const refresh = bouton("Actualiser")
+                if (!refresh?.enabled || !affiche("Lecture impossible") || affiche("Refus de supprimer")) return
+                refresh.Accessible.pressAction()
+                etape++
+            } else if (bouton("Supprimer : Bureau")?.enabled && !affiche("Lecture impossible") && !affiche("Refus de supprimer")) {
+                fini()
+            }
+        """, f"""
+case "$1" in
+    etat)
+        if [ -e "$0.refus" ] && [ ! -e "$0.manuel" ]; then
+            if [ -e "$0.lu" ]; then touch "$0.manuel"; else touch "$0.lu"; fi
+            echo 'Lecture impossible' >&2
+            exit 8
+        fi
+        {etat('Bureau')} ;;
+    profil-supprimer)
+        touch "$0.refus"
+        echo 'Refus de supprimer' >&2
+        exit 17 ;;
+    *) exit 99 ;;
+esac
+""")
+
     def test_echec_de_demarrage_du_profil_reste_affiche_apres_la_relecture(self):
         appels = self.lancer("""
             if (etape === 0) {
