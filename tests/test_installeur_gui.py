@@ -5,6 +5,7 @@ import os
 import pathlib
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -205,6 +206,31 @@ class Bout(Isole):
         self.assertTrue(s.termine.wait(15))
         # stdout et /dev/tty sont le pty ; stdin est /dev/null
         self.assertEqual(pathlib.Path(d, "ctty").read_text().split(), ["out_tty", "ctl_tty"])
+
+    @unittest.skipUnless(os.access("/usr/bin/python3", os.X_OK), "pas de Python système")
+    def test_session_maj_relance_le_meme_python_meme_si_le_path_en_contient_un_autre(self):
+        d = pathlib.Path(tempfile.mkdtemp(dir=_TMP))
+        faux_python = d / "python3"
+        faux_python.write_text("#!/bin/sh\nexit 77\n")
+        faux_python.chmod(0o700)
+        faux_maj = d / "nc-maj"
+        faux_maj.write_text(FAUX)
+        faux_maj.chmod(0o700)
+        env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", NC_MAJ_SCRIPT=str(faux_maj),
+                   NC_FAUX_DIR=str(d), NC_FAUX_MODE="ctty")
+        code = """
+import runpy, sys
+session = runpy.run_path(sys.argv[1])["Session"]
+fin = []
+s = session(["--fr"], lambda e: None, lambda l: None, lambda c, i: fin.append((c, i)), maj=True)
+s.demarrer()
+assert s.termine.wait(10) and fin == [(0, False)], fin
+"""
+        r = subprocess.run(["/usr/bin/python3", "-I", "-c", code, str(BIN / "nc-installeur")], env=env,
+                           text=True, capture_output=True, timeout=15)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((d / "args").read_text().strip(), "--terminal --fr")
+        self.assertEqual((d / "ctty").read_text().split(), ["out_tty", "ctl_tty"])
 
     def test_rien_ecrit_sur_le_maitre(self):
         vrai, appels = os.write, []

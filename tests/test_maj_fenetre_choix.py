@@ -8,6 +8,7 @@
 Faux python3, faux nc-installeur, faux outils, HOME temporaire : aucun vrai nc-maj ni install.sh sur ce PC, aucune
 fenêtre (la classe Fenetre ne tourne qu'avec un écran, et ne présente jamais la fenêtre).
 """
+import fcntl
 import json
 import os
 import pathlib
@@ -16,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import termios
 import time
 import unittest
 
@@ -47,15 +49,26 @@ class NcMajFenetre(unittest.TestCase):
     nc_maj = G.NcMaj.nc_maj      # entrée standard /dev/null : comme un script, un service ou un agent
     journal = G.NcMaj.journal
 
-    def nc_maj_terminal(self, *args, prog=None, **sup):
+    def nc_maj_terminal(self, *args, prog=None, reponse="n\n", **sup):
         env = dict(self.env, **sup)
         maitre, esclave = pty.openpty()
+
+        def terminal_de_controle():
+            os.setsid()
+            fcntl.ioctl(esclave, termios.TIOCSCTTY, 0)
+
         p = subprocess.Popen(["bash", str(prog or G.NC_MAJ), *args], env=env, stdin=esclave, stdout=esclave,
-                             stderr=esclave, close_fds=True, start_new_session=True)
+                             stderr=esclave, close_fds=True, preexec_fn=terminal_de_controle)
         os.close(esclave)
-        sortie = lire_pty(maitre)
-        os.close(maitre)
-        return p.wait(timeout=60), sortie
+        try:
+            os.write(maitre, reponse.encode())
+            p.wait(timeout=60)
+            return p.returncode, lire_pty(maitre)
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            os.close(maitre)
 
     def fenetres(self):
         return [l for l in self.journal() if "installeur/nc-installeur" in l]
@@ -90,6 +103,57 @@ class NcMajFenetre(unittest.TestCase):
                 self.assertEqual(self.fenetres(), [], self.journal())
                 self.assertEqual([l for l in self.journal() if l.startswith("install ")], [attendu])
 
+    def test_sans_gtk_propose_les_paquets_et_ouvre_la_fenetre_apres_installation(self):
+        cas = {
+            'ID=arch': ('pacman -S --needed', 'python-gobject gtk4 libadwaita'),
+            'ID=debian\nVERSION_CODENAME=trixie': ('apt-get -o Acquire::Retries=3 -o Acquire::Retries::Delay=false install -y',
+                                                  'python3-gi gir1.2-gtk-4.0 gir1.2-adw-1'),
+            'ID=fedora': ('dnf install -y', 'python3-gobject gtk4 libadwaita'),
+            'ID=opensuse-tumbleweed\nID_LIKE="opensuse suse"': ('zypper --non-interactive install',
+                'python3-gobject python3-gobject-Gdk typelib-1_0-Gtk-4_0 typelib-1_0-Adw-1'),
+        }
+        for os_release, (commande, paquets) in cas.items():
+            with self.subTest(os_release):
+                self.j.unlink(missing_ok=True)
+                self.j.with_suffix('.gtk').unlink(missing_ok=True)
+                pathlib.Path(self.env['NC_OS_RELEASE']).write_text(os_release + '\n')
+                code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", reponse="o\n")
+                self.assertEqual(code, 0, sortie)
+                self.assertIn(f"Fenêtre de mise à jour indisponible : GTK4 et libadwaita ne sont pas utilisables (paquets : {paquets}).", sortie)
+                self.assertIn(f"Installer les paquets GTK4 de l'installeur graphique ({paquets}) ? [O/n]", sortie)
+                self.assertIn(f"sudo {commande} {paquets}", self.journal())
+                self.assertEqual(self.fenetres(), [f"python3 {self.ami}/installeur/nc-installeur --maj"])
+                self.assertNotIn("install |||", self.journal())
+
+    def test_sans_gtk_refus_ou_echec_reste_au_terminal(self):
+        for reponse, echec, inutilisable in (("n", "0", "0"), ("o", "1", "0"), ("o", "0", "1")):
+            with self.subTest(reponse=reponse, echec=echec, inutilisable=inutilisable):
+                self.j.unlink(missing_ok=True)
+                code, sortie = self.nc_maj_terminal("--en", WAYLAND_DISPLAY="w", GI_OK="0", reponse=reponse + "\n",
+                                                    ECHEC_GTK=echec, GTK_RESTE_INDISPONIBLE=inutilisable)
+                self.assertEqual(code, 0, sortie)
+                self.assertIn("Update window unavailable: GTK4 and libadwaita cannot be used (packages: python-gobject gtk4 libadwaita).", sortie)
+                self.assertIn("Install the GTK4 packages for the graphical installer (python-gobject gtk4 libadwaita)? [Y/n]", sortie)
+                attendu = ["sudo pacman -S --needed python-gobject gtk4 libadwaita"] if reponse == "o" else []
+                self.assertEqual(self.journal(), attendu + ["install |||--en"])
+
+    def test_nixos_et_distribution_inconnue_expliquent_sans_proposer_d_installation(self):
+        for distro in ("nixos", "autre"):
+            with self.subTest(distro):
+                self.j.unlink(missing_ok=True)
+                pathlib.Path(self.env['NC_OS_RELEASE']).write_text(f'ID={distro}\n')
+                code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", reponse="o\n")
+                self.assertEqual(code, 0, sortie)
+                self.assertIn("Fenêtre de mise à jour indisponible : GTK4 et libadwaita ne sont pas utilisables. Mise à jour dans le terminal.", sortie)
+                self.assertNotIn("Installer les paquets", sortie)
+                self.assertEqual(self.journal(), ["install |||"])
+
+    def test_graphique_non_interactif_explique_sans_proposer_d_installation(self):
+        r = self.nc_maj("--graphique", WAYLAND_DISPLAY="w", GI_OK="0")
+        self.assertIn("Fenêtre de mise à jour indisponible", r.stderr)
+        self.assertNotIn("Installer les paquets", r.stdout + r.stderr)
+        self.assertEqual(self.journal(), ["install |||"])
+
     def test_entree_non_interactive_reste_au_terminal(self):
         r = self.nc_maj(WAYLAND_DISPLAY="w")
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -122,11 +186,25 @@ class NcMajFenetre(unittest.TestCase):
         self.assertEqual(self.fenetres(), [])
         self.assertEqual(self.journal(), ["install 1|/s|/e|--fr"])
 
-    def test_notification_sans_fenetre_ouvre_le_terminal_en_mode_texte(self):
+    def test_notification_sans_fenetre_ouvre_le_terminal(self):
         self.nc_maj("annoncer", "texte")
         j = self.journal()
         self.assertEqual(len(j), 1, j)
-        self.assertIn('"$1" --terminal;', j[0])
+        self.assertTrue(j[0].startswith("terminal "), j)
+
+    def test_notification_sans_gtk_propose_le_rattrapage_dans_le_terminal_ouvert(self):
+        dossier = self.home / ".local/bin"
+        dossier.mkdir(parents=True)
+        nc_maj_installe = dossier / "nc-maj"
+        shutil.copy(G.NC_MAJ, nc_maj_installe)
+        G.ecrire(self.faux / "kitty", 'echo "terminal" >> "$J"; shift; exec "$@"')
+        code, sortie = self.nc_maj_terminal("annoncer", "texte", prog=nc_maj_installe, WAYLAND_DISPLAY="w",
+                                            GI_OK="0", reponse="o\n\n")
+        self.assertEqual(code, 0, sortie)
+        self.assertEqual(sortie.count("Installer les paquets GTK4"), 1, sortie)
+        self.assertEqual(self.journal(), ["terminal", "sudo pacman -S --needed python-gobject gtk4 libadwaita",
+                                           f"python3 {self.ami}/installeur/nc-installeur --maj"])
+        self.assertIn("Entrée pour fermer", sortie)
 
 
 class Pur(unittest.TestCase):

@@ -343,6 +343,12 @@ class UiTest(unittest.TestCase):
         self.assertNotIn("Erreur", sortie)
 
     def test_graphique_avec_session_lance_nc_installeur(self):
+        self.verifier_python_graphique(False)
+
+    def test_graphique_prend_le_python_systeme_si_celui_du_path_ne_convient_pas(self):
+        self.verifier_python_graphique(True)
+
+    def verifier_python_graphique(self, systeme):
         b = self.banc()
         # le worktree n'a pas forcément installeur/ : on copie install.sh dans un faux dépôt
         faux = b.d / "depot"
@@ -354,13 +360,19 @@ class UiTest(unittest.TestCase):
         (faux / "installeur").mkdir()
         (faux / "installeur/nc-installeur").write_text("# faux\n")
         (b.bin / "python3").unlink(missing_ok=True)
-        outil(b.bin, "python3", f'case "$1" in -c) exit 0;; esac; echo "python3 $*" >> "{b.journal}"; exit 0')
+        outil(b.bin, "python3", f'case "$1" in -c) exit {int(systeme)};; esac; echo "python3 $*" >> "{b.journal}"; exit 0')
+        outil(b.bin, "python-systeme", f'case "$1" in -c) exit 0;; esac; echo "python-systeme $*" >> "{b.journal}"; exit 0')
+        aide_gtk = REPO / "installeur/gtk.sh"
+        if aide_gtk.exists():
+            (faux / "installeur/gtk.sh").write_text(aide_gtk.read_text().replace("/usr/bin/python3", str(b.bin / "python-systeme")))
         e = b.env(ui=False, entree=None)
-        e["WAYLAND_DISPLAY"] = "wayland-0"
+        e["WAYLAND_DISPLAY"] = "wayland-test"
         r = subprocess.run(["bash", str(faux / "install.sh"), "--graphique", "--oui", "--files-only"], env=e,
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        ligne = [l for l in b.appels().splitlines() if l.startswith("python3 ")]
+        prefixe = "python-systeme " if systeme else "python3 "
+        ligne = [l for l in b.appels().splitlines() if l.startswith(prefixe)]
+        self.assertNotIn("sudo ", b.appels())
         self.assertEqual(len(ligne), 1, b.appels())
         self.assertIn("installeur/nc-installeur", ligne[0])
         self.assertIn("--oui --files-only", ligne[0])

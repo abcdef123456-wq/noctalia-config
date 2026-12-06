@@ -30,13 +30,22 @@ base_installee() {
   [ -n "$v" ] && git rev-parse -q --verify "$v^{commit}" 2>/dev/null || git rev-parse HEAD
 }
 
-# Ouvre l'installeur graphique en mode mise à jour (même test que le gtk_ok d'install.sh) ; ne revient que s'il est impossible.
+# Ouvre l'installeur graphique en mode mise à jour ; ne revient que si ce n'est pas possible.
 # La fenêtre relance nc-maj avec --terminal (et NC_UI=1) : jamais de fenêtre dans la fenêtre
 ouvrir_graphique() {
+  local python a
   [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -f "$depot/installeur/nc-installeur" ] || return 1
-  python3 -c 'import gi; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); from gi.repository import Gtk, Adw' >/dev/null 2>&1 || return 1
+  [ -r "$depot/installeur/gtk.sh" ] || return 1
+  . "$depot/installeur/gtk.sh"
+  if ! python="$(python_gtk)"; then
+    # Depuis la notification, la question doit être visible dans le terminal qu'elle ouvre.
+    [ "${notification_maj:-0}" != 1 ] && [ "${NC_UI:-0}" != 1 ] || return 1
+    for a in "$@"; do case "$a" in --fr|--en) ;; *) return 1 ;; esac; done
+    bash "$depot/install.sh" --preparer-gtk "$@" || return 1
+    python="$(python_gtk)" || return 1
+  fi
   [ -t 1 ] && echo "$(t "Mise à jour dans la fenêtre de l'installeur (nc-maj --terminal pour la faire ici)." "Updating in the installer window (nc-maj --terminal to do it here).")"
-  exec python3 "$depot/installeur/nc-installeur" --maj "$@"
+  exec "$python" "$depot/installeur/nc-installeur" --maj "$@"
 }
 
 # nc-maj annoncer <texte> : interne (lancé à part par « verifier »). La notification et le traitement du choix
@@ -45,7 +54,8 @@ if [ "${1:-}" = annoncer ]; then
     -A tout="$(t "Tout voir" "See all")" -A tard="$(t "Plus tard" "Later")" \
     -- "$(t "Nouvelle version de la config" "New version of the config")" "${2:-}" 2>/dev/null || true)"
   if [ "$choix" = maj ]; then
-    ouvrir_graphique || true
+    notification_maj=1 ouvrir_graphique || true
+    # Le terminal reprend le chemin normal de nc-maj : la question GTK peut enfin être posée.
     # Le terminal de nc-apps (xdg-terminal-exec, $TERMINAL, puis le premier installé) ; le chemin et le texte passent en
     # arguments du sh (jamais collés dans la commande : un HOME avec une espace ou une apostrophe resterait entier)
     cmd=()
@@ -58,7 +68,7 @@ l.exec_module(mod)
 sys.stdout.write("".join(a + "\0" for a in mod.commande_terminal([])))
 ' "$0" 2>/dev/null || true)
     [ "${#cmd[@]}" -gt 0 ] || cmd=(kitty -e)
-    exec "${cmd[@]}" sh -c '"$1" --terminal; echo; printf "%s" "$2"; read r' sh "$HOME/.local/bin/nc-maj" "$(t "Entrée pour fermer" "Press Enter to close")"
+    exec "${cmd[@]}" sh -c '"$1"; echo; printf "%s" "$2"; read r' sh "$HOME/.local/bin/nc-maj" "$(t "Entrée pour fermer" "Press Enter to close")"
   fi
   # « Tout voir » : la section Nouveautés de la fenêtre des réglages ; sans l'île, nc-reglages les montre dans un terminal
   [ "$choix" = tout ] && exec "$HOME/.local/bin/nc-reglages" fenetre Nouveautés
