@@ -49,7 +49,7 @@ class NcMajFenetre(unittest.TestCase):
     nc_maj = G.NcMaj.nc_maj      # entrée standard /dev/null : comme un script, un service ou un agent
     journal = G.NcMaj.journal
 
-    def nc_maj_terminal(self, *args, prog=None, reponse="n\n", **sup):
+    def nc_maj_terminal(self, *args, prog=None, reponse="n\n", pendant=None, **sup):
         env = dict(self.env, **sup)
         maitre, esclave = pty.openpty()
 
@@ -62,6 +62,8 @@ class NcMajFenetre(unittest.TestCase):
         os.close(esclave)
         try:
             os.write(maitre, reponse.encode())
+            if pendant is not None:
+                pendant(maitre)
             p.wait(timeout=60)
             return p.returncode, lire_pty(maitre)
         finally:
@@ -255,6 +257,122 @@ raise SystemExit(fin[0][0])
         python.write_text(python.read_text() + 'exec "$PYTHON_REEL" "$FENETRE_TEST" "$INSTALLEUR_REEL" "$@"\n')
         return dict(PYTHON_REEL=sys.executable, FENETRE_TEST=str(lanceur),
                     INSTALLEUR_REEL=str(REPO / "installeur/nc-installeur"), NC_MAJ_SCRIPT=str(G.NC_MAJ))
+
+    def utiliser_installateur_reel(self):
+        auteur = self.d / "auteur"
+        for nom in ("install.sh", "installeur/nc-maj-fichiers.py", "home/.local/bin/nc-langue"):
+            cible = auteur / nom
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO / nom, cible)
+        fichier = auteur / "home/.config/hypr/test.conf"
+        fichier.parent.mkdir(parents=True, exist_ok=True)
+        fichier.write_text("version=base\n")
+        self.git("-C", str(auteur), "add", ".")
+        self.git("-C", str(auteur), "commit", "-qm", "Installateur réel")
+        self.git("-C", str(auteur), "push", "-q", "origin", "main")
+        self.git_ami("pull", "--ff-only", "-q")
+        # Aucun appel à la session réelle, même si les outils existent sur l'hôte.
+        for outil in ("hyprctl", "qs", "systemctl", "localectl", "xdg-settings", "noctalia"):
+            G.ecrire(self.faux / outil, "exit 1")
+        python = self.faux / "python3"
+        entete, corps = python.read_text().split("\n", 1)
+        python.write_text(entete + '\nif [ "$1" = -I ]; then exec ' + sys.executable + ' "$@"; fi\n' + corps)
+        sudo = self.faux / "sudo"
+        sudo.write_text(sudo.read_text().replace('echo "sudo $*" >> "$J"', 'echo "sudo $*" | tee -a "$J"'))
+        home = pathlib.Path(self.env["HOME"])
+        sauvegarde = home / ".local/state/noctalia-config/backup-20260101-000000-1"
+        sauvegarde.mkdir(parents=True)
+        subprocess.run([sys.executable, "-I", str(self.ami / "installeur/nc-maj-fichiers.py"), "copy",
+                        str(self.ami), str(home), str(sauvegarde), "arch", "full", "o", "o"],
+                       env=self.env, check=True, capture_output=True)
+        for nom in ("version-amont", "version-installee"):
+            (home / ".config/nc" / nom).write_text(self.git_ami("rev-parse", "HEAD") + "\n")
+        p = home / ".config/hypr/test.conf"
+        self.assertEqual(p.read_text(), "version=base\n")
+        self.publier_amont("home/.config/hypr/test.conf", "version=amont\n")
+        return p
+
+    def verifier_refus_installateur_reel(self, message):
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", GTK_RESTE_INDISPONIBLE="1", reponse="o\no\n")
+        self.assertEqual(code, 1, (sortie, self.journal()))
+        self.assertEqual(sortie.count(message), 1, sortie)
+        self.assertEqual(self.journal(), [], sortie)
+        self.assertNotIn("Installer les paquets GTK4", sortie)
+
+    def test_interruption_installateur_reel_avant_gtk(self):
+        fichier = self.utiliser_installateur_reel()
+        marqueur = fichier.parent.parent / "nc/installation-en-cours"
+        marqueur.write_text("backup-20260101-000000-1\n")
+        self.verifier_refus_installateur_reel("Installation interrompue (backup-20260101-000000-1)")
+
+    def test_conflit_installateur_reel_avant_gtk(self):
+        fichier = self.utiliser_installateur_reel()
+        fichier.write_text("version=perso\n")
+        self.verifier_refus_installateur_reel("Conflits dans les fichiers installés : aucun fichier n'a été remplacé.")
+        self.assertEqual(fichier.read_text(), "version=perso\n")
+
+    def test_verrou_installateur_reel_avant_gtk(self):
+        self.utiliser_installateur_reel()
+        verrou = pathlib.Path(self.env["HOME"]) / ".local/state/noctalia-config/verrou-maj"
+        verrou.parent.mkdir(parents=True, exist_ok=True)
+        with verrou.open("w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.verifier_refus_installateur_reel("Une installation ou une restauration est déjà en cours.")
+
+    def test_apercu_installateur_reel_ne_modifie_pas_le_home(self):
+        fichier = self.utiliser_installateur_reel()
+        home = pathlib.Path(self.env["HOME"])
+
+        def inventaire():
+            return {p.relative_to(home): p.read_bytes() if p.is_file() else None for p in home.rglob("*")}
+
+        avant = inventaire()
+        code, sortie = self.nc_maj_terminal("--apercu", WAYLAND_DISPLAY="w", GI_OK="0", reponse="o\n")
+        self.assertEqual(code, 0, (sortie, self.journal()))
+        self.assertIn("Fichiers installés : aperçu de la mise à jour", sortie)
+        self.assertIn(str(fichier.relative_to(home)), sortie)
+        self.assertNotIn("On y va ?", sortie)
+        self.assertNotIn("Installer les paquets GTK4", sortie)
+        self.assertEqual(self.journal(), [], sortie)
+        self.assertEqual(avant, inventaire(), sortie)
+
+    def test_graphique_avec_options_sans_gtk_explique_sans_preparer(self):
+        for args in (("--no-system",), ("--files-only",), ("--apercu",), ("revenir",), ("--garmin",)):
+            with self.subTest(args=args):
+                self.j.unlink(missing_ok=True)
+                code, sortie = self.nc_maj_terminal("--graphique", *args, WAYLAND_DISPLAY="w", GI_OK="0",
+                                                    JOURNAL_GTK="1", reponse="o\n")
+                self.assertEqual(sortie.count("Fenêtre de mise à jour indisponible : GTK4 et libadwaita ne sont pas utilisables (paquets : python-gobject gtk4 libadwaita)."), 1,
+                                 (code, sortie, self.journal()))
+                self.assertNotIn("Installer les paquets GTK4", sortie)
+                self.assertFalse(any(l.startswith("sudo ") for l in self.journal()), self.journal())
+                self.assertEqual(self.fenetres(), [], self.journal())
+
+    def test_preparation_gtk_reussie_mais_import_impossible_explique_le_repli(self):
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", GTK_RESTE_INDISPONIBLE="1", reponse="o\n")
+        self.assertEqual(code, 0, (sortie, self.journal()))
+        self.assertEqual(self.journal(), ["sudo pacman -S --needed python-gobject gtk4 libadwaita", "install |||"])
+        self.assertIn("GTK4 reste inutilisable après l'installation des paquets. Mise à jour dans le terminal.", sortie)
+
+    def test_ctrl_c_pendant_sudo_arrete_la_mise_a_jour(self):
+        self.publier_amont("amont.txt", "amont")
+        G.ecrire(self.faux / "sudo", 'trap \'echo sudo-interrompu >> "$J"; exit 1\' INT\n'
+                 'echo sudo-attend >> "$J"\nread -r _ </dev/tty')
+
+        def interrompre(maitre):
+            limite = time.monotonic() + 10
+            while "sudo-attend" not in self.journal():
+                self.assertLess(time.monotonic(), limite, self.journal())
+                time.sleep(0.01)
+            os.write(maitre, b"\x03")
+
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", reponse="o\n", pendant=interrompre)
+        self.assertEqual(code, 130, (sortie, self.journal()))
+        self.assertEqual(self.journal(), ["sudo-attend", "sudo-interrompu"])
+        self.assertFalse((self.ami / "amont.txt").exists())
+        self.assertEqual(self.git_ami("worktree", "list", "--porcelain").count("worktree "), 1)
+        with (self.ami / ".git/nc-maj.lock").open("r") as verrou:
+            fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def test_amont_reecrit_sans_reflog_ne_reintegre_pas_le_commit_retire(self):
         a = self.git_ami("rev-parse", "HEAD")

@@ -469,14 +469,6 @@ pkg_install() {
     *) return 1 ;;
   esac
 }
-# nc-maj : ne lancer ni les vérifications ni l'installation du bureau pour préparer la fenêtre.
-if [ "$PREPARER_GTK" = 1 ]; then
-  [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -r "$REPO/installeur/gtk.sh" ] || exit 1
-  . "$REPO/installeur/gtk.sh"
-  installer_gtk maj && exit 0
-  exit 1
-fi
-
 # Un paquet à la fois, sans arrêter le script s'il n'existe pas sur cette distribution. Sortie masquée : aucune
 # question ne doit attendre de réponse invisible (pacman demanderait de confirmer ou de choisir un fournisseur).
 pkg_try() {
@@ -881,9 +873,8 @@ maj_fichiers() {
   python3 -I "$REPO/installeur/nc-maj-fichiers.py" "$1" "$depot" "$HOME" "${@:2}"
 }
 maj_verrou() {
-  mkdir -p "$STATE"
-  exec 5>"$STATE/verrou-maj"
-  flock -n 5 || die "$(t "Une installation ou une restauration est déjà en cours." "An install or rollback is already running.")"
+  mkdir -p "$STATE" && exec 5>"$STATE/verrou-maj" && flock -n 5 ||
+    die "$(t "Une installation ou une restauration est déjà en cours." "An install or rollback is already running.")"
 }
 maj_lignes() {
   local ligne
@@ -1008,6 +999,16 @@ if [ "$MODE" = seulement ]; then
     energie) say "$(t "Assistant des profils d'énergie" "Power profiles helper")"; etape_energie_root ;;
   esac
   exit 0
+fi
+
+# nc-maj : ne lancer ni les vérifications ni l'installation du bureau pour préparer la fenêtre.
+if [ "$PREPARER_GTK" = 1 ]; then
+  [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -r "$REPO/installeur/gtk.sh" ] || exit 1
+  . "$REPO/installeur/gtk.sh"
+  # Code 2 : ne pas relancer l'installation dans le terminal. Sans terminal, afficher seulement le diagnostic.
+  if [ -t 0 ] && [ -t 1 ] && ! sans_tty; then (maj_verrou) || exit 2; fi
+  installer_gtk maj && exit 0
+  exit 1
 fi
 
 installeur_graphique() {

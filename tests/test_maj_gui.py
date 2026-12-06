@@ -142,9 +142,12 @@ class NcMaj(unittest.TestCase):
         aide_gtk = REPO / "installeur/gtk.sh"
         if aide_gtk.exists():
             (auteur / "installeur/gtk.sh").write_text(aide_gtk.read_text().replace("/usr/bin/python3", str(self.python_systeme)))
+            # Le faux installateur ci-dessous implémente aussi l'aperçu sans effet.
+            (auteur / "installeur/nc-maj-fichiers.py").touch()
         ecrire(auteur / "install.sh", 'if [ "$1" = --preparer-gtk ]; then\n'
                '  [ "${JOURNAL_GTK:-0}" != 1 ] || echo "install.sh $*" >> "$J"\n'
                '  exec bash "$INSTALL_SH_REEL" "$@"\nfi\n'
+               '[ "${NC_MAJ_APERCU:-0}" != 1 ] || exit 0\n'
                'echo "install $NC_UI|$NC_UI_SORTIE|$NC_UI_ENTREE|$*" >> "$J"')
         self.git("-C", str(auteur), "add", "installeur", "install.sh")
         self.git("-C", str(auteur), "commit", "-q", "-m", "Départ")
