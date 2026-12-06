@@ -1381,7 +1381,7 @@ FloatingWindow {
                                     rond: true; width: 30; height: 30; icone: "restart_alt"
                                     accent: fen.accentReglages; contour: PetalePanneaux.actif
                                     visible: ligne.r.modifie && !(ligne.r.genre === "raccourci" && (ligne.r.desactive || ligne.r.mien !== ""))
-                                    aide: ligne.r.genre === "raccourci" ? Reglages.t("Touches d'origine", "Original keys") : Reglages.t("Valeur de la config", "Config value")
+                                    aide: ligne.r.genre === "raccourci" ? Reglages.t("Touches d'origine", "Original keys") : ligne.r.cle === "BUREAUX_TRANSITION" ? Reglages.t("Transition du thème", "Theme's transition") : Reglages.t("Valeur de la config", "Config value")
                                     onClic: { liste.currentIndex = ligne.index; fen.remettreLigne(ligne.r) }
                                 }
                             }

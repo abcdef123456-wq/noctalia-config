@@ -1020,9 +1020,9 @@ REGLAGES = [
        ("slidevert", L("Glisse vers le haut", "Slides up")), ("slide", L("Glisse sur le côté", "Slides sideways")),
        ("fade", L("Fondu", "Fade"))], groupe="hypr"),
     R("BUREAUX_TRANSITION", "Animations", L("Passage de bureau du thème", "Theme workspace transition"), "choix", "auto",
-      L("Chaque thème a le sien. « (plugin) » : dessiné par le plugin nc-gestes, sinon une animation proche. "
+      L("Choix gardé pour ce thème. « (plugin) » : dessiné par le plugin nc-gestes, sinon une animation proche. "
         "Automatique : suit « Passage d'un bureau à l'autre ».",
-        "Each theme has its own. \"(plugin)\": drawn by the nc-gestes plugin, otherwise a close animation. "
+        "Choice saved for this theme. \"(plugin)\": drawn by the nc-gestes plugin, otherwise a close animation. "
         "Automatic: follows \"Switching workspaces\"."),
       [("auto", L("Automatique", "Automatic")), ("espaces", L("Glisse et se pose", "Slides and settles")),
        ("coupure", L("File et s'arrête net", "Runs and stops dead")), ("voile", L("Voile qui glisse", "Sliding veil")),
@@ -3156,7 +3156,55 @@ def effectifs(vals):
     return {**{k: v for k, v in style_vals().items() if k != "STYLE"}, **vals}
 
 
+# Hors catalogue : lire/ecrire gardent aussi les clés cachées, sans les proposer comme réglages.
+TRANSITIONS_THEMES = "BUREAUX_TRANSITION_THEMES"
+
+
+def transition_origine(vals):
+    try:
+        return theme_choisi(vals.get("STYLE", "noctalia"))["reglages"].get("BUREAUX_TRANSITION", "auto")
+    except ValueError:
+        return "auto"                             # thème supprimé : pas de transition héritée d'un autre
+
+
+def transitions_memorisees(vals):
+    """JSON sur une ligne ; entrées inconnues ignorées, ancien choix repris une seule fois."""
+    try:
+        memoire = json.loads(vals.get(TRANSITIONS_THEMES, "{}"))
+    except (ValueError, RecursionError):
+        memoire = {}
+    if not isinstance(memoire, dict):
+        memoire = {}
+    if TRANSITIONS_THEMES not in vals and "BUREAUX_TRANSITION" in vals:
+        memoire[vals.get("STYLE", "noctalia")] = vals["BUREAUX_TRANSITION"]
+    themes = charger_themes()[0]
+    permis = {k for k, _ in PAR_CLE["BUREAUX_TRANSITION"].choix()}
+    return {k: v for k, v in memoire.items() if (k in themes or k == "noctalia")
+            and isinstance(v, str) and v in permis}
+
+
+def synchroniser_transition(vals, choix=None):
+    """Sous verrou : mémoire par thème et ligne effective pour les lecteurs existants."""
+    memoire = transitions_memorisees(vals)
+    style = vals.get("STYLE", "noctalia")
+    origine = transition_origine(vals)
+    if choix is not None:
+        if choix == origine:
+            memoire.pop(style, None)
+        else:
+            memoire[style] = choix
+    garder = TRANSITIONS_THEMES in vals or "BUREAUX_TRANSITION" in vals or bool(memoire)
+    v = memoire.get(style, origine)
+    vals.pop("BUREAUX_TRANSITION", None)
+    if v != origine:
+        vals["BUREAUX_TRANSITION"] = v
+    if garder:
+        vals[TRANSITIONS_THEMES] = json.dumps(memoire, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+
+
 def valeur(vals, cle):
+    if cle == "BUREAUX_TRANSITION":
+        return transitions_memorisees(vals).get(vals.get("STYLE", "noctalia"), transition_origine(vals))
     if cle in vals:
         return vals[cle]
     st = style_vals()
@@ -3227,11 +3275,15 @@ def regler(vals, cle, v):
         frais = lire()
         vals.clear()
         vals.update(frais)
+        if cle == "STYLE":
+            synchroniser_transition(vals)        # reprendre l'ancien choix AVANT de changer son thème
         base = style_vals().get(cle, r.defaut) if cle != "STYLE" else r.defaut
         if v == base:
             vals.pop(cle, None)
         else:
             vals[cle] = v
+        if cle in ("STYLE", "BUREAUX_TRANSITION"):
+            synchroniser_transition(vals, v if cle == "BUREAUX_TRANSITION" else None)
         if cle == "BARRE_MODULAIRE":
             try:
                 regler_barre(vals)
@@ -4112,6 +4164,14 @@ def ile_y(theme):
 def appliquer_style(vals):
     """Écrit les valeurs du style choisi dans style.conf (lues par Hyprland, l'île et nc-reglages) et change la palette
     de Noctalia (Apple), en gardant celle d'avant pour la remettre."""
+    with verrou():
+        frais = lire()                           # installation, mise à jour ou sauvegarde : fichier actuel
+        avant = dict(frais)
+        synchroniser_transition(frais)
+        if frais != avant:
+            ecrire(frais)
+        vals.clear()
+        vals.update(frais)
     style = vals.get("STYLE", "noctalia")
     theme = theme_choisi(style)                    # thème mal écrit : ValueError ici, style.conf reste comme avant
     texte = "# Écrit par nc-reglages : valeurs du style du bureau. Ne pas éditer (nc-reglages → Apparence).\n"
@@ -5518,7 +5578,8 @@ def catalogue(vals, tous_themes=False):
     for r in reglages_visibles(vals, tous_themes):
         v = valeur_sure(vals, r.cle)[0]
         res.append(dict(cle=r.cle, section=r.section, sectionNom=nom_section(r.section), nom=r.nom, genre=r.genre,
-                        defaut=r.defaut, aide=r.aide, choix=[[a, b] for a, b in r.choix()] if r.genre in ("ouinon", "choix", "hz") else [],
+                        defaut=transition_origine(vals) if r.cle == "BUREAUX_TRANSITION" else r.defaut,
+                        aide=r.aide, choix=[[a, b] for a, b in r.choix()] if r.genre in ("ouinon", "choix", "hz") else [],
                         mini=r.mini, maxi=r.maxi, pas=r.pas, unite=r.unite, zero=r.zero, valeur=v, affiche=montrer_sure(vals, r.cle),
                         modifie=r.cle in vals, groupe=r.groupe))
     # Actions qui ouvrent une fenêtre (pas des valeurs) : en tête de leur section
@@ -6512,7 +6573,11 @@ def cli(a):
             vals = lire()                        # relu sous le verrou : rien d'écrasé entre-temps
             barre_reset = a[1:] == ["BARRE_MODULAIRE"] or len(a) == 1 and "BARRE_MODULAIRE" in vals
             if len(a) == 2:
+                if a[1] == "STYLE":
+                    synchroniser_transition(vals)
                 vals.pop(a[1], None)
+                if a[1] in ("STYLE", "BUREAUX_TRANSITION"):
+                    synchroniser_transition(vals, transition_origine(vals) if a[1] == "BUREAUX_TRANSITION" else None)
                 groupes = {PAR_CLE[a[1]].groupe}
             else:
                 groupes = {PAR_CLE[k].groupe for k in vals if k in PAR_CLE}

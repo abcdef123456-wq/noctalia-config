@@ -24,6 +24,7 @@ if a[0]=='catalogue':
       dict(cle="FENETRES_FLOU_FORCE",section="Fenêtres",sectionNom="Fenêtres",nom="Force du flou",genre="choix",defaut="normal",aide="Derrière les fenêtres transparentes.",choix=[["leger","Léger"],["normal","Normal"],["fort","Fort"]],mini=0,maxi=100,pas=1,unite="",zero="",valeur=d["FENETRES_FLOU_FORCE"],affiche=d["FENETRES_FLOU_FORCE"].capitalize(),modifie=d["FENETRES_FLOU_FORCE"]!="normal",groupe="hypr"),
     ]+([dict(cle="info:mode-graphique",section="Énergie",sectionNom="Énergie",nom="Mode graphique",genre="info",defaut="",aide="Conseil : Hybride sur batterie.",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="Hybride · se change dans le BIOS",affiche="Hybride · se change dans le BIOS",modifie=False,groupe=""),
         dict(cle="action:mode-graphique",section="Énergie",sectionNom="Énergie",nom="Changer de mode graphique…",genre="action",defaut="",aide="Une confirmation s'ouvre dans l'île.",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="",affiche="Passer en Dédiée…",modifie=False,groupe="",commande=["nc-reglages","mode-graphique"])] if (H/'gpu').exists() else [])
+     + (json.loads((H/'transition.json').read_text()) if (H/'transition.json').exists() else [])
      +([dict(cle="LONG_%d"%i,section="Clavier et souris",sectionNom="Clavier et souris",nom="Réglage long %d"%i,genre="entier",defaut="0",aide="Ligne de remplissage.",choix=[],mini=0,maxi=100,pas=1,unite=" s".strip(),zero="",valeur=d.get("LONG_%d"%i,"0"),affiche=d.get("LONG_%d"%i,"0"),modifie=d.get("LONG_%d"%i,"0")!="0",groupe="hypr") for i in range(40)] if (H/'long').exists() else [])
      +([dict(cle="raccourci:64:t",section="Raccourcis",sectionNom="Raccourcis",nom="Terminal",genre="raccourci",defaut="",aide="Applis et barre",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="Super + T",affiche="Super + T",modifie=False,groupe="",ids=["64:t"],origs=["64:t"],mien="",desactive=False,change=False,modifiable=True)] if (H/'raccourcis').exists() else [])
      +([dict(cle="SNIPPET_AJOUTER",section="Snippets",sectionNom="Snippets",nom="Ajouter un snippet",genre="texte",defaut="",aide="",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="",affiche="",modifie=False,groupe="")] if (H/'snippets').exists() else [])
@@ -60,10 +61,14 @@ if sys.argv[1:2]==['supprimer']: (H/'sessions').unlink(missing_ok=True); print("
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class FenetreReglages(unittest.TestCase):
-    def executer(self, scenario, evenements=False, raccourcis=False, gpu=False, sessions=False, longue=False, resultats=False, snippets=False):
+    def executer(self, scenario, evenements=False, raccourcis=False, gpu=False, sessions=False, longue=False, resultats=False, snippets=False, transition=None, anglais=False):
         with tempfile.TemporaryDirectory(prefix="nc-reglages-qml-") as d:
             root = Path(d); shutil.copytree(QML, root / "qml"); (root / "runtime").mkdir(mode=0o700)
             (root / "qml/Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property bool sobre: false; function t(fr,en){return fr} function val(k,d){return d}}')
+            if anglais:
+                (root / "qml/Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property bool sobre: false; function t(fr,en){return en} function val(k,d){return d}}')
+            if transition:
+                (root / "transition.json").write_text(json.dumps([transition]))
             singletons = ("Reglages", "Couleurs", "Raccourcis", "Gabarit", "PetalePanneaux")
             noms = (*singletons, "Parametres", "ParametresBouton", "ParametresSidebar", "ParametresAccueil", "AssistantCommande", "Texte", "Ico")
             (root / "qml/qmldir").write_text("\n".join(("singleton " if n in singletons else "") + n + " 1.0 " + n + ".qml" for n in noms))
@@ -114,6 +119,41 @@ ShellRoot {
                 self.assertNotIn(erreur, sortie)
             p = root / "calls"
             return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def test_transition_aide_infobulle_et_remise_sans_auto(self):
+        from tests.test_themes import Base
+        base = Base()
+        base.setUp()
+        try:
+            for anglais, aide, bulle in ((False, "Choix gardé pour ce thème.", "Transition du thème"),
+                                        (True, "Choice saved for this theme.", "Theme's transition")):
+                with self.subTest(anglais=anglais):
+                    base.env["NC_LANGUE"] = "en" if anglais else "fr"
+                    for args in (("set", "STYLE", "nord"), ("set", "BUREAUX_TRANSITION", "page")):
+                        r = base.nc(*args)
+                        self.assertEqual(r.returncode, 0, r.stderr)
+                    r = base.nc("catalogue", "--json")
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    transition = next(x for x in json.loads(r.stdout) if x["cle"] == "BUREAUX_TRANSITION")
+                    self.executer('''
+if(etape===0){creer("Animations");etape++;return}
+if(fen.enCours)return
+var r=fen.reglage("BUREAUX_TRANSITION")
+function chercherRemise(item){if(item.icone==="restart_alt")return item;for(var i=0;i<item.children.length;i++){var b=chercherRemise(item.children[i]);if(b)return b}return null}
+var bouton=chercherRemise(fen.contentItem)
+if(!bouton)return
+verifier(bouton.aide===BULLE,"infobulle : "+bouton.aide)
+verifier(r.aide.includes(AIDE),"aide : "+r.aide)
+// Bloquer la file : observer la valeur locale AVANT toute réponse de la commande.
+fen.commandeEnCours=true
+fen.remettre("BUREAUX_TRANSITION")
+verifier(fen.reglage("BUREAUX_TRANSITION").valeur==="horizon","la remise passe par auto")
+verifier(!fen.reglage("BUREAUX_TRANSITION").modifie,"la remise n'est plus un choix personnel")
+verifier(fen.file[0].argv.slice(-2).join(" ") === "reset BUREAUX_TRANSITION","vraie commande de remise")
+Qt.quit()
+'''.replace("BULLE", json.dumps(bulle)).replace("AIDE", json.dumps(aide)), transition=transition, anglais=anglais)
+        finally:
+            base.doCleanups()
 
     def test_catalogue_recherche_bascule_et_remise(self):
         appels = self.executer('''
