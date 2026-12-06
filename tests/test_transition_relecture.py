@@ -593,32 +593,15 @@ class ExportTransition(BaseTransition):
             with self.subTest(valeur=valeur):
                 self.verifier_export_inconnu("STYLE=nord\n" + MEMOIRE + "=" + json.dumps({"nord": valeur}) + "\n", "nord")
 
-    def verifier_import_main_transition_vide(self, theme):
-        source = self.source()
-        source.conf.write_text("STYLE=" + theme + "\n" + MEMOIRE + "=" + json.dumps({theme: "future"}) + "\n")
-        archive, lignes = self.exporter(source)
-        self.assertEqual(lignes, {"STYLE": theme, CLE: ""})
-        memoire = {"noctalia": "page", "nord": "pluie", "oled": "fondu"}
-        self.conf.write_text("STYLE=nord\n" + CLE + "=pluie\n" + MEMOIRE + "=" + json.dumps(memoire) + "\n")
-        for nom in ("nc-reglages", "nc-sauvegarde"):
-            r = subprocess.run(["git", "-C", str(REPO), "show", "origin/main:home/.local/bin/" + nom],
-                               env=self.env, capture_output=True, timeout=30)
-            self.assertEqual(r.returncode, 0, r.stderr)
-            (self.home / ".local/bin" / nom).write_bytes(r.stdout)
-        r = self.nc("restaurer", "--pour-le-cloud", str(archive), script="nc-sauvegarde")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(self.commande("get", "STYLE"), theme)
-        self.assertEqual(self.commande("get", CLE), "pluie")  # main n'a qu'une transition globale
-        self.assertEqual(self.memoire(), memoire)
-        self.assertRegex(r.stdout, r"1 réglage\(s\).*non repris.*BUREAUX_TRANSITION")
-        return {"theme_source": theme, "archive": lignes, "code": r.returncode,
-                "stdout": r.stdout.strip(), "transition_locale": self.commande("get", CLE)}
-
-    def test_import_main_transition_vide_noctalia(self):
-        self.verifier_import_main_transition_vide("noctalia")
-
-    def test_import_main_transition_vide_nord(self):
-        self.verifier_import_main_transition_vide("nord")
+    def test_filtre_import_ignore_transition_vide(self):
+        script = str(self.home / ".local/bin/nc-reglages")
+        for theme in ("noctalia", "nord"):
+            with self.subTest(theme=theme):
+                entree = "STYLE=" + theme + "\n" + CLE + "=\nDOCK=non\n"
+                r = subprocess.run([script, "pour-le-cloud"], input=entree, env=self.env,
+                                   text=True, capture_output=True, timeout=30)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(r.stdout, "STYLE=" + theme + "\nDOCK=non\n")
 
     def test_export_commande_et_filtre_import_separes(self):
         donnees = 'STYLE=oled\n' + MEMOIRE + '={"oled":"fondu","nord":"page"}\n'

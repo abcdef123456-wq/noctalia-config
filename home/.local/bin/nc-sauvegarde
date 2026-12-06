@@ -418,15 +418,21 @@ def reglages_pour_le_cloud(donnees):
     return "".join(f"{k}={v}\n" for k, v in l).encode("utf-8"), max(0, lignes - reprises), [k for k, _ in l]
 
 
+def reprise_cloud(donnees):
+    """Même décision pour l'aperçu et la fusion : une transition exige son thème accepté."""
+    venus = dict(filtre_cloud(donnees))
+    cles = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)\s*=", donnees.decode("utf-8", "replace")))
+    if "STYLE" not in venus:
+        venus.pop("BUREAUX_TRANSITION", None)      # thème refusé ou ancienne archive sans thème : ne pas deviner
+    return venus, cles
+
+
 def fusion_cloud(donnees):
     """reglages.conf venu du cloud : seuls ses réglages de la liste blanche changent ceux de ce PC, qui garde toutes ses
     autres lignes telles quelles (fusion, pas remplacement). (octets, clés de l'archive non reprises)"""
     if reglages_local_trop_gros():
         raise Refus(T("reglages.conf de ce PC trop gros : jamais coupé", "this PC's reglages.conf is too big: never cut"))
-    venus = dict(filtre_cloud(donnees))
-    cles = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)\s*=", donnees.decode("utf-8", "replace")))
-    if "STYLE" not in venus:
-        venus.pop("BUREAUX_TRANSITION", None)      # thème refusé ou ancienne archive sans thème : ne pas deviner
+    venus, cles = reprise_cloud(donnees)
     cles_reprises = set(venus)
     souple = re.compile(r"\s*([A-Z0-9_]+)\s*=.*")
     local = lire_local(REGLAGES).splitlines()
@@ -445,15 +451,28 @@ def fusion_cloud(donnees):
             memoire = {}
         if not isinstance(memoire, dict):
             memoire = {}
-        if cle not in anciens and "BUREAUX_TRANSITION" in anciens:
+        if cle not in anciens and anciens.get("BUREAUX_TRANSITION"):
             memoire[anciens.get("STYLE") or "noctalia"] = anciens["BUREAUX_TRANSITION"]
         style = venus.get("STYLE") or anciens.get("STYLE") or "noctalia"
         if "BUREAUX_TRANSITION" in venus:
             memoire[style] = venus["BUREAUX_TRANSITION"]
         elif "BUREAUX_TRANSITION" not in cles:
             memoire.pop(style, None)              # pas de ligne importée : retour à l'origine du thème
+        # Publier dès la fusion la projection du nouveau thème, même si appliquer manque.
+        projection = "STYLE=" + style + "\n" + cle + "=" + json.dumps({style: memoire.get(style)}, ensure_ascii=True) + "\n"
+        choix = dict(filtre_cloud(projection.encode("utf-8"), exporter=True)).get("BUREAUX_TRANSITION")
+        if choix:
+            venus["BUREAUX_TRANSITION"] = choix
+        else:
+            venus.pop("BUREAUX_TRANSITION", None)
             retirer.add("BUREAUX_TRANSITION")
-        venus[cle] = json.dumps(memoire, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+        if memoire:
+            venus[cle] = json.dumps(memoire, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+        else:
+            retirer.add(cle)
+        if style == "noctalia":
+            venus.pop("STYLE", None)
+            retirer.add("STYLE")                  # comme set STYLE noctalia : défaut non persisté
     sortie, faits = [], set()
     for l in local:
         mm = souple.fullmatch(l)
@@ -490,11 +509,13 @@ def nom_cloud(m):
     return m.name if m.name.startswith(PALETTES + "/") and palette_sure(m.name[len(PALETTES) + 1:]) else None
 
 
-def lire_sur(src, maxi, un_lien):
+def lire_sur(src, maxi, un_lien, vide_si_absent=False):
     """(octets, stat) d'un fichier ordinaire de ce PC, jamais à travers un lien symbolique ; un_lien : refusé s'il a
     plusieurs liens durs (son contenu serait celui d'un autre fichier) ; (None, …) sinon, ou au-delà de maxi."""
     try:
         fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return (b"", None) if vide_si_absent else (None, None)
     except OSError:
         return None, None
     st = os.fstat(fd)
@@ -513,11 +534,10 @@ def creer_pour_le_cloud(sortie):
     a_poser = []                       # (nom dans l'archive, octets, date)
     ecartees = retirees = palettes_ecartees = trop = 0
     for arc, maxi, un_lien in ((REGLAGES, MAX_REGLAGE, False), (RACCOURCIS, MAX_REGLAGE, False), (".face", MAX_FACE, True)):
-        brut, st = lire_sur(os.path.join(*reel(arc)), maxi, un_lien)
+        # Seule une vraie absence vaut réglages vides ; une erreur de lecture n'invente pas de thème.
+        brut, st = lire_sur(os.path.join(*reel(arc)), maxi, un_lien, vide_si_absent=arc == REGLAGES)
         if brut is None:
-            if arc != REGLAGES or os.path.lexists(os.path.join(*reel(arc))):
-                continue
-            brut = b""                           # même sans fichier local, le thème source doit être explicite
+            continue
         if arc == REGLAGES:
             brut, ecartees, _ = reglages_pour_le_cloud(brut)
         elif arc == RACCOURCIS:
@@ -826,7 +846,7 @@ def voir(fichier):
     if POUR_LE_CLOUD:
         with ouvrir(fichier) as t:
             m = next((m for m in t if m.name == REGLAGES), None)
-            l = filtre_cloud(t.extractfile(m).read(MAX_REGLAGE)) if m else []
+            l = list(reprise_cloud(t.extractfile(m).read(MAX_REGLAGE))[0].items()) if m else []
         print(T(f"{len(l)} réglage(s) : apparence, île, barre et dock, fenêtres, fonds, son, clavier et souris, terminal…",
                 f"{len(l)} setting(s): appearance, island, bar and dock, windows, wallpapers, sound, keyboard and mouse, terminal…"))
         for x in textwrap.wrap(", ".join(k for k, _ in l), 200):

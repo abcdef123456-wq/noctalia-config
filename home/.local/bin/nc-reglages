@@ -2537,6 +2537,8 @@ def ecrire(vals):
 
 
 def _ecrire(vals):
+    if TRANSITIONS_THEMES in vals and not transitions_memorisees(vals, valides=False):
+        synchroniser_transition(vals)            # même une autre clé ne doit pas réécrire une mémoire vide
     avant = lire()
     lignes = ["# Tes réglages de noctalia-config : seulement ce que tu as changé, le reste suit la config.",
               "# Gardé tel quel par les mises à jour. Le plus simple pour le changer : la commande nc-reglages."]
@@ -3187,7 +3189,7 @@ def transitions_memorisees(vals, valides=True):
         memoire = {}
     if not isinstance(memoire, dict):
         memoire = {}
-    if TRANSITIONS_THEMES not in vals and "BUREAUX_TRANSITION" in vals:
+    if TRANSITIONS_THEMES not in vals and vals.get("BUREAUX_TRANSITION"):
         memoire[vals.get("STYLE") or "noctalia"] = vals["BUREAUX_TRANSITION"]
     if not valides:
         return memoire                          # écrire une projection ne purge jamais les préférences
@@ -3207,13 +3209,13 @@ def synchroniser_transition(vals, choix=None):
             memoire.pop(style, None)
         else:
             memoire[style] = choix
-    garder = TRANSITIONS_THEMES in vals or "BUREAUX_TRANSITION" in vals or bool(memoire)
-    if garder:
-        vals[TRANSITIONS_THEMES] = json.dumps(memoire, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+    vals[TRANSITIONS_THEMES] = json.dumps(memoire, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
     v = transitions_memorisees(vals).get(style, origine)
     vals.pop("BUREAUX_TRANSITION", None)
     if v != origine:
         vals["BUREAUX_TRANSITION"] = v
+    if not memoire:
+        vals.pop(TRANSITIONS_THEMES, None)        # le marqueur temporaire n'est jamais écrit vide
 
 
 def reglage_modifie(vals, cle):
@@ -6631,6 +6633,7 @@ def cli(a):
             if v is not None:
                 garde[m[1]] = v
         if a[1:]:
+            garde.pop("BUREAUX_TRANSITION", None)   # seule la mémoire active, ancien format compris, fait foi
             style = brut.get("STYLE") or "noctalia"
             v = pour_le_cloud("STYLE", style)
             if v is None:
@@ -6640,7 +6643,8 @@ def cli(a):
                 garde["STYLE"] = v
                 memoire = transitions_memorisees(brut, valides=False)
                 if style in memoire:
-                    v = pour_le_cloud("BUREAUX_TRANSITION", memoire[style]) if isinstance(memoire[style], str) else None
+                    brute = memoire[style]             # comme la lecture locale : pas de valeur « presque » valide
+                    v = pour_le_cloud("BUREAUX_TRANSITION", brute) if isinstance(brute, str) and brute == brute.strip() else None
                     garde["BUREAUX_TRANSITION"] = v if v is not None else ""  # présente mais refusée à l'import : choix local gardé
         sys.stdout.write("".join(f"{k}={v}\n" for k, v in garde.items()))
     elif a[0] in ("appliquer", "apply"):
