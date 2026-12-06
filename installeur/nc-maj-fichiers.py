@@ -439,16 +439,15 @@ def fusion(base, local, candidat):
 
 
 def choix(base, local, candidat, legacy=False):
-    # Normaliser les modes hérités d'un umask 0002 à la première mise à jour.
-    # Plan garde le mode exact de local pour que le journal puisse le restaurer.
+    # L'écriture du groupe héritée ne suffit pas à distinguer le fichier du rendu.
     comparable = ((local[0], local[1] & ~stat.S_IWGRP)
                   if legacy and local is not None and local[1] in (0o664, 0o775) else local)
     if comparable == candidat:
-        return ('same' if local == comparable else 'update'), candidat
+        return 'same', local
     if base is not None and comparable == base:
         return ('remove' if candidat is None else 'update'), candidat
     if base is not None and candidat == base:
-        return 'keep', comparable
+        return 'keep', local
     if base is None:
         return ('new', candidat) if local is None else ('unknown', local)
     if local is None or candidat is None:
@@ -458,7 +457,7 @@ def choix(base, local, candidat, legacy=False):
     c, lc = candidat
     if la != lc and la != lb and lc != lb:
         return 'conflict', local
-    mode = lc if la == lb else la
+    mode = lc if la == lb else local[1]
     contenu = c if a == b else a if c == b or a == c else fusion(b, a, c)
     return ('conflict', local) if contenu is None else ('merge', (contenu, mode))
 
@@ -528,9 +527,17 @@ class Plan:
                 etat, valeur = 'same', local
             else:
                 ancien = self.rendu.get(rel)
-                base = (session.charger(ancien) if ancien else
-                        legacy.base(rel) if legacy is not None and rel in legacy.blobs else None)
+                entree = legacy.blobs.get(rel) if legacy is not None else None
+                base = session.charger(ancien) if ancien else legacy.base(rel) if entree else None
                 etat, valeur = choix(base, local, candidat, legacy is not None)
+                # Normaliser une fois les modes hérités d'un fichier déjà géré,
+                # sans changer les permissions d'un fichier personnel identique.
+                if entree and valeur is not None and etat not in ('unknown', 'conflict'):
+                    mode = entree[1]
+                    if valeur[1] == (mode | stat.S_IWGRP):
+                        valeur = (valeur[0], mode)
+                        if etat == 'same':
+                            etat = 'update'
             self.note(rel, etat)
             if etat in ('unknown', 'conflict'):
                 continue
