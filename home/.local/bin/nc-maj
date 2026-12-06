@@ -446,6 +446,11 @@ fi
 depot_inchange || conflit "$(t "La mise à jour n'a pas pu s'appliquer : le dépôt a changé ou est verrouillé, rien n'a changé dans le bureau." "The update could not be applied: the repository changed or is locked; the desktop is unchanged.")"
 verifier_collisions
 if [ "$source" = "$depot" ] && [ "$candidat" != "$tete" ]; then arbre_candidat "$candidat"; fi
+# Sans repère d'amont installé, le premier fetch peut changer cette base pour la relance.
+base_amont_maj="$base"
+if [ ! -r "$HOME/.config/nc/version-amont" ]; then
+  base_amont_maj="$(git merge-base "$base_bureau" "${ancien:-$amont}" || true)"
+fi
 # Le dépôt courant fournit la préparation GTK ; c'est l'installateur du candidat qui doit pouvoir démarrer.
 if [ "$gtk_a_preparer" = 1 ] && [ -f "$source/install.sh" ] && [ -x "$source/install.sh" ]; then
   python_maj=""
@@ -456,19 +461,22 @@ if [ "$gtk_a_preparer" = 1 ] && [ -f "$source/install.sh" ] && [ -x "$source/ins
   depot_inchange || conflit "$(t "La mise à jour n'a pas pu s'appliquer : le dépôt a changé ou est verrouillé, rien n'a changé dans le bureau." "The update could not be applied: the repository changed or is locked; the desktop is unchanged.")"
   verifier_collisions
   if [ -n "$python_maj" ]; then
-    # La fenêtre relance nc-maj : ne pas lui laisser le candidat temporaire ni le verrou.
-    nettoyer 0
-    copie=""; tiroir=""
-    lancer_graphique "$python_maj" "$@" {verrou}>&-
+    # Après le fetch, la relance verrait « ancien = amont ». Ne lui laisser que les avances simples
+    # où cela ne change ni l'historique choisi ni la base des fichiers du bureau.
+    if git merge-base --is-ancestor "$tete" "$amont" &&
+       { [ -z "$ancien" ] || git merge-base --is-ancestor "$ancien" "$amont"; } &&
+       { [ -r "$HOME/.config/nc/version-amont" ] ||
+         [ "$base_amont_maj" = "$(git merge-base "$base_bureau" "$amont" || true)" ]; }; then
+      # La fenêtre relance nc-maj : ne pas lui laisser le candidat temporaire ni le verrou.
+      nettoyer 0
+      copie=""; tiroir=""
+      lancer_graphique "$python_maj" "$@" {verrou}>&-
+    fi
+    plan "$(t "GTK4 installé. Cette mise à jour continue dans le terminal." "GTK4 installed. This update will continue in the terminal.")"
   fi
 fi
 export NC_MAJ_DEPOT="$depot" NC_MAJ_HEAD="$tete" NC_MAJ_BRANCHE="$branche" NC_MAJ_AMONT="$amont" NC_MAJ_BASE="$base_bureau"
-if [ -r "$HOME/.config/nc/version-amont" ]; then
-  NC_MAJ_BASE_AMONT="$base"
-else
-  NC_MAJ_BASE_AMONT="$(git merge-base "$base_bureau" "${ancien:-$amont}" || true)"
-fi
-export NC_MAJ_BASE_AMONT
+export NC_MAJ_BASE_AMONT="$base_amont_maj"
 if [ "$apercu" = 1 ]; then
   if [ -f "$source/installeur/nc-maj-fichiers.py" ]; then
     (cd "$source" && NC_MAJ_APERCU=1 ./install.sh "$@") {verrou}>&-

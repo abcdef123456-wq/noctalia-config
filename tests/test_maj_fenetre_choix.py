@@ -107,6 +107,7 @@ class NcMajFenetre(unittest.TestCase):
     ami: pathlib.Path
     faux: pathlib.Path
     j: pathlib.Path
+    env: dict[str, str]
 
     def sans_preparation_gtk(self, retour, message):
         code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", reponse="o\n",
@@ -231,6 +232,129 @@ class NcMajFenetre(unittest.TestCase):
         self.assertEqual(len(self.fenetres()), 1, self.journal())
         self.assertEqual(trace.read_text().count("fetch -q origin main"), 1)
         self.assertFalse((self.ami / "neuf.txt").exists())
+
+    def git_ami(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.ami), *args], env=self.env, text=True).strip()
+
+    def simuler_fenetre_avec_relance(self):
+        # Le faux Python ne remplace que l'écran : il lance la vraie Session et le vrai nc-maj.
+        lanceur = self.d / "fenetre-sans-ecran.py"
+        lanceur.write_text('''import runpy, sys
+installeur = runpy.run_path(sys.argv[1])
+mode, langue, reste = installeur["analyser_args"](sys.argv[3:])
+options = installeur["options_install"](mode, langue, reste)
+fin = []
+s = installeur["Session"](options, lambda e: None, print, lambda c, i: fin.append((c, i)), maj=True)
+s.demarrer()
+if not s.termine.wait(20):
+    s.annuler()
+    raise SystemExit(99)
+raise SystemExit(fin[0][0])
+''')
+        python = self.faux / "python3"
+        python.write_text(python.read_text() + 'exec "$PYTHON_REEL" "$FENETRE_TEST" "$INSTALLEUR_REEL" "$@"\n')
+        return dict(PYTHON_REEL=sys.executable, FENETRE_TEST=str(lanceur),
+                    INSTALLEUR_REEL=str(REPO / "installeur/nc-installeur"), NC_MAJ_SCRIPT=str(G.NC_MAJ))
+
+    def test_amont_reecrit_sans_reflog_ne_reintegre_pas_le_commit_retire(self):
+        a = self.git_ami("rev-parse", "HEAD")
+        self.publier_amont("retire.txt", "B")
+        self.git_ami("pull", "--ff-only", "-q")
+        b = self.git_ami("rev-parse", "HEAD")
+        self.assertEqual(self.git_ami("rev-parse", "origin/main"), b)
+        self.git_ami("config", "core.logAllRefUpdates", "false")
+        reflog = self.ami / ".git/logs/refs/remotes/origin/main"
+        reflog.unlink(missing_ok=True)
+        self.assertFalse((self.ami.parent / "home/.config/nc/version-amont").exists())
+        auteur = self.d / "auteur"
+        self.git("-C", str(auteur), "reset", "--hard", a)
+        (auteur / "amont.txt").write_text("C")
+        self.git("-C", str(auteur), "add", "--", "amont.txt")
+        self.git("-C", str(auteur), "commit", "-qm", "Commit C")
+        c = subprocess.check_output(["git", "-C", str(auteur), "rev-parse", "HEAD"], env=self.env, text=True).strip()
+        distant = self.d / "amont.git"
+        self.git("-C", str(distant), "fetch", "-q", str(auteur), c)
+        self.git("-C", str(distant), "update-ref", "refs/heads/main", c, b)
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", reponse="o\n", JOURNAL_GTK="1",
+                                            **self.simuler_fenetre_avec_relance())
+        self.assertEqual(code, 0, (sortie, self.journal()))
+        self.assertFalse(reflog.exists())
+        self.assertFalse((self.ami / "retire.txt").exists(), (sortie, self.journal(), self.git_ami("log", "-3", "--format=%s")))
+        self.assertEqual(self.git_ami("log", "-2", "--format=%s"), "Commit C\nDépart", (sortie, self.journal()))
+        self.assertEqual((self.ami / "amont.txt").read_text(), "C")
+        self.assertEqual(self.git_ami("rev-parse", "HEAD"), self.git_ami("rev-parse", "origin/main"))
+        self.assertEqual(self.git_ami("for-each-ref", "--format=%(objectname)", "refs/heads/nc-sauvegarde-*"), b)
+        self.assertEqual(self.fenetres(), [], (sortie, self.journal()))
+        self.assertIn("GTK4 installé. Cette mise à jour continue dans le terminal.", sortie)
+
+    def relever_les_bases_installees(self):
+        auteur = self.d / "auteur"
+        script = auteur / "install.sh"
+        script.write_text(script.read_text() + 'printf "%s\\n" "$NC_MAJ_BASE" "$NC_MAJ_BASE_AMONT" '
+                          '"$(git rev-parse HEAD)" > "$J.plan"\n')
+        self.git("-C", str(auteur), "commit", "-qam", "Noter les bases dans le banc de test")
+        self.git("-C", str(auteur), "push", "-q", "origin", "main")
+        self.git_ami("pull", "--ff-only", "-q")
+        return self.j.with_suffix(".plan")
+
+    def test_avance_simple_par_la_fenetre_identique_au_terminal_direct(self):
+        plan = self.relever_les_bases_installees()
+        base = self.git_ami("rev-parse", "HEAD")
+        self.publier_amont("amont.txt", "nouveau")
+        copie = self.d / "depot-initial"
+        shutil.copytree(self.ami, copie)
+        code, texte_direct = self.nc_maj_terminal("--terminal", WAYLAND_DISPLAY="w", GI_OK="0")
+        self.assertEqual(code, 0, (texte_direct, self.journal()))
+        self.assertIn("Nouveautés :", texte_direct)
+        attendu = (self.git_ami("rev-parse", "HEAD"), self.git_ami("rev-parse", "HEAD^{tree}"))
+        self.assertEqual(plan.read_text().splitlines(), [base, base, attendu[0]])
+        shutil.rmtree(self.ami)
+        shutil.copytree(copie, self.ami)
+        self.j.unlink(); plan.unlink()
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", reponse="o\n", JOURNAL_GTK="1",
+                                            **self.simuler_fenetre_avec_relance())
+        self.assertEqual(code, 0, (sortie, self.journal()))
+        self.assertEqual(len(self.fenetres()), 1, (sortie, self.journal()))
+        self.assertTrue(any(l.startswith("install 1|") for l in self.journal()), self.journal())
+        self.assertEqual((self.git_ami("rev-parse", "HEAD"), self.git_ami("rev-parse", "HEAD^{tree}")), attendu)
+        self.assertEqual(plan.read_text().splitlines(), [base, base, attendu[0]])
+        self.assertEqual((self.ami / "amont.txt").read_text(), "nouveau")
+
+    def test_avance_sans_repere_qui_change_la_base_amont_reste_en_terminal(self):
+        plan = self.relever_les_bases_installees()
+        ancien = self.git_ami("rev-parse", "origin/main")
+        auteur = self.d / "auteur"
+        (auteur / "b.txt").write_text("B")
+        self.git("-C", str(auteur), "add", "--", "b.txt")
+        self.git("-C", str(auteur), "commit", "-qm", "Commit B")
+        self.git_ami("fetch", "-q", str(auteur), "main")
+        self.git_ami("merge", "--ff-only", "-q", "FETCH_HEAD")
+        b = self.git_ami("rev-parse", "HEAD")
+        self.assertEqual(self.git_ami("rev-parse", "origin/main"), ancien)
+        self.publier_amont("c.txt", "C")
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", reponse="o\n",
+                                            **self.simuler_fenetre_avec_relance())
+        self.assertEqual(code, 0, (sortie, self.journal()))
+        self.assertEqual(plan.read_text().splitlines(), [b, ancien, self.git_ami("rev-parse", "origin/main")], sortie)
+        self.assertEqual(self.fenetres(), [], (sortie, self.journal()))
+        self.assertIn("GTK4 installé. Cette mise à jour continue dans le terminal.", sortie)
+
+    def test_fusion_sans_conflit_reste_en_terminal_et_garde_les_commits_locaux(self):
+        (self.ami / "local.txt").write_text("local")
+        self.git_ami("add", "--", "local.txt")
+        self.git_ami("commit", "-qm", "Commit local")
+        self.publier_amont("amont.txt", "amont")
+        langue = pathlib.Path(self.env["HOME"]) / ".local/bin/nc-langue"
+        langue.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / "home/.local/bin/nc-langue", langue)
+        code, sortie = self.nc_maj_terminal(WAYLAND_DISPLAY="w", GI_OK="0", NC_LANGUE="en", reponse="o\n",
+                                            **self.simuler_fenetre_avec_relance())
+        self.assertEqual(code, 0, (sortie, self.journal()))
+        self.assertEqual(self.fenetres(), [], (sortie, self.journal()))
+        self.assertIn("GTK4 installed. This update will continue in the terminal.", sortie)
+        self.assertEqual((self.ami / "local.txt").read_text(), "local")
+        self.assertEqual((self.ami / "amont.txt").read_text(), "amont")
+        self.assertEqual(self.git_ami("log", "-1", "--format=%s"), "nc-maj : intègre main")
 
     def test_amont_injoignable_sans_gtk_n_installe_rien(self):
         self.git("-C", str(self.ami), "remote", "set-url", "origin", str(self.d / "absent"))
