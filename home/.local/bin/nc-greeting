@@ -30,7 +30,7 @@ barres_ok() {
   f="$HOME/.cache/nc/fastfetch-barres"
   if [ "$(head -1 "$f" 2>/dev/null)" != "$v" ]; then
     mkdir -p "$(dirname "$f")"
-    { echo "$v"; fastfetch --help 2>/dev/null | grep -q -- 'bar-color-elapsed' && echo oui || echo non; } > "$f"
+    { echo "$v"; fastfetch --help 2>/dev/null | grep -- 'bar-color-elapsed' >/dev/null && echo oui || echo non; } > "$f"
   fi
   [ "$(sed -n 2p "$f")" = oui ]
 }

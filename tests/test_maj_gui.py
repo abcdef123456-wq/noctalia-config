@@ -105,16 +105,24 @@ class NcMaj(unittest.TestCase):
         self.faux = self.d / "faux"
         self.faux.mkdir()
         self.j = self.d / "journal"
+        os_release = self.d / "os-release"
+        os_release.write_text("ID=arch\n")
+        ecrire(self.faux / "sudo", 'echo "sudo $*" >> "$J"\n'
+               'case "$1" in pacman|apt-get|dnf|zypper) exec "$@";; *) exit 1;; esac')
+        for g in ("pacman", "apt-get", "dnf", "zypper"):
+            ecrire(self.faux / g, 'if [ "${ECHEC_GTK:-0}" = 1 ]; then exit 1; fi\n'
+                   'if [ "${GTK_RESTE_INDISPONIBLE:-0}" = 0 ]; then touch "$J.gtk"; fi')
         reel = shutil.which("python3")
-        # import gi : réussit si GI_OK=1 ; autre -c : le vrai python3 ; sinon on note les arguments
+        # Seul le faux gestionnaire peut rendre GTK utilisable après l'accord.
         ecrire(self.faux / "python3",
-               'case "$1" in -c) case "$2" in "import gi"*) [ "$GI_OK" = 1 ]; exit $?;; esac; exec %s "$@";; esac\n'
+               'case "$1" in -c) case "$2" in "import gi"*) [ "$GI_OK" = 1 ] || [ -f "$J.gtk" ]; exit $?;; esac; exec %s "$@";; esac\n'
                'echo "python3 $*" >> "$J"' % reel)
         ecrire(self.faux / "notify-send", "echo maj")
         ecrire(self.faux / "xdg-terminal-exec", 'echo "terminal $*" >> "$J"')
         ecrire(self.faux / "kitty", 'echo "terminal $*" >> "$J"')
         env = dict(os.environ, HOME=str(self.home), XDG_CACHE_HOME=str(self.home / ".cache"),
                    XDG_CONFIG_HOME=str(self.home / ".config"), NC_LANGUE="fr", J=str(self.j), GI_OK="1",
+                   NC_INSTALLER_TEST="1", NC_OS_RELEASE=str(os_release), INSTALL_SH_REEL=str(REPO / "install.sh"),
                    PATH=f"{self.faux}:{os.environ['PATH']}", GIT_AUTHOR_NAME="T", GIT_AUTHOR_EMAIL="t@exemple.invalid",
                    GIT_COMMITTER_NAME="T", GIT_COMMITTER_EMAIL="t@exemple.invalid")
         for v in ("HYPRLAND_INSTANCE_SIGNATURE", "GIT_SSH_COMMAND", "GIT_SSH", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM",
@@ -127,8 +135,21 @@ class NcMaj(unittest.TestCase):
         self.git("-C", str(auteur), "checkout", "-q", "-b", "main")
         (auteur / "installeur").mkdir()
         ecrire(auteur / "installeur/nc-installeur", 'echo "installeur $*" >> "$J"')
-        ecrire(auteur / "install.sh", 'echo "install $NC_UI|$NC_UI_SORTIE|$NC_UI_ENTREE|$*" >> "$J"')
-        self.git("-C", str(auteur), "add", "installeur/nc-installeur", "install.sh")
+        self.python_systeme = self.d / "python-systeme"
+        ecrire(self.python_systeme,
+               'if [ "$1" = -c ]; then [ "${GI_SYSTEME:-0}" = 1 ]; exit $?; fi\n'
+               'echo "python-systeme $*" >> "$J"')
+        aide_gtk = REPO / "installeur/gtk.sh"
+        if aide_gtk.exists():
+            (auteur / "installeur/gtk.sh").write_text(aide_gtk.read_text().replace("/usr/bin/python3", str(self.python_systeme)))
+            # Le faux installateur ci-dessous implémente aussi l'aperçu sans effet.
+            (auteur / "installeur/nc-maj-fichiers.py").touch()
+        ecrire(auteur / "install.sh", 'if [ "$1" = --preparer-gtk ]; then\n'
+               '  [ "${JOURNAL_GTK:-0}" != 1 ] || echo "install.sh $*" >> "$J"\n'
+               '  exec bash "$INSTALL_SH_REEL" "$@"\nfi\n'
+               '[ "${NC_MAJ_APERCU:-0}" != 1 ] || exit 0\n'
+               'echo "install $NC_UI|$NC_UI_SORTIE|$NC_UI_ENTREE|$*" >> "$J"')
+        self.git("-C", str(auteur), "add", "installeur", "install.sh")
         self.git("-C", str(auteur), "commit", "-q", "-m", "Départ")
         self.git("-C", str(auteur), "push", "-q", "origin", "main")
         self.git("clone", "-q", str(amont), str(self.ami))
@@ -156,6 +177,11 @@ class NcMaj(unittest.TestCase):
         j = self.journal()
         self.assertEqual(len(j), 1, j)
         self.assertTrue(j[0].startswith("python3 ") and j[0].endswith("installeur/nc-installeur --maj --no-system"), j)
+
+    def test_graphique_utilise_le_python_systeme_si_celui_du_path_ne_convient_pas(self):
+        r = self.nc_maj("--graphique", WAYLAND_DISPLAY="wayland-test", GI_OK="0", GI_SYSTEME="1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.journal(), [f"python-systeme {self.ami}/installeur/nc-installeur --maj"])
 
     def test_graphique_sans_gtk_reste_au_terminal(self):
         self.nc_maj("--graphique", WAYLAND_DISPLAY="wayland-test", GI_OK="0")

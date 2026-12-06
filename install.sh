@@ -117,6 +117,7 @@ sudo_peut_demander() { [ -n "${SUDO_ASKPASS:-}" ] || { true </dev/tty; } 2>/dev/
 if ! sudo_peut_demander; then sudo() { command sudo -n "$@"; }; export -f sudo; fi
 ask() { # ask "question" [o|n] [sensible] -> vrai si oui (o, oui, y, yes ; en anglais, [Y/n] au lieu de [O/n])
   # « sensible » : démarrage, connexion, pilotes. Sans terminal, la réponse par défaut y est NON, sauf avec --oui.
+  # Le quatrième argument « refuser-fin-saisie » demande une vraie validation au terminal, même pour le défaut.
   local d="${2:-n}" r hint sens=false
   # Fenêtre de mise à jour : réponse cochée ou décochée d'avance (NC_REPONSES="id=o id=n …", d'après --lister-choix)
   # pour une question marquée « NC_QID=id ask … ». Seulement en mode fenêtre ; toute autre question est posée
@@ -138,7 +139,11 @@ ask() { # ask "question" [o|n] [sensible] -> vrai si oui (o, oui, y, yes ; en an
   hint="$(t "[o/N]" "[y/N]")"
   [ "$d" = o ] && hint="$(t "[O/n]" "[Y/n]")"
   r=""
-  if ! sans_tty; then read -r -p "   $1 $hint " r </dev/tty || r=""
+  if ! sans_tty; then
+    if ! read -r -p "   $1 $hint " r </dev/tty; then
+      [ "${4:-}" != refuser-fin-saisie ] || return 1
+      r=""
+    fi
   else
     [ "${3:-}" = sensible ] && [ "$OUI" != 1 ] && d=n
     info "$1 -> $(t "réponse par défaut ($d)" "default answer ($([ "$d" = o ] && echo y || echo n))")$([ "${3:-}" = sensible ] && [ "$d" = n ] && t " : étape sensible sans terminal (--oui pour l'accepter)" " : sensitive step without a terminal (--oui to accept it)")"
@@ -293,7 +298,7 @@ avec_progres() {
   wait "$pid"
 }
 
-ATTENDS_ETAPE=0; DEMANDE_SEULEMENT=0; GRAPHIQUE=0
+ATTENDS_ETAPE=0; DEMANDE_SEULEMENT=0; GRAPHIQUE=0; PREPARER_GTK=0
 LISTER=0   # --lister-choix (interne, fenêtre de mise à jour) : affiche les choix proposés sur ce PC, sans rien faire
 for a in "$@"; do
   if [ "$ATTENDS_ETAPE" = 1 ]; then SEULEMENT="$a"; ATTENDS_ETAPE=0; continue; fi
@@ -306,6 +311,7 @@ for a in "$@"; do
     --oui|--yes) OUI=1 ;;
     --garmin) GARMIN=1 ;;
     --graphique) GRAPHIQUE=1 ;;
+    --preparer-gtk) PREPARER_GTK=1 ;;   # interne : seulement les paquets de la fenêtre de mise à jour
     --lister-choix) LISTER=1 ;;
     --terminal) ;;   # option de nc-maj (rester dans le terminal) : un ancien nc-maj la laisse passer, sans effet ici
     --en|--fr) ;;   # langue : prise en compte plus haut
@@ -429,7 +435,7 @@ apt_maj() {
 }
 bpo_on() {
   [ "$OSID" = debian ] && [ "$OSCODE" = trixie ] || return 1
-  if ! apt-cache policy 2>/dev/null | grep -qE 'o=Debian Backports.*n=trixie-backports'; then
+  if ! apt-cache policy 2>/dev/null | grep -E 'o=Debian Backports.*n=trixie-backports' >/dev/null; then
     info "$(t "Hyprland 0.55 ou plus, TLP 1.9 ou plus : seulement dans « trixie-backports », la source officielle de Debian pour les" "Hyprland 0.55 or later, TLP 1.9 or later: only in “trixie-backports”, Debian's official source for")"
     info "$(t "versions récentes (https://backports.debian.org). Seuls les paquets demandés en viennent, le reste du système ne change pas." "recent versions (https://backports.debian.org). Only the requested packages come from it; the rest of the system doesn't change.")"
     ask "$(t "Activer trixie-backports ?" "Enable trixie-backports?")" o || return 1
@@ -438,7 +444,7 @@ bpo_on() {
     APT_A_JOUR=0; apt_maj || return 1
   fi
 }
-bpo_actif() { [ "$OSID" = debian ] && [ "$OSCODE" = trixie ] && apt-cache policy 2>/dev/null | grep -qE 'o=Debian Backports.*n=trixie-backports'; }
+bpo_actif() { [ "$OSID" = debian ] && [ "$OSCODE" = trixie ] && apt-cache policy 2>/dev/null | grep -E 'o=Debian Backports.*n=trixie-backports' >/dev/null; }
 bpo_install() { local r=0; BPO="-t trixie-backports"; pkg_install "$@" || r=$?; BPO=""; return $r; }
 
 # Sans terminal (CI, ssh sans tty, nc-maj en tâche de fond) la confirmation de pacman lirait une entrée vide et annulerait
@@ -738,7 +744,7 @@ if [ "$LISTER" = 1 ]; then
   POLICE_ICONES="$HOME/.local/share/fonts/MaterialSymbolsRounded.ttf"
   ile_qs=0; have qs && [ -s "$POLICE_ICONES" ] && ile_qs=1   # l'île Quickshell (à peu près)
   if [ "$ile_qs" = 1 ] && [ "$FAMILY" != nixos ] && [ "$MODE" != files ] && [ ! -s "$HOME/.local/share/fonts/Doto.ttf" ] &&
-     have curl && have sha256sum && ! fc-list : family 2>/dev/null | grep -qi '^doto'; then
+     have curl && have sha256sum && ! fc-list : family 2>/dev/null | grep -i '^doto' >/dev/null; then
     lc police-doto plus n 0 "$(t "Police à points Doto pour l'île" "Doto dot font for the island")" "$(t "Téléchargement de 450 Ko (licence OFL)" "450 KB download (OFL license)")"
   fi
   if [ "$MODE" != files ] && [ "$FAMILY" != nixos ]; then
@@ -748,7 +754,7 @@ if [ "$LISTER" = 1 ]; then
              "$HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting" "$HOME/.oh-my-zsh/custom/plugins/fzf-tab"; do
       if [ ! -e "$d" ] && [ ! -L "$d" ] || { have git && [ -d "$d/.git" ] && ! git -C "$d" rev-parse --verify HEAD >/dev/null 2>&1; }; then fait=0; fi
     done
-    fc-list : family 2>/dev/null | grep -qi "CaskaydiaCove Nerd Font" || fait=0
+    fc-list : family 2>/dev/null | grep -i "CaskaydiaCove Nerd Font" >/dev/null || fait=0
     cmp -s "$REPO/home/.zshrc" "$HOME/.zshrc" && cmp -s "$REPO/home/.p10k.zsh" "$HOME/.p10k.zsh" || fait=0
     [ "$(basename "$(getent passwd "$(id -un)" | cut -d: -f7)")" = zsh ] || fait=0
     [ "$fait" = 1 ] || lc terminal plus o 0 "$(t "Config du terminal (zsh, oh-my-zsh, powerlevel10k)" "Terminal config (zsh, oh-my-zsh, powerlevel10k)")" "$(t "Seulement ce qui manque, téléchargements compris" "Only what's missing, downloads included")"
@@ -790,7 +796,7 @@ if [ "$LISTER" = 1 ]; then
         arch) pacman -Si tlp-pd >/dev/null 2>&1 && tlp=1 ;;
         fedora) { rpm -q tlp-pd || dnf -q list --available --cacheonly tlp-pd; } >/dev/null 2>&1 && tlp=1 ;;
         debian) [ -n "$(apt-cache madison tlp-pd 2>/dev/null)" ] && tlp=1 ;;
-        suse) zypper -q --no-refresh info tlp-pd 2>/dev/null | grep -q '^Name' && tlp=1 ;;
+        suse) zypper -q --no-refresh info tlp-pd 2>/dev/null | grep '^Name' >/dev/null && tlp=1 ;;
       esac
     fi
     if [ "$tlp" = 1 ] || [ -z "$ppd" ]; then
@@ -867,9 +873,8 @@ maj_fichiers() {
   python3 -I "$REPO/installeur/nc-maj-fichiers.py" "$1" "$depot" "$HOME" "${@:2}"
 }
 maj_verrou() {
-  mkdir -p "$STATE"
-  exec 5>"$STATE/verrou-maj"
-  flock -n 5 || die "$(t "Une installation ou une restauration est déjà en cours." "An install or rollback is already running.")"
+  mkdir -p "$STATE" && exec 5>"$STATE/verrou-maj" && flock -n 5 ||
+    die "$(t "Une installation ou une restauration est déjà en cours." "An install or rollback is already running.")"
 }
 maj_lignes() {
   local ligne
@@ -996,26 +1001,28 @@ if [ "$MODE" = seulement ]; then
   exit 0
 fi
 
+# nc-maj : ne lancer ni les vérifications ni l'installation du bureau pour préparer la fenêtre.
+if [ "$PREPARER_GTK" = 1 ]; then
+  [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -r "$REPO/installeur/gtk.sh" ] || exit 1
+  . "$REPO/installeur/gtk.sh"
+  # Code 2 : ne pas relancer l'installation dans le terminal. Sans terminal, afficher seulement le diagnostic.
+  if [ -t 0 ] && [ -t 1 ] && ! sans_tty; then (maj_verrou) || exit 2; fi
+  installer_gtk maj && exit 0
+  exit 1
+fi
+
 installeur_graphique() {
 # ── --graphique : l'installeur GTK4 s'il est possible, sinon on continue ici, dans le terminal ───────────────────────────────────
 if [ "$GRAPHIQUE" = 1 ]; then
-  gtk_ok() { python3 -c 'import gi; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); from gi.repository import Gtk, Adw' >/dev/null 2>&1; }
-  if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]; then
-    if ! gtk_ok && [ "$FAMILY" != nixos ] && [ "$FAMILY" != other ]; then
-      # suse : python3-gobject* sont des provides de python313-*/python314-*, zypper prend la saveur du python3 du système
-      case "$FAMILY" in
-        arch) gtk_pkgs=(python-gobject gtk4 libadwaita) ;;
-        debian) gtk_pkgs=(python3-gi gir1.2-gtk-4.0 gir1.2-adw-1) ;;
-        fedora) gtk_pkgs=(python3-gobject gtk4 libadwaita) ;;
-        suse) gtk_pkgs=(python3-gobject python3-gobject-Gdk typelib-1_0-Gtk-4_0 typelib-1_0-Adw-1) ;;
-      esac
-      if ask "$(t "Installer les paquets GTK4 de l'installeur graphique (${gtk_pkgs[*]}) ?" "Install the GTK4 packages for the graphical installer (${gtk_pkgs[*]})?")" o; then
-        pkg_install "${gtk_pkgs[@]}" || true
-      fi
+  if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -r "$REPO/installeur/gtk.sh" ]; then
+    . "$REPO/installeur/gtk.sh"
+    python="$(python_gtk)" || python=""
+    if [ -z "$python" ] && installer_gtk; then
+      python="$(python_gtk)" || python=""
     fi
-    if gtk_ok && [ -f "$REPO/installeur/nc-installeur" ]; then
+    if [ -n "$python" ] && [ -f "$REPO/installeur/nc-installeur" ]; then
       args=(); for a in "$@"; do [ "$a" = --graphique ] || args+=("$a"); done
-      exec python3 "$REPO/installeur/nc-installeur" "${args[@]}"
+      exec "$python" "$REPO/installeur/nc-installeur" "${args[@]}"
     fi
   fi
   info "$(t "Installeur graphique indisponible : on continue dans le terminal." "Graphical installer unavailable: continuing in the terminal.")"
@@ -1541,7 +1548,7 @@ verifier_verrouillage() {
 BOOT_TITLE="$( { [ "$(dmi sys_vendor)" = LENOVO ] && dmi product_version || dmi product_name; } | tr -cd 'A-Za-z0-9 ._-' | sed -E 's/ +/ /g; s/^ //; s/ $//')"
 w_last="${BOOT_TITLE##* }"
 [[ "$w_last" =~ [0-9] && "$w_last" =~ [A-Za-z] && ${#w_last} -ge 5 && "$BOOT_TITLE" == *" "* ]] && BOOT_TITLE="${BOOT_TITLE% *}"
-if [ -z "$BOOT_TITLE" ] || [ ${#BOOT_TITLE} -gt 24 ] || echo "$BOOT_TITLE" | grep -qiE 'o\.?e\.?m|system product|default string|to be filled|not specified|not applicable|^[0-9. -]+$'; then
+if [ -z "$BOOT_TITLE" ] || [ ${#BOOT_TITLE} -gt 24 ] || echo "$BOOT_TITLE" | grep -iE 'o\.?e\.?m|system product|default string|to be filled|not specified|not applicable|^[0-9. -]+$' >/dev/null; then
   BOOT_TITLE="$(echo "$OSNAME" | tr -cd 'A-Za-z0-9 ._-')"
 fi
 
@@ -1934,7 +1941,7 @@ if ile_modules; then
   DOTO_SHA256=6f4fe7d37853b91df3698daa84cde2dbe1c9695d88c986e6510134910337d426
   if { [ -s "$POLICE_ICONES" ] || [ -n "${POLICE_STAGE:-}" ]; } &&
      [ "$FAMILY" != nixos ] && [ "$MODE" != files ] && [ ! -s "$POLICE_DOTO" ] && have curl && have sha256sum &&
-     ! fc-list : family 2>/dev/null | grep -qi '^doto'; then
+     ! fc-list : family 2>/dev/null | grep -i '^doto' >/dev/null; then
     info "$(t "Île : police à points Doto (licence OFL), https://github.com/oliverlalan/Doto" "Island: Doto dot font (OFL license), https://github.com/oliverlalan/Doto")"
     if NC_QID=police-doto ask "$(t "La télécharger (450 Ko) ?" "Download it (450 KB)?")" n; then
       if DOTO_STAGE="$(preparer_police "$POLICE_DOTO")" &&
@@ -2827,9 +2834,9 @@ if [ "$MODE" = full ]; then
     case "$FAMILY" in
       arch) pacman -Si tlp-pd >/dev/null 2>&1 ;;
       fedora) dnf -q list --available tlp-pd >/dev/null 2>&1 || rpm -q tlp-pd >/dev/null 2>&1 ;;
-      debian) { [ "$OSCODE" != trixie ] || apt-cache policy 2>/dev/null | grep -qE 'o=Debian Backports.*n=trixie-backports' || bpo_on; } &&
+      debian) { [ "$OSCODE" != trixie ] || apt-cache policy 2>/dev/null | grep -E 'o=Debian Backports.*n=trixie-backports' >/dev/null || bpo_on; } &&
               [ -n "$(apt-cache madison tlp-pd 2>/dev/null)" ] ;;
-      suse) zypper -q info tlp-pd 2>/dev/null | grep -q '^Name' ;;
+      suse) zypper -q info tlp-pd 2>/dev/null | grep '^Name' >/dev/null ;;
       *) false ;;
     esac
   }
@@ -3074,7 +3081,7 @@ if [ "$MODE" = full ]; then
     # choisir, 1 s sinon) ; une attente que tu as déjà réglée plus courte n'est pas touchée
     if grep -qE '^GRUB_TIMEOUT=([5-9]|[1-9][0-9]+)\s*$' /etc/default/grub; then
       if grep -qiE "menuentry '[^']*(windows|\((on|sur) /dev)" "$GRUBDIR/grub.cfg" 2>/dev/null ||
-         { have os-prober && sudo os-prober 2>/dev/null | grep -q .; }; then t=3; else t=1; fi
+         { have os-prober && sudo os-prober 2>/dev/null | grep . >/dev/null; }; then t=3; else t=1; fi
       sudo sed -i -E "s/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=$t/" /etc/default/grub
     fi
     # Fedora : sortie texte par défaut (GRUB_TERMINAL_OUTPUT="console"), qui ignore le thème : sortie graphique
@@ -3084,7 +3091,7 @@ if [ "$MODE" = full ]; then
     sudo "$GRUBMK" -o "$GRUBDIR/grub.cfg" && ok "$(t "Thème GRUB installé (visible au prochain redémarrage)." "GRUB theme installed (visible at the next restart).")"
     if have restorecon; then sudo restorecon -RF "$GRUBDIR/themes/nc" >/dev/null 2>&1 || true; fi   # SELinux (Fedora)
     if grep -qE '^GRUB_TIMEOUT_STYLE=hidden' /etc/default/grub ||
-       { have grub2-editenv && sudo grub2-editenv - list 2>/dev/null | grep -q '^menu_auto_hide=1'; }; then
+       { have grub2-editenv && sudo grub2-editenv - list 2>/dev/null | grep '^menu_auto_hide=1' >/dev/null; }; then
       info "$(t "Le menu GRUB est masqué sur ta distribution : maintiens Maj (ou Échap, F8) au démarrage pour le voir." "The GRUB menu is hidden on your distribution: hold Shift (or Esc, F8) at boot to see it.")"
     fi
     return 0

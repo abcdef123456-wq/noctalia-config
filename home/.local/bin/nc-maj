@@ -30,13 +30,37 @@ base_installee() {
   [ -n "$v" ] && git rev-parse -q --verify "$v^{commit}" 2>/dev/null || git rev-parse HEAD
 }
 
-# Ouvre l'installeur graphique en mode mise à jour (même test que le gtk_ok d'install.sh) ; ne revient que s'il est impossible.
+# Lance avec le Python déjà testé par python_gtk.
+lancer_graphique() {
+  local python="$1"; shift
+  [ -t 1 ] && echo "$(t "Mise à jour dans la fenêtre de l'installeur (nc-maj --terminal pour la faire ici)." "Updating in the installer window (nc-maj --terminal to do it here).")"
+  exec "$python" "$depot/installeur/nc-installeur" --maj "$@"
+}
+
+gtk_a_preparer=0
+# Ouvre l'installeur graphique en mode mise à jour ; ne revient que si ce n'est pas possible.
 # La fenêtre relance nc-maj avec --terminal (et NC_UI=1) : jamais de fenêtre dans la fenêtre
 ouvrir_graphique() {
+  local python a option=0 langue=()
   [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && [ -f "$depot/installeur/nc-installeur" ] || return 1
-  python3 -c 'import gi; gi.require_version("Gtk","4.0"); gi.require_version("Adw","1"); from gi.repository import Gtk, Adw' >/dev/null 2>&1 || return 1
-  [ -t 1 ] && echo "$(t "Mise à jour dans la fenêtre de l'installeur (nc-maj --terminal pour la faire ici)." "Updating in the installer window (nc-maj --terminal to do it here).")"
-  exec python3 "$depot/installeur/nc-installeur" --maj "$@"
+  [ -r "$depot/installeur/gtk.sh" ] || return 1
+  . "$depot/installeur/gtk.sh"
+  if ! python="$(python_gtk)"; then
+    # Depuis la notification, la question doit être visible dans le terminal qu'elle ouvre.
+    [ "${notification_maj:-0}" != 1 ] && [ "${NC_UI:-0}" != 1 ] || return 1
+    for a in "$@"; do
+      case "$a" in --fr|--en) langue+=("$a") ;; *) option=1 ;; esac
+    done
+    if [ "$option" = 1 ] || ! { [ -t 0 ] && [ -t 1 ]; }; then
+      # L'installateur donne le diagnostic de la distribution, sans question si stdin n'est pas un terminal.
+      bash "$depot/install.sh" --preparer-gtk "${langue[@]}" </dev/null || true
+      return 1
+    fi
+    # Le chemin texte vérifie l'amont et le candidat avant de proposer les paquets.
+    gtk_a_preparer=1
+    return 1
+  fi
+  lancer_graphique "$python" "$@"
 }
 
 # nc-maj annoncer <texte> : interne (lancé à part par « verifier »). La notification et le traitement du choix
@@ -45,7 +69,8 @@ if [ "${1:-}" = annoncer ]; then
     -A tout="$(t "Tout voir" "See all")" -A tard="$(t "Plus tard" "Later")" \
     -- "$(t "Nouvelle version de la config" "New version of the config")" "${2:-}" 2>/dev/null || true)"
   if [ "$choix" = maj ]; then
-    ouvrir_graphique || true
+    notification_maj=1 ouvrir_graphique || true
+    # Le terminal reprend le chemin normal de nc-maj : la question GTK peut enfin être posée.
     # Le terminal de nc-apps (xdg-terminal-exec, $TERMINAL, puis le premier installé) ; le chemin et le texte passent en
     # arguments du sh (jamais collés dans la commande : un HOME avec une espace ou une apostrophe resterait entier)
     cmd=()
@@ -58,7 +83,7 @@ l.exec_module(mod)
 sys.stdout.write("".join(a + "\0" for a in mod.commande_terminal([])))
 ' "$0" 2>/dev/null || true)
     [ "${#cmd[@]}" -gt 0 ] || cmd=(kitty -e)
-    exec "${cmd[@]}" sh -c '"$1" --terminal; echo; printf "%s" "$2"; read r' sh "$HOME/.local/bin/nc-maj" "$(t "Entrée pour fermer" "Press Enter to close")"
+    exec "${cmd[@]}" sh -c '"$1"; echo; printf "%s" "$2"; read r' sh "$HOME/.local/bin/nc-maj" "$(t "Entrée pour fermer" "Press Enter to close")"
   fi
   # « Tout voir » : la section Nouveautés de la fenêtre des réglages ; sans l'île, nc-reglages les montre dans un terminal
   [ "$choix" = tout ] && exec "$HOME/.local/bin/nc-reglages" fenetre Nouveautés
@@ -400,6 +425,8 @@ else
      { [ -z "$nouveautes" ] && ! git diff --quiet "$base" "$amont"; }; then
     plan "$(t "La version sur GitHub est plus ancienne ou réécrite : ce n'est pas une mise à jour (origin/$amontbr)." "The version on GitHub is older or rewritten: this is not an update (origin/$amontbr).")" >&2
     if [ "$apercu" = 0 ]; then
+      # Cette reprise demande un accord dans le terminal ; la fenêtre ne pourrait pas le réutiliser.
+      gtk_a_preparer=0
       rep_oui=""
       if [ -t 0 ] && [ -t 1 ] && [ "${NC_UI:-0}" != 1 ]; then
         read -r -p "$(t "La reprendre quand même ? [o/N] " "Take it anyway? [y/N] ")" rep_oui || true
@@ -426,13 +453,58 @@ fi
 depot_inchange || conflit "$(t "La mise à jour n'a pas pu s'appliquer : le dépôt a changé ou est verrouillé, rien n'a changé dans le bureau." "The update could not be applied: the repository changed or is locked; the desktop is unchanged.")"
 verifier_collisions
 if [ "$source" = "$depot" ] && [ "$candidat" != "$tete" ]; then arbre_candidat "$candidat"; fi
-export NC_MAJ_DEPOT="$depot" NC_MAJ_HEAD="$tete" NC_MAJ_BRANCHE="$branche" NC_MAJ_AMONT="$amont" NC_MAJ_BASE="$base_bureau"
-if [ -r "$HOME/.config/nc/version-amont" ]; then
-  NC_MAJ_BASE_AMONT="$base"
-else
-  NC_MAJ_BASE_AMONT="$(git merge-base "$base_bureau" "${ancien:-$amont}" || true)"
+# Sans repère d'amont installé, le premier fetch peut changer cette base pour la relance.
+base_amont_maj="$base"
+if [ ! -r "$HOME/.config/nc/version-amont" ]; then
+  base_amont_maj="$(git merge-base "$base_bureau" "${ancien:-$amont}" || true)"
 fi
-export NC_MAJ_BASE_AMONT
+exporter_maj() {
+  export NC_MAJ_DEPOT="$depot" NC_MAJ_HEAD="$tete" NC_MAJ_BRANCHE="$branche" NC_MAJ_AMONT="$amont" NC_MAJ_BASE="$base_bureau"
+  export NC_MAJ_BASE_AMONT="$base_amont_maj"
+}
+# Vérifie les fichiers installés avec le vrai aperçu du candidat. N'affiche que les refus : le plan sera affiché à l'installation.
+if [ "$gtk_a_preparer" = 1 ] && [ -f "$source/install.sh" ] && [ -x "$source/install.sh" ]; then
+  if [ ! -f "$source/installeur/nc-maj-fichiers.py" ]; then
+    # Un ancien installateur ne sait pas s'arrêter à l'aperçu.
+    bash "$depot/install.sh" --preparer-gtk "$@" </dev/null {verrou}>&- || true
+    gtk_a_preparer=0
+  else
+    apercu_gtk="$( (exporter_maj; cd "$source" && NC_MAJ_APERCU=1 ./install.sh "$@") {verrou}>&- 2>&1)" || {
+      code=$?
+      printf '%s\n' "$apercu_gtk" >&2
+      exit "$code"
+    }
+  fi
+fi
+# Le dépôt courant fournit la préparation GTK ; c'est l'installateur du candidat qui doit pouvoir démarrer.
+if [ "$gtk_a_preparer" = 1 ] && [ -f "$source/install.sh" ] && [ -x "$source/install.sh" ]; then
+  python_maj=""
+  if bash "$depot/install.sh" --preparer-gtk "$@" {verrou}>&-; then
+    if ! python_maj="$(python_gtk)"; then
+      plan "$(t "GTK4 reste inutilisable après l'installation des paquets. Mise à jour dans le terminal." "GTK4 is still unavailable after installing the packages. Continuing in the terminal.")"
+    fi
+  elif [ "$?" = 2 ]; then
+    exit 1
+  fi
+  # La question et l'installation peuvent prendre du temps : revoir les gardes, sans refaire le fetch.
+  depot_inchange || conflit "$(t "La mise à jour n'a pas pu s'appliquer : le dépôt a changé ou est verrouillé, rien n'a changé dans le bureau." "The update could not be applied: the repository changed or is locked; the desktop is unchanged.")"
+  verifier_collisions
+  if [ -n "$python_maj" ]; then
+    # Après le fetch, la relance verrait « ancien = amont ». Ne lui laisser que les avances simples
+    # où cela ne change ni l'historique choisi ni la base des fichiers du bureau.
+    if git merge-base --is-ancestor "$tete" "$amont" &&
+       { [ -z "$ancien" ] || git merge-base --is-ancestor "$ancien" "$amont"; } &&
+       { [ -r "$HOME/.config/nc/version-amont" ] ||
+         [ "$base_amont_maj" = "$(git merge-base "$base_bureau" "$amont" || true)" ]; }; then
+      # La fenêtre relance nc-maj : ne pas lui laisser le candidat temporaire ni le verrou.
+      nettoyer 0
+      copie=""; tiroir=""
+      lancer_graphique "$python_maj" "$@" {verrou}>&-
+    fi
+    plan "$(t "GTK4 installé. Cette mise à jour continue dans le terminal." "GTK4 installed. This update will continue in the terminal.")"
+  fi
+fi
+exporter_maj
 if [ "$apercu" = 1 ]; then
   if [ -f "$source/installeur/nc-maj-fichiers.py" ]; then
     (cd "$source" && NC_MAJ_APERCU=1 ./install.sh "$@") {verrou}>&-
