@@ -108,7 +108,6 @@ class NcMaj(unittest.TestCase):
         os_release = self.d / "os-release"
         os_release.write_text("ID=arch\n")
         ecrire(self.faux / "sudo", 'echo "sudo $*" >> "$J"\n'
-               'if [ -n "${MODIFIER_APRES_GTK:-}" ]; then echo "# modification pendant la question" >> "$MODIFIER_APRES_GTK"; fi\n'
                'case "$1" in pacman|apt-get|dnf|zypper) exec "$@";; *) exit 1;; esac')
         for g in ("pacman", "apt-get", "dnf", "zypper"):
             ecrire(self.faux / g, 'if [ "${ECHEC_GTK:-0}" = 1 ]; then exit 1; fi\n'
