@@ -6502,8 +6502,10 @@ def lignes_snippets():
 def cli(a):
     vals = lire()
     theme_affiche = None
-    if len(a) >= 4 and a[0] in ("set", "reset") and a[-2] == "--theme-affiche":
-        if a[1] != "BUREAUX_TRANSITION" or len(a) != (5 if a[0] == "set" else 4):
+    if any(x.startswith("--theme-affiche") for x in a):
+        if not (a[0] in ("set", "reset") and len(a) == (5 if a[0] == "set" else 4)
+                and a[1] == "BUREAUX_TRANSITION" and a[-2] == "--theme-affiche" and a[-1].strip()
+                and not any(x.startswith("--theme-affiche") for x in a[:-2])):
             sys.exit(T("nc-reglages : contexte de thème invalide.", "nc-settings: invalid theme context."))
         theme_affiche, a = a[-1], a[:-2]
     if a[0] == "liens-web":
@@ -6618,6 +6620,8 @@ def cli(a):
             sys.exit(T(f"nc-reglages : {e}", f"nc-settings: {e}"))
         print(T(f"Plugin {a[1]} activé.", f"Plugin {a[1]} enabled."))
     elif a[0] == "reset":
+        if len(a) > 2:
+            sys.exit(T("nc-reglages : usage : reset [CLÉ]", "nc-settings: usage: reset [KEY]"))
         if a[1:] == ["BUREAUX_TRANSITION"]:
             try:
                 g = regler(vals, "BUREAUX_TRANSITION", None, theme_affiche)

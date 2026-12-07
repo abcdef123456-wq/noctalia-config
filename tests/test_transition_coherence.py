@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 import tarfile
+import time
 
 from tests.test_cloud import PNG
 from tests.test_themes import BIN
@@ -71,6 +72,66 @@ vrai = str(Path(__file__).with_name("nc-reglages-vrai"))
 os.execv(vrai, [vrai] + sys.argv[1:])
 ''')
         script.chmod(0o755)
+
+    def test_libelle_theme_vide_repli_sur_nom(self):
+        for libelle, langue in itertools.product(("", "   "), ("fr", "en")):
+            with self.subTest(libelle=libelle, langue=langue):
+                self.ecrire_theme("personnel", libelle={"fr": libelle, "en": libelle})
+                self.env["NC_LANGUE"] = langue
+                archive = self.fabriquer("STYLE=personnel\n")
+                attendu = ("Transition de personnel : retour à la valeur du thème." if langue == "fr" else
+                           "personnel transition: back to the theme's value.")
+                self.assertIn(attendu, self.voir(archive))
+
+    def test_libelle_theme_lent_ne_bloque_pas_apercu(self):
+        script = self.home / ".local/bin/nc-reglages"
+        script.rename(script.with_name("nc-reglages-vrai"))
+        script.write_text('''#!/usr/bin/python3
+import os, sys, time
+from pathlib import Path
+if sys.argv[1:] == ["themes", "--json"]:
+    time.sleep(15)
+vrai = str(Path(__file__).with_name("nc-reglages-vrai"))
+os.execv(vrai, [vrai] + sys.argv[1:])
+''')
+        script.chmod(0o755)
+        archive = self.fabriquer("STYLE=nord\n")
+        debut = time.monotonic()
+        apercu = self.voir(archive)
+        self.assertLess(time.monotonic() - debut, 10, "l'aperçu attend le libellé trop longtemps")
+        self.assertIn("Transition de nord : retour à la valeur du thème.", apercu)
+
+    def verifier_retour_chariot(self, valeur):
+        self.choix("pluie")
+        archive = self.fabriquer("STYLE=nord\r" + CLE + "=" + valeur + "\n")
+        apercu = self.voir(archive)
+        r = self.restaurer(archive)
+        self.assertNotIn("retour à la valeur du thème", apercu, self.memoire())
+        self.assertEqual(CLE in apercu, valeur == "page")
+        attendu = "page" if valeur == "page" else "pluie"
+        self.assertEqual(self.memoire(), {"nord": attendu})
+        self.verifier(attendu)
+        if valeur == "future":
+            self.assertRegex(r.stdout, "1 réglage\\(s\\).*non repris.*" + CLE)
+
+    def test_retour_chariot_transition_refusee(self):
+        self.verifier_retour_chariot("future")
+
+    def test_retour_chariot_transition_valide(self):
+        self.verifier_retour_chariot("page")
+
+    def test_compteur_export_retour_chariot(self):
+        source = self.source()
+        for cle, valeur in ((CLE, "page"), ("DOCK", "non")):
+            with self.subTest(cle=cle):
+                source.conf.write_bytes(("STYLE=nord\r" + cle + "=" + valeur + "\n").encode())
+                avant = source.conf.read_bytes()
+                archive = self.r / "compteur.tar.gz"
+                r = source.nc("creer", "--pour-le-cloud", "--sortie", str(archive), script="nc-sauvegarde")
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn(cle + "=" + valeur + "\n", self.contenu(archive))
+                self.assertEqual(source.conf.read_bytes(), avant)
+                self.assertNotIn("ligne(s) de réglages écartée(s)", r.stdout)
 
     def test_ligne_vide_locale_ne_devient_pas_un_choix(self):
         self.conf.write_text("STYLE=nord\n" + CLE + "=\n")

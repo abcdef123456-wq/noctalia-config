@@ -204,6 +204,48 @@ class TransitionParTheme(BaseTransition):
                 self.assertEqual(self.conf.read_bytes(), avant)
                 self.assertEqual(self.memoire(), memoire)
 
+    def test_contexte_mal_forme_ne_remet_aucun_reglage(self):
+        self.choix("pluie")
+        self.theme("oled")
+        self.choix("fondu")
+        self.theme("nord")
+        avant = self.conf.read_bytes()
+        formes = (
+            ("reset", CLE, "--theme-affiche"),
+            ("reset", "--theme-affiche", "nord"),
+            ("reset", CLE, "--theme-affiche=nord"),
+            ("set", CLE, "page", "--theme-affiche", ""),
+            ("reset", CLE, "--theme-affiche", ""),
+            ("set", CLE, "page", "--theme-affiche", "   "),
+            ("reset", CLE, "--theme-affiche", "   "),
+            ("reset", "DOCK", "--theme-affiche", "nord"),
+            ("set", "DOCK", "non", "--theme-affiche", "nord"),
+            ("reset", CLE, "--theme-affiche", "nord", "extra"),
+            ("set", CLE, "page", "--theme-affiche", "nord", "extra"),
+            ("set", CLE, "page", "--theme-affiche=nord"),
+            ("set", CLE, "page", "--theme-affiche-inconnu", "nord"),
+            ("get", CLE, "--theme-affiche", "nord"),
+            ("reset", CLE, "--theme-affiche", "nord", "--theme-affiche", "nord"),
+        )
+        for args in formes:
+            with self.subTest(args=args):
+                self.conf.write_bytes(avant)
+                r = self.nc(*args)
+                self.assertEqual(self.conf.read_bytes(), avant, r.stdout + r.stderr)
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("contexte de thème invalide", r.stderr)
+
+    def test_reset_arguments_en_trop_ne_remet_aucun_reglage(self):
+        self.choix("pluie")
+        avant = self.conf.read_bytes()
+        for args in (("reset", "DOCK", "extra"), ("reset", CLE, "extra"), ("reset", "DOCK", "non", "extra")):
+            with self.subTest(args=args):
+                self.conf.write_bytes(avant)
+                r = self.nc(*args)
+                self.assertEqual(self.conf.read_bytes(), avant, r.stdout + r.stderr)
+                self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertIn("reset", r.stderr)
+
     def test_cli_sans_contexte_utilise_le_theme_actuel(self):
         self.choix("pluie")
         self.theme("oled")

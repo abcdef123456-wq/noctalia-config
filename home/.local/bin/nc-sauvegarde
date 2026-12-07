@@ -408,11 +408,21 @@ def filtre_cloud(donnees, exporter=False):
     return l
 
 
+def cles_reglages(donnees):
+    """Clés présentes, avec le même découpage des lignes que nc-reglages pour-le-cloud."""
+    cles = set()
+    for ligne in donnees.decode("utf-8", "replace").splitlines():
+        m = re.match(r"\s*([A-Z0-9_]+)\s*=", ligne)
+        if m:
+            cles.add(m[1])
+    return cles
+
+
 def reglages_pour_le_cloud(donnees):
     """reglages.conf pour le cloud : seulement la liste blanche (filtre_cloud). (octets, lignes écartées, noms envoyés)"""
     l = filtre_cloud(donnees, exporter=True)
     lignes = sum(1 for x in donnees.decode("utf-8", "replace").splitlines() if x.strip())
-    cles_entree = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)\s*=", donnees.decode("utf-8", "replace")))
+    cles_entree = cles_reglages(donnees)
     reprises = sum(1 for k, v in l if k in cles_entree and not (k == "BUREAUX_TRANSITION" and v == ""))
     # Une transition vide est un marqueur de rejet, pas une valeur reprise.
     return "".join(f"{k}={v}\n" for k, v in l).encode("utf-8"), max(0, lignes - reprises), [k for k, _ in l]
@@ -421,18 +431,19 @@ def reglages_pour_le_cloud(donnees):
 def reprise_cloud(donnees):
     """Même décision pour l'aperçu et la fusion : une transition exige son thème accepté."""
     venus = dict(filtre_cloud(donnees))
-    cles = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)\s*=", donnees.decode("utf-8", "replace")))
+    cles = cles_reglages(donnees)
     if "STYLE" not in venus:
         venus.pop("BUREAUX_TRANSITION", None)      # thème refusé ou ancienne archive sans thème : ne pas deviner
-    remise = venus.get("STYLE") if "BUREAUX_TRANSITION" not in cles else None
+    remise = venus.get("STYLE") if "BUREAUX_TRANSITION" not in venus and "BUREAUX_TRANSITION" not in cles else None
     return venus, cles, remise
 
 
 def libelle_theme(style):
     try:
         r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.realpath(__file__)), "nc-reglages"),
-                            "themes", "--json"], capture_output=True, text=True, timeout=120, check=True)
-        return next(t["libelle"] for t in json.loads(r.stdout) if t["nom"] == style)
+                            "themes", "--json"], capture_output=True, text=True, timeout=3, check=True)
+        libelle = next(t["libelle"] for t in json.loads(r.stdout) if t["nom"] == style)
+        return libelle if isinstance(libelle, str) and libelle.strip() else style
     except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, StopIteration):
         return style                              # la décision ne dépend pas de la lecture du libellé
 
