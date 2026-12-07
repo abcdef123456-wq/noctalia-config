@@ -151,9 +151,79 @@ fen.commandeEnCours=true
 fen.remettre("BUREAUX_TRANSITION")
 verifier(fen.reglage("BUREAUX_TRANSITION").valeur==="horizon","la remise passe par auto")
 verifier(!fen.reglage("BUREAUX_TRANSITION").modifie,"la remise n'est plus un choix personnel")
-verifier(fen.file[0].argv.slice(-2).join(" ") === "reset BUREAUX_TRANSITION","vraie commande de remise")
+verifier(fen.file[0].argv.slice(1,3).join(" ") === "reset BUREAUX_TRANSITION","vraie commande de remise")
+verifier(fen.file[0].argv.slice(-2).join(" ") === "--theme-affiche nord","thème du catalogue transmis à la remise")
 Qt.quit()
 '''.replace("BULLE", json.dumps(bulle)).replace("AIDE", json.dumps(aide)), transition=transition, anglais=anglais)
+        finally:
+            base.doCleanups()
+
+    def verifier_transition_theme_change(self, action):
+        from tests.test_transition_par_theme import BaseTransition
+        base = BaseTransition()
+        base.setUp()
+        try:
+            base.choix("pluie")
+            base.theme("oled")
+            base.choix("fondu")
+            base.theme("nord")
+            scenario = '''
+if(etape===0){creer("Animations");etape++;return}
+if(fen.enCours)return
+var r=fen.reglage("BUREAUX_TRANSITION")
+if(etape===1){
+ verifier(r.valeur==="pluie","l'écran affiche Nord")
+ // Une vraie commande terminée, sans relire le catalogue de cette fenêtre.
+ fen.enfiler({argv:[fen.bin+"nc-reglages","set","STYLE","oled"],relire:false})
+ etape++;return}
+if(etape===2){
+ verifier(r.defaut===ORIGINE,"l'écran est encore sur Nord")
+ ACTION
+ etape++;return}
+if(etape===3){
+ verifier(fen.erreur&&fen.message.includes("Le thème a changé"),"écriture périmée acceptée : "+fen.message)
+ verifier(r.valeur==="fondu"&&r.theme==="oled","le catalogue n'a pas été rafraîchi")
+ Qt.quit()}
+'''
+            geste = ('fen.remettre("BUREAUX_TRANSITION")' if action == "remise" else
+                     'fen.regler("BUREAUX_TRANSITION",r.defaut)' if action == "origine" else
+                     'fen.regler("BUREAUX_TRANSITION","page")')
+            self.executer(scenario.replace("ACTION", geste).replace("ORIGINE", json.dumps(base.origine("nord"))), vrai=base)
+            self.assertEqual(base.memoire(), {"nord": "pluie", "oled": "fondu"})
+        finally:
+            base.doCleanups()
+
+    def test_transition_remise_theme_change(self):
+        self.verifier_transition_theme_change("remise")
+
+    def test_transition_choix_theme_change(self):
+        self.verifier_transition_theme_change("choix")
+
+    def test_transition_origine_theme_change(self):
+        self.verifier_transition_theme_change("origine")
+
+    def test_transition_origine_changee_pendant_affichage(self):
+        from tests.test_transition_par_theme import BaseTransition
+        base = BaseTransition()
+        base.setUp()
+        try:
+            base.choix("pluie")
+            mise_a_jour = ("import json;from pathlib import Path;p=Path(" + repr(str(base.themes / "nord.json")) + ");"
+                          "d=json.loads(p.read_text());d['reglages']['BUREAUX_TRANSITION']='page';p.write_text(json.dumps(d))")
+            self.executer('''
+if(etape===0){creer("Animations");etape++;return}
+if(fen.enCours)return
+var r=fen.reglage("BUREAUX_TRANSITION")
+if(etape===1){
+ verifier(r.defaut==="horizon","origine initiale")
+ fen.enfiler({argv:["/usr/bin/python3","-c",MISE_A_JOUR],relire:false});etape++;return}
+if(etape===2){fen.regler("BUREAUX_TRANSITION",r.defaut);etape++;return}
+if(etape===3){
+ verifier(!r.modifie&&r.valeur==="page","l'ancienne origine affichée devient un choix : "+r.valeur)
+ Qt.quit()}
+'''.replace("MISE_A_JOUR", json.dumps(mise_a_jour)), vrai=base)
+            self.assertEqual(base.memoire(), {})
+            base.verifier("page")
         finally:
             base.doCleanups()
 

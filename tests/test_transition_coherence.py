@@ -192,6 +192,42 @@ os.execv(vrai, [vrai] + sys.argv[1:])
         self.verifier("pluie")
         self.assertEqual(self.memoire(), {"nord": "pluie"})
 
+    def verifier_annonce_remise(self, etat, destination, anglais=False):
+        if destination.endswith("avec"):
+            self.choix("pluie")
+        if destination.startswith("autre"):
+            self.theme("oled")
+            self.choix("fondu")
+        avant = self.memoire()
+        if etat in ("valide", "absente"):
+            source = self.source()
+            if etat == "valide":
+                source.choix("page")
+            archive = self.exporter(source)
+        else:
+            style = "STYLE=fantome\n" if etat == "style_refuse" else "" if etat == "sans_style" else "STYLE=nord\n"
+            transition = "future" if etat == "refusee" else "" if etat == "vide" else "page"
+            archive = self.fabriquer(style + CLE + "=" + transition + "\n")
+        self.env["NC_LANGUE"] = "en" if anglais else "fr"
+        apercu = self.voir(archive)
+        annonce = "Nord transition: back to the theme's value." if anglais else "Transition de Nord : retour à la valeur du thème."
+        self.assertEqual(annonce in apercu, etat == "absente", apercu)
+        self.assertEqual(CLE in apercu, etat == "valide", apercu)
+        attendu = dict(avant)
+        if etat == "valide":
+            attendu["nord"] = "page"
+        elif etat == "absente":
+            attendu.pop("nord", None)
+        self.restaurer(archive)
+        self.assertEqual(self.memoire(), attendu)
+        actif = ("nord" if etat not in ("style_refuse", "sans_style") else
+                 "oled" if destination.startswith("autre") else "nord")
+        self.assertEqual(self.commande("get", "STYLE"), actif)
+        self.verifier(attendu.get(actif, self.origine(actif)))
+
+    def test_annonce_remise_en_anglais(self):
+        self.verifier_annonce_remise("absente", "meme_avec", anglais=True)
+
     def verifier_export_memoire_sans_choix(self, memoire):
         source = self.source()
         source.conf.write_text("STYLE=nord\n" + CLE + "=page\n" + MEMOIRE + "=" + memoire + "\n")
@@ -221,6 +257,17 @@ def cas_apercu(style, valeur):
     def test(self):
         self.verifier_apercu(style, valeur)
     return test
+
+
+def cas_annonce(etat, destination):
+    def test(self):
+        self.verifier_annonce_remise(etat, destination)
+    return test
+
+
+for _etat, _destination in itertools.product(("valide", "absente", "refusee", "vide", "style_refuse", "sans_style"),
+                                            ("meme_avec", "meme_sans", "autre_avec", "autre_sans")):
+    setattr(CoherenceCloud, "test_annonce_" + _etat + "_" + _destination, cas_annonce(_etat, _destination))
 
 
 for _nom, _style in (("absent", None), ("refuse", "fantome"), ("guillemets", '"nord"'), ("vide", "")):

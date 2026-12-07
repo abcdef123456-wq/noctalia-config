@@ -382,9 +382,18 @@ for _etat in ETATS_MODIFIE:
 
 class TerminalTransition:
     """Même approche que les tests Ecran voisins : curses remplacé, boucle et écritures réelles."""
-    def __init__(self):
+    def __init__(self, touches=("r", "q")):
         self.textes = []
-        self.touches = iter(("r", "q"))
+        self.touches = iter(touches)
+
+    def keypad(self, valeur):
+        pass
+
+    def box(self):
+        pass
+
+    def getch(self):
+        return next(self.touches)
 
     def getmaxyx(self):
         return 60, 600
@@ -449,6 +458,72 @@ def cas_ecran(style, aide):
 
 for _style, _aide in itertools.product(("absent", "retard"), (False, True)):
     setattr(EcranTransition, "test_%s_%s" % (_style, "aide" if _aide else "remise"), cas_ecran(_style, _aide))
+
+
+class EcranThemeChange(BaseTransition):
+    def verifier_action(self, action):
+        self.choix("pluie")
+        self.theme("oled")
+        self.choix("fondu")
+        self.theme("nord")
+        with patch.dict(os.environ, self.env, clear=True):
+            chargeur = importlib.machinery.SourceFileLoader("reglages_ecran_perime", str(self.home / ".local/bin/nc-reglages"))
+            spec = importlib.util.spec_from_loader(chargeur.name, chargeur)
+            assert spec is not None
+            m = importlib.util.module_from_spec(spec)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", ResourceWarning)
+                chargeur.exec_module(m)
+            e = m.Ecran.__new__(m.Ecran)
+            e.e, e.vals, e.pos = TerminalTransition(), m.lire(), {}
+            e.sec = m.SECTIONS.index("Animations")
+            e.focus, e.haut, e.attente, e.derniere = "items", 0, set(), 0.0
+            e.msg, e.msg_err, e.msg_fin, e.lignes_r = "", False, 0.0, None
+            e.ACC = e.MOD = e.OK = e.ERR = 0
+            e.pos[e.sec] = next(i for i, r in enumerate(e.items()) if isinstance(r, m.R) and r.cle == CLE)
+            # Un second vrai processus termine le changement AVANT l'action sur l'écran encore ouvert.
+            if action != "origine_mise_a_jour":
+                self.theme("oled")
+            avant = self.conf.read_bytes()
+            choix = self.origine("nord") if action in ("origine", "origine_mise_a_jour") else "page"
+            indice = next(i for i, c in enumerate(m.PAR_CLE[CLE].choix()) if c[0] == choix)
+            modal = TerminalTransition([ord("j")] * indice + [13])
+            if action == "origine_mise_a_jour":
+                def toucher():
+                    c = next(modal.touches)
+                    if c == 13:
+                        fichier = self.themes / "nord.json"
+                        theme = json.loads(fichier.read_text())
+                        theme["reglages"][CLE] = "page"
+                        fichier.write_text(json.dumps(theme))
+                    return c
+                modal.getch = toucher
+            e.e = TerminalTransition(("r" if action == "remise" else "+" if action == "fleche" else "\n", "q"))
+            with patch.object(m.curses, "newwin", return_value=modal):
+                e.boucle()
+            if action == "origine_mise_a_jour":
+                self.assertEqual(self.memoire(), {"oled": "fondu"})
+                self.verifier("page")
+                return
+            self.assertEqual(self.conf.read_bytes(), avant, self.memoire())
+            self.assertEqual(e.vals.get("STYLE"), "oled", "l'écran est rafraîchi")
+            self.assertIn("Le thème a changé", e.msg)
+        self.assertEqual(self.memoire(), {"nord": "pluie", "oled": "fondu"})
+
+    def test_remise_sur_theme_change(self):
+        self.verifier_action("remise")
+
+    def test_liste_sur_theme_change(self):
+        self.verifier_action("liste")
+
+    def test_origine_sur_theme_change(self):
+        self.verifier_action("origine")
+
+    def test_origine_changee_pendant_choix(self):
+        self.verifier_action("origine_mise_a_jour")
+
+    def test_fleche_sur_theme_change(self):
+        self.verifier_action("fleche")
 
 
 class ExportTransition(BaseTransition):

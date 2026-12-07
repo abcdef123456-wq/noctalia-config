@@ -181,6 +181,51 @@ class TransitionParTheme(BaseTransition):
         self.assertEqual(stat.S_IMODE(self.conf.stat().st_mode), 0o640)
         self.assertEqual(list(self.conf.parent.glob(".reglages-*.tmp")), [])
 
+    def test_contexte_affiche_controle_apres_attente_du_verrou(self):
+        memoire = {"nord": "pluie", "oled": "fondu"}
+        for action in ("set", "reset"):
+            with self.subTest(action=action):
+                self.conf.write_text("STYLE=nord\n" + CLE + "=pluie\n" + MEMOIRE + "=" + json.dumps(memoire) + "\n")
+                args = [action, CLE] + ([self.origine("nord")] if action == "set" else []) + ["--theme-affiche", "nord"]
+                with (self.conf.parent / "reglages.conf.lock").open("a") as verrou:
+                    fcntl.flock(verrou, fcntl.LOCK_EX)
+                    p = subprocess.Popen([str(self.home / ".local/bin/nc-reglages"), *args], env=self.env,
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                    try:
+                        time.sleep(0.3)
+                        self.assertIsNone(p.poll(), "l'écriture attend le verrou")
+                        self.conf.write_text("STYLE=oled\n" + CLE + "=fondu\n" + MEMOIRE + "=" + json.dumps(memoire) + "\n")
+                        avant = self.conf.read_bytes()
+                    finally:
+                        fcntl.flock(verrou, fcntl.LOCK_UN)
+                        out, err = p.communicate(timeout=60)
+                self.assertNotEqual(p.returncode, 0, out + err)
+                self.assertIn("Le thème a changé", err)
+                self.assertEqual(self.conf.read_bytes(), avant)
+                self.assertEqual(self.memoire(), memoire)
+
+    def test_cli_sans_contexte_utilise_le_theme_actuel(self):
+        self.choix("pluie")
+        self.theme("oled")
+        self.choix("page")
+        self.assertEqual(self.memoire(), {"nord": "pluie", "oled": "page"})
+        self.commande("reset", CLE)
+        self.assertEqual(self.memoire(), {"nord": "pluie"})
+        self.verifier(self.origine("oled"))
+
+    def test_contexte_theme_par_defaut_et_message_anglais(self):
+        self.theme("noctalia")
+        self.commande("set", CLE, "page", "--theme-affiche", "noctalia")
+        self.commande("reset", CLE, "--theme-affiche", "noctalia")
+        self.assertNotIn("STYLE", self.lignes())
+        self.assertNotIn(MEMOIRE, self.lignes())
+        avant = self.conf.read_bytes()
+        self.env["NC_LANGUE"] = "en"
+        r = self.nc("set", CLE, "page", "--theme-affiche", "nord")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("The theme changed, settings reloaded.", r.stderr)
+        self.assertEqual(self.conf.read_bytes(), avant)
+
     def test_catalogue_origine_et_aide_dans_les_deux_langues(self):
         self.choix("page")
         for langue, aide in (("fr", "Choix gardé pour ce thème."), ("en", "Choice saved for this theme.")):

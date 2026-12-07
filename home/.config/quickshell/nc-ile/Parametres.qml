@@ -363,12 +363,24 @@ FloatingWindow {
     function charger() { if (lecture.running) relire = true; else lecture.running = true }
     function enfiler(c) { file = file.concat([c]); suivant() }
     function commande(args, entree) { enfiler({ argv: [bin + "nc-reglages"].concat(args), entree: entree, relire: true }) }
+    function contexteTransition(cle) {
+        var r = reglage(cle)
+        return cle === "BUREAUX_TRANSITION" && r && r.theme ? ["--theme-affiche", String(r.theme)] : []
+    }
     function regler(cle, valeur) {
+        var r = reglage(cle)
+        if (cle === "BUREAUX_TRANSITION" && r && String(valeur) === String(r.defaut)) { remettre(cle); return }
+        var contexte = contexteTransition(cle)
         localement(cle, String(valeur))
         if (cle === "SNIPPET_AJOUTER") commande(["set", cle, "-"], String(valeur))
-        else commande(["set", cle, String(valeur)])
+        else commande(["set", cle, String(valeur)].concat(contexte))
     }
-    function remettre(cle) { var r = reglage(cle); if (r) localement(cle, r.defaut); commande(["reset", cle]) }
+    function remettre(cle) {
+        var contexte = contexteTransition(cle)
+        var r = reglage(cle)
+        if (r) localement(cle, r.defaut)
+        commande(["reset", cle].concat(contexte))
+    }
     function localement(cle, v) {
         var r = reglage(cle)
         if (!r || (r.valeur === v && !(cle === "BUREAUX_TRANSITION" && r.modifie && v === String(r.defaut)))) return

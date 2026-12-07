@@ -1356,6 +1356,25 @@ with mock.patch.object(module.time, "time", return_value=float(horloge)):
             with self.subTest(args=args):
                 self.nc("deposer", *args, "--", str(a), code=2)
 
+    def test_bureau_apercu_annonce_la_remise_de_transition(self):
+        self.associer()
+        shutil.copytree(REPO / "home/.local/share/nc/themes", self.home / ".local/share/nc/themes")
+        cfg = self.home / ".config/nc/reglages.conf"
+        cfg.write_text("STYLE=nord\n")
+        self.nc("bureau", "preparer", code=0)
+        self.nc("bureau", "envoyer", code=0)
+        cfg.write_text('STYLE=nord\nBUREAUX_TRANSITION=pluie\nBUREAUX_TRANSITION_THEMES={"nord":"pluie","oled":"fondu"}\n')
+        avant = cfg.read_bytes()
+        self.nc("bureau", "telecharger", code=0)
+        pret = json.loads((self.home / ".local/state/nc-cloud/bureau/pret.json").read_text())
+        self.assertIn("Seuls les réglages listés ici changent", pret["lignes"][0])
+        self.assertIn("Transition de Nord : retour à la valeur du thème.", "\n".join(pret["lignes"]))
+        self.assertEqual(cfg.read_bytes(), avant, "l'aperçu n'écrit rien")
+        self.nc("bureau", "restaurer", code=0)
+        lignes = dict(l.split("=", 1) for l in cfg.read_text().splitlines() if "=" in l and not l.startswith("#"))
+        self.assertEqual(json.loads(lignes["BUREAUX_TRANSITION_THEMES"]), {"oled": "fondu"})
+        self.assertNotIn("BUREAUX_TRANSITION", lignes)
+
     def test_bureau_sauvegarder_garder_5_puis_reprendre_sans_code(self):
         import gzip
         self.associer()

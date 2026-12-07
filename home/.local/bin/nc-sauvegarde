@@ -424,7 +424,17 @@ def reprise_cloud(donnees):
     cles = set(re.findall(r"(?m)^\s*([A-Z0-9_]+)\s*=", donnees.decode("utf-8", "replace")))
     if "STYLE" not in venus:
         venus.pop("BUREAUX_TRANSITION", None)      # thème refusé ou ancienne archive sans thème : ne pas deviner
-    return venus, cles
+    remise = venus.get("STYLE") if "BUREAUX_TRANSITION" not in cles else None
+    return venus, cles, remise
+
+
+def libelle_theme(style):
+    try:
+        r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.realpath(__file__)), "nc-reglages"),
+                            "themes", "--json"], capture_output=True, text=True, timeout=120, check=True)
+        return next(t["libelle"] for t in json.loads(r.stdout) if t["nom"] == style)
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, StopIteration):
+        return style                              # la décision ne dépend pas de la lecture du libellé
 
 
 def fusion_cloud(donnees):
@@ -432,7 +442,7 @@ def fusion_cloud(donnees):
     autres lignes telles quelles (fusion, pas remplacement). (octets, clés de l'archive non reprises)"""
     if reglages_local_trop_gros():
         raise Refus(T("reglages.conf de ce PC trop gros : jamais coupé", "this PC's reglages.conf is too big: never cut"))
-    venus, cles = reprise_cloud(donnees)
+    venus, cles, remise = reprise_cloud(donnees)
     cles_reprises = set(venus)
     souple = re.compile(r"\s*([A-Z0-9_]+)\s*=.*")
     local = lire_local(REGLAGES).splitlines()
@@ -456,7 +466,7 @@ def fusion_cloud(donnees):
         style = venus.get("STYLE") or anciens.get("STYLE") or "noctalia"
         if "BUREAUX_TRANSITION" in venus:
             memoire[style] = venus["BUREAUX_TRANSITION"]
-        elif "BUREAUX_TRANSITION" not in cles:
+        elif remise is not None:
             memoire.pop(style, None)              # pas de ligne importée : retour à l'origine du thème
         # Publier dès la fusion la projection du nouveau thème, même si appliquer manque.
         projection = "STYLE=" + style + "\n" + cle + "=" + json.dumps({style: memoire.get(style)}, ensure_ascii=True) + "\n"
@@ -846,11 +856,16 @@ def voir(fichier):
     if POUR_LE_CLOUD:
         with ouvrir(fichier) as t:
             m = next((m for m in t if m.name == REGLAGES), None)
-            l = list(reprise_cloud(t.extractfile(m).read(MAX_REGLAGE))[0].items()) if m else []
+            venus, _, remise = reprise_cloud(t.extractfile(m).read(MAX_REGLAGE)) if m else ({}, set(), None)
+            l = list(venus.items())
         print(T(f"{len(l)} réglage(s) : apparence, île, barre et dock, fenêtres, fonds, son, clavier et souris, terminal…",
                 f"{len(l)} setting(s): appearance, island, bar and dock, windows, wallpapers, sound, keyboard and mouse, terminal…"))
         for x in textwrap.wrap(", ".join(k for k, _ in l), 200):
             print("  " + x)
+        if remise is not None:
+            nom = propre(libelle_theme(remise))
+            print("  " + T(f"Transition de {nom} : retour à la valeur du thème.",
+                            f"{nom} transition: back to the theme's value."))
 
 
 def lancer_si_present(cmd):
