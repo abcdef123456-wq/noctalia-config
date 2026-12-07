@@ -24,6 +24,7 @@ if a[0]=='catalogue':
       dict(cle="FENETRES_FLOU_FORCE",section="Fenêtres",sectionNom="Fenêtres",nom="Force du flou",genre="choix",defaut="normal",aide="Derrière les fenêtres transparentes.",choix=[["leger","Léger"],["normal","Normal"],["fort","Fort"]],mini=0,maxi=100,pas=1,unite="",zero="",valeur=d["FENETRES_FLOU_FORCE"],affiche=d["FENETRES_FLOU_FORCE"].capitalize(),modifie=d["FENETRES_FLOU_FORCE"]!="normal",groupe="hypr"),
     ]+([dict(cle="info:mode-graphique",section="Énergie",sectionNom="Énergie",nom="Mode graphique",genre="info",defaut="",aide="Conseil : Hybride sur batterie.",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="Hybride · se change dans le BIOS",affiche="Hybride · se change dans le BIOS",modifie=False,groupe=""),
         dict(cle="action:mode-graphique",section="Énergie",sectionNom="Énergie",nom="Changer de mode graphique…",genre="action",defaut="",aide="Une confirmation s'ouvre dans l'île.",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="",affiche="Passer en Dédiée…",modifie=False,groupe="",commande=["nc-reglages","mode-graphique"])] if (H/'gpu').exists() else [])
+     + (json.loads((H/'transition.json').read_text()) if (H/'transition.json').exists() else [])
      +([dict(cle="LONG_%d"%i,section="Clavier et souris",sectionNom="Clavier et souris",nom="Réglage long %d"%i,genre="entier",defaut="0",aide="Ligne de remplissage.",choix=[],mini=0,maxi=100,pas=1,unite=" s".strip(),zero="",valeur=d.get("LONG_%d"%i,"0"),affiche=d.get("LONG_%d"%i,"0"),modifie=d.get("LONG_%d"%i,"0")!="0",groupe="hypr") for i in range(40)] if (H/'long').exists() else [])
      +([dict(cle="raccourci:64:t",section="Raccourcis",sectionNom="Raccourcis",nom="Terminal",genre="raccourci",defaut="",aide="Applis et barre",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="Super + T",affiche="Super + T",modifie=False,groupe="",ids=["64:t"],origs=["64:t"],mien="",desactive=False,change=False,modifiable=True)] if (H/'raccourcis').exists() else [])
      +([dict(cle="SNIPPET_AJOUTER",section="Snippets",sectionNom="Snippets",nom="Ajouter un snippet",genre="texte",defaut="",aide="",choix=[],mini=0,maxi=0,pas=1,unite="",zero="",valeur="",affiche="",modifie=False,groupe="")] if (H/'snippets').exists() else [])
@@ -60,10 +61,14 @@ if sys.argv[1:2]==['supprimer']: (H/'sessions').unlink(missing_ok=True); print("
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class FenetreReglages(unittest.TestCase):
-    def executer(self, scenario, evenements=False, raccourcis=False, gpu=False, sessions=False, longue=False, resultats=False, snippets=False):
+    def executer(self, scenario, evenements=False, raccourcis=False, gpu=False, sessions=False, longue=False, resultats=False, snippets=False, transition=None, anglais=False, vrai=None):
         with tempfile.TemporaryDirectory(prefix="nc-reglages-qml-") as d:
             root = Path(d); shutil.copytree(QML, root / "qml"); (root / "runtime").mkdir(mode=0o700)
             (root / "qml/Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property bool sobre: false; function t(fr,en){return fr} function val(k,d){return d}}')
+            if anglais:
+                (root / "qml/Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property bool sobre: false; function t(fr,en){return en} function val(k,d){return d}}')
+            if transition:
+                (root / "transition.json").write_text(json.dumps([transition]))
             singletons = ("Reglages", "Couleurs", "Raccourcis", "Gabarit", "PetalePanneaux")
             noms = (*singletons, "Parametres", "ParametresBouton", "ParametresSidebar", "ParametresAccueil", "AssistantCommande", "Texte", "Ico")
             (root / "qml/qmldir").write_text("\n".join(("singleton " if n in singletons else "") + n + " 1.0 " + n + ".qml" for n in noms))
@@ -105,15 +110,122 @@ ShellRoot {
  }}
  Timer {interval:9000;running:true;onTriggered:Qt.exit(9)}
 }''').replace('// TEST_INPUT', 'TestCase {id:clavier;name:"Reglages";when:false}' if evenements else ''))
-            env = dict(os.environ, HOME=d, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", XDG_RUNTIME_DIR=str(root / "runtime"), XDG_CACHE_HOME=str(root / "cache"))
-            env.pop("WAYLAND_DISPLAY", None)
-            r = subprocess.run(["qs", "--no-color", "-p", str(root / "qml/shell.qml")], env=env, text=True, capture_output=True, timeout=12)
+            env = dict(vrai.env if vrai else os.environ, HOME=str(vrai.home) if vrai else d, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software", XDG_RUNTIME_DIR=str(root / "runtime"), XDG_CACHE_HOME=str(root / "cache"))
+            for k in ("HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY"):
+                env.pop(k, None)
+            programme_qs = shutil.which("qs") or "qs"   # le faux HOME peut avoir son propre faux qs
+            r = subprocess.run([programme_qs, "--no-color", "-p", str(root / "qml/shell.qml")], env=env, text=True, capture_output=True, timeout=12)
             sortie = r.stdout + r.stderr
             self.assertEqual(r.returncode, 0, sortie)
             for erreur in ("ReferenceError", "TypeError", "Cannot assign", "Binding loop", "is not a type"):
                 self.assertNotIn(erreur, sortie)
             p = root / "calls"
             return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def test_transition_aide_infobulle_et_remise_sans_auto(self):
+        from tests.test_themes import Base
+        base = Base()
+        base.setUp()
+        try:
+            for anglais, aide, bulle in ((False, "Choix gardé pour ce thème.", "Transition du thème"),
+                                        (True, "Choice saved for this theme.", "Theme's transition")):
+                with self.subTest(anglais=anglais):
+                    base.env["NC_LANGUE"] = "en" if anglais else "fr"
+                    for args in (("set", "STYLE", "nord"), ("set", "BUREAUX_TRANSITION", "page")):
+                        r = base.nc(*args)
+                        self.assertEqual(r.returncode, 0, r.stderr)
+                    r = base.nc("catalogue", "--json")
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    transition = next(x for x in json.loads(r.stdout) if x["cle"] == "BUREAUX_TRANSITION")
+                    self.executer('''
+if(etape===0){creer("Animations");etape++;return}
+if(fen.enCours)return
+var r=fen.reglage("BUREAUX_TRANSITION")
+function chercherRemise(item){if(item.icone==="restart_alt")return item;for(var i=0;i<item.children.length;i++){var b=chercherRemise(item.children[i]);if(b)return b}return null}
+var bouton=chercherRemise(fen.contentItem)
+if(!bouton)return
+verifier(bouton.aide===BULLE,"infobulle : "+bouton.aide)
+verifier(r.aide.includes(AIDE),"aide : "+r.aide)
+// Bloquer la file : observer la valeur locale AVANT toute réponse de la commande.
+fen.commandeEnCours=true
+fen.remettre("BUREAUX_TRANSITION")
+verifier(fen.reglage("BUREAUX_TRANSITION").valeur==="horizon","la remise passe par auto")
+verifier(!fen.reglage("BUREAUX_TRANSITION").modifie,"la remise n'est plus un choix personnel")
+verifier(fen.file[0].argv.slice(1,3).join(" ") === "reset BUREAUX_TRANSITION","vraie commande de remise")
+verifier(fen.file[0].argv.slice(-2).join(" ") === "--theme-affiche nord","thème du catalogue transmis à la remise")
+Qt.quit()
+'''.replace("BULLE", json.dumps(bulle)).replace("AIDE", json.dumps(aide)), transition=transition, anglais=anglais)
+        finally:
+            base.doCleanups()
+
+    def verifier_transition_theme_change(self, action):
+        from tests.test_transition_par_theme import BaseTransition
+        base = BaseTransition()
+        base.setUp()
+        try:
+            base.choix("pluie")
+            base.theme("oled")
+            base.choix("fondu")
+            base.theme("nord")
+            scenario = '''
+if(etape===0){creer("Animations");etape++;return}
+if(fen.enCours)return
+var r=fen.reglage("BUREAUX_TRANSITION")
+if(etape===1){
+ verifier(r.valeur==="pluie","l'écran affiche Nord")
+ // Une vraie commande terminée, sans relire le catalogue de cette fenêtre.
+ fen.enfiler({argv:[fen.bin+"nc-reglages","set","STYLE","oled"],relire:false})
+ etape++;return}
+if(etape===2){
+ verifier(r.defaut===ORIGINE,"l'écran est encore sur Nord")
+ ACTION
+ etape++;return}
+if(etape===3){
+ verifier(fen.erreur&&fen.message.includes("Le thème a changé"),"écriture périmée acceptée : "+fen.message)
+ verifier(r.valeur==="fondu"&&r.theme==="oled","le catalogue n'a pas été rafraîchi")
+ Qt.quit()}
+'''
+            geste = ('fen.remettre("BUREAUX_TRANSITION")' if action == "remise" else
+                     'fen.regler("BUREAUX_TRANSITION",r.defaut)' if action == "origine" else
+                     'fen.regler("BUREAUX_TRANSITION","page")')
+            self.executer(scenario.replace("ACTION", geste).replace("ORIGINE", json.dumps(base.origine("nord"))), vrai=base)
+            self.assertEqual(base.memoire(), {"nord": "pluie", "oled": "fondu"})
+        finally:
+            base.doCleanups()
+
+    def test_transition_remise_theme_change(self):
+        self.verifier_transition_theme_change("remise")
+
+    def test_transition_choix_theme_change(self):
+        self.verifier_transition_theme_change("choix")
+
+    def test_transition_origine_theme_change(self):
+        self.verifier_transition_theme_change("origine")
+
+    def test_transition_origine_changee_pendant_affichage(self):
+        from tests.test_transition_par_theme import BaseTransition
+        base = BaseTransition()
+        base.setUp()
+        try:
+            base.choix("pluie")
+            mise_a_jour = ("import json;from pathlib import Path;p=Path(" + repr(str(base.themes / "nord.json")) + ");"
+                          "d=json.loads(p.read_text());d['reglages']['BUREAUX_TRANSITION']='page';p.write_text(json.dumps(d))")
+            self.executer('''
+if(etape===0){creer("Animations");etape++;return}
+if(fen.enCours)return
+var r=fen.reglage("BUREAUX_TRANSITION")
+if(etape===1){
+ verifier(r.defaut==="horizon","origine initiale")
+ fen.enfiler({argv:["/usr/bin/python3","-c",MISE_A_JOUR],relire:false});etape++;return}
+if(etape===2){fen.regler("BUREAUX_TRANSITION",r.defaut);etape++;return}
+if(etape===3){
+ verifier(!r.modifie&&r.valeur==="page","l'ancienne origine affichée devient un choix : "+r.valeur)
+ Qt.quit()}
+'''.replace("MISE_A_JOUR", json.dumps(mise_a_jour)), vrai=base)
+            self.assertEqual(base.memoire(), {})
+            base.verifier("page")
+        finally:
+            base.doCleanups()
 
     def test_catalogue_recherche_bascule_et_remise(self):
         appels = self.executer('''
@@ -386,6 +498,91 @@ if(etape===6&&(!titre||!titre.visible)){verifier(fen.visible,"la fenêtre des r�
 ''', evenements=True, resultats=True)
         self.assertEqual([a for a in appels if a[0] in ("action-test", "set")],
                          [["action-test", "avertissement"], ["action-test", "echec"], ["set", "GESTES", "non"]])
+
+
+def cas_transition_memoire(etat):
+    def test(self):
+        from tests.test_transition_par_theme import BaseTransition, CLE
+        from tests.test_transition_relecture import preparer_modifie
+        base = BaseTransition()
+        base.setUp()
+        try:
+            modifie, valeur, origine = preparer_modifie(base, etat)
+            catalogue = json.loads(base.commande("catalogue", "--json"))
+            transition = next(r for r in catalogue if r["cle"] == CLE)
+            self.executer('''
+if(etape===0){creer("Animations");etape++;return}
+if(fen.enCours || !fen.reglage("BUREAUX_TRANSITION"))return
+function chercherRemise(item){if(item.icone==="restart_alt")return item;for(var i=0;i<item.children.length;i++){var b=chercherRemise(item.children[i]);if(b)return b}return null}
+var bouton=chercherRemise(fen.contentItem)
+if(!bouton)return
+verifier(fen.reglage("BUREAUX_TRANSITION").modifie===MODIFIE,"modifie du catalogue")
+verifier(fen.reglage("BUREAUX_TRANSITION").valeur===VALEUR,"transition affichée")
+verifier(bouton.visible===MODIFIE,"présence du bouton de remise")
+verifier(fen.nbModifies===(MODIFIE ? 1 : 0),"compteur des préférences")
+fen.filtreModifies=true
+verifier(fen.visibles.some(r=>r.cle==="BUREAUX_TRANSITION")===MODIFIE,"filtre des préférences")
+fen.commandeEnCours=true
+fen.remettre("BUREAUX_TRANSITION")
+verifier(!fen.reglage("BUREAUX_TRANSITION").modifie,"remise locale de la préférence")
+verifier(fen.reglage("BUREAUX_TRANSITION").valeur===ORIGINE,"origine après remise")
+verifier(fen.nbModifies===0,"compteur après remise")
+Qt.quit()
+'''.replace("MODIFIE", "true" if modifie else "false").replace("ORIGINE", json.dumps(origine)).replace("VALEUR", json.dumps(valeur)), transition=transition)
+            base.commande("reset", CLE)
+            base.verifier(origine)
+        finally:
+            base.doCleanups()
+    return test
+
+
+from tests.test_transition_relecture import ETATS_MODIFIE
+for _etat in ETATS_MODIFIE:
+    setattr(FenetreReglages, "test_transition_memoire_" + _etat, cas_transition_memoire(_etat))
+
+
+def cas_transition_commande_reelle(action, egale):
+    def test(self):
+        from tests.test_transition_par_theme import BaseTransition, CLE, MEMOIRE
+        base = BaseTransition()
+        base.setUp()
+        try:
+            origine = base.origine("nord")
+            v = origine if egale else "page"
+            base.conf.write_text("STYLE=nord\n" + MEMOIRE + "=" + json.dumps({"nord": v, "oled": "fondu"}) + "\n")
+            catalogue = json.loads(base.commande("catalogue", "--fenetre"))
+            transition = next(r for r in catalogue if r["cle"] == CLE)
+            self.executer('''
+if(etape===0){creer("Animations");etape++;return}
+if(fen.enCours || fen.commandeEnCours || fen.file.length)return
+var r=fen.reglage("BUREAUX_TRANSITION")
+if(!r)return
+if(etape===1){
+ verifier(r.modifie,"préférence présente avant la commande")
+ ACTION
+ etape++;return
+}
+verifier(!fen.erreur,"commande exécutée sans erreur")
+verifier(!r.modifie,"préférence absente après la vraie commande et relecture")
+verifier(r.valeur===ORIGINE,"origine relue après la commande")
+function chercherRemise(item){if(item.icone==="restart_alt")return item;for(var i=0;i<item.children.length;i++){var b=chercherRemise(item.children[i]);if(b)return b}return null}
+var bouton=chercherRemise(fen.contentItem)
+if(!bouton)return
+verifier(!bouton.visible,"bouton absent après relecture")
+Qt.quit()
+'''.replace("ACTION", 'fen.remettre("BUREAUX_TRANSITION")' if action == "reset" else 'fen.regler("BUREAUX_TRANSITION",r.defaut)').replace("ORIGINE", json.dumps(origine)), transition=transition, vrai=base)
+            base.verifier(origine)
+            base_catalogue = json.loads(base.commande("catalogue", "--fenetre"))
+            self.assertFalse(next(r for r in base_catalogue if r["cle"] == CLE)["modifie"])
+            self.assertEqual(base.memoire(), {"oled": "fondu"})
+        finally:
+            base.doCleanups()
+    return test
+
+
+for _action, _egale in (("reset", False), ("reset", True), ("set", True)):
+    setattr(FenetreReglages, "test_transition_reelle_%s_%s" % (_action, "origine" if _egale else "choix"),
+            cas_transition_commande_reelle(_action, _egale))
 
 
 if __name__ == "__main__":

@@ -363,15 +363,27 @@ FloatingWindow {
     function charger() { if (lecture.running) relire = true; else lecture.running = true }
     function enfiler(c) { file = file.concat([c]); suivant() }
     function commande(args, entree) { enfiler({ argv: [bin + "nc-reglages"].concat(args), entree: entree, relire: true }) }
+    function contexteTransition(cle) {
+        var r = reglage(cle)
+        return cle === "BUREAUX_TRANSITION" && r && r.theme ? ["--theme-affiche", String(r.theme)] : []
+    }
     function regler(cle, valeur) {
+        var r = reglage(cle)
+        if (cle === "BUREAUX_TRANSITION" && r && String(valeur) === String(r.defaut)) { remettre(cle); return }
+        var contexte = contexteTransition(cle)
         localement(cle, String(valeur))
         if (cle === "SNIPPET_AJOUTER") commande(["set", cle, "-"], String(valeur))
-        else commande(["set", cle, String(valeur)])
+        else commande(["set", cle, String(valeur)].concat(contexte))
     }
-    function remettre(cle) { var r = reglage(cle); if (r) localement(cle, r.defaut); commande(["reset", cle]) }
+    function remettre(cle) {
+        var contexte = contexteTransition(cle)
+        var r = reglage(cle)
+        if (r) localement(cle, r.defaut)
+        commande(["reset", cle].concat(contexte))
+    }
     function localement(cle, v) {
         var r = reglage(cle)
-        if (!r || r.valeur === v) return
+        if (!r || (r.valeur === v && !(cle === "BUREAUX_TRANSITION" && r.modifie && v === String(r.defaut)))) return
         var n = Object.assign({}, r)
         n.valeur = v; n.modifie = v !== String(r.defaut)
         if (r.genre === "ouinon" || r.genre === "choix" || r.genre === "hz") {
@@ -1381,7 +1393,7 @@ FloatingWindow {
                                     rond: true; width: 30; height: 30; icone: "restart_alt"
                                     accent: fen.accentReglages; contour: PetalePanneaux.actif
                                     visible: ligne.r.modifie && !(ligne.r.genre === "raccourci" && (ligne.r.desactive || ligne.r.mien !== ""))
-                                    aide: ligne.r.genre === "raccourci" ? Reglages.t("Touches d'origine", "Original keys") : Reglages.t("Valeur de la config", "Config value")
+                                    aide: ligne.r.genre === "raccourci" ? Reglages.t("Touches d'origine", "Original keys") : ligne.r.cle === "BUREAUX_TRANSITION" ? Reglages.t("Transition du thème", "Theme's transition") : Reglages.t("Valeur de la config", "Config value")
                                     onClic: { liste.currentIndex = ligne.index; fen.remettreLigne(ligne.r) }
                                 }
                             }

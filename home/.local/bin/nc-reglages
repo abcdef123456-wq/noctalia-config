@@ -1020,9 +1020,9 @@ REGLAGES = [
        ("slidevert", L("Glisse vers le haut", "Slides up")), ("slide", L("Glisse sur le côté", "Slides sideways")),
        ("fade", L("Fondu", "Fade"))], groupe="hypr"),
     R("BUREAUX_TRANSITION", "Animations", L("Passage de bureau du thème", "Theme workspace transition"), "choix", "auto",
-      L("Chaque thème a le sien. « (plugin) » : dessiné par le plugin nc-gestes, sinon une animation proche. "
+      L("Choix gardé pour ce thème. « (plugin) » : dessiné par le plugin nc-gestes, sinon une animation proche. "
         "Automatique : suit « Passage d'un bureau à l'autre ».",
-        "Each theme has its own. \"(plugin)\": drawn by the nc-gestes plugin, otherwise a close animation. "
+        "Choice saved for this theme. \"(plugin)\": drawn by the nc-gestes plugin, otherwise a close animation. "
         "Automatic: follows \"Switching workspaces\"."),
       [("auto", L("Automatique", "Automatic")), ("espaces", L("Glisse et se pose", "Slides and settles")),
        ("coupure", L("File et s'arrête net", "Runs and stops dead")), ("voile", L("Voile qui glisse", "Sliding veil")),
@@ -2537,6 +2537,8 @@ def ecrire(vals):
 
 
 def _ecrire(vals):
+    if TRANSITIONS_THEMES in vals and not transitions_memorisees(vals, valides=False):
+        synchroniser_transition(vals)            # même une autre clé ne doit pas réécrire une mémoire vide
     avant = lire()
     lignes = ["# Tes réglages de noctalia-config : seulement ce que tu as changé, le reste suit la config.",
               "# Gardé tel quel par les mises à jour. Le plus simple pour le changer : la commande nc-reglages."]
@@ -3168,7 +3170,63 @@ def effectifs(vals):
     return {**{k: v for k, v in style_vals().items() if k != "STYLE"}, **vals}
 
 
+# Hors catalogue : lire/ecrire gardent aussi les clés cachées, sans les proposer comme réglages.
+TRANSITIONS_THEMES = "BUREAUX_TRANSITION_THEMES"
+
+
+def transition_origine(vals):
+    try:
+        return theme_choisi(vals.get("STYLE") or "noctalia")["reglages"].get("BUREAUX_TRANSITION", "auto")
+    except ValueError:
+        return "auto"                             # thème supprimé : pas de transition héritée d'un autre
+
+
+def transitions_memorisees(vals, valides=True):
+    """Ancien choix repris une seule fois ; les entrées inutilisables restent dans la mémoire."""
+    try:
+        memoire = json.loads(vals.get(TRANSITIONS_THEMES, "{}"))
+    except (ValueError, RecursionError):
+        memoire = {}
+    if not isinstance(memoire, dict):
+        memoire = {}
+    if TRANSITIONS_THEMES not in vals and vals.get("BUREAUX_TRANSITION"):
+        memoire[vals.get("STYLE") or "noctalia"] = vals["BUREAUX_TRANSITION"]
+    if not valides:
+        return memoire                          # écrire une projection ne purge jamais les préférences
+    themes = charger_themes()[0]
+    permis = {k for k, _ in PAR_CLE["BUREAUX_TRANSITION"].choix()}
+    return {k: v for k, v in memoire.items() if (k in themes or k == "noctalia")
+            and isinstance(v, str) and v in permis}
+
+
+def synchroniser_transition(vals, choix=None):
+    """Sous verrou : mémoire par thème et ligne effective pour les lecteurs existants."""
+    memoire = transitions_memorisees(vals, valides=False)
+    style = vals.get("STYLE") or "noctalia"
+    origine = transition_origine(vals)
+    if choix is not None:
+        if choix == origine:
+            memoire.pop(style, None)
+        else:
+            memoire[style] = choix
+    vals[TRANSITIONS_THEMES] = json.dumps(memoire, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+    v = transitions_memorisees(vals).get(style, origine)
+    vals.pop("BUREAUX_TRANSITION", None)
+    if v != origine:
+        vals["BUREAUX_TRANSITION"] = v
+    if not memoire:
+        vals.pop(TRANSITIONS_THEMES, None)        # le marqueur temporaire n'est jamais écrit vide
+
+
+def reglage_modifie(vals, cle):
+    if cle == "BUREAUX_TRANSITION":
+        return (vals.get("STYLE") or "noctalia") in transitions_memorisees(vals, valides=False)
+    return cle in vals
+
+
 def valeur(vals, cle):
+    if cle == "BUREAUX_TRANSITION":
+        return transitions_memorisees(vals).get(vals.get("STYLE") or "noctalia", transition_origine(vals))
     if cle in vals:
         return vals[cle]
     st = style_vals()
@@ -3226,24 +3284,39 @@ def montrer_sure(vals, cle):
 UN_INDICATEUR_VPN = (("VPN_PILULE_BARRE", "oui"), ("VPN_MASQUER_TRAY", "oui"), ("VPN_INDICATEUR", "non"), ("VPN_BOUCLIER_WIFI", "non"))
 
 
-def regler(vals, cle, v):
-    """Change (ou remet, si v est la valeur de la config) un réglage ; renvoie son groupe d'application."""
+class ThemeChange(ValueError):
+    pass
+
+
+def regler(vals, cle, v, theme_affiche=None):
+    """Change un réglage ; None remet la transition. Le thème affiché est contrôlé sous verrou."""
     r = PAR_CLE[cle]
     theme = theme_choisi(str(v).strip()) if cle == "STYLE" else None    # thème mal écrit ou absent : refusé, rien n'est écrit
     if theme:
         _style_choisi[0] = theme["nom"]            # choisi par la personne : appliquer_style pose son dossier de fonds
-    v = r.valider(v)
+    if v is not None or cle != "BUREAUX_TRANSITION":
+        v = r.valider(v)
     # Fichier relu juste avant d'écrire : un réglage changé ailleurs entre-temps (autre fenêtre de nc-reglages,
     # ligne de commande) n'est pas écrasé ; vals est mis à jour sur place avec l'état du fichier
     with verrou():
         frais = lire()
         vals.clear()
         vals.update(frais)
+        if cle == "BUREAUX_TRANSITION":
+            if theme_affiche is not None and theme_affiche != (vals.get("STYLE") or "noctalia"):
+                raise ThemeChange(T("Le thème a changé, réglages relus.", "The theme changed, settings reloaded."))
+            theme_choisi(vals.get("STYLE") or "noctalia")   # un thème indisponible ne permet aucune modification
+            if v is None:
+                v = transition_origine(vals)     # vraie remise, décidée seulement après la relecture verrouillée
+        if cle == "STYLE":
+            synchroniser_transition(vals)        # reprendre l'ancien choix AVANT de changer son thème
         base = style_vals().get(cle, r.defaut) if cle != "STYLE" else r.defaut
         if v == base:
             vals.pop(cle, None)
         else:
             vals[cle] = v
+        if cle in ("STYLE", "BUREAUX_TRANSITION"):
+            synchroniser_transition(vals, v if cle == "BUREAUX_TRANSITION" else None)
         if cle == "BARRE_MODULAIRE":
             try:
                 regler_barre(vals)
@@ -3264,6 +3337,8 @@ def regler(vals, cle, v):
         # Langue changée : le texte suit tout de suite (écran des réglages ouvert)
         global EN
         EN = _langue() == "en"
+    if cle == "BUREAUX_TRANSITION" and v == transition_origine(vals) and base != v:
+        return "style"                           # remise après mise à jour : publier aussi la nouvelle origine dans style.conf
     return r.groupe
 
 
@@ -4124,8 +4199,16 @@ def ile_y(theme):
 def appliquer_style(vals):
     """Écrit les valeurs du style choisi dans style.conf (lues par Hyprland, l'île et nc-reglages) et change la palette
     de Noctalia (Apple), en gardant celle d'avant pour la remettre."""
-    style = vals.get("STYLE", "noctalia")
-    theme = theme_choisi(style)                    # thème mal écrit : ValueError ici, style.conf reste comme avant
+    with verrou():
+        frais = lire()                           # installation, mise à jour ou sauvegarde : fichier actuel
+        style = frais.get("STYLE") or "noctalia"
+        theme = theme_choisi(style)               # valider AVANT toute écriture, même de la mémoire
+        avant = dict(frais)
+        synchroniser_transition(frais)
+        if frais != avant:
+            ecrire(frais)
+        vals.clear()
+        vals.update(frais)
     texte = "# Écrit par nc-reglages : valeurs du style du bureau. Ne pas éditer (nc-reglages → Apparence).\n"
     texte += f"STYLE={style}\n"
     prereglage = dict(theme["reglages"])
@@ -4625,7 +4708,7 @@ class Ecran:
                 continue
             if y >= h - 4:
                 break
-            n = len(rc.read_conf()) if (s == "Raccourcis" and rc) else sum(1 for r in reglages if r.section == s and r.cle in self.vals)
+            n = len(rc.read_conf()) if (s == "Raccourcis" and rc) else sum(1 for r in reglages if r.section == s and reglage_modifie(self.vals, r.cle))
             if i == self.sec:
                 attr = (curses.A_REVERSE | self.ACC | curses.A_BOLD) if self.focus == "sections" else (curses.A_BOLD | self.ACC)
                 e.addstr(y, 1, couper(f" {nom_section(s)}", lg - 3).ljust(lg - 3), attr)
@@ -4656,7 +4739,7 @@ class Ecran:
                     v = f"‹ {v} ›"
                 elif sel:
                     v = f"{v}   ↵"
-                self.ligne(y, x0, iw, col, it.nom, v, sel, it.cle in self.vals)
+                self.ligne(y, x0, iw, col, it.nom, v, sel, reglage_modifie(self.vals, it.cle))
             elif it["genre"] == "titre":
                 e.addstr(y, x0, couper(it["nom"], iw), curses.A_BOLD | self.ACC)
             elif it["genre"] == "assistant":
@@ -4682,8 +4765,8 @@ class Ecran:
                 aide = cur.aide
                 st = style_vals()
                 du_style = cur.cle in st and cur.cle != "STYLE"
-                if cur.cle in self.vals:
-                    base = st[cur.cle] if du_style else cur.defaut
+                if reglage_modifie(self.vals, cur.cle):
+                    base = transition_origine(self.vals) if cur.cle == "BUREAUX_TRANSITION" else st[cur.cle] if du_style else cur.defaut
                     if EN:
                         origine = "Desktop style" if du_style else "Config"
                         aide = (aide + "  " if aide else "") + f"{origine} value: {cur.montrer(base)} (r to restore it)."
@@ -5111,7 +5194,12 @@ class Ecran:
 
     def poser(self, r, v):
         try:
-            g = regler(self.vals, r.cle, v)
+            theme_affiche = (self.vals.get("STYLE") or "noctalia") if r.cle == "BUREAUX_TRANSITION" else None
+            g = regler(self.vals, r.cle, v, theme_affiche)
+        except ThemeChange as err:
+            self.lignes_r = self.lignes_n = None
+            self.statut(str(err), erreur=True)
+            return False
         except ValueError as err:
             self.statut(T("Valeur refusée : ", "Value rejected: ") + str(err), erreur=True)
             return False
@@ -5131,6 +5219,7 @@ class Ecran:
             v = valeur(self.vals, r.cle)
             opts = [("✓ " if c == v else "  ") + n for c, n in ch]
             extra = r.genre == "hz"
+            origine = transition_origine(self.vals) if r.cle == "BUREAUX_TRANSITION" else None
             i = self.choisir(r.nom, opts + ([T("  Autre fréquence…", "  Other refresh rate…")] if extra else []))
             if i is None:
                 return
@@ -5140,7 +5229,7 @@ class Ecran:
                 if t:
                     self.poser(r, t)
                 return
-            return self.poser(r, ch[i][0])
+            return self.poser(r, None if ch[i][0] == origine else ch[i][0])
         sep = "" if EN and r.unite in ("%", "/s") else " "
         aide = {"entier": T("De ", "From ") + f"{r.mini}{T(' à ', ' to ')}{r.maxi}{sep + r.unite if r.unite else ''}",
                 "dossier": T("Un chemin (ex. ~/Images/Captures), ou auto", "A path (e.g. ~/Pictures/Screenshots), or auto"),
@@ -5324,9 +5413,10 @@ class Ecran:
                     self.changer(cur, 1)
                 elif c in ("\n", "\r", " ", curses.KEY_ENTER):
                     self.entree(cur)
-                elif c in ("r", "R") and cur.cle in self.vals:
+                elif c in ("r", "R") and reglage_modifie(self.vals, cur.cle):
                     st = style_vals()
-                    if self.poser(cur, st[cur.cle] if cur.cle in st and cur.cle != "STYLE" else cur.defaut):
+                    base = None if cur.cle == "BUREAUX_TRANSITION" else st[cur.cle] if cur.cle in st and cur.cle != "STYLE" else cur.defaut
+                    if self.poser(cur, base):
                         du = cur.cle in st and cur.cle != "STYLE"
                         self.statut(T(f"{cur.nom} : valeur {'du style' if du else 'de la config'}",
                                       f"{cur.nom}: {'desktop style' if du else 'config'} value"))
@@ -5530,9 +5620,12 @@ def catalogue(vals, tous_themes=False):
     for r in reglages_visibles(vals, tous_themes):
         v = valeur_sure(vals, r.cle)[0]
         res.append(dict(cle=r.cle, section=r.section, sectionNom=nom_section(r.section), nom=r.nom, genre=r.genre,
-                        defaut=r.defaut, aide=r.aide, choix=[[a, b] for a, b in r.choix()] if r.genre in ("ouinon", "choix", "hz") else [],
+                        defaut=transition_origine(vals) if r.cle == "BUREAUX_TRANSITION" else r.defaut,
+                        aide=r.aide, choix=[[a, b] for a, b in r.choix()] if r.genre in ("ouinon", "choix", "hz") else [],
                         mini=r.mini, maxi=r.maxi, pas=r.pas, unite=r.unite, zero=r.zero, valeur=v, affiche=montrer_sure(vals, r.cle),
-                        modifie=r.cle in vals, groupe=r.groupe))
+                        modifie=reglage_modifie(vals, r.cle), groupe=r.groupe))
+        if r.cle == "BUREAUX_TRANSITION":
+            res[-1]["theme"] = vals.get("STYLE") or "noctalia"   # contexte de la ligne affichée, pas du futur clic
     # Actions qui ouvrent une fenêtre (pas des valeurs) : en tête de leur section
     actions = [dict(cle="action:jarvis-connexion", section="Agents IA (coucou)", sectionNom=nom_section("Agents IA (coucou)"),
                     nom=T("Connexion à l'assistant JARVIS", "JARVIS assistant connection"), genre="action", defaut="",
@@ -6408,6 +6501,13 @@ def lignes_snippets():
 
 def cli(a):
     vals = lire()
+    theme_affiche = None
+    if any(x.startswith("--theme-affiche") for x in a):
+        if not (a[0] in ("set", "reset") and len(a) == (5 if a[0] == "set" else 4)
+                and a[1] == "BUREAUX_TRANSITION" and a[-2] == "--theme-affiche" and a[-1].strip()
+                and not any(x.startswith("--theme-affiche") for x in a[:-2])):
+            sys.exit(T("nc-reglages : contexte de thème invalide.", "nc-settings: invalid theme context."))
+        theme_affiche, a = a[-1], a[:-2]
     if a[0] == "liens-web":
         liens_web_cli(a[1:])
         return
@@ -6469,7 +6569,7 @@ def cli(a):
             if r.section != sec:
                 print(f"\n  {nom_section(r.section)}")
                 sec = r.section
-            m = "●" if r.cle in vals else " "
+            m = "●" if reglage_modifie(vals, r.cle) else " "
             print(f"   {m} {r.nom:<44} {montrer_sure(vals, r.cle):<30} {r.cle}")
         print()
     elif a[0] in ("vpn-un-indicateur", "vpn-single-indicator") and len(a) == 1:
@@ -6505,7 +6605,9 @@ def cli(a):
             sys.exit(f"nc-reglages : {e}")
     elif a[0] == "set" and len(a) == 3 and a[1] in PAR_CLE:
         try:
-            g = regler(vals, a[1], a[2])
+            g = regler(vals, a[1], a[2], theme_affiche)
+        except ThemeChange as e:
+            sys.exit(f"nc-reglages : {e}")
         except ValueError as e:
             sys.exit(T(f"nc-reglages : valeur refusée pour {a[1]} : {e}", f"nc-settings: value rejected for {a[1]}: {e}"))
         appliquer([g] if g else [], vals)
@@ -6518,13 +6620,27 @@ def cli(a):
             sys.exit(T(f"nc-reglages : {e}", f"nc-settings: {e}"))
         print(T(f"Plugin {a[1]} activé.", f"Plugin {a[1]} enabled."))
     elif a[0] == "reset":
+        if len(a) > 2:
+            sys.exit(T("nc-reglages : usage : reset [CLÉ]", "nc-settings: usage: reset [KEY]"))
+        if a[1:] == ["BUREAUX_TRANSITION"]:
+            try:
+                g = regler(vals, "BUREAUX_TRANSITION", None, theme_affiche)
+            except ValueError as e:
+                sys.exit(f"nc-reglages : {e}")
+            appliquer([g] if g else [], vals)
+            print(T("Valeur de la config remise.", "Config value restored."))
+            return
         if len(a) == 2 and a[1] not in PAR_CLE:
             sys.exit(T(f"nc-reglages : réglage inconnu : {a[1]}", f"nc-settings: unknown setting: {a[1]}"))
         with verrou():
             vals = lire()                        # relu sous le verrou : rien d'écrasé entre-temps
             barre_reset = a[1:] == ["BARRE_MODULAIRE"] or len(a) == 1 and "BARRE_MODULAIRE" in vals
             if len(a) == 2:
+                if a[1] == "STYLE":
+                    synchroniser_transition(vals)
                 vals.pop(a[1], None)
+                if a[1] == "STYLE":
+                    synchroniser_transition(vals)
                 groupes = {PAR_CLE[a[1]].groupe}
             else:
                 groupes = {PAR_CLE[k].groupe for k in vals if k in PAR_CLE}
@@ -6539,14 +6655,30 @@ def cli(a):
                 sys.exit(f"nc-reglages : {e}")
         appliquer([g for g in groupes if g], vals)
         print(T("Valeur de la config remise.", "Config value restored."))
-    elif a[0] == "pour-le-cloud" and len(a) == 1:
-        # Entrée : un reglages.conf (1 Mo au plus) ; sortie : les seules lignes CLE=valeur qui partent sur le cloud
-        garde = {}
+    elif a[0] == "pour-le-cloud" and a[1:] in ([], ["--export"]):
+        # Le filtre d'import reste pur ; --export ajoute seulement le thème source et son choix actif.
+        garde, brut = {}, {}
         for l in sys.stdin.buffer.read(1024 ** 2).decode("utf-8", "replace").splitlines():
             m = re.fullmatch(r"\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*", l)
+            if m:
+                brut[m[1]] = re.sub(r'^"(.*)"$', r"\1", m[2])
             v = pour_le_cloud(m[1], m[2]) if m else None
             if v is not None:
                 garde[m[1]] = v
+        if a[1:]:
+            garde.pop("BUREAUX_TRANSITION", None)   # seule la mémoire active, ancien format compris, fait foi
+            style = brut.get("STYLE") or "noctalia"
+            v = pour_le_cloud("STYLE", style)
+            if v is None:
+                garde.pop("STYLE", None)
+                garde.pop("BUREAUX_TRANSITION", None)   # thème inconnu : les autres réglages partent quand même
+            else:
+                garde["STYLE"] = v
+                memoire = transitions_memorisees(brut, valides=False)
+                if style in memoire:
+                    brute = memoire[style]             # comme la lecture locale : pas de valeur « presque » valide
+                    v = pour_le_cloud("BUREAUX_TRANSITION", brute) if isinstance(brute, str) and brute == brute.strip() else None
+                    garde["BUREAUX_TRANSITION"] = v if v is not None else ""  # présente mais refusée à l'import : choix local gardé
         sys.stdout.write("".join(f"{k}={v}\n" for k, v in garde.items()))
     elif a[0] in ("appliquer", "apply"):
         echecs = appliquer(["style", "veille", "terminal", "noctalia"] + (["curseur"] if "CURSEUR_TAILLE" in vals else []), vals)
