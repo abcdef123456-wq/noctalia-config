@@ -416,6 +416,11 @@ class Session:
         self.termine = threading.Event()
 
     def demarrer(self):
+        # Mise à jour : le terminal d'où nc-maj a ouvert la fenêtre peut être fermé, elle continue comme ouverte par la
+        # notification (sinon SIGHUP la tue et laisse nc-maj orphelin, verrou gardé). Une fonction, pas SIG_IGN, qui
+        # serait hérité. Hors mise à jour, install.sh est chef de session du pty : il reçoit SIGHUP et s'arrête seul.
+        if self.maj:
+            signal.signal(signal.SIGHUP, lambda *_: None)
         self._dossier = tempfile.mkdtemp(prefix="nc-installeur-")  # 0700
         sortie, entree = (os.path.join(self._dossier, n) for n in ("sortie", "entree"))
         os.mkfifo(sortie, 0o600)
