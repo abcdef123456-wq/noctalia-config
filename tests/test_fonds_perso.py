@@ -11,6 +11,7 @@ montre le fond masqué. Le fond affiché masqué ou rangé est reposé
 F5 : les fonds posés par toi à la racine ne bougent pas tout seuls ; nc-fonds a-ranger les compte (les fonds livrés de
 la base, absents de CREDITS.tsv, ne comptent pas), ranger / garder répondent une fois pour toutes.
 Tout se passe dans un dossier temporaire : HOME et XDG_* y pointent."""
+import json
 import os
 import shutil
 import stat
@@ -167,6 +168,82 @@ class EnvFonds(Base):
 
     def journal_de(self, nom):
         return [l for l in self.journal.read_text().splitlines() if l.startswith(nom + " ")]
+
+
+class Carrousel(EnvFonds):
+    def catalogue(self, connecteur):
+        r = self.lance("carrousel", connecteur)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_theme_groupes_masques_et_vignettes_de_l_ecran(self):
+        self.theme()
+        dossier = self.fonds / "nörd ~%"
+        (self.fonds / "nord").rename(dossier)
+        (self.home / ".config/noctalia/zy-reglages.toml").write_text(
+            f'[wallpaper]\ndirectory = "{dossier}///"\n'
+        )
+        cfg = self.home / ".config/nc"
+        cfg.mkdir()
+        (cfg / "style.conf").write_text(f'FONDS_DOSSIER="{dossier}"\n')
+        (self.fonds / "CREDITS.tsv").write_text("fichier\tsource\nnörd ~%/n.png\tx\n")
+        (cfg / "fonds-masques.conf").write_text("nörd ~%/cache.png\n")
+        for nom in ("cache.png", ".secret.jpg", "jpg", "z.TiFF"):
+            (dossier / nom).touch()
+        (dossier / "ailleurs.gif").mkdir()
+        (self.fonds / "racine.webp").touch()
+        (self.fonds / "autre").mkdir()
+        (self.fonds / "autre/hors-groupe.jpg").touch()
+        mes = dossier / "mes-fonds"
+        mes.mkdir()
+        perso = mes / 'a_"é"\\%#-2560x1600-42.PNG'
+        perso.touch()
+        cache = self.home / ".cache/nc/carousel"
+        cle = str(self.fonds).replace("/", "%2F") + "%2Fn%C3%B6rd%20%7E%25"
+        large = cache / cle / "n.png.W.webp"
+        large.parent.mkdir(parents=True)
+        large.touch()
+        flou = cache / (cle + "%2Fmes-fonds") / (perso.name + ".B.webp")
+        flou.parent.mkdir()
+        flou.touch()
+        self.faux("noctalia", 'if [ "$3" = DP-2 ]; then printf "%s\\n" "$PERSO"; else exit 1; fi\n')
+        self.env["PERSO"] = str(perso)
+
+        self.assertEqual(self.catalogue("DP-2"), {
+            "fonds": [
+                dict(chemin=str(dossier / "n.png"), titre="n", livre=True, perso=False, racine=False,
+                     large=str(large), etroit=""),
+                dict(chemin=str(dossier / "z.TiFF"), titre="z", livre=False, perso=False, racine=False,
+                     large="", etroit=""),
+                dict(chemin=str(perso), titre='a "é"\\%#', livre=False, perso=True, racine=False,
+                     large="", etroit=""),
+            ],
+            "theme": True, "actuel": str(perso), "fondFlou": str(flou), "aRanger": 1,
+        })
+        inconnu = self.catalogue("DP-1")
+        self.assertEqual((inconnu["actuel"], inconnu["fondFlou"]), ("", ""))
+        self.assertEqual(self.journal_de("noctalia"),
+                         ["noctalia msg wallpaper-get DP-2", "noctalia msg wallpaper-get DP-1"])
+        flou.unlink()
+        self.assertEqual(self.catalogue("DP-2")["fondFlou"], "")
+
+    def test_racine_et_prompt_deja_repondu(self):
+        livre = self.fonds / "astronaut-dark-5120x2880-22768.jpg"
+        livre.touch()
+        (self.fonds / "Z.jpg").touch()
+        (self.fonds / "b.PNG").touch()
+        (self.fonds / "A.webp").touch()
+        (self.fonds / "a.webp").touch()
+        attendu = [("A.webp", True), ("a.webp", True), (livre.name, False),
+                   ("b.PNG", True), ("Z.jpg", True)]
+        avant = self.catalogue("DP-1")
+        self.assertFalse(avant["theme"])
+        self.assertEqual(avant["aRanger"], 4)
+        self.assertEqual([(Path(x["chemin"]).name, x["racine"]) for x in avant["fonds"]], attendu)
+        self.assertFalse((self.fonds / "mes-fonds").exists())
+        r = self.lance("garder")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.catalogue("DP-1"), dict(avant, aRanger=0))
 
 
 class F3Fonds(EnvFonds):

@@ -511,6 +511,40 @@ io.write(table.concat(out, "\n"))
         self.assertEqual([x.split("|")[0] for x in l], ["/h/u/Pictures/Wallpapers/z.png",
                                                         "/h/u/Pictures/Wallpapers/mes-fonds/r.png"])
 
+    @unittest.skipUnless(LUA, "lua absent")
+    def test_panneau_dimensionne_le_fond_sur_le_connecteur_d_ouverture(self):
+        prog = r"""
+noctalia = {
+  getenv = function() return "fr" end,
+  expandPath = function(p) return p end,
+  outputs = function() return {
+    { name = "eDP-1", width = 1600, height = 1000, focused = true },
+    { name = "DP-10", width = 2560, height = 1440, focused = false },
+  } end,
+  focusedOutputName = function() return "eDP-1" end,
+  wallpaperPath = function(output) return "/fonds/" .. output .. ".png" end,
+  wallpaperDirectory = function() return nil end,
+  fileExists = function() return true end,
+  runAsync = function() end,
+  string = { trim = function(s) return s end },
+}
+local function node(props, children) return { props = props, children = children } end
+ui = { column = node, row = node, image = node, box = node, label = node, button = node }
+panel = { render = function(tree)
+  local bg = tree.children[2].children[1].props
+  print(bg.path:match("/([^/]+)$"), bg.width, bg.height)
+end }
+dofile(arg[1])
+onOpen("DP-10")  -- la sortie signalée par le focus du script est encore eDP-1
+onOpen("eDP-1")
+onOpen("DP-9")   -- débranché depuis le lancement
+onOpen("")       -- lancement sans contexte
+"""
+        r = subprocess.run([LUA, "-", str(PANEL)], input=prog, capture_output=True, text=True, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([ligne.split() for ligne in r.stdout.splitlines()],
+                         [["DP-10.png.B.webp", "2544", "1382"]] + [["eDP-1.png.B.webp", "1584", "942"]] * 3)
+
     # B3 : jamais l'image brute
 
     def test_panneau_n_affiche_jamais_l_original(self):

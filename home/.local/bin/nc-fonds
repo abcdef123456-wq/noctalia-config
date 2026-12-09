@@ -4,6 +4,7 @@
 # Rien ne le livre, install.sh et nc-maj n'y touchent jamais. Boutons du carrousel (Super + W) et de nc-reglages → Fonds d'écran.
 #   nc-fonds dossier                 le chemin de « Mes fonds » (rien n'est créé)
 #   nc-fonds ouvrir                  le crée s'il manque, puis l'ouvre dans le gestionnaire de fichiers
+#   nc-fonds carrousel CONNECTEUR    catalogue JSON en lecture seule pour le carrousel, avec le fond de cet écran
 #   nc-fonds ajouter [IMAGE…]        COPIE les images dans « Mes fonds » (sans image : le sélecteur de fichiers) ; refus
 #                                    clair si ce n'est pas une image, avertissement (pas de refus) sous 2560 x 1600
 #   nc-fonds retirer IMAGE           met à la corbeille un fond de « Mes fonds » (jamais un fond livré) : un fichier dont le
@@ -36,7 +37,7 @@ elif command -v identify >/dev/null; then IDENT=(identify)
 else IDENT=()
 fi
 EXTS="jpg jpeg png webp bmp avif jxl"          # celles que nc-carousel-thumbs découpe
-usage() { echo "usage : nc-fonds dossier | ouvrir | ajouter [--notifier] [IMAGE…] | retirer IMAGE | livres | masquer [--notifier] IMAGE [--poser SUIVANT] | reafficher | a-ranger | ranger [--notifier] [--affiche FOND] [IMAGE] | garder"; }
+usage() { echo "usage : nc-fonds dossier | ouvrir | carrousel CONNECTEUR | ajouter [--notifier] [IMAGE…] | retirer IMAGE | livres | masquer [--notifier] IMAGE [--poser SUIVANT] | reafficher | a-ranger | ranger [--notifier] [--affiche FOND] [IMAGE] | garder"; }
 refus() { echo "$1" >&2; exit 1; }
 
 # Le dossier des fonds lu comme Noctalia : une seule règle, celle de nc-carousel-thumbs
@@ -65,11 +66,11 @@ tiger-dope-amoled-3840x2160-18370.jpg"
 
 # Fonds posés par toi à la racine : images de ~/Pictures/Wallpapers qui ne sont pas des fonds livrés (A_RANGER)
 a_ranger() {
-  local f
+  local f livres_base=$'\n'"$LIVRES_BASE"$'\n'
   A_RANGER=()
   shopt -s nullglob nocaseglob
   for f in "$FONDS"/*.{jpg,jpeg,png,webp,bmp,avif,jxl}; do
-    [ -f "$f" ] && ! grep -qxF -- "${f##*/}" <<<"$LIVRES_BASE" && A_RANGER+=("$f")
+    [ -f "$f" ] && [[ "$livres_base" != *$'\n'"${f##*/}"$'\n'* ]] && A_RANGER+=("$f")
   done
   shopt -u nullglob nocaseglob
 }
@@ -84,6 +85,89 @@ livres() {
   { [ -n "$depot" ] && [ -f "$c" ]; } || c="$FONDS/CREDITS.tsv"
   awk -F '\t' 'NR > 1 && index($1, "/") && $1 !~ /(^|\/)\.\.(\/|$)/ && $1 !~ /(^|\/)mes-fonds\// { print $1 }' "$c" 2>/dev/null
   return 0
+}
+
+carrousel() {
+  local actuel a_ranger=0
+  actuel=$(noctalia msg wallpaper-get "$1" 2>/dev/null) || actuel=""
+  if [ ! -e "$RANGEMENT" ]; then
+    a_ranger
+    a_ranger=${#A_RANGER[@]}
+  fi
+  python3 - "$src" "$mes" "$FONDS" "$MASQUES" "$(livres)" "$EXTS" "$actuel" "$a_ranger" <<'PY'
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from urllib.parse import quote_from_bytes
+
+src, mes, base, masques, livres, exts, actuel, a_ranger = sys.argv[1:]
+home = Path.home()
+cache = home / ".cache/nc/carousel"
+
+
+def texte(fichier):
+    try:
+        return Path(fichier).read_bytes().decode("utf-8", errors="surrogateescape")
+    except OSError:
+        return ""
+
+
+def dossier_cache(dossier):
+    # Même clé que nc-carousel-thumbs ; urllib laisse aussi « ~ » intact par défaut.
+    cle = quote_from_bytes(os.fsencode(dossier.rstrip("/") or "/"), safe="").replace("~", "%7E")
+    return cache / cle
+
+
+def vignette(dossier, nom, variante):
+    chemin = dossier / f"{nom}.{variante}.webp"
+    return str(chemin) if chemin.is_file() else ""
+
+
+masques = set(texte(masques).split("\n"))
+livres = set(livres.split("\n"))
+exts_racine = set(exts.split())
+exts_carrousel = exts_racine | {"gif", "tif", "tiff"}
+base = Path(base)
+fonds = []
+for dossier, perso in ((src, False), (mes, True)):
+    miniatures = dossier_cache(dossier)
+    try:
+        fichiers = sorted(Path(dossier).absolute().iterdir(), key=lambda p: (p.name.casefold(), p.name))
+    except (FileNotFoundError, NotADirectoryError, PermissionError):
+        continue
+    for chemin in fichiers:
+        if chemin.name.startswith("."):
+            continue
+        titre, point, ext = chemin.name.rpartition(".")
+        ext = ext.lower() if point else ""
+        if ext not in exts_carrousel or not chemin.is_file():
+            continue
+        cle = str(chemin.relative_to(base) if chemin.is_relative_to(base) else chemin)
+        if cle in masques:
+            continue
+        livre = not perso and cle in livres
+        titre = re.sub(r"[-_]+", " ", re.sub(r"[-_][0-9]+x[0-9]+[-_]?[0-9]*$", "", titre))
+        fonds.append(dict(chemin=str(chemin), titre=titre, perso=perso, livre=livre,
+                          racine=chemin.parent == base and not livre and ext in exts_racine,
+                          large=vignette(miniatures, chemin.name, "W"),
+                          etroit=vignette(miniatures, chemin.name, "N")))
+
+valeurs = re.findall(r"^[ \t]*FONDS_DOSSIER[ \t]*=[ \t]*(.*)$",
+                     texte(home / ".config/nc/style.conf"), re.MULTILINE)
+style = valeurs[-1].strip() if valeurs else ""
+if style.startswith('"') and style.endswith('"'):
+    style = style[1:-1]
+fond_flou = ""
+if os.path.isabs(actuel):
+    dossier, nom = os.path.split(actuel)
+    fond_flou = vignette(dossier_cache(dossier), nom, "B")
+else:
+    actuel = ""
+print(json.dumps(dict(fonds=fonds, theme=bool(style), actuel=actuel,
+                      fondFlou=fond_flou, aRanger=int(a_ranger))))
+PY
 }
 
 notifier=0
@@ -157,6 +241,10 @@ ajouter() {
 
 case "${1:-}" in
   dossier) printf '%s\n' "$mes" ;;
+  carrousel)
+    [ $# -eq 2 ] && [ -n "$2" ] || { usage >&2; exit 2; }
+    carrousel "$2"
+    exit $? ;;
   ouvrir)
     mkdir -p -- "$mes" || refus "$(t "Impossible de créer $mes." "Cannot create $mes.")"
     setsid xdg-open "$mes" >/dev/null 2>&1 < /dev/null &

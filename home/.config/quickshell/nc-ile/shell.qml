@@ -10,6 +10,7 @@
 //   qs -c nc-ile ipc call ile pageOu charge systeme   la même, avec une page de repli si elle n'existe pas
 //   qs -c nc-ile ipc call ile effacerNotifications | concentration | recherche (Spotlight, Super + R)
 //   qs -c nc-ile ipc call ile projection   projection sur un second écran, comme Windows + P (Super + O)
+//   qs -c nc-ile ipc call ile fonds DP-1   ouvrir / fermer le carrousel de fonds sur cet écran (Super + W)
 //   qs -c nc-ile ipc call ile fiche        fiche des raccourcis, éditable (Super + /)
 //   qs -c nc-ile ipc call ile code         espace de code : le sélecteur de projets façon Raycast (Super + X, nc-code)
 //   qs -c nc-ile ipc call ile vpn          panneau VPN : tunnels VPN et WireGuard de NetworkManager (Super + Alt + V, nc-vpn)
@@ -194,6 +195,19 @@ ShellRoot {
     LazyLoader {
         active: Etat.projection
         Projection {}
+    }
+    // Fonds d'écran : un calque sur l'écran demandé, sans reprendre les réserves des barres.
+    property string ecranFonds: ""
+    LazyLoader {
+        active: racine.ecranFonds !== ""
+        CarrouselFonds {
+            connecteur: racine.ecranFonds
+            onFermeture: racine.ecranFonds = ""
+        }
+    }
+    Connections {
+        target: Etat
+        function onVerrouilleChanged() { if (Etat.verrouille) racine.ecranFonds = "" }
     }
     // Aperçu d'aimantation (nc/raccourcis.lua, pendant le glisser d'une fenêtre vers un bord ou un coin) : le cadre est
     // créé seulement tant qu'une zone est annoncée, puis 300 ms de plus pour son fondu ; rien en mémoire sinon. Zones
@@ -491,7 +505,24 @@ ShellRoot {
             Hyprland.refreshMonitors()
             Etat.basculerControle(ecran.name, cible, "", Qt.rect(pos.x - ecran.x, pos.y - ecran.y, 1, 1))
         }
-        function fermer(): void { Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false); Etat.projection = false }
+        function fermer(): void {
+            Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false); Etat.projection = false
+            racine.ecranFonds = ""
+        }
+        function fonds(connecteur: string): string {
+            if (racine.ecranFonds || Etat.verrouille) {
+                racine.ecranFonds = ""
+                return "ok"
+            }
+            const ecran = Quickshell.screens.find(s => s.name === connecteur)
+                       || Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
+                       || Quickshell.screens[0]
+            if (!ecran) return ""
+            Etat.fermer(); Etat.fermerControle(); Agents.fermerPanneau(false)
+            Quickshell.execDetached(["noctalia", "msg", "panel-close"])
+            racine.ecranFonds = ecran.name
+            return "ok"
+        }
         // nc-plugin-sync, après le chargement du plugin nc-gestes : chaque île renvoie la place de sa pilule
         function gestesAncre(): void { for (const i of ecransIle.instances) i.envoyerAncreGestes(true) }
         function fiche(): void {                                                            // Super + /

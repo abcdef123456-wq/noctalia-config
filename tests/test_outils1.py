@@ -293,7 +293,29 @@ class ShellMsg(Base):
         r = subprocess.run(["bash", str(BIN / "nc-shell-msg"), "wallpapers"], env=env, capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("nc.flou", self.journal_texte(), "le flou n'est pas touché sans dossier de session")
+        self.assertIn("noctalia msg panel-toggle nc/carousel:main\n", self.journal_texte())
         self.assertEqual(Path("/tmp/nc-carousel-blur").exists(), avant)
+
+    def test_carrousel_passe_a_noctalia_si_ipc_quickshell_indisponible(self):
+        self.faux_prog("systemctl", "exit 0")
+        self.faux_prog("qs", "exit 1")
+        self.faux_prog("hyprctl", '''if [ "$*" = "-j monitors" ]; then
+  echo '[{"name":"eDP-1","focused":false},{"name":"DP-10","focused":true}]'
+fi''')
+        env = self.env()
+        env.pop("XDG_RUNTIME_DIR")
+        r = subprocess.run(["bash", str(BIN / "nc-shell-msg"), "wallpapers"], env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("noctalia msg panel-toggle nc/carousel:main DP-10\n", self.journal_texte())
+
+    def test_carrousel_ouvre_sur_le_connecteur_actif_avec_quickshell(self):
+        self.faux_prog("systemctl", "exit 0")
+        self.faux_prog("hyprctl", '''echo '[{"name":"eDP-1","focused":false},{"name":"DP-10","focused":true}]' ''')
+        self.faux_prog("qs", '''echo "qs $*" >> "$JOURNAL"; echo ok''')
+        r = subprocess.run(["bash", str(BIN / "nc-shell-msg"), "wallpapers"], env=self.env(),
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.journal_texte(), "qs -c nc-ile ipc call ile fonds DP-10\n")
 
     def test_avec_dossier_de_session_verrou_puis_flou_remis(self):
         env = self.env()
