@@ -533,6 +533,10 @@ pname() {
     jetbrains-mono:*) ;;
     quickshell:arch|quickshell:fedora) echo quickshell ;;
     quickshell:*) ;;   # pas dans les dépôts officiels : l'île du plugin Noctalia est utilisée
+    qt-webp:arch|qt-webp:suse) echo qt6-imageformats ;;
+    qt-webp:fedora) echo qt6-qtimageformats ;;
+    qt-webp:debian) echo qt6-image-formats-plugins ;;
+    qt-webp:*) ;;
     breeze:fedora) echo plasma-breeze-qt6 ;;   # le style Qt 6 seul, sans les modules de réglage de KDE
     breeze:suse) echo breeze6-style ;;
     # Dictée (nc-dictee) : pw-record, seulement s'il n'y a ni pw-record, ni parec, ni arecord (noms vérifiés dans chaque dépôt)
@@ -1914,6 +1918,13 @@ fi
 # La capture ne sert qu'aux aperçus de la vue des fenêtres (Super + A) : sans elle, l'île Quickshell reste (avant, un
 # Quickshell compilé sans capture faisait perdre toute l'île et ses réglages à la mise à jour, sur Debian)
 if ile_modules; then
+  if [ "$MODE" != files ]; then
+    codec_webp="$(pname qt-webp)"
+    if [ -n "$codec_webp" ]; then
+      pkg_try "$codec_webp"
+      pkg_installed "$codec_webp" || warn "$(t "Le carrousel de fonds d'écran a besoin du paquet $codec_webp pour afficher les miniatures." "The wallpaper carousel needs the $codec_webp package to display thumbnails.")"
+    fi
+  fi
   bash "$REPO/home/.local/bin/nc-qs-capture" ||
     warn "$(t "Quickshell sans capture ou sans réseau : la vue des fenêtres (Super + A) ou le suivi de la connexion est indisponible ; relance nc-maj et accepte sa recompilation." "Quickshell without capture or networking: the window overview (Super + A) or connection tracking is unavailable; run nc-update again and accept rebuilding it.")"
   ile_police

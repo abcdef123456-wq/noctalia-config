@@ -17,7 +17,9 @@ Un bureau **Hyprland + Noctalia v5** complet, installable en une commande, sur n
   fenêtres, la molette passe de l'une à l'autre ; trois doigts vers le haut : la vue de toutes les fenêtres ;
 - batterie de la barre : au survol, la consommation réelle (relue chaque seconde) et le temps restant ;
 - **Super + R** : lanceur qui sort de l'île, en trois espaces séparés (applis, fichiers, actions et calculs) ;
-- **Super + W** : carrousel de fonds d'écran (dans un thème, seulement les fonds du thème, puis « Mes fonds » : les tiens, rangés à part dans `mes-fonds/`, qu'aucune mise à jour ne touche) ; **Super + /** : fiche de tes raccourcis ;
+- **Super + W** : carrousel de fonds d'écran sur l'écran actif, en plein écran avec l'île Quickshell (ou dans un panneau
+  Noctalia si elle n'est pas installée). Dans un thème : seulement ses fonds puis « Mes fonds », les tiens, rangés à
+  part dans `mes-fonds/` et préservés lors des mises à jour ; **Super + /** : fiche de tes raccourcis ;
 - s'adapte à chaque écran : échelle choisie d'après sa taille réelle, panneaux et carrousel à la bonne taille et centrés ;
 - écran de verrouillage épuré (heure, date, musique en cours), coins d'écran arrondis ;
   - l'heure et la date peuvent prendre une police (`VERROU_POLICE`, une liste « A, B » : la première installée est prise, sinon
