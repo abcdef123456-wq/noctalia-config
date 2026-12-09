@@ -550,64 +550,6 @@ def retro_phosphore():
 
 
 # --------------------------------------------------------------------------
-# catppuccin : nuages mocha, grande lune
-# --------------------------------------------------------------------------
-def catppuccin_nuages():
-    rng = np.random.default_rng(227)
-    w, h = 960, 600
-    y, x = grille(h, w)
-    v = y / h
-    img = vgrad([(0, "#0c0c14"), (0.45, "#1e1e2e"), (0.70, "#3a3560"), (0.88, "#9a6a9c"), (1, "#f2a98a")], h, w)
-    for i, (v0, fade, col_lo, haut) in enumerate(((0.38, 0.30, "#cba6f7", 0.7), (0.52, 0.28, "#f5c2e7", 0.85),
-                                                 (0.68, 0.30, "#fab387", 1.0))):
-        n = resize(fbm(200, 150, rng, 3 + i, 4), w, h)
-        n2 = resize(fbm(120, 100, rng, 2, 3), w, h)
-        d = _lisse(0.46, 0.66, n + 0.25 * (n2 - 0.5) - 0.9 * np.abs(v - v0 - 0.12) + 0.2)
-        d = d * _lisse(v0 - 0.05, v0 + 0.1, v)
-        d = blur(d, 1.2)
-        dd = d - np.roll(d, 8, axis=0)
-        bas = np.clip(-dd * 5, 0, 1)
-        hautc = np.clip(dd * 3, 0, 1)
-        corps = rgb("#14141f") + (rgb("#2b2840") - rgb("#14141f")) * _lisse(0.0, 1.0, v)[..., None] * haut
-        c = corps + rgb(col_lo) * (bas * 0.9 * haut)[..., None] + rgb("#b4befe") * (hautc * 0.25)[..., None]
-        couche(img, d * 0.97, c)
-    img = resize3(img, W, H)
-    yb, xb = grille()
-    etoiles2(img, rng, 700, int(H * 0.5), "#cdd6f4", 0.8, _lisse(0.55, 0.1, yb / H))
-    vignette(img, 0.32, 2.2)
-    return sauver2(img, "catppuccin-nuages", seed=227)
-
-
-def catppuccin_lune():
-    rng = np.random.default_rng(228)
-    y, x = grille()
-    img = vgrad([(0, "#0b0b12"), (0.5, "#181825"), (0.85, "#313244"), (1, "#45475a")], H, W)
-    cx, cy, R = 0.64 * W, 0.40 * H, 400.0
-    img += rgb("#b4befe") * (0.22 * halo(y, x, cx, cy, 700) + 0.30 * halo(y, x, cx, cy, 260))[..., None] * 0.55
-    etoiles2(img, rng, 1500, int(H * 0.7), "#cdd6f4", 0.8)
-    nx_, ny_ = (x - cx) / R, (y - cy) / R
-    rr = nx_ ** 2 + ny_ ** 2
-    nz = np.sqrt(np.clip(1 - rr, 0, 1))
-    lum = np.clip(nx_ * -0.45 + ny_ * -0.35 + nz * 0.82, 0, 1)
-    mar = resize(fbm(240, 150, rng, 3, 4), W, H)
-    mar2 = resize(fbm(960, 600, rng, 8, 4), W, H)
-    sol = rgb("#cdd6f4") * (1 - _lisse(0.45, 0.58, mar)[..., None] * 0.35) + rgb("#9399b2") * (_lisse(0.5, 0.65, mar)[..., None] * 0.5)
-    sol = sol * (0.9 + 0.2 * (mar2 - 0.5))[..., None]
-    sphere = (rgb("#313244") + (sol - rgb("#313244")) * (lum ** 0.8)[..., None])
-    sphere += rgb("#b4befe") * (0.15 * (1 - nz) ** 2)[..., None]
-    couche(img, np.clip((R - np.sqrt(rr) * R) + 0.5, 0, 1), sphere)
-    prof_def = ((0.80, 120, "#1b1b2b", 0.0), (0.86, 160, "#13131d", 0.0), (0.93, 120, "#0c0c13", 0.0))
-    for hy, amp, col, _ in prof_def:
-        prof = H * hy + amp * (fbm1d(W, rng, 3, 4) - 0.5 * 0)
-        m = sous_profil(y, prof)
-        brume = np.exp(-np.clip(y - prof[None, :], 0, None) / 90.0)
-        base = np.asarray(rgb(col), F32) + rgb("#585b70") * (0.55 * brume)[..., None] * (hy < 0.9)
-        couche(img, m, base)
-    vignette(img, 0.35, 2.2)
-    return sauver2(img, "catppuccin-lune", seed=228)
-
-
-# --------------------------------------------------------------------------
 # dracula : château sous la lune, chauves-souris
 # --------------------------------------------------------------------------
 def _ciel_dracula(y, x, cx, cy, R, rng):
@@ -789,7 +731,6 @@ IMAGES = {
     "tokyo-tours": tokyo_tours, "tokyo-ruelle": tokyo_ruelle,
     "synthwave-route": synthwave_route, "synthwave-ville": synthwave_ville,
     "retro-oscillo": retro_oscillo, "retro-phosphore": retro_phosphore,
-    "catppuccin-nuages": catppuccin_nuages, "catppuccin-lune": catppuccin_lune,
     "dracula-chateau": dracula_chateau, "dracula-chauves": dracula_chauves,
     "nord-aurore": nord_aurore, "nord-banquise": nord_banquise,
 }

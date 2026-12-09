@@ -508,48 +508,6 @@ def _dune(rng, base, amp, freqs):
 
 
 # --------------------------------------------------------------------------
-# 5. Catppuccin Mocha
-# --------------------------------------------------------------------------
-def catppuccin_brume():
-    """Ciel de crépuscule en pastel : clair en haut à droite, profond en bas à gauche."""
-    rng = np.random.default_rng(51)
-    w, h = W // 4, H // 4
-    y, x = np.mgrid[0:h, 0:w].astype(F32)
-    u, v = x / w, y / h
-    img = np.broadcast_to(hexc("#1e1e2e"), (h, w, 3)).copy()
-    # gros bruit lent : déforme l'espace pour des formes organiques
-    dx = (fbm(w, h, rng, 2, 3) - 0.5) * 0.30
-    dy = (fbm(w, h, rng, 2, 3) - 0.5) * 0.30
-    # clarté : 0 en bas à gauche, 1 en haut à droite
-    clair = np.clip((u * 0.55 + (1 - v) * 0.45) + (dx + dy) * 0.4, 0, 1)
-    formes = [  # centre u,v ; rayons rx, ry ; angle ; couleur ; opacité
-        (0.30, 0.95, 0.65, 0.40, 0.25, "#cba6f7", 0.92),   # grand mauve profond, bas gauche
-        (0.05, 0.45, 0.35, 0.40, -0.3, "#89b4fa", 0.80),   # bleu à gauche
-        (0.70, 0.70, 0.55, 0.35, 0.15, "#f5c2e7", 0.85),   # rose milieu droit
-        (0.88, 0.12, 0.55, 0.38, -0.25, "#f5c2e7", 0.95),  # rose clair haut droit
-        (0.40, 0.18, 0.45, 0.28, 0.2, "#89b4fa", 0.80),    # bleu en haut
-        (0.95, 0.80, 0.45, 0.30, 0.3, "#fab387", 0.90),    # pêche bas droit
-        (0.60, 0.40, 0.30, 0.20, 0.5, "#cba6f7", 0.70),    # mauve central doux
-        (0.97, 0.02, 0.28, 0.20, 0.0, "#fab387", 0.85),    # pêche tout en haut à droite
-    ]
-    for (cx, cy, rx, ry, ang, c, a) in formes:
-        du, dv = u - cx + dx, (v - cy + dy) * (h / w)
-        ca, sa = np.cos(ang), np.sin(ang)
-        pu, pv = (du * ca + dv * sa) / rx, (-du * sa + dv * ca) / (ry * h / w)
-        g = np.exp(-((pu ** 2 + pv ** 2) * 1.3) ** 1.6)     # bord plus net
-        col = hexc(c) * (0.86 + 0.30 * clair[..., None])   # plus sombre vers le bas gauche
-        mix(img, col, np.clip(g * a, 0, 1))
-    # lueur douce en haut à droite
-    add(img, hexc("#fff0f5"), np.exp(-(np.hypot(u - 0.9, (v - 0.05) * h / w) / 0.35) ** 2) * 0.10)
-    img *= (0.975 + 0.05 * fbm(w, h, rng, 3, 4))[..., None]
-    gris = img.mean(-1, keepdims=True)
-    img = np.clip(gris + (img - gris) * 1.20, 0, 1)   # couleurs plus nettes, pas de gris
-    img = resize3(img, W, H)
-    vignette(img, 0.15, 2.4)
-    sauver(img, "catppuccin-brume", bruit=0.8, seed=51)
-
-
-# --------------------------------------------------------------------------
 # 6. Nord
 # --------------------------------------------------------------------------
 def nord_fjord():
@@ -1538,7 +1496,7 @@ IMAGES = {
     "retro-grille": retro_grille, "retro-ambre": retro_ambre,
     "synthwave-soleil": synthwave_soleil, "synthwave-montagnes": synthwave_montagnes,
     "tokyo-ville": tokyo_ville, "tokyo-pluie": tokyo_pluie,
-    "catppuccin-brume": catppuccin_brume, "nord-fjord": nord_fjord,
+    "nord-fjord": nord_fjord,
     "dracula-nuit": dracula_nuit, "dracula-ondes": dracula_ondes, "nord-glacier": nord_glacier,
     "rose-aube-collines": rose_aube_collines,
     "rose-aube-papier": rose_aube_papier,

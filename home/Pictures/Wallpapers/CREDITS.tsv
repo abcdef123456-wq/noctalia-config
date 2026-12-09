@@ -7,14 +7,15 @@ retro/retro-grille.jpg	outils/generer_fonds.py (retro-grille)	noctalia-config	g�
 retro/retro-ambre.jpg	outils/generer_fonds.py (retro-ambre)	noctalia-config	généré par noctalia-config
 synthwave/synthwave-soleil.jpg	outils/generer_fonds.py (synthwave-soleil)	noctalia-config	généré par noctalia-config
 synthwave/synthwave-montagnes.jpg	outils/generer_fonds.py (synthwave-montagnes)	noctalia-config	généré par noctalia-config
-catppuccin/catppuccin-brume.jpg	outils/generer_fonds.py (catppuccin-brume)	noctalia-config	généré par noctalia-config
+catppuccin/brume-alpes.jpg	https://commons.wikimedia.org/wiki/File:Altm%C3%BCnster_-_Pink_mountain_sunset.jpg	Simon Berger	CC0-1.0
+catppuccin/reflets-roses.jpg	https://commons.wikimedia.org/wiki/File:Open_Water_During_Sunset_(Unsplash).jpg	Ruston Youngblood	CC0-1.0
+catppuccin/nuages-bondi.jpg	https://commons.wikimedia.org/wiki/File:Purple_and_pink_cloudy_sky_(Unsplash).jpg	Jeremy Bishop	CC0-1.0
 nord/nord-fjord.jpg	outils/generer_fonds.py (nord-fjord)	noctalia-config	généré par noctalia-config
 kanagawa/grande-vague.jpg	https://commons.wikimedia.org/wiki/File:Great_Wave_off_Kanagawa2.jpg	d'après Katsushika Hokusai	Domaine public
 kanagawa/fuji-rouge.jpg	https://commons.wikimedia.org/wiki/File:Red_Fuji_southern_wind_clear_morning.jpg	Katsushika Hokusai	Domaine public
 kanagawa/goten-yama.jpg	https://commons.wikimedia.org/wiki/File:Katsushika-hokusai-fuji-from-goten-yama.jpg	Katsushika Hokusai	CC0-1.0
 gruvbox/coucher-arches.jpg	https://commons.wikimedia.org/wiki/File:Watercolor_Sunset_(8405365965).jpg	Arches National Park (National Park Service)	Domaine public
 gruvbox/coucher-rialto.jpg	https://commons.wikimedia.org/wiki/File:Orange_sunset_sea_stack_rialto_beach_d_archuleta_2015_(23130458035).jpg	Olympic National Park (National Park Service)	Domaine public
-catppuccin/lavande.jpg	https://commons.wikimedia.org/wiki/File:Lavender_field_in_bloom.jpg	Robert Brink	CC0-1.0
 tokyo/shinjuku-pluie.jpg	https://commons.wikimedia.org/wiki/File:%E9%9B%A8%E3%81%AE%E6%96%B0%E5%AE%BF%E5%A4%A7%E3%82%AC%E3%83%BC%E3%83%89.jpg	Kznrhsd	CC0-1.0
 tokyo/shinjuku-nuit.jpg	https://commons.wikimedia.org/wiki/File:Shinjuku_Station_South_Entrance_area_at_night,_Tokyo,_Japan_(2015-01-24_by_calvision_@Pixabay_617590).jpg	calvision	CC0-1.0
 oled/lune.jpg	https://commons.wikimedia.org/wiki/File:A_New_View_of_the_Moon.jpg	NASA	Domaine public
@@ -45,7 +46,6 @@ pluie-verte/pluie-verte-horizon.jpg	outils/generer_fonds.py (pluie-verte-horizon
 brutaliste/hotel-de-ville-boston.jpg	https://commons.wikimedia.org/wiki/File:Boston_City_Hall_(54958978424).jpg	Ajay Suresh	CC-BY-4.0
 ocean/ocean-lune.jpg	outils/generer_fonds.py (ocean-lune)	noctalia-config	généré par noctalia-config
 ocean/ocean-rayons.jpg	outils/generer_fonds.py (ocean-rayons)	noctalia-config	généré par noctalia-config
-catppuccin/nympheas.jpg	https://www.artic.edu/artworks/87088	Claude Monet	Domaine public
 dracula/valmondois.jpg	https://www.artic.edu/artworks/22884	Charles François Daubigny	Domaine public
 everforest/chailly.jpg	https://www.artic.edu/artworks/44017	Frédéric Bazille	Domaine public
 everforest/compiegne.jpg	https://www.artic.edu/artworks/53058	Berthe Morisot	Domaine public
@@ -67,8 +67,6 @@ synthwave/synthwave-route.jpg	outils/generer_fonds_2.py (synthwave-route)	noctal
 synthwave/synthwave-ville.jpg	outils/generer_fonds_2.py (synthwave-ville)	noctalia-config	généré par noctalia-config
 retro/retro-oscillo.jpg	outils/generer_fonds_2.py (retro-oscillo)	noctalia-config	généré par noctalia-config
 retro/retro-phosphore.jpg	outils/generer_fonds_2.py (retro-phosphore)	noctalia-config	généré par noctalia-config
-catppuccin/catppuccin-nuages.jpg	outils/generer_fonds_2.py (catppuccin-nuages)	noctalia-config	généré par noctalia-config
-catppuccin/catppuccin-lune.jpg	outils/generer_fonds_2.py (catppuccin-lune)	noctalia-config	généré par noctalia-config
 dracula/dracula-chateau.jpg	outils/generer_fonds_2.py (dracula-chateau)	noctalia-config	généré par noctalia-config
 dracula/dracula-chauves.jpg	outils/generer_fonds_2.py (dracula-chauves)	noctalia-config	généré par noctalia-config
 nord/nord-aurore.jpg	outils/generer_fonds_2.py (nord-aurore)	noctalia-config	généré par noctalia-config
