@@ -794,8 +794,7 @@ def nord_glacier():
 
 
 # --------------------------------------------------------------------------
-# 12 thèmes de plus : rose-aube, everforest, solarized-clair, papier, clair-neutre, sakura, matrice,
-# cyberjaune, vaporwave, pluie-verte, brutaliste, ocean (deux fonds chacun)
+# Autres thèmes : deux fonds chacun.
 # --------------------------------------------------------------------------
 def _ys():
     return np.arange(H, dtype=F32)[:, None]
@@ -1466,86 +1465,6 @@ def pluie_verte_horizon():
     sauver(img, "pluie-verte-horizon", bruit=0.4, seed=110)
 
 
-# 15-16. brutaliste
-def _beton(rng, grain=1.0):
-    """Béton clair : grain fin, taches larges, joints de coffrage et trous de banche."""
-    img = np.zeros((H, W, 3), F32) + hexc("#f0f0ef")
-    g = (fbm(W, H, rng, 4, 4, 0.55) - 0.5) * 0.05 + (fbm(W, H, rng, 90, 2, 0.5) - 0.5) * 0.03
-    g += (resize(rng.random((H // 2, W // 2)).astype(F32), W, H) - 0.5) * 0.03
-    img += (g * grain)[..., None]
-    ys, xs = _ys(), _xs()
-    pw, ph = 960, 600
-    for f, per in ((xs, pw), (ys, ph)):
-        e = np.minimum(f % per, per - f % per)
-        mix(img, hexc("#8a8a88"), np.clip(1.6 - e / 1.2, 0, 1) * 0.35 * np.ones((H, W), F32))
-    for hx in (200, 760):
-        for hy in (150, 450):
-            dd = np.hypot((xs % pw) - hx, (ys % ph) - hy)
-            mix(img, hexc("#a2a2a0"), np.clip(10 - dd, 0, 1) * 0.9)
-            mix(img, hexc("#fafafa"), np.clip(1 - np.abs(dd - 11), 0, 1) * 0.5)
-    return img
-
-
-def brutaliste_beton():
-    rng = np.random.default_rng(111)
-    img = _beton(rng)
-    ys, xs = _ys(), _xs()
-    x0 = int(W * 0.74)
-    ombre = np.clip(1 - (x0 - xs) / 150, 0, 1) * (xs < x0) * (ys < H * 0.78)
-    mix(img, np.zeros(3, F32), ombre * 0.22)
-    dalle = hexc("#0a0a0a") + (fbm(W, H, rng, 30, 3, 0.5) - 0.5)[..., None] * 0.03
-    img[:int(H * 0.78), x0:] = dalle[:int(H * 0.78), x0:]
-    yb, xb = int(H * 0.80), int(W * 0.08)
-    img[yb:yb + 130, xb:int(W * 0.62)] = hexc("#000000")
-    mix(img, np.zeros(3, F32), np.clip(1 - (ys - (yb + 130)) / 120, 0, 1) * ((ys > yb + 130) * (xs > xb + 90) * (xs < W * 0.62 + 90)) * 0.2)
-    sx = int(W * 0.46)
-    img[yb - 420:yb, sx:sx + 420] = hexc("#ffe600")
-    vignette(img, 0.06, 2.0)
-    sauver(img, "brutaliste-beton", bruit=0.7, seed=111)
-
-
-def _bloc(d, x, yb, w, h, dep, cf, cs, ct):
-    dx, dy = int(dep * 0.85), int(dep * 0.45)
-    d.polygon([(x + w, yb - h), (x + w + dx, yb - h - dy), (x + w + dx, yb - dy), (x + w, yb)], fill=cs)
-    d.polygon([(x, yb - h), (x + dx, yb - h - dy), (x + w + dx, yb - h - dy), (x + w, yb - h)], fill=ct)
-    d.rectangle([x, yb - h, x + w, yb], fill=cf)
-
-
-def brutaliste_blocs():
-    rng = np.random.default_rng(112)
-    img = _beton(rng, 0.9)
-    ys = _ys()
-    sol = int(H * 0.82)
-    mix(img, hexc("#c8c8c6"), np.clip((ys - sol) / 3, 0, 1) * 0.6 * np.ones((1, W), F32))
-    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    blocs = [(2780, 1930, 520, 1250, 200), (3180, 1990, 540, 800, 220), (110, 1950, 560, 1000, 240),
-             (560, 2060, 420, 520, 180), (2480, 2100, 300, 380, 130)]
-    for x, yb, w, h, dep in blocs:
-        dx = int(dep * 0.85)
-        d.polygon([(x + w, yb), (x + w + dx, yb - int(dep * 0.45)), (x + w + dx + int(h * 0.55), yb - int(dep * 0.45)),
-                   (x + w + int(h * 0.55), yb)], fill=(0, 0, 0, 70))
-    gris = [("#d4d4d2", "#9c9c9a", "#ebebea"), ("#0b0b0b", "#050505", "#202020"), ("#c2c2c0", "#868684", "#dededc"),
-            ("#a9a9a7", "#6f6f6d", "#c8c8c6"), ("#dcdcda", "#a4a4a2", "#f1f1f0")]
-    for (x, yb, w, h, dep), (cf, cs, ct) in zip(blocs, gris):
-        rgb = lambda s: tuple(int(s[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
-        _bloc(d, x, yb, w, h, dep, rgb(cf), rgb(cs), rgb(ct))
-    x, yb, w, h, _ = blocs[2]
-    d.rectangle([x + 60, yb - h + 140, x + w - 60, yb - h + 205], fill=(0, 0, 0, 255))
-    d.rectangle([x + 60, yb - h + 330, x + w - 60, yb - h + 395], fill=(0, 0, 0, 255))
-    x, yb, w, h, _ = blocs[0]
-    d.rectangle([x + 40, yb - h + 90, x + w - 40, yb - h + 104], fill=(255, 59, 48, 255))
-    d.rectangle([x + 60, yb - 330, x + 150, yb - 20], fill=(0, 0, 0, 255))
-    x, yb, w, h, _ = blocs[1]
-    d.rectangle([x + 110, yb - h + 80, x + 110 + 300, yb - h + 380], fill=(255, 230, 0, 255))
-    x, yb, w, h, _ = blocs[4]
-    d.rectangle([x + 40, yb - h + 50, x + w - 40, yb - h + 130], fill=(0, 0, 0, 255))
-    _compose(img, im, 0.8)
-    img += ((resize(rng.random((H // 2, W // 2)).astype(F32), W, H) - 0.5) * 0.02)[..., None]
-    vignette(img, 0.06, 2.0)
-    sauver(img, "brutaliste-blocs", bruit=0.7, seed=112)
-
-
 # 17-18. ocean
 def ocean_rayons():
     rng = np.random.default_rng(113)
@@ -1641,8 +1560,6 @@ IMAGES = {
     "vaporwave-damier": vaporwave_damier,
     "pluie-verte-colonnes": pluie_verte_colonnes,
     "pluie-verte-horizon": pluie_verte_horizon,
-    "brutaliste-beton": brutaliste_beton,
-    "brutaliste-blocs": brutaliste_blocs,
     "ocean-rayons": ocean_rayons,
     "ocean-lune": ocean_lune,
 }

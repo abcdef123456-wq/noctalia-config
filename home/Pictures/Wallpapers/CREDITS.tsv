@@ -42,8 +42,7 @@ vaporwave/vaporwave-damier.jpg	outils/generer_fonds.py (vaporwave-damier)	noctal
 vaporwave/vaporwave-mer.jpg	outils/generer_fonds.py (vaporwave-mer)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-colonnes.jpg	outils/generer_fonds.py (pluie-verte-colonnes)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-horizon.jpg	outils/generer_fonds.py (pluie-verte-horizon)	noctalia-config	généré par noctalia-config
-brutaliste/brutaliste-beton.jpg	outils/generer_fonds.py (brutaliste-beton)	noctalia-config	généré par noctalia-config
-brutaliste/brutaliste-blocs.jpg	outils/generer_fonds.py (brutaliste-blocs)	noctalia-config	généré par noctalia-config
+brutaliste/hotel-de-ville-boston.jpg	https://commons.wikimedia.org/wiki/File:Boston_City_Hall_(54958978424).jpg	Ajay Suresh	CC-BY-4.0
 ocean/ocean-lune.jpg	outils/generer_fonds.py (ocean-lune)	noctalia-config	généré par noctalia-config
 ocean/ocean-rayons.jpg	outils/generer_fonds.py (ocean-rayons)	noctalia-config	généré par noctalia-config
 catppuccin/nympheas.jpg	https://www.artic.edu/artworks/87088	Claude Monet	Domaine public
@@ -82,8 +81,6 @@ vaporwave/vaporwave-astres.jpg	outils/generer_fonds_3.py (vaporwave-astres)	noct
 vaporwave/vaporwave-colonnade.jpg	outils/generer_fonds_3.py (vaporwave-colonnade)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-couloir.jpg	outils/generer_fonds_3.py (pluie-verte-couloir)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-reseau.jpg	outils/generer_fonds_3.py (pluie-verte-reseau)	noctalia-config	généré par noctalia-config
-brutaliste/brutaliste-facade.jpg	outils/generer_fonds_3.py (brutaliste-facade)	noctalia-config	généré par noctalia-config
-brutaliste/brutaliste-affiche.jpg	outils/generer_fonds_3.py (brutaliste-affiche)	noctalia-config	généré par noctalia-config
 clair-neutre/clair-neutre-collines.jpg	outils/generer_fonds_3.py (clair-neutre-collines)	noctalia-config	généré par noctalia-config
 clair-neutre/clair-neutre-papier.jpg	outils/generer_fonds_3.py (clair-neutre-papier)	noctalia-config	généré par noctalia-config
 gruvbox/gruvbox-ble.jpg	outils/generer_fonds_3.py (gruvbox-ble)	noctalia-config	généré par noctalia-config

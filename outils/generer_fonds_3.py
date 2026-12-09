@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fonds d'écran générés, série 3 : seize images pour huit thèmes.
+"""Fonds d'écran générés, série 3.
 
 Sans ressource externe : numpy + Pillow, graines fixes, rendu reproductible.
 Les utilitaires viennent de generer_fonds.py.
@@ -520,100 +520,6 @@ def pluie_verte_horizon():
     sauver3(img, "pluie-verte-reseau", grain=0.9, seed=322)
 
 
-def brutaliste_beton():
-    rng = np.random.default_rng(331)
-    y_ = np.arange(H, dtype=F32)[:, None]
-    x_ = np.arange(W, dtype=F32)[None, :]
-    clair = hexc("#f2f2f2")
-    grain = fbm(W // 2, H // 2, rng, base=40, octaves=4, gain=0.55)
-    grain = np.asarray(Image.fromarray((grain * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), F32) / 255
-    taches = np.asarray(Image.fromarray((fbm(W // 8, H // 8, rng, base=4, octaves=4) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), F32) / 255
-    lum = 0.80 + 0.07 * grain + 0.07 * taches
-    lum = lum * (1.04 - 0.10 * (y_ / H))
-    img = clair[None, None, :] * lum[..., None]
-    # joints de coffrage : panneaux de 480 x 400
-    joints = Toile()
-    for x in range(0, W + 1, 480):
-        joints.rect(x - 1.5, 0, x + 1.5, H)
-    for y in range(0, H + 1, 400):
-        joints.rect(0, y - 1.5, W, y + 1.5)
-    img *= (1 - 0.16 * joints.a())[..., None]
-    for x in range(120, W, 480):                      # trous de banche
-        for y in range(80, H, 400):
-            img[int(y) - 6:int(y) + 6, x - 6:x + 6] *= 0.72
-    # grille de fenêtres, hors zone calme du haut
-    cadre, creux, jaune_m, rouge_m = Toile(), Toile(), Toile(), Toile()
-    wx, wy, px, py = 240, 300, 480, 400
-    jaune_cell = (5, 3)
-    for j, y in enumerate(range(920, H - 100, py)):
-        for i, x in enumerate(range(0, W, px)):
-            x0, y0 = x + 120, y + 50
-            creux.rect(x0, y0, x0 + wx, y0 + wy)
-            if (i, j) == jaune_cell:
-                jaune_m.rect(x0, y0, x0 + wx, y0 + wy)
-            elif (i, j) == (2, 2):
-                rouge_m.rect(x0, y0, x0 + wx, y0 + wy)
-    c = creux.a()
-    # ombre portée de la façade sur le creux (lumière en haut à gauche)
-    dec = np.roll(np.roll(c, 26, 0), 22, 1)
-    ombre_int = np.clip(c - np.roll(np.roll(c, 26, 0), 22, 1) * 0 , 0, 1) * np.clip(1 - dec, 0, 1) * 0
-    fond_fen = hexc("#0d0d0d")[None, None, :] * (0.55 + 0.45 * (y_ / H))[..., None]
-    interieur = np.clip(1 - 0.0 * c, 0, 1)
-    mix(img, hexc("#1b1b1b"), c * 0.96)
-    # reflet doux dans les vitres (dégradé diagonal)
-    refl = np.clip(0.5 + 0.5 * np.sin((x_ + y_) / 260), 0, 1) * 0.10
-    mix(img, hexc("#4a4a4a"), c * refl)
-    mix(img, hexc("#ffe600"), jaune_m.a())
-    mix(img, hexc("#ff3b30"), rouge_m.a() * 0.0)
-    # ombre intérieure en haut et à gauche de chaque creux
-    haut = np.clip(c - np.roll(c, 36, 0), 0, 1)
-    gauche = np.clip(c - np.roll(c, 30, 1), 0, 1)
-    img *= (1 - 0.55 * np.maximum(haut, gauche) * (1 - jaune_m.a()))[..., None]
-    # ombre portée dehors, bas et droite
-    ext = blur(np.roll(np.roll(c, 18, 0), 14, 1), 9) * (1 - c)
-    ext[:200] = 0                                     # le roll ramène l'ombre du bas en haut
-    img *= (1 - 0.32 * ext)[..., None]
-    # dalle sombre du bandeau en haut du premier étage
-    bandeau = Toile()
-    bandeau.rect(0, 840, W, 880)
-    img *= (1 - 0.35 * bandeau.a())[..., None]
-    img *= (1 - 0.18 * np.clip(np.hypot((x_ - W / 2) / 2400, (y_ - 500) / 1700) - 0.45, 0, 1))[..., None]
-    sauver3(img, "brutaliste-facade", grain=1.3, seed=331)
-
-
-def brutaliste_blocs():
-    rng = np.random.default_rng(332)
-    y_ = np.arange(H, dtype=F32)[:, None]
-    x_ = np.arange(W, dtype=F32)[None, :]
-    papier = hexc("#f2f2f2")
-    fib = fbm(W // 4, H // 4, rng, base=24, octaves=3)
-    fib = np.asarray(Image.fromarray((fib * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), F32) / 255
-    img = papier[None, None, :] * (0.93 + 0.04 * fib - 0.04 * (y_ / H))[..., None]
-    noir, jaune, rouge = Toile(), Toile(), Toile()
-    # gros blocs
-    noir.rect(160, 1000, 1700, 2240)
-    jaune.ell(2700, 1500, 640)
-    rouge.rect(1700, 1500, 3000, 1740)
-    noir.rect(3000, 780, 3680, 2240)
-    # barres abstraites façon lignes de texte, sans aucune lettre
-    noir.rect(160, 300, 760, 420)
-    jaune.rect(160, 520, 1360, 640)
-    noir.rect(160, 740, 440, 860)
-    # bande de rayures verticales
-    for k in range(14):
-        noir.rect(1900 + k * 60, 300, 1900 + k * 60 + 28, 1300)
-    rouge.ell(3280, 480, 120)
-    # chevauchements : le cercle jaune passe sous la barre rouge
-    n, j, r = noir.a(), jaune.a(), rouge.a()
-    ombre = blur(np.roll(np.roll(np.maximum(np.maximum(n, j), r), 14, 0), 14, 1), 8)
-    img *= (1 - 0.22 * ombre)[..., None]
-    mix(img, hexc("#ffe600"), j)
-    mix(img, hexc("#0d0d0d"), n)
-    mix(img, hexc("#ff3b30"), r)
-    # demi-teinte : points noirs sur le bloc noir pour le relief
-    sauver3(img, "brutaliste-affiche", grain=1.1, seed=332)
-
-
 def _sous(f):
     """Masque AA de la zone sous une courbe f(x) (tableau de W valeurs)."""
     y = np.arange(H, dtype=F32)[:, None]
@@ -1008,8 +914,6 @@ IMAGES = {
     "vaporwave-astres": vaporwave_mer,
     "kanagawa-brume": kanagawa_brume,
     "kanagawa-ressac": kanagawa_ressac,
-    "brutaliste-facade": brutaliste_beton,
-    "brutaliste-affiche": brutaliste_blocs,
     "pluie-verte-reseau": pluie_verte_horizon,
     "pluie-verte-couloir": pluie_verte_colonnes,
     "matrice-collines": matrice_relief,
