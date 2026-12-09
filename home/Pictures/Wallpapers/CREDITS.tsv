@@ -38,8 +38,7 @@ sakura/sakura-branche.jpg	outils/generer_fonds.py (sakura-branche)	noctalia-conf
 sakura/sakura-lune.jpg	outils/generer_fonds.py (sakura-lune)	noctalia-config	généré par noctalia-config
 matrice/matrice-cercle.jpg	outils/generer_fonds.py (matrice-cercle)	noctalia-config	généré par noctalia-config
 matrice/matrice-relief.jpg	outils/generer_fonds.py (matrice-relief)	noctalia-config	généré par noctalia-config
-cyberjaune/cyberjaune-circuits.jpg	outils/generer_fonds.py (cyberjaune-circuits)	noctalia-config	généré par noctalia-config
-cyberjaune/cyberjaune-ville.jpg	outils/generer_fonds.py (cyberjaune-ville)	noctalia-config	généré par noctalia-config
+cyberjaune/echangeur.jpg	https://commons.wikimedia.org/wiki/File:DSCF1058_Nighttime_long-exposure_captures_streaking_headlights_as_cars_speed_through_an_empty_urban_interchange_beneath_glowing_streetlights.jpg	PattayaPatrol	CC-BY-SA-4.0
 vaporwave/vaporwave-damier.jpg	outils/generer_fonds.py (vaporwave-damier)	noctalia-config	généré par noctalia-config
 vaporwave/vaporwave-mer.jpg	outils/generer_fonds.py (vaporwave-mer)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-colonnes.jpg	outils/generer_fonds.py (pluie-verte-colonnes)	noctalia-config	généré par noctalia-config
@@ -74,8 +73,6 @@ nord/nord-aurore.jpg	outils/generer_fonds_2.py (nord-aurore)	noctalia-config	gé
 nord/nord-banquise.jpg	outils/generer_fonds_2.py (nord-banquise)	noctalia-config	généré par noctalia-config
 matrice/matrice-collines.jpg	outils/generer_fonds_3.py (matrice-collines)	noctalia-config	généré par noctalia-config
 matrice/matrice-planete.jpg	outils/generer_fonds_3.py (matrice-planete)	noctalia-config	généré par noctalia-config
-cyberjaune/cyberjaune-avenue.jpg	outils/generer_fonds_3.py (cyberjaune-avenue)	noctalia-config	généré par noctalia-config
-cyberjaune/cyberjaune-puces.jpg	outils/generer_fonds_3.py (cyberjaune-puces)	noctalia-config	généré par noctalia-config
 vaporwave/vaporwave-astres.jpg	outils/generer_fonds_3.py (vaporwave-astres)	noctalia-config	généré par noctalia-config
 vaporwave/vaporwave-colonnade.jpg	outils/generer_fonds_3.py (vaporwave-colonnade)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-couloir.jpg	outils/generer_fonds_3.py (pluie-verte-couloir)	noctalia-config	généré par noctalia-config

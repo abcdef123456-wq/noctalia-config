@@ -1122,121 +1122,6 @@ def matrice_cercle():
     sauver(img, "matrice-cercle", bruit=0.35, seed=104)
 
 
-# 9-10. cyberjaune
-_NEONS = [(252, 238, 10), (0, 240, 255), (255, 0, 60)]
-
-
-def _ville_plan(rng, yg, hmin, hmax, wmin, wmax, col, p_lit, pas, p_neon):
-    """Une rangée d'immeubles : renvoie (couche RGBA des masses, image RGB des lumières)."""
-    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    lu = Image.new("RGB", (W, H), (0, 0, 0))
-    d, dl = ImageDraw.Draw(im), ImageDraw.Draw(lu)
-    x = -int(rng.integers(0, 120))
-    while x < W:
-        w = int(rng.integers(wmin, wmax))
-        h = int(rng.uniform(hmin, hmax))
-        if abs(x + w / 2 - W / 2) < 900:
-            h = min(h, int(yg - H * 0.36))
-        y1 = yg - h
-        d.rectangle([x, y1, x + w, yg + 4], fill=col + (255,))
-        if rng.random() < 0.3:  # antenne ou étage en retrait
-            d.rectangle([x + w // 4, y1 - int(h * 0.12), x + 3 * w // 4, y1], fill=col + (255,))
-        ny, nx = max(1, (h - 60) // pas), max(1, (w - 24) // pas)
-        lit = rng.random((ny, nx))
-        for j in range(ny):
-            for i in range(nx):
-                if lit[j, i] < p_lit:
-                    u = rng.random()
-                    c = (252, 238, 10) if u < 0.6 else (0, 240, 255) if u < 0.9 else (255, 245, 200)
-                    k = rng.uniform(0.45, 1.0)
-                    wx, wy = x + 14 + i * pas, y1 + 36 + j * pas
-                    dl.rectangle([wx, wy, wx + pas * 0.45, wy + pas * 0.55], fill=tuple(int(v * k) for v in c))
-        if rng.random() < p_neon:  # néon vertical sur l'arête ou enseigne
-            c = _NEONS[int(rng.choice(3, p=[0.45, 0.4, 0.15]))]
-            if rng.random() < 0.55:
-                ln = int(rng.uniform(0.3, 0.8) * h)
-                dl.rectangle([x + w - 9, y1 + 20, x + w - 3, y1 + 20 + ln], fill=c)
-            else:
-                sw, sh = int(w * rng.uniform(0.4, 0.8)), int(rng.uniform(26, 50))
-                sy = y1 + int(rng.uniform(0.1, 0.6) * h)
-                dl.rectangle([x + 10, sy, x + 10 + sw, sy + sh], outline=c, width=5)
-        x += w + int(rng.integers(0, 12))
-    return im, lu
-
-
-def cyberjaune_ville():
-    rng = np.random.default_rng(105)
-    yg = int(H * 0.80)
-    img = vgrad([(0, "#0d0d0d"), (0.5, "#14111a"), (0.8, "#2a2308"), (1, "#0d0d0d")])
-    _lueur(img, W * 0.5, H * 0.80, 2300, hexc("#fcee0a"), 0.20, ry=420)
-    _lueur(img, W * 0.18, H * 0.70, 900, hexc("#00f0ff"), 0.12, ry=500)
-    _lueur(img, W * 0.88, H * 0.62, 800, hexc("#ff003c"), 0.08, ry=500)
-    etoiles(img, rng, 120, H * 0.3, hexc("#e8e0c0"), 0.25)
-    plans = [(480, 1150, 120, 280, (18, 17, 24), 0.18, 34, 0.5, 0.45),
-             (340, 900, 150, 340, (11, 11, 15), 0.22, 40, 0.6, 0.6),
-             (220, 620, 200, 420, (6, 6, 8), 0.16, 48, 0.7, 0.8)]
-    for hmin, hmax, wmin, wmax, col, p_lit, pas, p_neon, glow in plans:
-        im, lu = _ville_plan(rng, yg, hmin, hmax, wmin, wmax, col, p_lit, pas, p_neon)
-        _compose(img, im, 1.0)
-        lum = np.asarray(lu, F32) / 255
-        halo = np.stack([blur(lum[..., k], 16) for k in range(3)], -1)
-        img += lum * 0.9 + halo * (1.6 * glow)
-        mix(img, hexc("#1b1708"), 0.14)
-    hh = H - yg
-    refl = img[yg - hh:yg][::-1].copy()
-    xi = (np.arange(W)[None, :] + (12 * np.sin(np.arange(hh)[:, None] / 8.0)).astype(int)) % W
-    refl = refl[np.arange(hh)[:, None], xi]
-    fade = ((1 - np.arange(hh) / hh) ** 1.4)[:, None, None].astype(F32)
-    img[yg:] = hexc("#0b0b0f") * (1 - 0.4 * fade) + refl * 0.65 * fade
-    ys = _ys()
-    mix(img, hexc("#00f0ff"), np.clip(1 - np.abs(ys - (yg + 3)) / 2.5, 0, 1) * 0.5 * np.ones((1, W), F32))
-    add(img, hexc("#fcee0a"), np.exp(-((ys - yg) / 40) ** 2) * 0.10 * np.ones((1, W), F32))
-    vignette(img, 0.38, 2.0)
-    sauver(img, "cyberjaune-ville", bruit=0.45, seed=105)
-
-
-def cyberjaune_circuits():
-    rng = np.random.default_rng(106)
-    img = vgrad([(0, "#0d0d0d"), (1, "#111114")])
-    ys, xs = _ys(), _xs()
-    u = (xs * 0.82 + ys * 0.57) / 260
-    v = u % 1
-    add(img, np.array([1, 1, 1], F32), (_lisse(0.0, 0.01, v) * (1 - _lisse(0.5, 0.51, v))) * 0.022)
-    mix(img, hexc("#fcee0a"), ligne_aa(u, 1 / 260, 2.0) * ((np.floor(u) % 4) == 0) * 0.12)
-    _lueur(img, W * 0.85, H * 0.9, 1000, hexc("#00f0ff"), 0.10, ry=700)
-    _lueur(img, W * 0.1, H * 0.85, 900, hexc("#fcee0a"), 0.08, ry=600)
-    tr = Image.new("RGB", (W, H), (0, 0, 0))
-    d = ImageDraw.Draw(tr)
-    dirs = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
-    pas = 60
-    for _ in range(190):
-        x, y = int(rng.integers(0, W // pas)) * pas, int(rng.integers(0, H // pas)) * pas
-        u_ = rng.random()
-        c = _NEONS[0] if u_ < 0.68 else _NEONS[1] if u_ < 0.93 else _NEONS[2]
-        pts, k = [(x, y)], int(rng.integers(8))
-        for _s in range(int(rng.integers(3, 8))):
-            k = (k + int(rng.choice([-1, 0, 1]))) % 8
-            L = int(rng.integers(2, 8)) * pas
-            x, y = x + dirs[k][0] * L, y + dirs[k][1] * L
-            pts.append((x, y))
-        if any(1000 < px < 2840 and py < 700 for px, py in pts):
-            continue
-        dim = rng.uniform(0.35, 0.75)
-        d.line(pts, fill=tuple(int(q * dim) for q in c), width=4, joint="curve")
-        for px, py in pts[1:-1]:
-            d.ellipse([px - 5, py - 5, px + 5, py + 5], fill=tuple(int(q * dim) for q in c))
-        px, py = pts[-1]
-        d.ellipse([px - 11, py - 11, px + 11, py + 11], fill=c)
-        px, py = pts[0]
-        d.ellipse([px - 15, py - 15, px + 15, py + 15], outline=c, width=4)
-    t = np.asarray(tr, F32) / 255
-    t = np.stack([blur(t[..., k], 1.0) for k in range(3)], -1)
-    halo = np.stack([blur(t[..., k], 14) for k in range(3)], -1)
-    img += t + halo * 1.1
-    vignette(img, 0.35, 2.0)
-    sauver(img, "cyberjaune-circuits", bruit=0.45, seed=106)
-
-
 # 11-12. vaporwave
 def vaporwave_mer():
     rng = np.random.default_rng(107)
@@ -1455,8 +1340,6 @@ IMAGES = {
     "sakura-lune": sakura_lune,
     "matrice-relief": matrice_relief,
     "matrice-cercle": matrice_cercle,
-    "cyberjaune-ville": cyberjaune_ville,
-    "cyberjaune-circuits": cyberjaune_circuits,
     "vaporwave-mer": vaporwave_mer,
     "vaporwave-damier": vaporwave_damier,
     "pluie-verte-colonnes": pluie_verte_colonnes,
