@@ -965,61 +965,6 @@ def papier_vide():
     sauver(img, "papier-vide", bruit=0.8, seed=98)
 
 
-# 9-10. clair-neutre
-def _forme(img, dist, cx, cy, r, ca, cb, ang, a, ombre=0.12, dec=(0, 46)):
-    """Forme à dégradé et ombre portée douce. dist(xx, yy) = distance signée (négatif dedans)."""
-    s = 4
-    yy, xx = np.mgrid[0:H // s, 0:W // s].astype(F32) * s
-    sh = blur(np.clip(0.5 - dist(xx - dec[0], yy - dec[1]), 0, 1), 18)
-    sh = np.clip(resize(sh, W, H), 0, 1)
-    img *= (1 - ombre * sh)[..., None]
-    y, x = np.mgrid[0:H, 0:W].astype(F32)
-    t = np.clip(((x - cx) * np.cos(ang) + (y - cy) * np.sin(ang)) / (2 * r) + 0.5, 0, 1)
-    col = hexc(ca)[None, None, :] + (hexc(cb) - hexc(ca))[None, None, :] * t[..., None]
-    mix(img, np.broadcast_to(col, (H, W, 3)), np.clip(0.5 - dist(x, y), 0, 1) * a)
-
-
-def clair_neutre_formes():
-    rng = np.random.default_rng(99)
-    img = vgrad([(0, "#fafafa"), (1, "#eef1f6")])
-    _lueur(img, W * 0.92, H * 0.92, 1500, hexc("#3584e4"), 0.20, mode="mix")
-    _lueur(img, W * 0.06, H * 0.12, 1000, hexc("#deddda"), 0.45, mode="mix")
-    c1 = (W * 0.17, H * 0.80, 700)
-    _forme(img, lambda x, y: np.hypot(x - c1[0], y - c1[1]) - c1[2], c1[0], c1[1], c1[2], "#9ec5f2", "#3584e4", 0.9, 0.92)
-    c2 = (W * 0.84, H * 0.30, 400)
-    _forme(img, lambda x, y: np.hypot(x - c2[0], y - c2[1]) - c2[2], c2[0], c2[1], c2[2], "#fafafa", "#cfe0f7", 1.2, 0.95, 0.10)
-    q = (W * 0.70, H * 0.84, 380, 130)
-
-    def rr(x, y):
-        dx, dy = np.abs(x - q[0]) - q[2] + q[3], np.abs(y - q[1]) - q[2] + q[3]
-        return np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)) + np.minimum(np.maximum(dx, dy), 0) - q[3]
-    _forme(img, rr, q[0], q[1], q[2], "#bcd6f6", "#4a93e8", 0.8, 0.9)
-    c3 = (W * 0.42, H * 0.95, 330)
-    _forme(img, lambda x, y: np.hypot(x - c3[0], y - c3[1]) - c3[2], c3[0], c3[1], c3[2], "#deddda", "#fafafa", 1.5, 1.0, 0.09)
-    img += ((fbm(W, H, rng, 6, 3) - 0.5) * 0.012)[..., None]
-    sauver(img, "clair-neutre-formes", bruit=0.7, seed=99)
-
-
-def clair_neutre_vagues():
-    rng = np.random.default_rng(100)
-    img = vgrad([(0, "#fafafa"), (0.5, "#eef3fa"), (1, "#e4edf9")])
-    _lueur(img, W * 0.5, H * 0.1, 1800, hexc("#3584e4"), 0.07, ry=500, mode="mix")
-    x = np.linspace(0, 1, W, dtype=F32)
-    cols = ["#f3f6fb", "#e0ebf9", "#c4daf4", "#9bc2ef", "#6ba5ea", "#3584e4", "#2b6fc3"]
-    for k, c in enumerate(cols):
-        base = 0.42 + 0.085 * k
-        yc = np.full(W, H * base, F32)
-        for f in (0.6 + 0.3 * k, 1.4 + 0.5 * k, 2.6):
-            yc += np.sin(2 * np.pi * (f * x + rng.random())) * (46 - 3 * k) * (1.1 - 0.15 * f / 3)
-        yc += fbm1d(W, rng, 3, 3, 0.5) * 30
-        m, d = _couche(yc)
-        img *= (1 - 0.17 * (np.exp(np.clip(d, -500, 0) / 55) * (d < 0)))[..., None]
-        cc = hexc(c)[None, None, :] * (1 - 0.10 * np.clip(d / 800, 0, 1))[..., None]
-        mix(img, np.broadcast_to(cc, (H, W, 3)), m)
-        mix(img, hexc("#ffffff"), np.clip(1 - np.abs(d - 1.5) / 2.5, 0, 1) * 0.35)
-    sauver(img, "clair-neutre-vagues", bruit=0.7, seed=100)
-
-
 # 11-12. sakura
 def _branche(rng, dr, tips, x, y, ang, L, wid, prof):
     pas = 16
@@ -1506,8 +1451,6 @@ IMAGES = {
     "solarized-clair-dunes": solarized_clair_dunes,
     "papier-estampe": papier_estampe,
     "papier-vide": papier_vide,
-    "clair-neutre-formes": clair_neutre_formes,
-    "clair-neutre-vagues": clair_neutre_vagues,
     "sakura-branche": sakura_branche,
     "sakura-lune": sakura_lune,
     "matrice-relief": matrice_relief,

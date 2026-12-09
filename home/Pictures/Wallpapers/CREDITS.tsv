@@ -31,8 +31,9 @@ solarized-clair/solarized-clair-cercles.jpg	outils/generer_fonds.py (solarized-c
 solarized-clair/solarized-clair-dunes.jpg	outils/generer_fonds.py (solarized-clair-dunes)	noctalia-config	généré par noctalia-config
 papier/papier-estampe.jpg	outils/generer_fonds.py (papier-estampe)	noctalia-config	généré par noctalia-config
 papier/papier-vide.jpg	outils/generer_fonds.py (papier-vide)	noctalia-config	généré par noctalia-config
-clair-neutre/clair-neutre-formes.jpg	outils/generer_fonds.py (clair-neutre-formes)	noctalia-config	généré par noctalia-config
-clair-neutre/clair-neutre-vagues.jpg	outils/generer_fonds.py (clair-neutre-vagues)	noctalia-config	généré par noctalia-config
+clair-neutre/dunes-blanches.jpg	https://commons.wikimedia.org/wiki/File:Sand_dune_at_White_Sands_National_Park,_New_Mexico,_US.jpg	Clyde Charles Brown	CC-BY-SA-4.0
+clair-neutre/baikal.jpg	https://commons.wikimedia.org/wiki/File:Snowstorm_on_lake_Baikal.jpg	Sergey Pesterev / Wikimedia Commons	CC-BY-SA-4.0
+clair-neutre/hiver-canadien.jpg	https://commons.wikimedia.org/wiki/File:Canada_winter_landscape.jpg	Anonyme	CC0-1.0
 sakura/sakura-branche.jpg	outils/generer_fonds.py (sakura-branche)	noctalia-config	généré par noctalia-config
 sakura/sakura-lune.jpg	outils/generer_fonds.py (sakura-lune)	noctalia-config	généré par noctalia-config
 matrice/matrice-cercle.jpg	outils/generer_fonds.py (matrice-cercle)	noctalia-config	généré par noctalia-config
@@ -79,8 +80,6 @@ vaporwave/vaporwave-astres.jpg	outils/generer_fonds_3.py (vaporwave-astres)	noct
 vaporwave/vaporwave-colonnade.jpg	outils/generer_fonds_3.py (vaporwave-colonnade)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-couloir.jpg	outils/generer_fonds_3.py (pluie-verte-couloir)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-reseau.jpg	outils/generer_fonds_3.py (pluie-verte-reseau)	noctalia-config	généré par noctalia-config
-clair-neutre/clair-neutre-collines.jpg	outils/generer_fonds_3.py (clair-neutre-collines)	noctalia-config	généré par noctalia-config
-clair-neutre/clair-neutre-papier.jpg	outils/generer_fonds_3.py (clair-neutre-papier)	noctalia-config	généré par noctalia-config
 gruvbox/gruvbox-ble.jpg	outils/generer_fonds_3.py (gruvbox-ble)	noctalia-config	généré par noctalia-config
 gruvbox/gruvbox-canyon.jpg	outils/generer_fonds_3.py (gruvbox-canyon)	noctalia-config	généré par noctalia-config
 kanagawa/kanagawa-brume.jpg	outils/generer_fonds_3.py (kanagawa-brume)	noctalia-config	généré par noctalia-config

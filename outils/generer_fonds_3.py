@@ -535,51 +535,6 @@ def _plein(a, h=H, w=W):
     return np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), F32) / 255
 
 
-def clair_neutre_formes():
-    rng = np.random.default_rng(351)
-    x = np.arange(W, dtype=F32)
-    img = vgrad([(0, "#f6f8fb"), (0.6, "#eef2f8"), (1, "#e4ebf5")])
-    # grand disque pâle à droite
-    yy, xx = np.mgrid[0:H, 0:W].astype(F32)
-    d = np.hypot(xx - 2900, yy - 900)
-    mix(img, hexc("#cfe0f6"), np.clip((560 - d) / 3 + 0.5, 0, 1) * 0.55)
-    couches = [(1150, "#dfe9f6", 140, 0.0), (1400, "#c9dcf3", 170, 1.3), (1660, "#a7c6ee", 190, 2.1),
-               (1920, "#7fb0e8", 170, 3.4), (2150, "#3584e4", 120, 4.2)]
-    for k, (base, col, amp, ph) in enumerate(couches):
-        f = base + amp * np.sin(x / 520 + ph) + amp * 0.45 * np.sin(x / 190 + ph * 2.3)
-        m = _sous(f)
-        img *= (1 - _ombre_haut(m, 30, 22, 0.22))[..., None]
-        c = hexc(col)
-        if k == 0:
-            c = hexc("#deddda") * 0.4 + c * 0.6
-        # dégradé doux dans la colline
-        t = np.clip((np.arange(H, dtype=F32)[:, None] - f[None, :]) / 500, 0, 1)
-        mix(img, c, m)
-        img *= (1 - 0.10 * t * m)[..., None]
-    sauver3(img, "clair-neutre-collines", grain=0.9, seed=351)
-
-
-def clair_neutre_vagues():
-    rng = np.random.default_rng(352)
-    x = np.arange(W, dtype=F32)
-    img = vgrad([(0, "#f5f5f4"), (1, "#ecedee")])
-    gris, bleu = hexc("#deddda"), hexc("#3584e4")
-    n = 9
-    for k in range(n):
-        t = k / (n - 1)
-        base = 700 + k * 205
-        lam = 700 - 25 * k
-        ph = k * 1.7
-        f = base + 90 * np.sin(2 * np.pi * x / lam + ph) + 40 * np.sin(2 * np.pi * x / (lam * 0.37) + ph * 3)
-        m = _sous(f)
-        img *= (1 - _ombre_haut(m, 34, 20, 0.20))[..., None]
-        col = gris * (1 - t ** 1.3) + bleu * t ** 1.3
-        col = col * 0.55 + hexc("#f0f4fa") * 0.45 * (1 - t) + col * 0.0
-        col = col * (1 - 0.0)
-        mix(img, np.clip(col, 0, 1), m)
-    sauver3(img, "clair-neutre-papier", grain=0.9, seed=352)
-
-
 def gruvbox_ble():
     rng = np.random.default_rng(361)
     hz = 1250
@@ -906,8 +861,6 @@ def vaporwave_mer():
 
 
 IMAGES = {
-    "clair-neutre-collines": clair_neutre_formes,
-    "clair-neutre-papier": clair_neutre_vagues,
     "gruvbox-ble": gruvbox_ble,
     "gruvbox-canyon": gruvbox_canyon,
     "vaporwave-colonnade": vaporwave_damier,
