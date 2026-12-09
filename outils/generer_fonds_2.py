@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""generer_fonds_2 : seize autres fonds d'écran de thème, dessinés par nous (art procédural), 3840x2400 (16:10).
+"""generer_fonds_2 : autres fonds d'écran de thème dessinés par nous (art procédural), 3840x2400 (16:10).
 
-Suite de generer_fonds.py (il en reprend les outils de base) : deux fonds de plus pour apple, oled, tokyo,
-synthwave, retro, catppuccin, dracula et nord. Outil du dépôt, pas un script installé : il demande numpy et Pillow.
+Suite de generer_fonds.py (il en reprend les outils de base). Outil du dépôt, pas un script installé :
+il demande numpy et Pillow.
 Les images livrées sont dans home/Pictures/Wallpapers/<thème>/ (crédits : CREDITS.tsv, « généré par noctalia-config »).
 
 Usage : python3 outils/generer_fonds_2.py DOSSIER [nom...]   (sans nom : tout)
@@ -107,65 +107,6 @@ def pil_masque(dessin):
     dessin(ImageDraw.Draw(im), 2)
     im = im.resize((W, H), Image.Resampling.LANCZOS)
     return np.asarray(im, F32) / 255
-
-
-# --------------------------------------------------------------------------
-# apple : dégradé maillé liquide, collines de crépuscule
-# --------------------------------------------------------------------------
-def apple_liquide():
-    rng = np.random.default_rng(201)
-    w, h = 960, 600
-    y, x = grille(h, w)
-    u, v = x / w, y / h
-    u2 = u + (fbm(w, h, rng, 3, 4) - 0.5) * 0.60
-    v2 = v + (fbm(w, h, rng, 3, 4) - 0.5) * 0.60
-    taches = [(0.10, 0.80, 0.34, "#1f5bff", 1.0), (0.42, 0.70, 0.30, "#8a4dff", 1.0),
-              (0.78, 0.88, 0.30, "#ff8a3d", 1.1), (0.58, 1.02, 0.26, "#ff4f9a", 1.0),
-              (0.95, 0.46, 0.30, "#3aa8ff", 0.8), (0.18, 0.30, 0.28, "#3b2bd0", 0.7),
-              (0.50, 0.02, 0.48, "#050a26", 2.6)]
-    num, den = np.zeros((h, w, 3), F32), np.full((h, w), 0.02, F32)
-    for cu, cv, r, col, p in taches:
-        wgt = p * np.exp(-((u2 - cu) ** 2 + (v2 - cv) ** 2) / (2 * r * r))
-        num += rgb(col) * wgt[..., None]
-        den += wgt
-    img = num / den[..., None]
-    s = np.sin((u2 * 5.2 + v2 * 7.4) * 2 * np.pi + 5 * fbm(w, h, rng, 2, 3))
-    soie = np.clip(s, 0, 1) ** 3 * _lisse(0.18, 0.75, v)
-    img += np.stack([soie * 0.05, soie * 0.045, soie * 0.06], -1)
-    img *= (0.42 + 0.58 * _lisse(0.0, 0.62, v))[..., None]       # haut calme et sombre
-    img = resize3(img, W, H)
-    vignette(img, 0.28, 2.2)
-    return sauver2(img, "apple-liquide", seed=201)
-
-
-def apple_collines():
-    rng = np.random.default_rng(202)
-    y, x = grille()
-    v = y / H
-    img = vgrad([(0, "#070b24"), (0.30, "#1c1d5c"), (0.50, "#5a3a92"), (0.64, "#c55a86"),
-                 (0.74, "#ff9a64"), (0.82, "#ffd29a"), (1, "#ffc88a")], H, W)
-    sx, sy = 0.30 * W, 0.745 * H
-    add(img, rgb("#ff9a5a"), 0.55 * halo(y, x, sx, sy, 520))
-    add(img, rgb("#ffe0b0"), 0.55 * halo(y, x, sx, sy, 150))
-    etoiles2(img, rng, 500, H * 0.36, masque=1 - _lisse(0.15, 0.4, v))
-    xs = np.arange(W, dtype=F32)
-    n = 6
-    for i in range(n):
-        k = i / (n - 1)
-        prof = (0.60 + 0.075 * i) * H - 150 * fbm1d(W, rng, 2, 3, 0.5) * (1 - 0.35 * k) \
-            - 60 * np.sin(xs / W * np.pi * (1.1 + 0.4 * i) + i)
-        m = sous_profil(y, prof)
-        loin, pres = rgb("#a05a9c"), rgb("#07051c")
-        col = loin + (pres - loin) * (k ** 0.85)
-        dep = np.clip((y - prof[None, :]) / 520, 0, 1)
-        teinte = col + (pres - col) * (0.55 * dep[..., None])
-        couche(img, m, teinte)
-        cote = np.exp(-((xs - sx) / 1500) ** 2)[None, :]
-        add(img, rgb("#ffb070"), m * np.exp(-np.clip(y - prof[None, :], 0, None) / 26) * cote * 0.38 * (1 - 0.8 * k))
-        add(img, rgb("#d6808c") * (1 - k) + rgb("#2a1c5e") * k,
-            0.16 * np.exp(-((y - prof[None, :] - 80) / 160) ** 2))
-    vignette(img, 0.30, 2.2)
-    return sauver2(img, "apple-collines", seed=202)
 
 
 # --------------------------------------------------------------------------
@@ -844,7 +785,6 @@ def nord_banquise():
 # --- fin des scènes ---
 
 IMAGES = {
-    "apple-liquide": apple_liquide, "apple-collines": apple_collines,
     "oled-arc": oled_arc, "oled-relief": oled_relief,
     "tokyo-tours": tokyo_tours, "tokyo-ruelle": tokyo_ruelle,
     "synthwave-route": synthwave_route, "synthwave-ville": synthwave_ville,

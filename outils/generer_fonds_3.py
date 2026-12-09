@@ -2,7 +2,7 @@
 """Fonds d'écran générés, série 3 : seize images pour huit thèmes.
 
 Sans ressource externe : numpy + Pillow, graines fixes, rendu reproductible.
-Les utilitaires viennent de generer_fonds.py (non modifié).
+Les utilitaires viennent de generer_fonds.py.
 
     usage : generer_fonds_3.py DOSSIER [nom...]
 

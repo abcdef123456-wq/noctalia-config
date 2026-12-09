@@ -496,9 +496,7 @@ def tokyo_pluie():
     sauver(img, "tokyo-pluie", seed=32)
 
 
-# --------------------------------------------------------------------------
-# 4. Apple
-# --------------------------------------------------------------------------
+# Profil de dune partagé par plusieurs scènes.
 def _dune(rng, base, amp, freqs):
     """Crête lisse : somme de sinusoïdes à phases aléatoires + un peu de bruit."""
     x = np.linspace(0, 1, W, dtype=F32)
@@ -507,76 +505,6 @@ def _dune(rng, base, amp, freqs):
         y += np.sin(2 * np.pi * (f * x + rng.random())) * (amp / (k + 1))
     y += fbm1d(W, rng, 2, 3, 0.4) * amp * 0.25
     return base + y
-
-
-def apple_dunes():
-    rng = np.random.default_rng(41)
-    y, x = np.mgrid[0:H, 0:W].astype(F32)
-    img = vgrad([(0, "#0b1230"), (0.25, "#1a2a5c"), (0.5, "#5b79a8"), (0.62, "#e8b99a"), (1, "#f2c9a0")])
-    # soleil bas, très doux, et lueur
-    add(img, hexc("#ffd9a8"), np.exp(-(np.hypot(x - W * 0.72, y - H * 0.55) / 600) ** 2) * 0.35)
-    etoiles(img, rng, 350, H * 0.3, hexc("#dbe6ff"), 0.55)
-    couches = [
-        # base, amplitude, fréquences, clair, ombre, brume
-        (0.60, 110, [0.8, 1.7], "#b7a1a4", "#4c5f91", 0.55),
-        (0.68, 150, [0.7, 1.5, 2.6], "#e6b58c", "#3f4f86", 0.35),
-        (0.78, 190, [0.6, 1.3, 2.2], "#d99c6b", "#2a3769", 0.18),
-        (0.90, 230, [0.5, 1.1, 1.9], "#b9784c", "#16204a", 0.0),
-    ]
-    for base, amp, fr, clair, ombre, brume in couches:
-        yc = _dune(rng, H * base, amp, fr)
-        # le centre reste plus bas et calme
-        pente = np.gradient(yc)
-        # lumière rasante venue de la droite : pente montante vers la droite = ombre
-        lum = 0.5 - 0.5 * np.tanh(pente / 0.55)
-        lum = np.convolve(np.pad(lum, 60, mode="edge"), np.ones(121) / 121, "valid")
-        d = y - yc[None, :]
-        masque = np.clip(d + 0.7, 0, 1)
-        col = hexc(ombre)[None, None, :] + (hexc(clair) - hexc(ombre))[None, None, :] * lum[None, :, None]
-        # on assombrit en profondeur (vers le bas) pour un volume doux
-        prof = np.clip(d / 700, 0, 1)[..., None]
-        col = col * (1 - 0.35 * prof)
-        # crête illuminée : fin liseré chaud côté lumière
-        liseret = np.clip(1 - d / 22, 0, 1) * np.clip(d, 0, 1)
-        col = col + hexc("#ffe2bd")[None, None, :] * (liseret * lum[None, :] * 0.35)[..., None]
-        col = np.broadcast_to(col, (H, W, 3))
-        mix(img, col, masque)
-        if brume:
-            mix(img, hexc("#c9a7a0"), masque * np.clip(1 - d / 500, 0, 1) * brume)
-    vignette(img, 0.25, 2.2)
-    sauver(img, "apple-dunes", bruit=0.7, seed=41)
-
-
-def apple_ondes():
-    rng = np.random.default_rng(42)
-    w, h = W // 4, H // 4
-    y, x = np.mgrid[0:h, 0:w].astype(F32)
-    u, v = x / w * 1.6, y / h  # u en 0..1.6 pour garder des proportions
-    # déformation du domaine : ondes fluides
-    uu = u + 0.14 * np.sin(v * 5.0 + 1.0) + 0.06 * np.sin(u * 6.5 + v * 2.5)
-    vv = v + 0.12 * np.sin(u * 3.6 + 2.0) + 0.05 * np.sin(v * 7.0 + u * 3)
-    points = [  # position (u, v), couleur, rayon
-        (0.15, 0.20, "#2f6bff", 0.55), (1.45, 0.10, "#7b4cff", 0.55), (0.80, 0.55, "#1a2570", 0.65),
-        (1.50, 0.85, "#ff9b66", 0.55), (0.30, 0.95, "#ff7fa6", 0.45), (0.95, 1.05, "#5a3ad0", 0.5),
-        (0.05, 0.60, "#4a2fb8", 0.45), (1.15, 0.30, "#3d8bff", 0.4),
-    ]
-    num = np.zeros((h, w, 3), F32)
-    den = np.zeros((h, w), F32)
-    for (pu, pv, c, r) in points:
-        wgt = np.exp(-(((uu - pu) ** 2 + (vv - pv) ** 2) / r ** 2) * 2.2) + 1e-4
-        num += hexc(c) * wgt[..., None]
-        den += wgt
-    img = num / den[..., None]
-    # passe 2 : moins saturé, moins boueux (on tire vers le gris-bleu clair)
-    gris = img.mean(-1, keepdims=True)
-    img = (gris + (img - gris) * 0.82) * 1.06
-    # rubans lumineux doux qui suivent les ondes
-    ruban = np.sin((uu * 2.2 + vv * 3.0) * np.pi) * 0.5 + 0.5
-    img += hexc("#ffd1b0") * (ruban ** 6 * 0.07)[..., None]
-    img *= (0.92 + 0.14 * (1 - np.abs(np.sin((vv - 0.2) * 2.4 + uu))) ** 3)[..., None]
-    img = resize3(img, W, H)
-    vignette(img, 0.18, 2.4)
-    sauver(img, "apple-ondes", bruit=0.8, seed=42)
 
 
 # --------------------------------------------------------------------------
@@ -1691,7 +1619,6 @@ IMAGES = {
     "retro-grille": retro_grille, "retro-ambre": retro_ambre,
     "synthwave-soleil": synthwave_soleil, "synthwave-montagnes": synthwave_montagnes,
     "tokyo-ville": tokyo_ville, "tokyo-pluie": tokyo_pluie,
-    "apple-dunes": apple_dunes, "apple-ondes": apple_ondes,
     "catppuccin-brume": catppuccin_brume, "nord-fjord": nord_fjord,
     "dracula-nuit": dracula_nuit, "dracula-ondes": dracula_ondes, "nord-glacier": nord_glacier,
     "rose-aube-collines": rose_aube_collines,
