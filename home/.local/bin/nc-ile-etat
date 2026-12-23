@@ -68,7 +68,11 @@ wifi() {
   connus="$(timeout 3 nmcli -t -f NAME,TYPE con show 2>/dev/null | sed -n 's/:802-11-wireless$//p' | sed 's/\\:/:/g')"
   # Un même nom peut venir de plusieurs bornes (2,4 et 5 GHz) : une seule ligne par nom, active si l'une l'est,
   # avec le meilleur signal.
-  timeout 3 nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list 2>/dev/null | sed 's/\\:/\x1f/g' |
+  # Une recherche dure plus que le délai de 3 s sur certaines cartes (8 s sur une mt7921) : attendue ici, elle était
+  # coupée à chaque relevé et la page restait vide. Elle part à part (une seule à la fois, et nmcli ne la relance que si
+  # la dernière a plus de 30 s) ; la liste donne tout de suite les réseaux déjà vus.
+  flock -n "${BASH_SOURCE[0]}" timeout 15 nmcli dev wifi list --rescan auto >/dev/null 2>&1 &
+  timeout 3 nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan no 2>/dev/null | sed 's/\\:/\x1f/g' |
     awk -F: -v connus="$connus" 'BEGIN { n = split(connus, c, "\n"); for (i = 1; i <= n; i++) k[c[i]] = 1 }
       { gsub("\x1f", ":", $2); if ($2 == "") next
         if (!($2 in sig)) ordre[++m] = $2
