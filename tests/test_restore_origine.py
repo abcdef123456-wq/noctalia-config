@@ -105,7 +105,7 @@ class Origine(unittest.TestCase):
 
     def test_une_installation(self):
         self.installer()
-        self.assertEqual((self.state / "origine").read_text().strip(), self.sauvegardes()[0].name)
+        self.assertEqual((self.state / "origine").read_text(), f"noctalia-config/{self.sauvegardes()[0].name}\n")
         self.ecrire(self.home / KITTY, "réglé depuis\n")
         self.ecrire(self.home / ".config/hypr/perso.lua", "-- à moi\n")
         installe = self.inventaire()
@@ -199,7 +199,7 @@ class Origine(unittest.TestCase):
         cree.write_text("".join(x for x in cree.read_text().splitlines(True) if "/version-" not in x and "/depot" not in x))
         self.publier("Kitty", **{KITTY: "# version 2\n"})
         self.maj()
-        self.assertEqual((self.state / "origine").read_text().strip(), ancien.name)
+        self.assertEqual((self.state / "origine").read_text(), f"legion-dotfiles/{ancien.name}\n")
         self.maj("--restore", "--origine")
         self.verifier_origine()
 
@@ -237,6 +237,50 @@ class Origine(unittest.TestCase):
         self.lance("--restore", "--origine")
         self.assertEqual((self.home / ".bashrc").read_text(), "avant la tentative ratée\n")
         self.ecrire(self.home / ".bashrc", AVANT[".bashrc"][0])
+        self.verifier_origine()
+
+    def test_deux_sauvegardes_du_meme_nom(self):
+        """~/.local/state/noctalia-config et l'ancien legion-dotfiles : le repère dit lequel ; un nom seul est refusé."""
+        self.installer()
+        premiere, = self.sauvegardes()
+        self.ecrire(self.home / ANCIEN / premiere.name / KITTY, "une autre sauvegarde\n")
+        self.ecrire(self.home / ANCIEN / premiere.name / ".created", ".local/bin/perso\n")
+        avant, note = self.inventaire(), (self.state / "origine").read_text()
+        for ancien_repere in (premiere.name + "\n", None):
+            with self.subTest(repere=ancien_repere):
+                if ancien_repere:
+                    (self.state / "origine").write_text(ancien_repere)
+                else:
+                    (self.state / "origine").unlink()
+                self.assertIn("portent le même nom", self.lance("--restore", "--origine", code=1))
+                self.assertEqual(self.inventaire(), avant)
+        (self.state / "origine").write_text(note)
+        self.lance("--restore", "--origine")
+        self.verifier_origine()
+
+    @unittest.skipIf(os.geteuid() == 0, "root lit tout")
+    def test_sauvegarde_illisible_refusee_avant_le_premier_deplacement(self):
+        self.installer()
+        self.publier("Kitty", **{KITTY: "# version 2\n", ".config/kitty/a-moi.conf": "fourni\n"})
+        self.git("pull", "-q", "--ff-only", dans=self.depot)
+        self.installer()
+        derniere = self.sauvegardes()[1]
+        self.assertEqual((derniere / ".config/kitty/a-moi.conf").read_text(), "à moi\n")
+        avant = self.inventaire()
+        for cible in (derniere, derniere / ".config/kitty", derniere / ".config/kitty/a-moi.conf"):
+            for options in (("--restore", "--origine"), ("--restore",)):
+                with self.subTest(cible=cible.name, options=options):
+                    mode = stat.S_IMODE(cible.stat().st_mode)
+                    cible.chmod(0)
+                    try:
+                        sortie = self.lance(*options, code=1)
+                    finally:
+                        cible.chmod(mode)
+                    self.assertIn("Sauvegarde illisible", sortie)
+                    self.assertEqual(self.inventaire(), avant)
+        # Les copies de fichiers système ne servent pas ici : illisibles, elles ne bloquent rien
+        self.ecrire(derniere / "system/secret", "x\n").chmod(0)
+        self.lance("--restore", "--origine")
         self.verifier_origine()
 
     def test_restore_simple_apres_une_seule_installation(self):

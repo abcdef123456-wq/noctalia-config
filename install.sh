@@ -906,8 +906,8 @@ fin_restauration() {
   relancer_noctalia
   exit "$code"
 }
-# $STATE/origine : le nom de la première sauvegarde, celle du bureau d'avant l'installation ; ou « apres NOM » quand ce
-# bureau a été remis : la prochaine installation repart d'une nouvelle première sauvegarde.
+# $STATE/origine : la première sauvegarde (« noctalia-config/backup-… », depuis ~/.local/state), celle du bureau d'avant
+# l'installation ; ou « apres backup-… » quand ce bureau a été remis : la prochaine installation repart d'une nouvelle.
 lister_sauvegardes() { # SAUVEGARDES : toutes, de la plus ancienne à la plus récente
   mapfile -t SAUVEGARDES < <(ls -1d "$STATE"/backup-* "$OLD_STATE"/backup-* 2>/dev/null | awk -F/ '{ print $NF "\t" $0 }' | sort | cut -f2- || true)
 }
@@ -915,8 +915,8 @@ premiere_sauvegarde() { # affiche son chemin ; échec si elle a été effacée, 
   local note="" p trouvee=""
   [ ! -f "$STATE/origine" ] || note="$(cat "$STATE/origine")"
   for p in "${SAUVEGARDES[@]}"; do
-    if [[ "$note" = backup-* ]]; then
-      [ "${p##*/}" = "$note" ] || continue
+    if [ -n "$note" ] && [[ "$note" != "apres "* ]]; then
+      [[ "$p" = */"$note" ]] || continue
       printf '%s\n' "$p"
       return 0
     fi
@@ -936,10 +936,10 @@ premiere_sauvegarde() { # affiche son chemin ; échec si elle a été effacée, 
 }
 noter_origine() { # après chaque installation : la première sauvegarde, une fois pour toutes
   local p
-  ! grep -qs '^backup-' "$STATE/origine" || return 0
+  ! grep -qsv '^apres ' "$STATE/origine" || return 0
   lister_sauvegardes
   p="$(premiere_sauvegarde)" || return 0
-  printf '%s\n' "${p##*/}" > "$STATE/origine"
+  printf '%s\n' "${p#"${STATE%/*}/"}" > "$STATE/origine"
 }
 preparer_restauration() {
   trap fin_restauration EXIT
@@ -986,9 +986,20 @@ if [ "$MODE" = restore ]; then
   if [ -n "$premiere" ] && [ "$derniere" = "$premiere" ]; then ORIGINE=1; fi   # une seule installation : même retour
   crees=(); fichiers=(); blocs=()
   declare -A vu=() venant_de=()
+  hors_retour=(\( -path ./system -o -path ./silencieux -o -path ./.maj -o -path './ecarte-*' \) -prune)   # jamais remis
+  verifier_lisibles() { # avant le premier déplacement : une sauvegarde sautée ferait remettre une mauvaise version
+    local bk mauvais
+    for bk in "$@"; do
+      mauvais="$({ cd "$bk" && find . "${hors_retour[@]}" -o ! -type l ! -readable -print -quit; } 2>&1 || true)"
+      [ -z "$mauvais" ] || die "$(t "Sauvegarde illisible : $bk (${mauvais%%$'\n'*}). Rien n'a changé. Rends-la lisible (chmod -R u+rX) puis relance." "Unreadable backup: $bk (${mauvais%%$'\n'*}). Nothing changed. Make it readable (chmod -R u+rX), then run this again.")"
+    done
+  }
   if [ "${ORIGINE:-0}" = 1 ]; then
+    verifier_lisibles "${SAUVEGARDES[@]}"
     [ -n "$premiere" ] || die "$(t "La première sauvegarde a été effacée : ton bureau d'avant l'installation ne peut plus être remis. Rien n'a changé." "The first backup was deleted: your desktop from before the install can't be put back any more. Nothing changed.")"
     while [ "${SAUVEGARDES[0]}" != "$premiere" ]; do SAUVEGARDES=("${SAUVEGARDES[@]:1}"); done
+    doubles="$(printf '%s\n' "${SAUVEGARDES[@]##*/}" | uniq -d)"
+    [ -z "$doubles" ] || die "$(t "Deux sauvegardes portent le même nom (${doubles%%$'\n'*}) dans $STATE et $OLD_STATE : impossible de savoir laquelle vient en premier. Rien n'a changé. Déplace ailleurs celle qui est en trop, puis relance." "Two backups have the same name (${doubles%%$'\n'*}) in $STATE and $OLD_STATE: no way to tell which came first. Nothing changed. Move the extra one elsewhere, then run this again.")"
     # Repères et noms anglais des commandes : ajoutés par l'installation sans être toujours notés dans les sauvegardes
     crees=(.config/nc/depot .config/nc/version-installee .config/nc/version-amont "${STATE#"$HOME"/}/rendu-installe.json")
     for paire in ${NOMS_ANGLAIS:-}; do
@@ -1007,14 +1018,16 @@ if [ "$MODE" = restore ]; then
       die "$(t "Cette sauvegarde est liée à une mise à jour : utilise nc-maj revenir pour restaurer aussi la version du bureau. Pour retrouver ton bureau d'avant l'installation : $REPO/install.sh --restore --origine" "This backup belongs to an update: use nc-update revenir to restore the desktop version too. To get back your desktop from before the install: $REPO/install.sh --restore --origine")"
     fi
     SAUVEGARDES=("$derniere")
+    verifier_lisibles "$derniere"
     say "$(t "Restauration de $derniere" "Restoring $derniere")"
     question="$(t "Remettre tes anciens fichiers et mettre de côté ceux ajoutés par l'installation (rien n'est supprimé) ?" "Put your old files back and move aside the ones added by the install (nothing is deleted)?")"
   fi
   ask "$question" n || exit "$ANNULE"
   preparer_restauration
   # Un fichier ajouté ou remplacé par l'installation peut avoir été modifié depuis (tes réglages, ton travail) : il est rangé,
-  # avec son chemin, dans un dossier horodaté de la sauvegarde ; rien n'est supprimé. Pour le récupérer : le remettre à sa place.
-  ECARTE="${SAUVEGARDES[0]}/ecarte-$(date +%Y%m%d-%H%M%S)"
+  # avec son chemin, dans un dossier horodaté de la sauvegarde, neuf à chaque retour ; rien n'est supprimé. Pour le récupérer :
+  # le remettre à sa place.
+  ECARTE="$(mktemp -d "${SAUVEGARDES[0]}/ecarte-$(date +%Y%m%d-%H%M%S)-XXXXXX")"
   ecartes=0
   mettre_de_cote() { # mettre_de_cote REL : déplace ce qui est à cet endroit, s'il y a quelque chose
     [ -e "${HOME:?}/$1" ] || [ -L "${HOME:?}/$1" ] || return 0
@@ -1043,7 +1056,7 @@ if [ "$MODE" = restore ]; then
     while IFS= read -r -d '' rel; do
       rel="${rel#./}"
       if a_traiter "$rel"; then fichiers+=("$rel"); venant_de["$rel"]="$bk"; fi
-    done < <(cd "$bk" && find . -path ./system -prune -o -path ./silencieux -prune -o -path ./.maj -prune -o -path './ecarte-*' -prune -o \( -type f -o -type l \) ! -name .created ! -path ./.remplaces -print0)
+    done < <(cd "$bk" && find . "${hors_retour[@]}" -o \( -type f -o -type l \) ! -name .created ! -path ./.remplaces -print0)
   done
   for rel in "${blocs[@]}" "${crees[@]}"; do mettre_de_cote "$rel"; done
   for rel in "${blocs[@]}"; do
@@ -1063,7 +1076,8 @@ if [ "$MODE" = restore ]; then
     mkdir -p "$HOME/$(dirname "$rel")"
     cp -a -- "$f" "$HOME/$rel" || die "$(t "impossible de remettre : ~/$rel ; restauration interrompue." "couldn't put back: ~/$rel; restore stopped.")"
   done
-  [ "$ecartes" -eq 0 ] || info "$(t "$ecartes élément(s) mis de côté (pas supprimés) : $ECARTE" "$ecartes item(s) moved aside (not deleted): $ECARTE")"
+  rmdir -- "$ECARTE" 2>/dev/null ||      # vide : rien n'a été mis de côté
+    info "$(t "$ecartes élément(s) mis de côté (pas supprimés) : $ECARTE" "$ecartes item(s) moved aside (not deleted): $ECARTE")"
   for bk in "${SAUVEGARDES[@]}"; do
     if [ -f "$bk/silencieux/resume.txt" ]; then
       info "$(t "Services et réglages du bureau (pas des fichiers) : pour les remettre aussi, suis $bk/silencieux/resume.txt" "Services and desktop settings (not files): to put them back too, follow $bk/silencieux/resume.txt")"

@@ -153,6 +153,18 @@ class Restauration(Base):
         self.assertFalse((self.home / "silencieux").exists())
         self.assertIn("mis de côté (pas supprimés)", r.stdout)
 
+    def test_deux_retours_dans_la_meme_seconde_gardent_chaque_version(self):
+        self.prepare()
+        faux(self.bin, "date", "echo 20991231-235959")
+        ajoute, remplace = self.home / ".config/nc/travail.conf", self.home / ".config/hypr/hyprland.lua"
+        for n in (1, 2):
+            ajoute.write_text(f"travail {n}\n")
+            remplace.write_text(f"retouche {n}\n")
+            r = self.lance()
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for p, textes in ((ajoute, {"travail 1\n", "travail 2\n"}), (remplace, {"retouche 1\n", "retouche 2\n"})):
+            self.assertEqual({x.read_text() for x in self.sauv.glob(f"ecarte-*/{p.relative_to(self.home)}")}, textes)
+
     def test_echec_mise_de_cote_nvim_interrompt_avant_la_copie(self):
         self.prepare()
         script = (PREAMBULE + f'STATE="{self.state}"; OLD_STATE="{self.home}/.local/state/legion-dotfiles"; ANNULE=10; MODE=restore\n'
