@@ -739,7 +739,11 @@ Singleton {
     onPourcentChanged: {
         if (!aBatterie || branche || pourcent <= 0 || alerte1 === 0) return
         var seuil = pourcent <= alerte2 ? alerte2 : (pourcent <= alerte1 ? alerte1 : 100)
-        if (seuil < seuilAlerte) { seuilAlerte = seuil; alerteBatterie.running = true }
+        if (seuil >= seuilAlerte) return
+        seuilAlerte = seuil
+        // notify-send attend un clic ou la fermeture : l'alerte à 20 % encore là retiendrait celle à 10 %
+        alerteBatterie.running = false
+        alerteBatterie.running = true
     }
     Process {
         id: alerteBatterie

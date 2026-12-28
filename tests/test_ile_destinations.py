@@ -1,0 +1,114 @@
+"""Chaque entrée de l'île mène au bon endroit : page Notifications complète depuis la carte d'un thème, pages qui vivent au
+Centre de contrôle (Spotlight, clic sur la pilule, coin d'écran), alerte de batterie à 10 %, écran débranché. Et l'île ne
+construit rien pour rien : tiroir JARVIS à la demande, pas de page Notifications à chaque réaction.
+La vraie île tourne hors écran dans une copie (outils/rendu-ile.py), avec de faux programmes qui notent leurs appels."""
+from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
+import importlib.util
+import json
+from pathlib import Path
+import re
+import shutil
+import tempfile
+import unittest
+
+DEPOT = Path(__file__).resolve().parents[1]
+ERREURS = ("ReferenceError", "TypeError", "is not a type", "Binding loop", "Unable to assign", "Cannot assign")
+
+PILOTE = """
+    TestCase { id: souris; name: "Destinations"; when: false }
+    function verifier(ok, message) { if (!ok) { console.error("ECHEC " + message); Qt.exit(2); throw new Error(message) } }
+    function attendre(fn, message) {
+        for (var n = 0; n < 300 && !fn(); n++) souris.wait(10)
+        verifier(fn(), message)
+    }
+    function trouver(item, voulu) {
+        if (!item) return null
+        if (voulu(item)) return item
+        const enfants = item.contentItem && item.contentItem !== item && !item.children?.length ? [item.contentItem] : (item.children || [])
+        for (var n = 0; n < enfants.length; n++) { const r = trouver(enfants[n], voulu); if (r) return r }
+        return null
+    }
+    function nomme(nom) { return trouver(vs.instances[0].cible, x => x.objectName === nom && x.visible) }
+    function pageNotifs() { return trouver(vs.instances[0].cible, x => x.essaiPageNotifs === true) }
+    function note(nom, valeur) { console.log("NOTE " + JSON.stringify([nom, valeur])) }
+    Timer {
+        interval: 1500; running: true
+        onTriggered: {
+            const f = vs.instances[0], i = f.ilot, ecran = f.modelData.name || "ecran-rendu"
+            Etat.pret = true
+            SCENARIO
+            console.log("SCENARIO termine")
+            Qt.quit()
+        }
+    }
+    Timer { interval: 40000; running: true; onTriggered: Qt.exit(9) }
+"""
+
+
+@unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
+class Destinations(unittest.TestCase):
+    def jouer(self, scenario, reglages="", style="", retouche=None, ecran_nomme=""):
+        """Rend ({nom: valeur} des note(), [appels des faux programmes], journal)."""
+        spec = importlib.util.spec_from_file_location("rendu_ile_destinations", DEPOT / "outils/rendu-ile.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        m.PILOTE = PILOTE.replace("SCENARIO", scenario, 1).replace("%", "%%")
+        with tempfile.TemporaryDirectory(prefix="d-", dir=_isolation.dossier_court()) as d:
+            root = Path(d)
+            conf = root / "reglages.conf"
+            conf.write_text("ILE_RESUME_REVEIL=non\nILE_ANIM_ECRANS=ecran-rendu:aucun\n" + reglages)
+            ile = m.preparer(root, "fermee", str(conf), None)
+            if style:
+                (root / "config/nc").mkdir(parents=True)
+                for base in ("config", "home/.config"):
+                    (root / base / "nc/style.conf").write_text(f"STYLE={style}\n")
+            shell = ile / "shell.qml"
+            shell.write_text(shell.read_text().replace("import QtQuick\n", "import QtQuick\nimport QtTest\n", 1))
+            page = ile / "PageNotifs.qml"
+            t = page.read_text().rstrip()
+            page.write_text(t[:t.rindex("}")] + '\n    readonly property bool essaiPageNotifs: true\n'
+                            '    Item { visible: false; Component.onCompleted: console.log("CREE PageNotifs") }\n}\n')
+            faux = root / "faux"
+            faux.mkdir()
+            # notify-send -A attend un clic ou la fermeture de la notification, comme le vrai
+            for nom, corps in (("notify-send", "exec sleep 6"), ("hyprctl", "echo '[]'"), ("nc-reglages", "echo '[]'"),
+                               ("noctalia", "exit 0"), ("systemctl", "exit 0")):
+                f = faux / nom
+                f.write_text(f'#!/bin/sh\necho "{nom} $*" >> "{root}/appels"\n{corps}\n')
+                f.chmod(0o755)
+            if retouche:
+                retouche(ile)
+            env = m.environnement(root, root / "x.png")
+            env["PATH"] = f"{faux}:{env['PATH']}"
+            if ecran_nomme:      # hors écran, l'écran n'a pas de nom sans ce fichier
+                (root / "ecrans.json").write_text(json.dumps({"screens": [{"name": ecran_nomme, "x": 0, "y": 0, "width": 1600, "height": 900,
+                                                                           "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]}))
+                env["QT_QPA_PLATFORM"] = f"offscreen:configfile={root}/ecrans.json"
+            r = _isolation.executer_sans_orphelin(["qs", "--no-color", "--log-rules", "qml.debug=true", "-p", str(shell)], 55, env=env)
+            journal = r.stdout + r.stderr
+            self.assertEqual(r.returncode, 0, journal[-3000:])
+            self.assertIn("SCENARIO termine", journal)
+            for erreur in ERREURS:      # pas après la fin : la fermeture de qs défait les objets dans le désordre
+                self.assertNotIn(erreur, journal.split("SCENARIO termine")[0])
+            appels = root / "appels"
+            notes = dict(json.loads(x) for x in re.findall(r"NOTE (\[.*\])", journal))
+            return notes, appels.read_text().splitlines() if appels.exists() else [], journal
+
+    def test_alerte_a_10_pour_cent_meme_si_celle_a_20_est_encore_la(self):
+        def batterie(ile):
+            f = ile / "Etat.qml"
+            t = f.read_text()
+            for nom, valeur in (("bool aBatterie", "true"), ("int pourcent", "50"), ("bool branche", "false")):
+                t, n = re.subn(r"readonly property " + nom + ":.*", f"property {nom}: {valeur}", t, count=1)
+                self.assertEqual(n, 1, nom)
+            f.write_text(t)
+        _, appels, _ = self.jouer("""
+            for (const p of [20, 15, 10, 9]) { Etat.pourcent = p; souris.wait(700) }
+        """, retouche=batterie)
+        alertes = [a for a in appels if a.startswith("notify-send") and "Batterie faible" in a]
+        self.assertEqual([re.search(r"faible : (\d+)", a).group(1) for a in alertes], ["20", "10"], alertes)
+        self.assertIn("-u critical", alertes[1])
+
+
+if __name__ == "__main__":
+    unittest.main()
