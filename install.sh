@@ -986,7 +986,7 @@ if [ "$MODE" = restore ]; then
   if [ -n "$premiere" ] && [ "$derniere" = "$premiere" ]; then ORIGINE=1; fi   # une seule installation : même retour
   crees=(); fichiers=(); blocs=()
   declare -A vu=() venant_de=()
-  hors_retour=(\( -path ./system -o -path ./silencieux -o -path ./.maj -o -path './ecarte-*' \) -prune)   # jamais remis
+  hors_retour=(-path ./system -prune -o -path ./silencieux -prune -o -path ./.maj -prune -o -path './ecarte-*' -prune)   # jamais remis
   verifier_lisibles() { # avant le premier déplacement : une sauvegarde sautée ferait remettre une mauvaise version
     local bk mauvais
     for bk in "$@"; do
