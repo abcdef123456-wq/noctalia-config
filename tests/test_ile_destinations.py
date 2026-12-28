@@ -163,6 +163,16 @@ class Destinations(unittest.TestCase):
         self.assertEqual(n["minuteur"], ["minuteur", "", False, centre])
         self.assertEqual(n["notifications"], ["", "notifications", False, "Dans l'île"])
 
+    def test_coin_centre_de_controle(self):
+        n, _, _ = self.jouer("""
+            const c = Qt.createComponent("Coins.qml").createObject(racine, { modelData: { name: ecran, width: 1600, height: 900 } })
+            verifier(c !== null, "Coins.qml ne se charge pas")
+            c.lancer("centre"); note("un", [Etat.controleEcran === ecran ? Etat.controleSection : "", Etat.ecranOuvert])
+            c.lancer("centre"); note("deux", Etat.controleOuvert)
+        """)
+        self.assertEqual(n["un"], ["accueil", ""])
+        self.assertFalse(n["deux"], "le coin referme aussi le Centre")
+
 
 if __name__ == "__main__":
     unittest.main()
