@@ -247,6 +247,16 @@ class Destinations(unittest.TestCase):
         """, style="noctalia")
         self.assertEqual(journal.count("CREE PageNotifs"), 0, "la page Notifications est construite puis jetée à chaque réaction")
 
+    def test_tiroir_jarvis_a_la_demande(self):
+        n, _, _ = self.jouer("""
+            souris.wait(2500); verifier(racine.jarvisChatFenetre === null, "tiroir JARVIS construit sans être demandé")
+            racine.jarvisChatEnAttente = { action: "basculer", ecran: ecran }
+            racine.preparerJarvisChat()
+            attendre(() => racine.jarvisChatFenetre !== null && racine.jarvisChatFenetre.visible, "le tiroir ne s'ouvre pas")
+            note("attente", racine.jarvisChatEnAttente)
+        """, reglages="IA_MODE=auto\n")
+        self.assertIsNone(n["attente"])
+
 
 if __name__ == "__main__":
     unittest.main()
