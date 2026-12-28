@@ -17,9 +17,6 @@ import importlib.util
 import os
 from pathlib import Path
 import re
-import shutil
-import subprocess
-import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -285,55 +282,6 @@ class RaccourcisEtDoc(unittest.TestCase):
         self.assertTrue(dans_la_doc(frozenset({"super"}), "m", self.doc))              # « Super + H ou Super + M »
         self.assertTrue(dans_la_doc(frozenset({"super"}), "=", self.doc))              # « Super + = / - »
         self.assertFalse(dans_la_doc(frozenset({"super", "maj"}), "z", self.doc))      # une touche qui n'existe pas
-
-
-    def test_arret_et_redemarrage_annonces_avec_confirmation(self):
-        doc = DOC.read_text()
-        self.assertIn("| `Super` + `F4` | Éteindre (avec confirmation) |", doc)
-        self.assertIn("| `Super` + `F5` | Redémarrer (avec confirmation) |", doc)
-
-
-@unittest.skipUnless(shutil.which("lua"), "Lua requis")
-class ConfirmationArret(unittest.TestCase):
-    def test_commande_exige_le_bouton_de_confirmation(self):
-        src = LUA.read_text()
-        debut = src.index('touche(SUPER .. " + SHIFT + code:58",\n    cmd("command -v hyprshutdown')
-        fin = src.index("-- Touches multimédia", debut)
-        code = """local SUPER = "SUPER"
-local function cmd(c) return c end
-local function trad(fr) return fr end
-local nc = {
-    t = trad,
-    guillemets = function(t) return "'" .. t:gsub("'", "'\\\\''") .. "'" end
-}
-local function touche(t, c, nom)
-    if t == "SUPER + code:70" or t == "SUPER + code:71" then print(t, c, nom) end
-end
-""" + src[debut:fin]
-        r = subprocess.run(["lua", "-"], input=code, capture_output=True, text=True, timeout=5, check=True)
-        raccourcis = {t: (c, nom) for t, c, nom in (ligne.split("\t") for ligne in r.stdout.splitlines())}
-        with tempfile.TemporaryDirectory() as d:
-            bin = Path(d)
-            systemctl = bin / "systemctl"
-            systemctl.write_text('#!/bin/sh\nprintf "%s\\n" "$*"\n')
-            systemctl.chmod(0o755)
-            notification = bin / "notify-send"
-            for touche, action in ((70, "poweroff"), (71, "reboot")):
-                commande, libelle = raccourcis[f"SUPER + code:{touche}"]
-                for reponse, statut in (("non", 0), ("", 0), ("oui", 1), (None, 127), ("oui", 0)):
-                    with self.subTest(touche=touche, reponse=reponse, statut=statut):
-                        if reponse is None:
-                            notification.unlink(missing_ok=True)
-                        else:
-                            notification.write_text('#!/bin/sh\nprintf "%s\\n" "$REPONSE"\nexit "$STATUT"\n')
-                            notification.chmod(0o755)
-                        r = subprocess.run(["/bin/sh", "-c", commande], capture_output=True, text=True, timeout=5,
-                                           env={"PATH": d, "HOME": d, "REPONSE": reponse or "", "STATUT": str(statut)})
-                        self.assertEqual(r.stdout.strip(), action if reponse == "oui" and statut == 0 else "")
-                with self.subTest(touche=touche, libelle=libelle):
-                    self.assertIn("confirmation", libelle)
-                    self.assertIn("-A oui=", commande)
-                    self.assertIn("-A non=", commande)
 
 
 if __name__ == "__main__":

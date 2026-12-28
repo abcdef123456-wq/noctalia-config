@@ -125,8 +125,8 @@ En mode **Souris**, les fenêtres s'ouvrent libres et centrées, comme sur Windo
 | `Super` + `Ctrl` + `molette` | Loupe : zoomer / dézoomer |
 | `Super` + `= / -` | Loupe : zoomer / dézoomer |
 | `Super` + `Maj` + `M` | Quitter la session |
-| `Super` + `F4` | Éteindre (avec confirmation) |
-| `Super` + `F5` | Redémarrer (avec confirmation) |
+| `Super` + `F4` | Éteindre |
+| `Super` + `F5` | Redémarrer |
 | `Touches média` | Son, luminosité, musique |
 | `F1…F12` | Par défaut, la rangée F est celle d'un portable, même sur un clavier de bureau : F1 coupe le son, F2 et F3 baissent et montent le volume, F4 coupe le micro, F5 et F6 baissent et montent la luminosité, F7 / F8 / F9 : morceau précédent, lecture / pause, suivant, F10 éclairage du clavier, F11 pavé tactile, F12 calculatrice. **F5 et F11 ne sont donc pas actualiser et plein écran.** Pour retrouver les F1…F12 classiques : `nc-reglages` → Clavier et souris → « Touches F1 à F12 » → « F1…F12 classiques ». En mode jeu, ils redeviennent classiques d'eux-mêmes |
 | `Super` + `Maj` + `R` | Enregistrer l'écran en vidéo (zone ou écran entier) ; le même raccourci arrête |
