@@ -112,7 +112,7 @@ Item {
                 enabled: d.coupee || !d.finVisible || d.lu
                 texte: d.coupee ? Reglages.t("Répondre au terminal", "Answer in terminal")
                     : d.finVisible ? Reglages.t("Autoriser", "Allow") : Reglages.t("La suite", "Read on")
-                onClic: d.coupee ? d.auTerminal() : d.lu ? d.choisir("oui") 
+                onClic: d.coupee ? d.auTerminal() : d.lu ? d.choisir("oui")
                     : zone.positionner(zone.contentY + Math.max(1, Math.floor(zone.height / d.ligne)) * d.ligne)      // par lignes entières
             }
         }
