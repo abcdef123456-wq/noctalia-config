@@ -359,6 +359,55 @@ class MajFichiers(unittest.TestCase):
         self.assertIn(f'Keep your version, cannot be merged : ~/{FICHIER}', r.stdout)
         self.assertNotIn('~/identique', r.stdout)
 
+    def test_legacy_modele_supprime_reste_supprime(self):
+        """Sans base rendue, la version installée prouve quand même que le fichier avait été posé."""
+        modele, nouveau = '.config/kitty/modele.conf', '.config/kitty/nouveau.conf'
+        self.ecrire(self.depot / 'home', modele, 'output=@MONITOR@\n')
+        self.base = self.commit(self.depot, 'base historique')
+        self.env.update(NC_MAJ_HEAD=self.base, NC_MAJ_BASE=self.base, NC_MAJ_AMONT=self.base)
+        self.ecrire(self.home, FICHIER, BASE)
+        self.ecrire(self.home, VERSION, self.base + '\n')
+        self.ecrire(self.home, DEPOT, str(self.depot) + '\n')
+        sources = self.candidat()
+        self.ecrire(sources, modele, 'output=@MONITOR@\nv2\n')
+        self.ecrire(sources, nouveau, 'nouveau\n')
+        _, bilan = self.mettre_a_jour(2)
+        self.assertIn(f'Deleted by you, left deleted : ~/{modele}', bilan)
+        self.assertFalse((self.home / modele).exists())
+        self.assertTrue((self.home / nouveau).exists())
+
+    def test_edition_enregistree_pendant_la_copie_jamais_ecrasee(self):
+        avant, edition = '.config/alacritty/avant.conf', 'enregistré pendant la mise à jour\n'
+        self.installer_avec(**{avant: ('v1\n', 0o644)})
+        sources = self.candidat()
+        self.ecrire(sources, avant, 'v2\n')
+        self.ecrire(sources, FICHIER, BASE.replace('amont=1', 'amont=2'))
+        self.publier()
+        jeton = self.plan().stdout.splitlines()[0]
+        self.lancer('begin', self.c, self.bk)
+        # Le disque est lent : la personne enregistre pendant que la nouvelle version s'écrit à côté.
+        piege = self.ecrire(self.rep, 'piege.py', f"""
+import os, runpy, sys
+fsync = os.fsync
+def lent(fd):
+    fsync(fd)
+    if os.path.dirname(os.readlink(f'/proc/self/fd/{{fd}}')) == {str((self.home / FICHIER).parent)!r}:
+        open({str(self.home / FICHIER)!r}, 'w').write({edition!r})
+os.fsync = lent
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name='__main__')
+""")
+        r = subprocess.run([sys.executable, '-I', str(piege), str(OUTIL), 'apply', str(self.c), str(self.home), str(self.bk),
+                            *self.rendu[:4], jeton, *self.rendu[4:]], env=self.env, capture_output=True, text=True, timeout=5)
+        self.assertEqual(self.lu(FICHIER), edition)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn(f'File changed during copying: ~/{FICHIER}', r.stderr)
+        # L'abandon remet le reste et ne bute pas sur ce fichier, jamais remplacé.
+        self.assertEqual(self.lu(avant), 'v2\n')
+        self.lancer('abort', self.depot, self.bk.name)
+        self.assertEqual((self.lu(avant), self.lu(FICHIER)), ('v1\n', edition))
+        self.assertFalse((self.home / PENDING).exists())
+
     def test_modes_candidat_stables_entre_apercu_et_copie(self):
         self.installer_base()
         sources = self.candidat()
