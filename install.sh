@@ -2793,10 +2793,7 @@ else
   info "$(t "Dans ta session Hyprland, lance :" "In your Hyprland session, run:") systemctl --user enable --now noctalia.service nc-theme-sync.path nc-carousel-thumbs.path nc-profile-sync.service nc-pouls.service nc-ecran-externe.service nc-couvercle.service nc-bt-appel.service hypridle.service$([ "$ILE" = quickshell ] && echo " nc-ile.service")"
 fi
 # Santé Garmin (--garmin ou la question) : aussi sans session systemd ; un échec n'arrête pas l'installation
-if [ "$GARMIN" = 1 ]; then   # Santé Garmin : un échec n'arrête pas l'installation
-  mkdir -p "$HOME/.config/nc"
-  { grep -v '^GARMIN_ACTIF=' "$HOME/.config/nc/reglages.conf" 2>/dev/null; echo 'GARMIN_ACTIF=oui'; } > "$HOME/.config/nc/reglages.conf.tmp" &&
-    mv "$HOME/.config/nc/reglages.conf.tmp" "$HOME/.config/nc/reglages.conf"
+if [ "$GARMIN" = 1 ] && "$HOME/.local/bin/nc-reglages" set GARMIN_ACTIF oui >/dev/null; then
   NCG="$HOME/.local/bin/nc-garmin"; [ "${NC_INSTALLER_TEST:-}" = 1 ] && [ -n "${NC_GARMIN_BIN:-}" ] && NCG="$NC_GARMIN_BIN"   # faux outil des tests
   "$NCG" installer ||
     warn "$(t "Le connecteur Garmin n'a pas pu s'installer : réessaie depuis nc-reglages → Santé Garmin." "The Garmin connector could not be installed: try again from nc-settings → Garmin Health.")"

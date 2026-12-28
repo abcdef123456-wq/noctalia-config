@@ -121,6 +121,26 @@ class ProfileSync(unittest.TestCase):
         self.assertEqual(marque.read_text(), "balanced\n")
         self.assertIn('profil = "power-saver"', (self.home / ".config/hypr/nc/profil.lua").read_text())
 
+    def test_reprise_sur_secteur_au_demarrage_et_jusqu_a_confirmation(self):
+        marque = self.run_dir / "nc-eco-auto"
+        marque.write_text("balanced\n")
+        self.secteur(True)
+        (self.faux / "gdbus").write_text(
+            '#!/bin/sh\ncase "$*" in\n'
+            '  *Properties.Set*) echo "$*" >> "$JOURNAL"; [ "$NC_TEST_REPRISE" = oui ] || exit 1\n'
+            '    echo balanced > "$HOME/profil" ;;\n'
+            '  *Properties.Get*) echo "(<\'$(cat "$HOME/profil")\'>,)" ;;\n'
+            'esac\n'
+        )
+        (self.home / "profil").write_text("power-saver\n")
+        for reprise, attendu in (("non", "power-saver"), ("oui", "balanced")):
+            with self.subTest(reprise=reprise):
+                self.env_plus = {"NC_TEST_REPRISE": reprise}
+                self.lancer("power-saver")
+                self.assertIn("Properties.Set", self.journal.read_text())
+                self.assertEqual(marque.exists(), reprise == "non")
+                self.assertIn(f'profil = "{attendu}"', (self.home / ".config/hypr/nc/profil.lua").read_text())
+
     def test_equilibre_sur_batterie_releves_espaces(self):
         self.secteur(False)
         self.lancer("balanced")
@@ -274,20 +294,22 @@ class ProfileSync(unittest.TestCase):
         self.assertIn('profil = "power-saver"', (self.home / ".config/hypr/nc/profil.lua").read_text())
         self.assertTrue(self.eco.exists())
 
-    def service_ouvert(self, secours):
+    def service_ouvert(self, secours, initial="balanced"):
         """Lance le service avec un flux D-Bus qui reste ouvert sans événement ; le profil se lit dans un fichier."""
         profil = self.home / "profil-voulu"
-        profil.write_text("balanced\n")
+        profil.write_text(initial + "\n")
         # Chaque faux moniteur note son pid : le nettoyage les ferme pour que le service finisse de lui-même (fin du flux).
         # Un moniteur lancé après la demande d'arrêt (marqueur « arret », vu après avoir publié son pid) sort tout seul.
         (self.faux / "gdbus").write_text("#!/bin/sh\ncase \"$*\" in *Properties.Get*) echo \"(<'$(cat \"$NC_TEST_FICHIER\")'>,)\" ;;\n"
+                                         '*Properties.Set*) echo "reprise" >> "$JOURNAL"; [ -e "$HOME/reprise-ok" ] || exit 1\n'
+                                         '  echo balanced > "$NC_TEST_FICHIER" ;;\n'
                                          "*monitor*) echo $$ >> \"$NC_TEST_MONITEURS\"; [ -e \"$NC_TEST_MONITEURS.arret\" ] && exit 0\n"
                                          "  exec sleep 20 ;; esac\nexit 0\n")
         self.journal.write_text("")
         env = dict(HOME=str(self.home), PATH=f"{self.faux}:/usr/bin:/bin", NC_LANGUE="fr", JOURNAL=str(self.journal),
                    XDG_RUNTIME_DIR=str(self.run_dir), XDG_CONFIG_HOME=str(self.home / ".config"),
                    NC_POWER_SUPPLY=str(self.alim), NC_LEDS=str(self.leds), NC_TEST_FICHIER=str(profil),
-                   NC_SYNC_SECOURS=str(secours), NC_TEST_MONITEURS=str(self.home / "moniteurs"))
+                   NC_SYNC_SECOURS=str(secours), NC_SYNC_VEILLE=str(secours), NC_TEST_MONITEURS=str(self.home / "moniteurs"))
         p = subprocess.Popen(["bash", str(SCRIPT)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              stdin=subprocess.DEVNULL, start_new_session=True)
         self.addCleanup(self.arreter, p, self.home / "moniteurs")
@@ -333,6 +355,45 @@ class ProfileSync(unittest.TestCase):
         self.assertGreaterEqual(self.passages(), 2, self.journal.read_text())
         self.assertIn('profil = "power-saver"', lire())
 
+    def attendre(self, condition):
+        fin = time.monotonic() + 6
+        while not condition() and time.monotonic() < fin:
+            time.sleep(0.1)
+        self.assertTrue(condition(), self.journal.read_text())
+
+    def test_profil_choisi_pendant_la_reprise_est_garde(self):
+        marque = self.run_dir / "nc-eco-auto"
+        marque.write_text("balanced\n")
+        _, profil = self.service_ouvert(1, initial="power-saver")
+        self.attendre(lambda: "reprise" in self.journal.read_text())
+        profil.write_text("performance\n")          # choisi à la main pendant que la reprise est refusée
+        self.attendre(lambda: not marque.exists())
+        (self.home / "reprise-ok").touch()
+        time.sleep(1.5)
+        self.assertEqual(profil.read_text().strip(), "performance")
+
+    def test_reveil_de_secours_reessaie_les_restaurations_sans_evenement(self):
+        marque_eco = self.run_dir / "nc-eco-auto"
+        marque_bt = self.run_dir / "nc-bt-off"
+        marque_eco.write_text("balanced\n")
+        marque_bt.touch()
+        (self.faux / "bluetoothctl").write_text(
+            '#!/bin/sh\ncase "$*" in\n'
+            '  show) if [ -e "$HOME/bt-allume" ]; then echo "Powered: yes"; else echo "Powered: no"; fi ;;\n'
+            '  "power on") echo "rallumage" >> "$JOURNAL"; [ -e "$HOME/bt-ok" ] || exit 1; touch "$HOME/bt-allume" ;;\n'
+            'esac\n'
+        )
+
+        _, profil = self.service_ouvert(1, initial="power-saver")
+        self.attendre(lambda: "reprise" in self.journal.read_text())
+        self.assertTrue(marque_eco.exists())
+        (self.home / "reprise-ok").touch()
+        self.attendre(lambda: not marque_eco.exists() and "rallumage" in self.journal.read_text())
+        self.assertEqual(profil.read_text().strip(), "balanced")
+        self.assertTrue(marque_bt.exists())
+        (self.home / "bt-ok").touch()
+        self.attendre(lambda: not marque_bt.exists())
+
     def test_bluetooth_arrete_ne_bloque_pas(self):
         # bluetooth.service arrêté : « bluetoothctl show » attend sans fin ; le passage doit quand même finir
         (self.faux / "bluetoothctl").write_text('#!/bin/sh\necho "bluetoothctl $*" >> "$JOURNAL"\nexec sleep 600\n')
@@ -341,6 +402,41 @@ class ProfileSync(unittest.TestCase):
         self.assertLess(time.time() - debut, 20)
         self.assertIn('profil = "power-saver"', (self.home / ".config/hypr/nc/profil.lua").read_text())
         self.assertIn("bluetoothctl show", self.journal.read_text())
+
+    def test_bluetooth_coupe_seulement_si_la_liste_est_vide_et_confirmee(self):
+        (self.faux / "bluetoothctl").write_text(
+            '#!/bin/sh\necho "bluetoothctl $*" >> "$JOURNAL"\n'
+            'case "$*" in\n'
+            '  show) echo "  Powered: yes" ;;\n'
+            '  "devices Connected") printf "%s" "$NC_TEST_APPAREILS"; exit "$NC_TEST_CODE" ;;\n'
+            'esac\n'
+        )
+        for code, appareils, coupe in (("124", "", False), ("1", "", False),
+                                        ("0", "Device clavier", False), ("0", "", True)):
+            with self.subTest(code=code, appareils=appareils):
+                (self.run_dir / "nc-bt-off").unlink(missing_ok=True)
+                self.env_plus = {"NC_TEST_CODE": code, "NC_TEST_APPAREILS": appareils}
+                self.lancer("power-saver")
+                self.assertEqual("bluetoothctl power off" in self.journal.read_text(), coupe)
+                self.assertEqual((self.run_dir / "nc-bt-off").exists(), coupe)
+
+    def test_bluetooth_garde_la_marque_jusqu_a_la_confirmation_du_rallumage(self):
+        marque = self.run_dir / "nc-bt-off"
+        marque.touch()
+        (self.faux / "bluetoothctl").write_text(
+            '#!/bin/sh\necho "bluetoothctl $*" >> "$JOURNAL"\n'
+            'case "$*" in\n'
+            '  show) echo "  Powered: $(cat "$HOME/bluetooth")" ;;\n'
+            '  "power on") [ "$NC_TEST_CODE" = 0 ] || exit 1; echo "$NC_TEST_ALLUME" > "$HOME/bluetooth" ;;\n'
+            'esac\n'
+        )
+        for code, allume in (("1", "no"), ("0", "no"), ("0", "yes")):
+            with self.subTest(code=code, allume=allume):
+                (self.home / "bluetooth").write_text("no\n")
+                self.env_plus = {"NC_TEST_CODE": code, "NC_TEST_ALLUME": allume}
+                self.lancer("balanced")
+                self.assertIn("bluetoothctl power on", self.journal.read_text())
+                self.assertEqual(marque.exists(), allume == "no")
 
     # Carte Ethernet : veille permise en Économie seulement (eth-pm on), jamais ailleurs (eth-pm off) ; dès le premier
     # passage ; une fois par changement ; sans règle sudo, ni message ni nouvel essai.
