@@ -1983,11 +1983,11 @@ echo "Unknown option: standalone"; exit 1''')
         self.assertFalse(json.loads(r.stdout)["ok"])
         r = self.lancer("requete", entree="{}\n", prog="nc-jarvis")
         self.assertFalse(json.loads(r.stdout)["ok"])
-        # Un hook d'agent ne laisse aucune trace dans l'île (et rend la main tout de suite)
+        # Les agents de code lancés à la main ne sont pas l'IA du bureau : toujours suivis dans l'île (CLAUDE_ILE les coupe)
         r = self.lancer("hook", entree=json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s", "prompt": "x"}),
                         prog="nc-claude")
         self.assertEqual(r.returncode, 0)
-        self.assertFalse((self.home / "run/nc-claude/etat.json").exists())
+        self.assertEqual(json.loads((self.home / "run/nc-claude/etat.json").read_text())["sessions"]["s"]["etat"], "travail")
         # « Que se passe-t-il ? » : le résumé de nc-diag et ses réparations, sans IA, code 0
         s = self.diag_json(self.bilan_diag())
         self.assertEqual((s["source"], s["raison"], s["ia"]), ("sans_ia", "coupee", ""))
