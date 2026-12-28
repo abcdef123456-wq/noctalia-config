@@ -1212,9 +1212,38 @@ def rtx(b):
                   "options nvidia NVreg_DynamicPowerManagement=0x02 in /etc/modprobe.d/nvidia.conf, then restart"), cle="rtx_dpm")
 
 
+def reglages_montrables(texte):
+    """Les réglages changés, pour un rapport à envoyer : la valeur seulement si elle ne peut rien dire de toi (oui/non,
+    nombre, choix d'une liste fixe). Ville, message, dossier, nom… ou réglage inconnu : dit réglé, sans la valeur."""
+    from importlib.machinery import SourceFileLoader
+    from importlib.util import module_from_spec, spec_from_loader
+    connus, octets = {}, sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        chargeur = SourceFileLoader("nc_reglages", os.path.join(BIN, "nc-reglages"))
+        m = module_from_spec(spec_from_loader("nc_reglages", chargeur))
+        chargeur.exec_module(m)
+        connus = m.PAR_CLE
+    except (Exception, SystemExit):                          # nc-reglages absent ou cassé : aucune valeur montrée
+        pass
+    finally:
+        sys.dont_write_bytecode = octets
+    res = []
+    for cle, v in re.findall(r"(?m)^[ \t]*([A-Z][A-Z0-9_]*)=(.*)$", texte):
+        r, montre = connus.get(cle), T(f"{cle} (réglé)", f"{cle} (set)")
+        # Liste calculée sur ce PC (sessions, polices, applis…) : ses noms peuvent venir de toi
+        if r and (r.genre in ("ouinon", "entier", "hz") or r.genre == "choix" and not callable(r._choix)):
+            try:
+                montre = f"{cle}={r.valider(v.strip().strip(chr(34)))}"
+            except ValueError:
+                pass
+        res.append(montre)
+    return res
+
+
 def details():
     """En plus dans « nc-diag rapport » : ce qui aide à comprendre un souci à distance. Rien de personnel (ni mot de
-    passe, ni nom de réseau, ni fichier)."""
+    passe, ni nom de réseau, ni fichier, ni texte tapé dans les réglages)."""
     l = ["", T("Détails (pour aider)", "Details (to help)")]
 
     def lire(f):
@@ -1245,7 +1274,7 @@ def details():
     l.append(T("  Wi-Fi : ", "  Wi-Fi: ") + (", ".join(etats) if etats else T("pas de carte Wi-Fi vue par NetworkManager",
                                                                               "no Wi-Fi card seen by NetworkManager")))
     conf = os.path.join(HOME, ".config/nc/reglages.conf")
-    changes = [x.strip() for x in lire(conf).splitlines() if "=" in x and not x.startswith("#") and not x.startswith("METEO_VILLE")]
+    changes = reglages_montrables(lire(conf))
     if changes:
         l.append(T("  réglages changés : ", "  changed settings: ") + ", ".join(changes))
     if a("nc-claude"):
@@ -1730,7 +1759,7 @@ def main():
         fin = T("Tout est en ordre", "Everything is in order")
     texte = T("Bilan de noctalia-config (nc-diag)", "noctalia-config summary (nc-diag)") + texte + f"\n\n{fin}."
     if rapport:
-        texte += "\n" + details()
+        texte = (texte + "\n" + details()).replace(HOME, "~")      # le dossier personnel contient souvent le nom
     print(texte)
     if rapport:
         if a("wl-copy"):

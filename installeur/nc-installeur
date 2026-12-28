@@ -814,6 +814,8 @@ class Interface:
                 self.win.close()
             return False
         self.fin_page.set_title(texte or msg)
+        # Lignes de plan reçues après la dernière question : ce que la mise à jour a laissé de côté
+        self.fin_page.set_description(GLib.markup_escape_text("\n".join(self.lignes_plan)))
         self.fin_page.set_icon_name("emblem-ok-symbolic" if ok else "dialog-error-symbolic")
         self.pile.set_visible_child_name("fin")
         if self.fermer_apres:
