@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -68,6 +69,27 @@ esac
         lignes = [l for l in self.lancer("systeme").splitlines() if l.startswith("ecran=")]
         self.assertIn("ecran=eDP-1\t2560x1600\t165 Hz\t1.5", lignes)
         self.assertIn("ecran=HDMI-A-1\t3840x2160\t60 Hz\t1", lignes)
+
+    def test_wifi_liste_sans_attendre_la_recherche(self):
+        # Une recherche de réseaux dure plus que le délai de 3 s (8 s sur une carte mt7921) : la liste ne l'attend pas
+        self.faux("nmcli", """echo "$*" >> "$HOME/appels"
+case "$*" in
+  *"con show"*) printf 'Ma Box:802-11-wireless\\n' ;;
+  *"--rescan no"*) printf ' :Ma Box:80:WPA2\\n*:Ma Box:60:WPA2\\n :Voisin:40:\\n' ;;
+  *) sleep 8 ;;
+esac
+""")
+        debut = time.monotonic()
+        lignes = self.lancer("wifi").splitlines()
+        self.assertLess(time.monotonic() - debut, 2.5)
+        self.assertEqual(lignes, ["net=1\tMa Box\t80\t1\t1", "net=0\tVoisin\t40\t\t0"])
+        # … et une recherche part quand même, à part, pour le relevé suivant
+        appels = self.tmp / "home/appels"
+        for _ in range(20):
+            if "--rescan auto" in appels.read_text():
+                break
+            time.sleep(0.1)
+        self.assertIn("--rescan auto", appels.read_text())
 
 
 if __name__ == "__main__":
