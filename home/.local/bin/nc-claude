@@ -378,21 +378,33 @@ def diff(outil, e):
     return 0, 0
 
 
+DETAIL_MAX = 4000       # signes d'une demande montrés dans l'île ; au-delà, elle ne propose plus d'autoriser
+
+
+def lisible(t):
+    """Un texte à autoriser, jamais coupé : ce qui ne se voit pas (sauts de ligne, tabulations, suites d'espaces, caractères de
+    contrôle ou invisibles, sens d'écriture inversé) est marqué, pour ne pas cacher la fin d'une commande."""
+    t = re.sub(r" {2,}", lambda m: "·" * len(m[0]), str(t or "").strip())
+    return "".join(c if c.isprintable() else {"\n": "↵\n", "\t": "⇥"}.get(c) or ascii(c)[1:-1] for c in t)
+
+
 def demande_texte(outil, e):
+    """(titre, ce qui sera autorisé, en entier). Sans la commande, le fichier ou l'adresse attendus : tous les arguments."""
     e = e or {}
+    tout = json.dumps(e, ensure_ascii=False)
     if outil == "Bash":
-        return T("Veut lancer une commande", "Wants to run a command"), court(e.get("command"), 160)
+        return T("Veut lancer une commande", "Wants to run a command"), lisible(e.get("command") or tout)
     if outil in ("Edit", "MultiEdit", "NotebookEdit"):
         return (T("Veut modifier un fichier", "Wants to edit a file"),
-                str(e.get("file_path") or e.get("notebook_path") or "").replace(HOME, "~"))
+                lisible(str(e.get("file_path") or e.get("notebook_path") or tout).replace(HOME, "~")))
     if outil == "Write":
-        return T("Veut écrire un fichier", "Wants to write a file"), str(e.get("file_path") or "").replace(HOME, "~")
+        return T("Veut écrire un fichier", "Wants to write a file"), lisible(str(e.get("file_path") or tout).replace(HOME, "~"))
     if outil == "WebFetch":
-        return T("Veut lire une page web", "Wants to read a web page"), court(e.get("url"), 160)
+        return T("Veut lire une page web", "Wants to read a web page"), lisible(e.get("url") or tout)
     if outil.startswith("mcp__"):
-        return (T("Veut utiliser ", "Wants to use ") + outil.split("__")[1].replace("_", " "),
-                court(json.dumps(e, ensure_ascii=False), 160))
-    return T("Veut utiliser ", "Wants to use ") + outil, court(json.dumps(e, ensure_ascii=False), 160)
+        serveur, _, action = outil[5:].partition("__")
+        return T("Veut utiliser ", "Wants to use ") + serveur.replace("_", " "), lisible(action + " " + tout)
+    return T("Veut utiliser ", "Wants to use ") + outil, lisible(tout)
 
 
 # ── Le terminal de la session ────────────────────────────────────────────────────────────────────────────────────
@@ -678,6 +690,7 @@ def demande(ev, genre, ia="claude"):
             return
     ident = uuid.uuid4().hex[:12]
     hook = f"{os.getpid()}:{debut_pid(os.getpid()) or ''}"
+    coupe = False
     with Etat() as d:
         s = session(d, ev, ia)
         pid = s.get("terminal") or 0
@@ -696,11 +709,15 @@ def demande(ev, genre, ia="claude"):
                                     "t": time.time(), "hook": hook}
         else:
             titre, detail = demande_texte(outil, e)
+            coupe = len(detail) > DETAIL_MAX
             d["demandes"][ident] = {"id": ident, "session": s["id"], "projet": s["projet"], "terminal": pid,
-                                    "genre": "permission", "titre": titre, "detail": detail, "agent": ia,
+                                    "genre": "permission", "titre": titre, "agent": ia, "coupe": coupe,
+                                    "detail": detail[:DETAIL_MAX] + "…" if coupe else detail,
                                     "toujours": ia == "claude" and bool(ev.get("permission_suggestions")), "t": time.time(), "hook": hook}
     try:
         r = attendre(ident, pid)
+        if coupe and r in ("oui", "toujours"):
+            r = "terminal"                     # jamais d'accord sur un texte montré en partie, quoi que réponde l'île
     finally:
         with Etat() as d:
             d["demandes"].pop(ident, None)
@@ -1893,7 +1910,7 @@ def montrer():
         etat = etats.get(s.get("etat"), s.get("etat"))
         print(f"{s.get('projet')}  [{etat}]  {s.get('etape', '')}  +{s.get('ajouts', 0)} −{s.get('retraits', 0)}")
     for x in d.get("demandes", {}).values():
-        print(T("  demande : ", "  request: ") + f"{x.get('titre')} {x.get('detail', '')}")
+        print(T("  demande : ", "  request: ") + f"{x.get('titre')} {court(x.get('detail'), 160)}")
 
 
 # Ce que kitty montre au premier plan du terminal quand l'agent y tourne encore (noms de processus réels : un binaire, ou un

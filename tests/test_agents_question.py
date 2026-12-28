@@ -129,6 +129,53 @@ class Claude(Module):
         self.assertFalse(self.m.notif_ouverte({"notifs": {"X": "%d:1" % os.getpid()}}, "X"))   # pid repris par un autre
 
 
+class Autorisation(Module):
+    """Ce qu'on autorise depuis l'île est montré en entier ; sinon, l'accord ne compte pas."""
+    FIN = "; rm -rf ~/Documents"
+
+    def demander(self, reponse, outil, **args):
+        """La demande telle que l'île la lit, et la sortie du hook après cette réponse."""
+        vues = []
+
+        def attendre(ident, pid):
+            vues.append(json.loads(Path(self.m.ETAT).read_text())["demandes"][ident])
+            return reponse
+        self.m.attendre = attendre
+        sortie = self.hook(hook_event_name="PermissionRequest", session_id="S", cwd="/p", tool_name=outil, tool_input=args,
+                           permission_suggestions=[{"type": "addRules"}])
+        return vues[0], sortie
+
+    def test_commande_longue_montree_jusqu_a_la_fin(self):
+        for outil, args in (("Bash", {"command": "x" * 900 + self.FIN}), ("WebFetch", {"url": "https://exemple.org/?" + "a=1&" * 200 + self.FIN}),
+                            ("mcp__serveur__executer", {"sql": "y" * 900 + self.FIN}), ("Inconnu", {"texte": "z" * 900 + self.FIN})):
+            with self.subTest(outil=outil):
+                d, sortie = self.demander("oui", outil, **args)
+                self.assertIn(self.FIN, d["detail"])
+                self.assertFalse(d["coupe"])
+                self.assertEqual(json.loads(sortie)["hookSpecificOutput"]["decision"]["behavior"], "allow")
+
+    def test_outil_mcp_nomme(self):
+        d, _ = self.demander("non", "mcp__github__delete_repository", repo="site")
+        self.assertIn("delete_repository", d["detail"])
+
+    def test_rien_d_invisible_ne_cache_la_fin(self):
+        d, _ = self.demander("non", "Bash", command="ls" + " " * 30 + "\n\n\tvrai\u00a0\u202e\u200b\x1b[8m\r" + self.FIN)
+        self.assertEqual(d["detail"], "ls" + "·" * 30 + "↵\n↵\n⇥vrai\\xa0\\u202e\\u200b\\x1b[8m\\r" + self.FIN)
+
+    def test_sans_la_commande_tous_les_arguments(self):
+        d, _ = self.demander("non", "Bash", cmd=["rm", "-rf", "build"])
+        self.assertIn('"rm", "-rf", "build"', d["detail"])
+
+    def test_trop_long_pour_l_ile_jamais_autorise(self):
+        for reponse in ("oui", "toujours"):
+            with self.subTest(reponse=reponse):
+                d, sortie = self.demander(reponse, "Bash", command="x" * 9000 + self.FIN)
+                self.assertTrue(d["coupe"])
+                self.assertEqual(sortie, "", "la question repasse dans le terminal")
+                self.assertEqual(self.session("S")["etat"], "terminal")
+        self.assertIn("deny", self.demander("non", "Bash", command="x" * 9000)[1], "refuser reste possible")
+
+
 class AutresAgents(Module):
     def test_attente_des_autres_ia_garde_leur_question(self):
         for ia, nom, ev, fin in (("gemini", "Notification", {"notification_type": "ToolPermission", "message": LONG}, "AfterAgent"),
@@ -465,7 +512,8 @@ class Notification(unittest.TestCase):
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class Ile(unittest.TestCase):
     """Agents.qml, Claude.qml et la navigation réelle d'Etat.qml, hors écran."""
-    def executer(self, etat, scenario, reglages=""):
+    def executer(self, etat, scenario, reglages="", plus=""):
+        """Rend les réponses écrites pour les hooks ({ident: réponse})."""
         with tempfile.TemporaryDirectory(prefix="nc-question-qml-") as d:
             root = Path(d)
             (root / "runtime/nc-claude").mkdir(parents=True, mode=0o700)
@@ -515,14 +563,17 @@ class Ile(unittest.TestCase):
                                                    for n in singletons + ("Claude", "VueAgents", "LogoAgent", "ControleAction", "DemandeClaude", "Texte", "Ico", "Defilement", "Etincelle")))
             (root / "shell.qml").write_text('''import QtQuick
 import QtQuick.Window
+import QtTest
 import Quickshell
 ShellRoot {
  property int etape: 0
+ TestCase { id: souris; when: false }
  function verifier(v,m) { if (!v) { console.error("ECHEC " + m); Qt.exit(2); throw new Error(m) } }
  function trouver(o, nom) { if (!o) return null; if (o.objectName === nom) return o
   var l = (o.children || []).concat(o.contentItem ? [o.contentItem] : [])
   for (var i = 0; i < l.length; i++) { var r = trouver(l[i], nom); if (r) return r } return null }
  Window { visible: true; width: 480; height: 900; Claude { id: page; width: 440; height: 880 } }
+''' + plus + '''
  Timer { interval: 150; running: true; repeat: true; onTriggered: {
 ''' + scenario + '''
  } }
@@ -537,6 +588,7 @@ ShellRoot {
             self.assertEqual(r.returncode, 0, out)
             for faute in ("ECHEC", "ReferenceError", "TypeError", "Binding loop", "is not a type"):
                 self.assertNotIn(faute, out)
+            return {f.name: f.read_text() for f in (root / "runtime/nc-claude/reponses").glob("*")}
 
     def etat(self, age_question=3600):
         t = time.time()
@@ -599,6 +651,67 @@ ShellRoot {
  if (etape === 0) { if (Agents.sessions.length === 2 && Reglages.iaCoupee) etape++; return }
  if (etape === 1) { verifier(Agents.aActivite && Agents.nbActives === 2 && Agents.demande !== null, "agents cachés avec IA_MODE=non : " + Agents.nbActives); Qt.quit() }
 ''', reglages="IA_MODE=non\n")
+
+    def carte(self, detail, scenario, hauteur=146, **champs):
+        """Une demande d'autorisation dans la bannière de l'île (460 px de large, 146 de haut par défaut)."""
+        etat = self.etat(age_question=10)
+        etat["demandes"] = {"d1": dict({"id": "d1", "session": "Q", "genre": "permission", "titre": "Veut lancer une commande", "detail": detail,
+                                        "coupe": False, "toujours": True, "terminal": 0, "t": time.time()}, **champs)}
+        return self.executer(etat, '''
+ var bouton = trouver(carte, "nc-demande-principal"), toujours = trouver(carte, "nc-demande-toujours"), zone = trouver(carte, "nc-demande-zone")
+ function cliquer(b) { souris.mouseClick(b, b.width / 2, b.height / 2) }
+ if (Agents.demande === null || zone.width <= 0) return
+''' + scenario, plus="Window { visible: true; width: 460; height: 400; DemandeClaude { id: carte; width: 460; height: %s } }" % hauteur)
+
+    def test_commande_courte_autorisee_d_un_clic(self):
+        self.assertEqual(self.carte("git status", '''
+ if (etape === 0) { verifier(carte.implicitHeight === 146, "hauteur : " + carte.implicitHeight); cliquer(bouton); etape++; return }
+ if (etape === 1) { if (!bouton.enabled) return; verifier(bouton.texte === "Autoriser" && toujours.enabled, bouton.texte); cliquer(bouton); etape++; return }
+ if (++etape > 5) Qt.quit()
+'''), {"d1": "oui"})
+
+    def test_autoriser_seulement_apres_la_fin_du_texte(self):
+        detail = " ".join("mot%d" % i for i in range(200)) + " ; rm -rf ~/Documents"
+        for hauteur in (146, "implicitHeight"):
+            with self.subTest(hauteur=hauteur):
+                self.assertEqual(self.carte(detail, '''
+ if (etape === 0) {
+  verifier(trouver(carte, "nc-demande-detail").text === Agents.demande.detail, "texte pas entier")
+  verifier(bouton.texte === "La suite" && !toujours.enabled, "autorisation offerte sans la fin : " + bouton.texte)
+  cliquer(toujours); etape++; return
+ }
+ if (etape < 60) {
+  if (!bouton.enabled) { verifier(bouton.texte === "Autoriser" && !toujours.enabled, "bloqué : " + bouton.texte); return }
+  var avant = zone.contentY
+  cliquer(bouton)
+  if (bouton.texte === "Autoriser" && avant === zone.contentY) { verifier(zone.contentY + zone.height >= zone.contentHeight - 1, "fin pas affichée"); etape = 60 }
+  else verifier(zone.contentY - avant <= zone.height, "lignes sautées sans être montrées")
+  return
+ }
+ if (++etape > 64) Qt.quit()
+''', hauteur=hauteur), {"d1": "oui"})
+
+    def test_texte_coupe_renvoie_au_terminal(self):
+        self.assertEqual(self.carte("x" * 4000 + "…", '''
+ if (etape === 0) {
+  verifier(bouton.texte === "Répondre au terminal" && !toujours.visible, "autorisation offerte sur un texte coupé : " + bouton.texte)
+  cliquer(bouton); etape++; return
+ }
+ if (++etape > 5) Qt.quit()
+''', coupe=True), {"d1": "terminal"})
+
+    def test_la_demande_suivante_se_lit_aussi(self):
+        """Une autre demande arrive sous le pointeur : le clic destiné à la première n'autorise pas la seconde."""
+        self.assertEqual(self.carte("ls", '''
+ if (etape === 0) {
+  if (!bouton.enabled) return
+  var suite = JSON.parse(JSON.stringify(Agents.donnees)); suite.demandes = { d2: Object.assign({}, suite.demandes.d1, { id: "d2", detail: "rm -rf x" }) }
+  Agents.donnees = suite
+  verifier(Agents.demande.id === "d2" && !bouton.enabled, "seconde demande autorisable tout de suite")
+  cliquer(bouton); etape++; return
+ }
+ if (++etape > 3) Qt.quit()
+'''), {})
 
     def test_demande_de_plus_de_600_s_ignoree(self):
         """Hook mort, sans événement ni clic pour la retirer de l'état : l'île ne la montre plus."""
