@@ -109,6 +109,35 @@ class Destinations(unittest.TestCase):
         self.assertEqual([re.search(r"faible : (\d+)", a).group(1) for a in alertes], ["20", "10"], alertes)
         self.assertIn("-u critical", alertes[1])
 
+    def test_un_clic_sur_l_activite_ouvre_sa_page_au_centre(self):
+        n, appels, _ = self.jouer("""
+            function clic(nom) {
+                f.clicPilule()
+                note(nom, [Etat.controleEcran === ecran ? Etat.controleSection : "", Etat.ecranOuvert !== "", Etat.recherche])
+                Etat.fermerControle(); Etat.fermer()
+            }
+            const compact = trouver(i, x => x.mode !== undefined && x.surLecture !== undefined)
+            Etat.lancerMinuteur(5); note("mode", compact.mode); clic("minuteur"); Etat.arreterMinuteur()
+            Etat.batteriePc = true; Etat.activite("charge", 5000); clic("charge"); Etat.activiteType = ""
+            Appel.enCours = true; Etat.activite("appel-muet", 5000); clic("appel"); Etat.activiteType = ""; Appel.enCours = false
+            Terminal.pid = 4242; Terminal.enCours = true; clic("terminal"); Terminal.enCours = false
+            Etat.vueNom = "notifications"; clic("repos")
+        """, style="mon-theme")
+        self.assertEqual(n["mode"], "minuteur")
+        self.assertEqual(n["minuteur"], ["minuteur", False, False])
+        self.assertEqual(n["charge"], ["charge", False, False])
+        self.assertEqual(n["appel"], ["son", False, False])                  # le micro et la sortie de l'appel
+        self.assertEqual(n["terminal"], ["", False, False])                  # pas de page au Centre : retour au terminal
+        self.assertTrue(any(a.startswith("hyprctl dispatch") and "pid:4242" in a for a in appels), appels)
+        self.assertEqual(n["repos"], ["", True, True])                       # rien en cours : le lanceur, comme avant
+
+    def test_un_clic_garde_la_page_de_l_ile_si_elle_est_activee(self):
+        n, _, _ = self.jouer("""
+            Etat.lancerMinuteur(5); f.clicPilule()
+            note("minuteur", [Etat.controleOuvert, Etat.ecranOuvert === ecran, Etat.vueActive, Etat.recherche])
+        """, reglages="ILE_PAGE_MINUTEUR=oui\n", style="mon-theme")
+        self.assertEqual(n["minuteur"], [False, True, "minuteur", False])
+
 
 if __name__ == "__main__":
     unittest.main()

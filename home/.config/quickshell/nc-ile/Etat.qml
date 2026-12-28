@@ -198,6 +198,16 @@ Singleton {
         return true
     }
 
+    // La page là où elle vit : dans l'île si elle y est affichée, sinon au Centre de contrôle (un appel s'y règle dans
+    // Son). Faux : ni l'une ni l'autre
+    function ouvrirPage(ecran, nom) {
+        if (ouvrirSur(ecran, nom)) return true
+        const section = nom === "appel" ? "son" : nom
+        if (!estPageControle(section)) return false
+        ouvrirControle(ecran, section)
+        return true
+    }
+
     function ouvrirContexte(ecran, nom) {
         if (!vues.includes(nom)) return
         fermerControle()
