@@ -305,7 +305,12 @@ def ligne_depot(b, depot):
                   "run install.sh again from the cloned repository (nc-update needs it)"), cle="depot_introuvable")
 
 
-def verifier(b):
+# Les noms de thèmes qu'un rapport peut montrer : les autres sont de la personne (un test compare au dossier livré)
+THEMES_LIVRES = """apple brutaliste catppuccin clair-neutre cyberjaune dracula everforest gruvbox kanagawa matrice noctalia
+nord ocean oled papier pluie-verte retro rose-aube sakura solarized-clair synthwave tokyo vaporwave""".split()
+
+
+def verifier(b, rapport=False):
     # ── Système ──
     b.titre(T("Système", "System"))
     osr = {}
@@ -656,6 +661,8 @@ def verifier(b):
         style = next((l.split("=", 1)[1].strip() for l in open(os.path.join(HOME, ".config/nc/style.conf")) if l.startswith("STYLE=")), "")
     except OSError:
         pass
+    if rapport and style and style not in THEMES_LIVRES:
+        style = T("personnel", "custom")
     b.ok(T(f"{n} réglage(s) changé(s) dans nc-reglages", f"{n} setting(s) changed in nc-settings")
          + (f" · style {style}" if style and style != "noctalia" else ""))
     rac = os.path.join(HOME, ".config/nc/raccourcis.conf")
@@ -1741,7 +1748,7 @@ def main():
         print(T(__doc__, DOC_EN).strip())
         return
     b = Bilan(couleurs=sys.stdout.isatty() and not rapport and not os.environ.get("NO_COLOR"))
-    verifier(b)
+    verifier(b, rapport)
     if court:
         if b.ko or b.attention:
             print(T("Vérification (nc-diag) :\n", "Check (nc-diag):\n") + b.texte(court=True))

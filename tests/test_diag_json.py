@@ -127,6 +127,23 @@ class Rapport(Base):
             self.assertIn(x, ligne)
         self.assertFalse(list((self.home / ".local/bin").glob("__pycache__*")))
 
+    def test_nom_du_theme_seulement_sil_est_livre(self):
+        style = self.home / ".config/nc/style.conf"
+        for nom, montre in (("nord", "style nord"), ("rupture-avec-camille", "style personnel")):
+            style.write_text(f"STYLE={nom}\n")
+            self.rapport()
+            copie = (self.fake / "copie").read_text()
+            self.assertIn(montre, copie)
+            self.assertNotIn("camille", copie)
+        self.assertIn("style rupture-avec-camille", self.diag().stdout)     # chez soi, le nom reste affiché
+
+    def test_themes_livres_connus_de_nc_diag(self):
+        source = DIAG.read_text()
+        liste = source[source.index("THEMES_LIVRES = "):]
+        self.assertEqual(set(re.findall(r"[a-z-]+", liste[liste.index('"""'):liste.index('""".split()')])),
+                         {p.stem for p in (REPO / "home/.local/share/nc/themes").glob("*.json")},
+                         "thème ajouté ou retiré : corrige THEMES_LIVRES dans nc-diag")
+
     def test_sans_nc_reglages_aucune_valeur(self):
         ligne = self.rapport()
         self.assertIn("LANGUE (réglé)", ligne)
