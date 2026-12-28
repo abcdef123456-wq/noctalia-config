@@ -1529,7 +1529,10 @@ PanelWindow {
                     id: chargeur
                     anchors.fill: parent
                     asynchronous: true
-                    active: !fen.capsuleActive && (pageIle.visible || pageIle.active || (fen.ouverte && (pageIle.dejaVue || pageIle.voisine)))
+                    // Île fermée : la page affichée reste prête, sauf sous une pilule de thème, qui revient après chaque réaction
+                    // (volume…) : la page était construite puis jetée à chaque fois
+                    active: !fen.capsuleActive && (pageIle.visible || (pageIle.active && (fen.ouverte || !PetalePanneaux.actif))
+                                                   || (fen.ouverte && (pageIle.dejaVue || pageIle.voisine)))
                     sourceComponent: ({ concentration: pConcentration, musique: pMusique, minuteur: pMinuteur, charge: pCharge, centre: pCentre,
                                         son: pSon, notifications: pNotifs, reseau: pReseau, bluetooth: pBluetooth, systeme: pSysteme,
                                         sante: pSante, calendrier: pCalendrier, claude: pClaude, assistant: pAssistant, meteo: pMeteo, presse: pPresse, fenetres: pFenetres,

@@ -227,6 +227,12 @@ class Destinations(unittest.TestCase):
         self.assertEqual(n["un"], ["accueil", ""])
         self.assertFalse(n["deux"], "le coin referme aussi le Centre")
 
+    def test_aucune_page_construite_pour_une_reaction(self):
+        _, _, journal = self.jouer("""
+            for (const a of ["volume", "luminosite", "volume"]) { Etat.activite(a, 300); souris.wait(700) }
+        """, style="noctalia")
+        self.assertEqual(journal.count("CREE PageNotifs"), 0, "la page Notifications est construite puis jetée à chaque réaction")
+
 
 if __name__ == "__main__":
     unittest.main()
