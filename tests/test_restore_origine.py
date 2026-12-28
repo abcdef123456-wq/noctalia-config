@@ -227,7 +227,7 @@ class Origine(unittest.TestCase):
         self.installer()
         (self.state / "origine").unlink()
         premiere, = self.sauvegardes()
-        self.ecrire(self.state / "backup-20250101-000000/.bashrc", "avant la tentative ratée\n")
+        self.ecrire(self.state / "backup-20250101-000000/.bashrc", "avant la tentative ratée\n").chmod(0o644)      # umask 002 sous Debian
         avant = self.inventaire()
         with self.subTest("première sauvegarde effacée, il reste une petite mise à jour"):
             ailleurs = premiere.rename(self.b.d / "ailleurs")
