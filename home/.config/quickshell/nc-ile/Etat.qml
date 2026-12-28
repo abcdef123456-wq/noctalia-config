@@ -153,6 +153,8 @@ Singleton {
     property string vueNom: "notifications"
     readonly property int vue: Math.max(0, vues.indexOf(vueNom))
     readonly property string vueActive: vues[vue] || ""
+    // « Tout voir » de la carte du thème : la page Notifications complète à sa place, jusqu'à la fermeture de l'île
+    property bool notifsCompletes: false
     onVuesChanged: {
         if (vues.indexOf(vueNom) < 0) {
             vueNom = vues[0] || ""
@@ -195,6 +197,16 @@ Singleton {
             lireLuminosite(false)
         }
         lirePage()
+        return true
+    }
+
+    // La page là où elle vit : dans l'île si elle y est affichée, sinon au Centre de contrôle (un appel s'y règle dans
+    // Son). Faux : ni l'une ni l'autre
+    function ouvrirPage(ecran, nom) {
+        if (ouvrirSur(ecran, nom)) return true
+        const section = nom === "appel" ? "son" : nom
+        if (!estPageControle(section)) return false
+        ouvrirControle(ecran, section)
         return true
     }
 
@@ -284,6 +296,17 @@ Singleton {
         ecranOuvert = ecran
         activiteType = ""
         lecteurEtat.demander()   // Le Spotlight utilise l'état du réseau pour ses résultats.
+    }
+
+    // Écran débranché avec l'île ou le Centre ouvert dessus : plus rien ne les refermerait, et l'île ouverte retient
+    // toutes les réactions des autres écrans (activite)
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            const present = nom => Quickshell.screens.some(s => s.name === nom)
+            if (etat.ecranOuvert !== "" && !present(etat.ecranOuvert)) etat.fermer()
+            if (etat.controleOuvert && !present(etat.controleEcran)) etat.fermerControle()
+        }
     }
 
     // ── Minuteur (activité en direct, décompte dans la pilule) ──
@@ -409,7 +432,7 @@ Singleton {
         activite("telechargement-fini", CloudEtat.telechargementEnvoyable(dossierTel, telechargeFini) ? 8000 : 4500)
     }
     onPretChanged: annoncerFinTel()
-    onEcranOuvertChanged: if (ecranOuvert === "") Qt.callLater(annoncerFinTel)
+    onEcranOuvertChanged: { notifsCompletes = false; if (ecranOuvert === "") Qt.callLater(annoncerFinTel) }
     onActiviteTypeChanged: if (activiteType === "") Qt.callLater(annoncerFinTel)
     property string dossierTel: ""            // le dossier Téléchargements (vu par le relevé) : un clic sur « téléchargé » l'ouvre
     property var tailles: ({})
@@ -739,7 +762,11 @@ Singleton {
     onPourcentChanged: {
         if (!aBatterie || branche || pourcent <= 0 || alerte1 === 0) return
         var seuil = pourcent <= alerte2 ? alerte2 : (pourcent <= alerte1 ? alerte1 : 100)
-        if (seuil < seuilAlerte) { seuilAlerte = seuil; alerteBatterie.running = true }
+        if (seuil >= seuilAlerte) return
+        seuilAlerte = seuil
+        // notify-send attend un clic ou la fermeture : l'alerte à 20 % encore là retiendrait celle à 10 %
+        alerteBatterie.running = false
+        alerteBatterie.running = true
     }
     Process {
         id: alerteBatterie
