@@ -298,6 +298,17 @@ Singleton {
         lecteurEtat.demander()   // Le Spotlight utilise l'état du réseau pour ses résultats.
     }
 
+    // Écran débranché avec l'île ou le Centre ouvert dessus : plus rien ne les refermerait, et l'île ouverte retient
+    // toutes les réactions des autres écrans (activite)
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            const present = nom => Quickshell.screens.some(s => s.name === nom)
+            if (etat.ecranOuvert !== "" && !present(etat.ecranOuvert)) etat.fermer()
+            if (etat.controleOuvert && !present(etat.controleEcran)) etat.fermerControle()
+        }
+    }
+
     // ── Minuteur (activité en direct, décompte dans la pilule) ──
     property real minuteurFin: 0
     property real minuteurDuree: 0

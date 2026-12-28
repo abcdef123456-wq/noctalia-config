@@ -227,6 +227,20 @@ class Destinations(unittest.TestCase):
         self.assertEqual(n["un"], ["accueil", ""])
         self.assertFalse(n["deux"], "le coin referme aussi le Centre")
 
+    def test_ecran_debranche_ile_ouverte(self):
+        n, _, _ = self.jouer("""
+            verifier(ecran === "DP-1", "écran sans son nom : " + ecran)
+            Etat.basculer(ecran, false); Quickshell.screensChanged(); note("present", Etat.ecranOuvert)
+            Etat.ouvrirControle(ecran, "son"); Quickshell.screensChanged(); note("centre-present", Etat.controleEcran); Etat.fermerControle()
+            Etat.ecranOuvert = "HDMI-A-1"; Quickshell.screensChanged()
+            Etat.activite("volume", 500); note("absent", [Etat.ecranOuvert, Etat.activiteType])
+            Etat.controleEcran = "HDMI-A-1"; Quickshell.screensChanged(); note("centre-absent", Etat.controleEcran)
+        """, ecran_nomme="DP-1")
+        self.assertEqual(n["present"], "DP-1", "un écran toujours là garde son île ouverte")
+        self.assertEqual(n["centre-present"], "DP-1")
+        self.assertEqual(n["absent"], ["", "volume"])
+        self.assertEqual(n["centre-absent"], "")
+
     def test_aucune_page_construite_pour_une_reaction(self):
         _, _, journal = self.jouer("""
             for (const a of ["volume", "luminosite", "volume"]) { Etat.activite(a, 300); souris.wait(700) }
