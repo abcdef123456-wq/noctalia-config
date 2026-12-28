@@ -428,18 +428,8 @@ touche(SUPER .. " + code:21", loupe(1.25), trad("Système|Loupe : zoomer / dézo
 touche(SUPER .. " + code:20", loupe(0.8),  trad("Système|Loupe : zoomer / dézoomer", "Magnifier: zoom in / out"), { repeating = true })
 touche(SUPER .. " + SHIFT + code:58",
     cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"), trad("Système|Quitter la session", "Log out"))
-
-local function confirmer_arret(action, bouton, titre)
-    -- Comme dans nc-gpu-mode, attendre le bouton choisi. Les deux boutons rendent le clic sur le corps sans effet.
-    return cmd("choix=$(notify-send -a noctalia-config -i system-shutdown -t 15000 -A oui=" .. nc.guillemets(bouton)
-        .. " -A non=" .. nc.guillemets(nc.t("Annuler", "Cancel")) .. " -- " .. nc.guillemets(titre) .. " "
-        .. nc.guillemets(nc.t("Les applications ouvertes seront fermées.", "Open applications will be closed."))
-        .. ') && [ "$choix" = oui ] && exec systemctl ' .. action)
-end
-touche(SUPER .. " + code:70", confirmer_arret("poweroff", nc.t("Éteindre", "Shut down"), nc.t("Éteindre le PC ?", "Shut down the PC?")),
-    trad("Système|Éteindre (avec confirmation)", "Shut down (with confirmation)"))
-touche(SUPER .. " + code:71", confirmer_arret("reboot", nc.t("Redémarrer", "Restart"), nc.t("Redémarrer le PC ?", "Restart the PC?")),
-    trad("Système|Redémarrer (avec confirmation)", "Restart (with confirmation)"))
+touche(SUPER .. " + code:70", cmd("systemctl poweroff"),            trad("Système|Éteindre", "Shut down"))
+touche(SUPER .. " + code:71", cmd("systemctl reboot"),              trad("Système|Redémarrer", "Restart"))
 
 -- Touches multimédia (actives aussi sur l'écran de verrouillage)
 local media = trad("Système|Son, luminosité, musique", "Sound, brightness, music")
@@ -534,7 +524,7 @@ do
     end
 end
 
--- Le bouton d'arrêt joue une animation choisie dans nc-reglages → Animations. Super + F4 demande d'éteindre.
+-- Bouton d'arrêt : une petite surprise au lieu d'éteindre (Super + F4 éteint) ; laquelle : nc-reglages, Animations
 touche("XF86PowerOff",          cmd("~/.local/bin/nc-anim bouton"), nil, { locked = true })
 
 -- Mode « capture » de nc-reglages : le temps d'appuyer sur une nouvelle combinaison, aucun raccourci ne réagit
