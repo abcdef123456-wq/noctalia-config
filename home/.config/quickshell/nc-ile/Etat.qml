@@ -153,6 +153,8 @@ Singleton {
     property string vueNom: "notifications"
     readonly property int vue: Math.max(0, vues.indexOf(vueNom))
     readonly property string vueActive: vues[vue] || ""
+    // « Tout voir » de la carte du thème : la page Notifications complète à sa place, jusqu'à la fermeture de l'île
+    property bool notifsCompletes: false
     onVuesChanged: {
         if (vues.indexOf(vueNom) < 0) {
             vueNom = vues[0] || ""
@@ -419,7 +421,7 @@ Singleton {
         activite("telechargement-fini", CloudEtat.telechargementEnvoyable(dossierTel, telechargeFini) ? 8000 : 4500)
     }
     onPretChanged: annoncerFinTel()
-    onEcranOuvertChanged: if (ecranOuvert === "") Qt.callLater(annoncerFinTel)
+    onEcranOuvertChanged: { notifsCompletes = false; if (ecranOuvert === "") Qt.callLater(annoncerFinTel) }
     onActiviteTypeChanged: if (activiteType === "") Qt.callLater(annoncerFinTel)
     property string dossierTel: ""            // le dossier Téléchargements (vu par le relevé) : un clic sur « téléchargé » l'ouvre
     property var tailles: ({})

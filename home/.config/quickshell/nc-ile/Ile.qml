@@ -187,7 +187,7 @@ PanelWindow {
         || variante === "pixels-jumeaux" || variante === "verre-double" || variante === "satellites" || variante === "arcade-flottante" || variante === "panneau-de-ligne" || variante === "echo-rose" || variante === "heliographe" || variante === "socle"
     // Garder la même capsule lorsqu'on ouvre ou replie sa carte.
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
-        ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique")
+        ? !Etat.recherche && ((Etat.vueActive === "notifications" && !Etat.notifsCompletes) || Etat.vueActive === "musique")
         : capsuleAuRepos)
     // La pilule fermée est-elle une capsule du thème ? Lu aussi île ouverte (Spotlight : quelle pilule revient)
     readonly property bool capsuleAuRepos: PetalePanneaux.actif && !banniere && !enCarte && Couleurs.forme !== "point"

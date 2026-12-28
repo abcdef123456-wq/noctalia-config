@@ -12,6 +12,8 @@ import tempfile
 import unittest
 
 DEPOT = Path(__file__).resolve().parents[1]
+# nom -> réglages du thème (police, majuscules, forme…)
+THEMES = {p.stem: json.loads(p.read_text(encoding="utf-8"))["reglages"] for p in sorted((DEPOT / "home/.local/share/nc/themes").glob("*.json"))}
 ERREURS = ("ReferenceError", "TypeError", "is not a type", "Binding loop", "Unable to assign", "Cannot assign")
 
 PILOTE = """
@@ -93,6 +95,58 @@ class Destinations(unittest.TestCase):
             appels = root / "appels"
             notes = dict(json.loads(x) for x in re.findall(r"NOTE (\[.*\])", journal))
             return notes, appels.read_text().splitlines() if appels.exists() else [], journal
+
+    def test_tout_voir_ouvre_la_page_complete_sur_chaque_theme(self):
+        n, _, _ = self.jouer("""
+            const touches = Qt.createQmlObject('import QtTest; TestCase { name: "Touches"; when: false }', f.cible)
+            const trois = [1, 2, 3].map(k => ({ id: "n" + k, appName: "Courrier", summary: "Message " + k, body: "", actions: [], synthetique: true }))
+            const fin = x => trouver(f.cible, y => y.visible && (y.objectName || "").endsWith(x))
+            const page = () => trouver(f.cible, x => x.essaiPageNotifs === true && x.visible)
+            const vus = []
+            Notifs.revenues = trois
+            const themes = THEMES
+            for (const theme in themes) {
+                // sans la bande réservée : hors écran, sa fenêtre prend le clavier (sur le vrai bureau, une couche sans clavier)
+                Reglages.style = Object.assign({}, themes[theme], { STYLE: theme, ILE_ANIM: "aucun", ILE_BANDE: "non" })
+                Etat.basculer(ecran, false)
+                attendre(() => fin("notifs-tout-voir")?.enabled, theme + " : « Tout voir » absent de la carte")
+                verifier(fin("notif-n1") && !page(), theme + " : la carte du thème n'est plus affichée d'abord")
+                // au clavier, entre ses deux voisins
+                const b = fin("notifs-tout-voir")
+                verifier(!b.contentItem.truncated && b.mapToItem(i, 0, b.height).y <= i.height, theme + " : bouton coupé")
+                const intitule = trouver(fin("-contenu"), x => x.visible && x.text === "Notifications")
+                verifier(!intitule?.truncated, theme + " : titre de la carte coupé")
+                fin("notifs-tout-lire").forceActiveFocus(Qt.TabFocusReason)
+                touches.keyClick(Qt.Key_Tab)
+                verifier(b.activeFocus, theme + " : « Tout voir » hors de la tabulation")
+                touches.keyClick(Qt.Key_Return)
+                attendre(page, theme + " : la page complète ne s'ouvre pas")
+                const titre = nomme("nc-notifs-titre"), resumer = nomme("nc-notifs-tout-lu")
+                verifier(titre.mapToItem(i, titre.contentWidth, 0).x <= resumer.mapToItem(i, 0, 0).x && !titre.truncated, theme + " : titre sous les boutons")
+                verifier(!fin("notifs-tout-voir") && Etat.ecranOuvert === ecran, theme + " : la carte reste sous la page")
+                touches.keyClick(Qt.Key_Escape)
+                verifier(Etat.ecranOuvert === "", theme + " : Échap ne ferme pas la page complète")
+                attendre(() => !page(), theme + " : la page reste affichée")
+                vus.push(theme)
+            }
+            note("vus", vus)
+            // sans notification : la page complète reste la seule à montrer les applis masquées
+            Notifs.revenues = []; Etat.basculer(ecran, false)
+            attendre(() => fin("notifs-tout-voir")?.enabled, "carte vide sans « Tout voir »")
+            verifier(!fin("notifs-tout-lire") && !fin("notifs-tout-effacer"), "actions sans notification")
+            souris.mouseClick(fin("notifs-tout-voir"))
+            attendre(page, "carte vide : la page complète ne s'ouvre pas")
+        """.replace("THEMES", json.dumps(THEMES)))
+        self.assertEqual(n["vus"], list(THEMES))
+        self.assertGreater(len(THEMES), 20)
+
+    def test_theme_personnel_garde_la_page_complete_directe(self):
+        n, _, _ = self.jouer("""
+            Etat.basculer(ecran, false)
+            attendre(() => trouver(f.cible, x => x.essaiPageNotifs === true && x.visible), "page Notifications absente")
+            note("carte", trouver(f.cible, y => (y.objectName || "").endsWith("notifs-tout-voir")) !== null)
+        """, style="mon-theme")
+        self.assertFalse(n["carte"])
 
     def test_alerte_a_10_pour_cent_meme_si_celle_a_20_est_encore_la(self):
         def batterie(ile):
