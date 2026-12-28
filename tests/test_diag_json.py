@@ -96,6 +96,43 @@ class Base(unittest.TestCase):
         return json.loads(r.stdout)
 
 
+class Rapport(Base):
+    """« nc-diag rapport » est fait pour être envoyé : aucun texte tapé par la personne dedans."""
+
+    PRIVES = {"METEO_VILLE": "Trifouilly", "HORLOGES_VILLES": "Trifouilly,Perpette", "VERROU_MESSAGE": "Rends-moi au 0600000000",
+              "CODE_DOSSIER": "/srv/projet-secret", "NOEUD_BAC_INTERDITS": "/srv/impots", "VPN_IP_SERVICE": "https://ip.prive.example",
+              "SESSION_DEMARRAGE": "divorce", "CLE_INCONNUE": "jeton-secret", "ILE_RAYON": "valeur-tapee-a-la-main"}
+
+    def rapport(self):
+        for nom, corps in (("wl-copy", "cat > \"$FAKE/copie\""), ("coredumpctl", ""), ("nmcli", ""),
+                           ("journalctl", "echo \"fatal: $HOME/Documents/x\"")):
+            f = self.bin / nom
+            f.write_text(SIMPLE.format(nom=nom, corps=corps))
+            f.chmod(0o755)
+        (self.home / ".config/nc/reglages.conf").write_text(
+            "# à moi\nLANGUE=fr\nMETEO=non\nILE_HEURE=\"12\"\nPRESSE_DUREE=7\n" + "".join(f"{c}={v}\n" for c, v in self.PRIVES.items()))
+        r = self.diag("rapport")
+        self.assertIn("réglages changés", r.stdout, r.stderr)
+        self.assertIn("réglages changés", (self.fake / "copie").read_text())
+        for v in self.PRIVES.values():
+            self.assertNotIn(v, r.stdout)
+        self.assertNotIn(str(self.home), r.stdout)
+        self.assertIn("fatal: ~/Documents/x", r.stdout)
+        return next(x for x in r.stdout.splitlines() if "réglages changés" in x)
+
+    def test_valeurs_montrees_seulement_sans_texte_libre(self):
+        shutil.copy2(REPO / "home/.local/bin/nc-reglages", self.home / ".local/bin")
+        ligne = self.rapport()
+        for x in ("LANGUE=fr", "ILE_HEURE=12", "PRESSE_DUREE=7", *(f"{c} (réglé)" for c in self.PRIVES)):
+            self.assertIn(x, ligne)
+        self.assertFalse(list((self.home / ".local/bin").glob("__pycache__*")))
+
+    def test_sans_nc_reglages_aucune_valeur(self):
+        ligne = self.rapport()
+        self.assertIn("LANGUE (réglé)", ligne)
+        self.assertNotIn("=", ligne)
+
+
 class Bilan(Base):
     def test_schema(self):
         self.etat("nc-pouls.service", "inactive")
