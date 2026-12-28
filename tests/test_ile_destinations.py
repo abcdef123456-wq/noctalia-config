@@ -138,6 +138,31 @@ class Destinations(unittest.TestCase):
         """, reglages="ILE_PAGE_MINUTEUR=oui\n", style="mon-theme")
         self.assertEqual(n["minuteur"], [False, True, "minuteur", False])
 
+    def test_spotlight_trouve_et_ouvre_les_pages_du_centre(self):
+        n, _, _ = self.jouer("""
+            Etat.chercher(ecran)
+            attendre(() => trouver(i, x => x.resultats !== undefined && x.pagesIle !== undefined), "Spotlight absent")
+            for (const mot of ["son", "calendrier", "système", "centre de contrôle", "minuteur", "notifications"]) {
+                if (!Etat.recherche) Etat.chercher(ecran)
+                const spot = trouver(i, x => x.resultats !== undefined && x.pagesIle !== undefined)
+                spot.espaceManuel = true; spot.espaceChoisi = "actions"       // les pages sont dans l'onglet Actions
+                trouver(spot, x => x.objectName === "nc-spotlight-champ").text = mot
+                attendre(() => spot.resultats.some(x => x.page), "aucune page pour " + mot)
+                const k = spot.resultats.findIndex(x => x.page)
+                const sous = spot.resultats[k].sous
+                spot.valider(k)
+                note(mot, [Etat.controleEcran === ecran ? Etat.controleSection : "", Etat.ecranOuvert === ecran ? Etat.vueActive : "", Etat.recherche, sous])
+                Etat.fermerControle(); Etat.fermer()
+            }
+        """, style="mon-theme")
+        centre = "Au Centre de contrôle"
+        self.assertEqual(n["son"], ["son", "", False, centre])
+        self.assertEqual(n["calendrier"], ["calendrier", "", False, centre])
+        self.assertEqual(n["système"], ["systeme", "", False, centre])
+        self.assertEqual(n["centre de contrôle"], ["accueil", "", False, centre])
+        self.assertEqual(n["minuteur"], ["minuteur", "", False, centre])
+        self.assertEqual(n["notifications"], ["", "notifications", False, "Dans l'île"])
+
 
 if __name__ == "__main__":
     unittest.main()
