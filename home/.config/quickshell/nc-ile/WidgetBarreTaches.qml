@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
+import Quickshell
 import Quickshell.Hyprland
 import "WidgetBarreFenetres.js" as Fenetres
 
@@ -61,7 +62,10 @@ Item {
         if (app.fenetres.length) {
             const i = app.fenetres.indexOf(Hyprland.activeToplevel)
             Fenetres.agir(Etat.bin, "aller", app.fenetres[(i + 1) % app.fenetres.length])
-        } else if (app.entree) app.entree.execute()
+        } else lancer(app)
+    }
+    function lancer(app) {
+        if (app.entree) Quickshell.execDetached([Etat.bin + "nc-apps", "launch", app.entree.id])
     }
     function changer(pas) {
         if (fenetres.length < 2) return
@@ -224,7 +228,7 @@ Item {
                 Column {
                     id: menu
                     anchors.centerIn: parent; width: parent.width - 12
-                    Choix { visible: !!tuile.app.entree; label: Reglages.t("Nouvelle fenêtre", "New window"); onChoisi: { tuile.menuOuvert = false; tuile.app.entree.execute() } }
+                    Choix { visible: !!tuile.app.entree; label: Reglages.t("Nouvelle fenêtre", "New window"); onChoisi: { tuile.menuOuvert = false; w.lancer(tuile.app) } }
                     Choix { visible: !!tuile.cible; label: Reglages.t("Masquer", "Hide"); onChoisi: { tuile.menuOuvert = false; Fenetres.agir(Etat.bin, "reduire", tuile.cible) } }
                     Choix { visible: !!tuile.cible; label: Reglages.t("Fermer", "Close"); onChoisi: { tuile.menuOuvert = false; Fenetres.agir(Etat.bin, "fermer", tuile.cible) } }
                 }
