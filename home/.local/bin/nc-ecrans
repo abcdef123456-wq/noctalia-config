@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -34,9 +35,10 @@ MATERIEL = ("mode", "scale", "transform", "cm", "depth", "vrr")
 ESSAI = 15
 ALIAS = {
     "mirror": "miroir", "duplicate": "miroir", "extend": "etendre", "second": "externe", "external": "externe",
-    "next": "suivant", "wireless": "sans-fil", "state": "etat", "status": "etat",
+    "next": "suivant", "wireless": "sans-fil", "state": "etat", "status": "etat", "layout": "disposition",
 }
 COTES_EN = {"right": "droite", "left": "gauche", "up": "haut", "above": "haut", "down": "bas", "below": "bas"}
+PAR_STDIN = False
 
 
 class Erreur(Exception):
@@ -134,6 +136,16 @@ def signal_actuel(e):
 
 def modes_annonces(e):
     return (m for texte in e.get("availableModes", ()) if (m := MODE.fullmatch(texte)))
+
+
+def modes_liste(e):
+    vu = []
+    for m in modes_annonces(e):
+        w, h, hz = int(m[1]), int(m[2]), float(m[3])
+        if not any(vw == w and vh == h and abs(vhz - hz) < 0.05 for vw, vh, vhz in vu):
+            vu.append((w, h, hz))
+    vu.sort(key=lambda item: (item[0] * item[1], item[2]), reverse=True)
+    return [f"{w}x{h}@{hz:.2f}" for w, h, hz in vu]
 
 
 def signal_compatible(e):
@@ -455,6 +467,82 @@ def rapide(sorties, mode, cote, cible=None):
     return sans_materiel(plan, courant, cible)
 
 
+def plan_disposition(sorties, brut):
+    try:
+        donnees = json.loads(brut)
+    except (TypeError, ValueError, RecursionError):
+        echec("Disposition JSON invalide.", "Invalid layout JSON.")
+    if not isinstance(donnees, dict) or not donnees:
+        echec("Disposition vide ou invalide.", "Empty or invalid layout.")
+    courant = regles(lire(SESSION))
+    avant = configuration_actuelle(sorties, courant)
+    plan = {n: dict(s) for n, s in avant.items()}
+    if not topologie(courant, sorties):
+        courant = {}
+    modifies = {}
+    for nom, cfg in donnees.items():
+        if nom not in sorties or not isinstance(cfg, dict):
+            echec("Écran inconnu ou réglage invalide dans la disposition.",
+                  "Unknown display or invalid setting in the layout.")
+        s = plan[nom]
+        modifies[nom] = set()
+        if "disabled" in cfg:
+            val = cfg["disabled"]
+            if type(val) not in (bool, int) or (type(val) is int and val not in (0, 1)):
+                echec("État actif/éteint invalide.", "Invalid enabled/disabled state.")
+            s["disabled"] = int(bool(val))
+        if "mirror" in cfg:
+            miroir = cfg["mirror"]
+            if not isinstance(miroir, str) or (miroir and (miroir not in sorties or miroir == nom)):
+                echec("Source de miroir invalide.", "Invalid mirror source.")
+            s["mirror"] = miroir
+        if "x" in cfg or "y" in cfg:
+            x, y = cfg.get("x", sorties[nom].get("x", 0)), cfg.get("y", sorties[nom].get("y", 0))
+            if type(x) is not int or type(y) is not int or abs(x) > 50000 or abs(y) > 50000:
+                echec("Position d’écran invalide.", "Invalid display position.")
+            s["position"] = f"{x}x{y}"
+        if "scale" in cfg:
+            echelle = cfg["scale"]
+            if type(echelle) not in (int, float) or not (0.25 <= float(echelle) <= 4.0):
+                echec("Échelle d’écran invalide (0,25 à 4).", "Invalid display scale (0.25 to 4).")
+            echelle = round(float(echelle), 6)
+            if abs(echelle - float(avant[nom]["scale"])) > 0.0005:
+                modifies[nom].add("scale")
+            s["scale"] = echelle
+        if "transform" in cfg:
+            rot = cfg["transform"]
+            if type(rot) is not int or not (0 <= rot <= 7):
+                echec("Rotation d’écran invalide.", "Invalid display rotation.")
+            if rot != avant[nom]["transform"]:
+                modifies[nom].add("transform")
+            s["transform"] = rot
+        if "mode" in cfg:
+            mode = cfg["mode"]
+            if not isinstance(mode, str) or (mode and not MODE.fullmatch(mode)):
+                echec("Mode d’affichage invalide.", "Invalid display mode.")
+            if mode and not meme_signal(mode, avant[nom]["mode"]):
+                modifies[nom].add("mode")
+            if mode:
+                s["mode"] = mode
+    for nom, s in plan.items():
+        if s["disabled"]:
+            s["mirror"] = ""
+        elif s["mirror"] and not est_bureau(plan[s["mirror"]]):
+            echec("La source du miroir doit être un écran actif.", "The mirror source must be an active display.")
+    if not any(map(est_bureau, plan.values())):
+        echec("Garde au moins un écran actif.", "Keep at least one active display.")
+    if not modes_valides(plan, sorties):
+        echec("Un mode d’affichage choisi n’est pas disponible sur cet écran.",
+              "A selected display mode is not available on this display.")
+    for n, s in plan.items():
+        regler = courant.get(n, {})
+        gardes = modifies.get(n, set())
+        for cle in MATERIEL:
+            if cle not in gardes and regler.get(cle, "") == "":
+                s[cle] = ""
+    return plan
+
+
 def disposition(sorties, p):
     plan = etat_effectif(sorties)
     externes = [s for n, s in plan.items() if n != p]
@@ -480,9 +568,13 @@ def etat(sorties):
 
     def afficher(s):
         e = sorties[s["name"]]
-        return dict(nom=s["name"], description=s["desc"], actif=not s["disabled"], miroir=bool(s["mirror"]),
-                    interne=interne(s["name"]), largeur=e.get("width", 0), hauteur=e.get("height", 0),
-                    hz=round(e.get("refreshRate", 0)))
+        modele = (e.get("model") or "").strip() or s["desc"] or s["name"]
+        return dict(nom=s["name"], description=s["desc"], modele=modele, actif=not s["disabled"],
+                    miroir=bool(s["mirror"]), miroirDe=s["mirror"], interne=interne(s["name"]),
+                    principal=s["name"] == p, x=int(e.get("x", 0)), y=int(e.get("y", 0)),
+                    largeur=e.get("width", 0), hauteur=e.get("height", 0),
+                    echelle=round(float(e.get("scale") or 1), 6), rotation=int(e.get("transform", 0)),
+                    hz=round(e.get("refreshRate", 0)), modeActuel=s["mode"], modes=modes_liste(e))
 
     logo = HOME / ".cache/nc/logo-distribution.png"
     if not logo.is_file() and (outil := HOME / ".local/bin/nc-term-logo").is_file():
@@ -526,7 +618,22 @@ def attendre(plan):
         time.sleep(0.15)
 
 
+def confirmer_stdin(plan):
+    print("ATTENTE_CONFIRMATION", flush=True)
+    limite = time.monotonic() + ESSAI
+    while (reste := limite - time.monotonic()) > 0:
+        prets, _, _ = select.select([sys.stdin], [], [], min(reste, 0.25))
+        if prets:
+            ligne = sys.stdin.readline()
+            return ligne.strip() == "garder" and time.monotonic() < limite and conforme(plan, inventaire())
+        if not conforme(plan, inventaire()):
+            break
+    return False
+
+
 def confirmer(plan):
+    if PAR_STDIN:
+        return confirmer_stdin(plan)
     try:
         notification = subprocess.Popen(
             ["notify-send", "-a", t("Écrans", "Displays"), "-i", "video-display", "-u", "critical", "-t", str(ESSAI * 1000),
@@ -586,7 +693,7 @@ def essai(sorties, plan):
             and all(not est_bureau(s) or s["position"] not in COTES_AUTO.values()
                     or courant.get(n, {}).get("position") == s["position"] for n, s in plan.items())):
         return
-    if not shutil.which("notify-send"):
+    if not PAR_STDIN and not shutil.which("notify-send"):
         notification_absente()
     if couvercle_ferme() and any(interne(s["mirror"]) and not interne(n) for n, s in plan.items() if not s["disabled"]):
         echec("Ouvre le couvercle pour utiliser le portable comme source du miroir.",
@@ -663,9 +770,10 @@ def agir(action, args):
     if action == "etat":
         print(json.dumps(etat(inventaire()), ensure_ascii=False))
         return
-    if action not in (*MODES, "suivant", "verifier", "compatible", "profil-appliquer", "profil-enregistrer", "profil-supprimer"):
-        echec("Usage : nc-ecrans {etat|pc|miroir|etendre|externe|suivant|sans-fil|compatible|profil-*}",
-              "Usage: nc-displays {state|pc|mirror|extend|second|next|wireless|compatible|profil-*}")
+    if action not in (*MODES, "suivant", "verifier", "compatible", "disposition",
+                      "profil-appliquer", "profil-enregistrer", "profil-supprimer"):
+        echec("Usage : nc-ecrans {etat|pc|miroir|etendre|externe|suivant|sans-fil|compatible|disposition|profil-*}",
+              "Usage: nc-displays {state|pc|mirror|extend|second|next|wireless|compatible|layout|profil-*}")
     if not re.fullmatch(r"[a-zA-Z0-9_.-]+", INSTANCE):
         echec("Aucune session Hyprland.", "No Hyprland session.")
     RUNTIME.mkdir(parents=True, exist_ok=True)
@@ -679,6 +787,10 @@ def agir(action, args):
         sorties = inventaire()
         if action == "verifier":
             verifier_sorties(sorties)
+        elif action == "disposition":
+            if not args:
+                echec("Fournis la disposition JSON à appliquer.", "Provide the layout JSON to apply.")
+            essai(sorties, plan_disposition(sorties, args[0]))
         elif action.startswith("profil-"):
             nom = args[0].strip() if args else ""
             if not nom or len(nom) > 80 or not nom.isprintable():
@@ -728,7 +840,9 @@ if __name__ == "__main__":
     LANGUE = langue()
     signal.signal(signal.SIGTERM, interrompre)
     signal.signal(signal.SIGHUP, interrompre)
-    action, *args = sys.argv[1:] or ["fenetre"]
+    argv = [a for a in sys.argv[1:] if a != "--confirmer-stdin"]
+    PAR_STDIN = len(argv) != len(sys.argv[1:])
+    action, *args = argv or ["fenetre"]
     try:
         agir(ALIAS.get(action, action), args)
     except (Erreur, OSError, subprocess.SubprocessError, ValueError) as err:

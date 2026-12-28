@@ -658,6 +658,98 @@ class Projection(unittest.TestCase):
         self.assertEqual(args[args.index("-u") + 1], "critical")
         self.assertEqual(args[args.index("-t") + 1], "15000")
 
+    def test_etat_expose_geometrie_et_modes_pour_agencement_visuel(self):
+        etat = self.etat()
+        p = etat["principal"]
+        self.assertEqual(p["nom"], PC)
+        self.assertTrue(p["principal"])
+        self.assertEqual((p["x"], p["y"]), (80, -40))
+        self.assertAlmostEqual(p["echelle"], 1.6)
+        self.assertEqual(p["rotation"], 0)
+        self.assertIn("2560x1600@165.00", p["modes"])
+        ext = etat["externes"][0]
+        self.assertEqual(ext["nom"], PROJECTEUR)
+        self.assertEqual(ext["modele"], "EPSON PJ")
+        self.assertEqual((ext["x"], ext["y"]), (-3072, 160))
+        self.assertAlmostEqual(ext["echelle"], 1.25)
+        self.assertEqual(ext["rotation"], 2)
+        self.assertIn("1920x1080@59.94", ext["modes"])
+
+    def test_disposition_personnalisee_position_echelle_rotation_et_annulation(self):
+        payload = json.dumps({
+            PC: {"x": 0, "y": 0, "scale": 1.25, "transform": 0, "disabled": False, "mirror": ""},
+            PROJECTEUR: {"x": -1920, "y": 120, "scale": 1.0, "transform": 1, "mode": "1920x1080@59.94",
+                         "disabled": False, "mirror": ""},
+        })
+        self.scenario(choix="garder")
+        self.reussit("disposition", payload)
+        act = self.actuels()
+        self.assertEqual((act[PC]["x"], act[PC]["y"]), (0, 0))
+        self.assertAlmostEqual(act[PC]["scale"], 1.25)
+        self.assertEqual((act[PROJECTEUR]["x"], act[PROJECTEUR]["y"]), (-1920, 120))
+        self.assertAlmostEqual(act[PROJECTEUR]["scale"], 1.0)
+        self.assertEqual(act[PROJECTEUR]["transform"], 1)
+        self.assertEqual((act[PROJECTEUR]["width"], act[PROJECTEUR]["height"]), (1920, 1080))
+
+        # Annulation : revient à l'état précédent
+        annule = json.dumps({
+            PC: {"x": 0, "y": 0, "scale": 1.5, "transform": 0, "disabled": False, "mirror": ""},
+            PROJECTEUR: {"x": 1920, "y": 0, "scale": 1.0, "transform": 0, "disabled": False, "mirror": ""},
+        })
+        self.scenario(choix="annuler")
+        self.reussit("disposition", annule)
+        act_apres = self.actuels()
+        self.assertAlmostEqual(act_apres[PC]["scale"], 1.25)
+        self.assertEqual((act_apres[PROJECTEUR]["x"], act_apres[PROJECTEUR]["y"]), (-1920, 120))
+
+    def test_disposition_rejette_entrees_invalides(self):
+        invalides = (
+            "{",
+            "{}",
+            json.dumps({"INCONNU-1": {"x": 0, "y": 0}}),
+            json.dumps({PC: {"disabled": True}, PROJECTEUR: {"disabled": True}}),
+            json.dumps({PC: {"scale": 0.1}}),
+            json.dumps({PC: {"transform": 9}}),
+            json.dumps({PC: {"mirror": PROJECTEUR}, PROJECTEUR: {"mirror": PC}}),
+        )
+        for brut in invalides:
+            with self.subTest(brut=brut):
+                res = self.lancer("disposition", brut)
+                self.assertNotEqual(res.returncode, 0)
+
+    def test_confirmation_par_stdin_garder_et_annuler(self):
+        payload = json.dumps({
+            PC: {"x": 0, "y": 0, "scale": 1.25, "transform": 0, "disabled": False, "mirror": ""},
+            PROJECTEUR: {"x": -1920, "y": 0, "scale": 1.0, "transform": 0, "mode": "1920x1080@59.94",
+                         "disabled": False, "mirror": ""},
+        })
+        p = subprocess.Popen([str(NC_ECRANS), "--confirmer-stdin", "disposition", payload],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True, env=self.env)
+        ligne = p.stdout.readline().strip()
+        self.assertEqual(ligne, "ATTENTE_CONFIRMATION")
+        p.stdin.write("garder\n")
+        p.stdin.flush()
+        _, err = p.communicate(timeout=5)
+        self.assertEqual(p.returncode, 0, err)
+        self.assertEqual(self.actuels()[PROJECTEUR]["x"], -1920)
+        self.assertEqual(self.evenements("confirmation"), [])
+
+        # Annulation par stdin : revient à l'état précédent
+        annule = json.dumps({
+            PC: {"x": 0, "y": 0, "scale": 1.5, "transform": 0, "disabled": False, "mirror": ""},
+            PROJECTEUR: {"x": 2000, "y": 0, "scale": 1.0, "transform": 0, "disabled": False, "mirror": ""},
+        })
+        p2 = subprocess.Popen([str(NC_ECRANS), "--confirmer-stdin", "disposition", annule],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True, env=self.env)
+        self.assertEqual(p2.stdout.readline().strip(), "ATTENTE_CONFIRMATION")
+        p2.stdin.write("annuler\n")
+        p2.stdin.flush()
+        _, err2 = p2.communicate(timeout=5)
+        self.assertEqual(p2.returncode, 0, err2)
+        self.assertEqual(self.actuels()[PROJECTEUR]["x"], -1920)
+
 
 if __name__ == "__main__":
     unittest.main()
