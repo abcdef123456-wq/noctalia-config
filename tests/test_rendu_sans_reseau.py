@@ -133,7 +133,7 @@ class RenduSansReseau(unittest.TestCase):
 if(etape===0){
  creer()""" + self.OUTILS + """
  for(var t of """ + json.dumps(self.pieges()) + """){
-  // Assistant.qml, JarvisResultat.qml : TextEdit ; Recherche.qml, PageNotifs.qml : Text
+  // Assistant.qml, JarvisResultat.qml : TextEdit ; PageNotifs.qml : Text
   creer2("TextEdit",AssistantEtat.formater(t))
   creer2("Text",AssistantEtat.formater(t))
   // Parametres.qml, JarvisResultat.qml (dernière branche) : sans formater
@@ -265,28 +265,30 @@ if(etape===0){
  function constat(t){console.log("SURFACE "+(t!==null)+" filtre "+(t?t.text.indexOf(String.fromCharCode(0x200b))>=0:false))}
 """
 
-    def verifier_page(self, log):
+    def verifier_page(self, log, surface="SURFACE true filtre true"):
         recus = list(self.serveur.recus)
         self.assertIn("/temoin.png", recus, log[-1500:])
         self.assertEqual([r for r in recus if r != "/temoin.png"], [])
-        self.assertIn("SURFACE true filtre true", log, "la vraie surface n'a pas été trouvée : ce test ne prouverait rien\n" + log[-1500:])
+        self.assertIn(surface, log, "la vraie surface n'a pas été trouvée : ce test ne prouverait rien\n" + log[-1500:])
 
     def test_vrai_spotlight(self):
+        """La réponse de l'aide et le bilan : le même texte, brut, montré tel quel (balises lisibles, rien de chargé)."""
+        piege = json.dumps(self.piege_de_page())
         log = self.jouer_page("""import QtQuick
 import Quickshell
 ShellRoot { property int etape:0
- """ + self.TROUVER + """
+ function trouver(i,t){if(i.textFormat===Text.PlainText&&i.visible&&i.text===t)return i;for(var k=0;k<i.children.length;k++){var r=trouver(i.children[k],t);if(r)return r}return null}
  function champ(i){if(i.objectName==="nc-spotlight-champ")return i;for(var k=0;k<i.children.length;k++){var r=champ(i.children[k]);if(r)return r}return null}
  FloatingWindow { id:fen; visible:true; implicitWidth:700; implicitHeight:500
   Recherche { id:spot; width:700; actif:true } }
  Timer { interval:150; running:true; repeat:true; onTriggered:{
-  if(etape===0){ champ(spot).text="?question"; spot.reponse=""" + json.dumps(self.piege_de_page()) + """ }
-  if(etape===5){ constat(trouver(spot))
+  if(etape===0){ champ(spot).text="?question"; spot.reponseAide=""" + piege + """ }
+  if(etape===5){ console.log("SURFACE brute "+(trouver(spot,""" + piege + """)!==null))
    var e=Qt.createQmlObject('import QtQuick; Text{textFormat:Text.MarkdownText;width:300}',fen.contentItem); e.text="![w](""" + self.base + """/temoin.png)" }
   etape++
  }}
 }""")
-        self.verifier_page(log)
+        self.verifier_page(log, "SURFACE brute true")
 
     def test_vrais_reglages(self):
         ligne = dict(cle="rap", section="s", sectionNom="S", nom="N", genre="rapport", aide=self.piege_de_page(), ia="", choix=[], valeur="", affiche="", modifie=False, defaut="", mini=0, maxi=0, pas=1, unite="", zero="")
@@ -389,8 +391,8 @@ class SourcesDuRendu(unittest.TestCase):
 
     def test_le_filtre_n_est_appele_qu_a_l_affichage(self):
         """Ce qui se copie ou s'exécute vient de la source : tous les appels du filtre sont des liaisons d'affichage."""
-        # Tous les appels du filtre sont des liaisons d'affichage, et ce qui se copie ou s'exécute dans le Spotlight vient de r.brut
-        attendu = {"Assistant.qml": 1, "JarvisResultat.qml": 5, "PageNotifs.qml": 1, "Parametres.qml": 1, "Recherche.qml": 1}
+        # Tous les appels du filtre sont des liaisons d'affichage
+        attendu = {"Assistant.qml": 1, "JarvisResultat.qml": 5, "PageNotifs.qml": 1, "Parametres.qml": 1}
         vus = {}
         for f in sorted(QML.glob("*.qml")):
             if f.name == "AssistantEtat.qml":
@@ -407,11 +409,6 @@ class SourcesDuRendu(unittest.TestCase):
         internes = [ligne.strip() for ligne in (QML / "AssistantEtat.qml").read_text().splitlines() if re.search(r"\b(formater|sansReseau)\(", ligne) and not ligne.strip().startswith(("function", "//"))]
         self.assertEqual(len(internes), 2, internes)
         self.assertTrue(internes[0].startswith("return sansReseau(") and internes[1] == "var t = formater(texte)", internes)
-        recherche = (QML / "Recherche.qml").read_text()
-        self.assertIn("let resultat = r.reponse", recherche)
-        self.assertIn("r.reponse = r.brut", recherche)
-        self.assertNotIn("r.reponse = AssistantEtat", recherche)
-        self.assertNotIn("r.brut = AssistantEtat", recherche)
 
     def test_chaque_surface_passe_par_la_meme_fonction(self):
         """Tout ce qui lit du Markdown passe par formater ou sansReseau : une surface ajoutée sans cela fait échouer ce test."""
@@ -438,7 +435,7 @@ class SourcesDuRendu(unittest.TestCase):
         self.assertEqual(sans_format, {"Assistant.qml": 3, "AssistantOrbe.qml": 1})
         self.assertIn("textFormat: Text.PlainText", (QML / "Texte.qml").read_text())
         recherche = (QML / "Recherche.qml").read_text()
-        self.assertIn('text: AssistantEtat.sansReseau(r.reponseAide !== "" ? r.reponseAide', recherche, "filtré quel que soit le format")
+        self.assertIsNone(re.search(r"MarkdownText|RichText|StyledText|AutoText", recherche), "le Spotlight n'affiche que du texte brut")
         self.assertIn('AssistantEtat.sansReseau([carte.item.id!==undefined', (QML / "JarvisResultat.qml").read_text(), "chaque branche")
         self.assertIn('text: p.resumeIA !== "" ? AssistantEtat.formater(p.resumeIA) : ""', (QML / "PageNotifs.qml").read_text())
         self.assertIn('ligne.r.genre === "rapport" ? AssistantEtat.sansReseau(ligne.r.aide', (QML / "Parametres.qml").read_text())
