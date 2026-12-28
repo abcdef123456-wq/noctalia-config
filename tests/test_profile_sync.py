@@ -372,6 +372,18 @@ class ProfileSync(unittest.TestCase):
         time.sleep(1.5)
         self.assertEqual(profil.read_text().strip(), "performance")
 
+    def test_reprise_au_demarrage_selon_le_profil_lu(self):
+        marque = self.run_dir / "nc-eco-auto"
+        for lu, garde in (("performance", False), ("", True)):     # déjà un autre profil ; profil illisible
+            with self.subTest(lu=lu):
+                marque.write_text("balanced\n")
+                _, profil = self.service_ouvert(1, initial=lu)
+                self.attendre(lambda: marque.exists() == garde)
+                time.sleep(1.5)
+                self.assertEqual(marque.exists(), garde)
+                self.assertEqual(profil.read_text().strip(), lu)
+                self.assertNotIn("reprise", self.journal.read_text())
+
     def test_reveil_de_secours_reessaie_les_restaurations_sans_evenement(self):
         marque_eco = self.run_dir / "nc-eco-auto"
         marque_bt = self.run_dir / "nc-bt-off"

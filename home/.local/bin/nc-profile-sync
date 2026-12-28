@@ -155,13 +155,16 @@ profil_auto() {
     fi
   fi
   # Dès le démarrage sur secteur, reprendre le profil d'avant, sauf si un profil secteur est choisi.
-  # Refusé au branchement : redemandé tant que l'Économie est là ; un autre profil choisi entre-temps est gardé.
-  if [ "$bat" = 0 ] && [ -s "$ECO_AUTO_FLAG" ] && [ "$bat" = "$last_bat" ] && [ "$profile" != power-saver ]; then
-    rm -f "$ECO_AUTO_FLAG"
-  elif [ "$bat" = 0 ] && [ -s "$ECO_AUTO_FLAG" ]; then
-    reprise=1
-    voulu=$PROFIL_SECTEUR
-    [ "$voulu" = garder ] && voulu=$(cat "$ECO_AUTO_FLAG")
+  # Refusé au branchement : redemandé tant que l'Économie est là ; un autre profil choisi entre-temps est gardé, même
+  # après un redémarrage du service. Profil illisible (vide) : rien n'est décidé, la marque reste.
+  if [ "$bat" = 0 ] && [ -s "$ECO_AUTO_FLAG" ] && [ -n "$profile" ]; then
+    if [ "$last_bat" != 1 ] && [ "$profile" != power-saver ]; then
+      rm -f "$ECO_AUTO_FLAG"
+    else
+      reprise=1
+      voulu=$PROFIL_SECTEUR
+      [ "$voulu" = garder ] && voulu=$(cat "$ECO_AUTO_FLAG")
+    fi
   fi
   if [ "$bat" = 1 ] && [ "$ECO_AUTO" -gt 0 ] && [ ! -s "$ECO_AUTO_FLAG" ] && [ "$profile" != power-saver ] &&
      [ "$(batterie_pct)" -le "$ECO_AUTO" ]; then
