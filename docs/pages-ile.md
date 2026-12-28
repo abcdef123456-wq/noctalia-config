@@ -356,7 +356,7 @@ privé écrit d’un bloc) et relus au démarrage de l’île.
 
 ## Notifications
 
-Dans la page complète, les cartes sont groupées par application (compteur, groupe repliable d’un clic sur son titre, la plus récente reste
+Avec un thème qui a sa propre carte, « Tout voir » (en bas ou en haut de la carte) ouvre la page complète. Les cartes sont groupées par application (compteur, groupe repliable d’un clic sur son titre, la plus récente reste
 visible). Filtres **Toutes / Non lues / Urgentes** et recherche sur le titre, le texte et l’application (`/` ou
 Ctrl + F). Une notification est non lue (point bleu, titre en gras) jusqu’à ce qu’elle soit ouverte, répondue ou
 marquée lue (bouton sur la carte, ou « Tout lu »). Sur une carte, au survol : marquer lue, **reporter** (15 min, 1 h,

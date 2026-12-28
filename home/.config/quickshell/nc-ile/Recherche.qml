@@ -1023,6 +1023,7 @@ Item {
         { t: "Notifications", k: "notifications messages", g: "notifications", p: "notifications" },
         { t: Reglages.t("Système", "System"), k: "système processeur mémoire batterie température disque énergie system cpu processor memory ram battery temperature disk power", g: "memory", p: "systeme" },
         { t: Reglages.t("Calendrier", "Calendar"), k: "calendrier date agenda calendar", g: "calendar_month", p: "calendrier" },
+        { t: Reglages.t("Météo", "Weather"), k: "météo temps température pluie weather forecast temperature rain", g: "partly_cloudy_day", p: "meteo" },
         { t: Reglages.t("Minuteur", "Timer"), k: "minuteur timer chrono stopwatch countdown", g: "timer", p: "minuteur" },
         { t: Reglages.t("Centre de contrôle", "Control Center"), k: "centre contrôle réglages luminosité control center settings brightness", g: "toggle_on", p: "centre" }
     ]

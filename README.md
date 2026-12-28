@@ -173,7 +173,7 @@ Pour retrouver une disposition à la demande, enregistre-la comme profil puis ap
 
 Au centre de la barre, une pilule noire comme l'île de l'iPhone : l'heure, ta musique (pochette, onde sonore). Elle
 s'étire quelques secondes pour le volume, la luminosité, un nouveau morceau, le chargeur, le profil d'énergie, le mode
-jeu. Un clic sur la pilule classique ouvre le lanceur (ou la page de l’activité en cours si elle est affichée).
+jeu. Un clic sur la pilule classique ouvre le lanceur, ou la page de l’activité en cours (dans l’île ou au centre de contrôle).
 Les capsules thématiques gardent leurs propres boutons. **Super + C** ouvre le centre de contrôle : Wi-Fi, Bluetooth, ne pas déranger,
 mode jeu, musique, curseurs verticaux de luminosité et de volume, lumière de nuit, halo musical, profil d'énergie,
 capture, notifications, réglages, verrouillage, extinction. **Appui long (ou clic droit)** sur Wi-Fi, Bluetooth ou le

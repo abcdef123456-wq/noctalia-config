@@ -512,7 +512,7 @@ PanelWindow {
     // Une page s'est montrée depuis l'ouverture (ou depuis le Spotlight) : avant, l'île s'étire encore depuis la pilule,
     // la bannière ou le lanceur. Les points, le ⚙ et le glissement des pages attendent ce moment
     property bool pageMontree: false
-    // Dernier appui gauche sur la pilule (ms ; position par rapport au milieu de la surface, centrée en haut
+    // Dernier appui gauche sur la pilule ou sa bulle (ms ; position par rapport au milieu de la surface, centrée en haut
     // de l'écran : stable quand elle s'élargit pour le lanceur) : le second clic d'un double-clic, au même endroit, tombe
     // sur fondClic pendant que le lanceur s'élargit ; lui seul n'y ferme rien (plus bas)
     property real appuiT: 0
@@ -558,8 +558,8 @@ PanelWindow {
     // Demande de Claude Code (autoriser, question) : l'île s'étire en bannière, avant les notifications
     readonly property bool demandeClaude: !ouverte && !confirmGpu && !confirmNoeud && Agents.demande !== null
         && (!Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === modelData.name)
-    readonly property int hauteurDemande: Agents.demande && Agents.demande.genre === "question"
-                                          ? 78 + 40 * Math.ceil((Agents.demande.options || []).length / 2) : 146
+    // (une commande longue agrandit la carte : DemandeClaude donne sa hauteur)
+    readonly property int hauteurDemande: chargeurDemande.item ? Math.ceil(chargeurDemande.item.implicitHeight) : 146
     // Session de confiance de JARVIS en cours (Noeud.qml, SessionNoeud.qml) : un bandeau avec « Arrêter la session »,
     // sous les cartes de confirmation et les demandes (il est persistant, pas urgent)
     readonly property bool sessionNoeud: !ouverte && !confirmGpu && !confirmNoeud && !demandeClaude && Noeud.sessionActive
@@ -585,7 +585,7 @@ PanelWindow {
             acceptedButtons: Qt.AllButtons
             // Fermée au relâchement : le clic entier reste ici. Fermée à l'appui, le relâchement tombait sur ce qu'il y a
             // dessous (un bouton de la barre, une fenêtre…) et le déclenchait. Seul le second clic d'un double-clic sur la
-            // pilule (même endroit, dans le délai du système) n'y ferme rien : le lanceur s'élargit encore
+            // pilule ou la bulle (même endroit, dans le délai du système) n'y ferme rien : le lanceur s'élargit encore
             onReleased: e => { if (!fen.secondClic(this, e)) Etat.fermer() }
         }
     }
@@ -681,8 +681,9 @@ PanelWindow {
         Ico { anchors.centerIn: parent; nom: "timer"; taille: 13; color: PetalePanneaux.actif ? PetalePanneaux.ambre : Couleurs.orange; visible: bulle.minuteur }
         Ico { anchors.centerIn: parent; nom: "terminal"; taille: 14; color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accentClair; visible: bulle.terminal }
         // Sa page, dans l'île ou au Centre, sinon le terminal (comme un clic sur la pilule, fen.clicPilule). Coupée dès que
-        // la bulle part
+        // la bulle part ; son appui est noté pour que le second clic d'un double-clic ne referme pas l'île (fondClic)
         MouseArea { anchors.fill: parent; enabled: bulle.montre
+                    onPressed: e => fen.noterAppui(this, e)
                     onClicked: Etat.ouvrirPage(fen.modelData.name, bulle.minuteur ? "minuteur" : "terminal") || Terminal.aller() }
     }
 
@@ -1346,6 +1347,7 @@ PanelWindow {
         }
         Timer { id: garderBanniere; interval: 400; onTriggered: if (!fen.banniere) chargeurBanniere.garde = false }
         Loader {
+            id: chargeurDemande
             anchors.fill: parent
             active: fen.demandeClaude || garderDemande.running
             sourceComponent: DemandeClaude {

@@ -48,7 +48,7 @@ Singleton {
         if (style[cle] !== undefined && style[cle] !== "") return style[cle]
         return defaut
     }
-    // IA du bureau coupée (nc-reglages → Intelligence artificielle → Aucune) : plus de pages JARVIS ni Agents, plus d'IA
+    // IA du bureau coupée (nc-reglages → Intelligence artificielle → Aucune) : plus de page JARVIS, plus d'IA
     // dans le Spotlight ; les réponses de la config (sans IA) restent
     // En profil Économie sur batterie, seule l'IA d'arrière-plan se met en pause (IA_ECONOMIE, nc-ia --fond) : rien dans
     // l'île ne tourne tout seul, tout ce qu'on y lance reste disponible
@@ -58,7 +58,7 @@ Singleton {
     readonly property var pagesCoupees: ["centre", "son", "reseau", "bluetooth", "systeme", "charge", "sante",
                                          "calendrier", "meteo", "presse", "concentration",
                                          "assistant", "claude", "appel", "terminal", "fenetres", "minuteur"]
-    function pageActive(nom) { return !(iaCoupee && (nom === "claude" || nom === "assistant")) && val("ILE_PAGE_" + nom.toUpperCase(), pagesCoupees.indexOf(nom) >= 0 ? "non" : "oui") !== "non" }
+    function pageActive(nom) { return !(iaCoupee && nom === "assistant") && val("ILE_PAGE_" + nom.toUpperCase(), pagesCoupees.indexOf(nom) >= 0 ? "non" : "oui") !== "non" }
     function filtrerPages(pages) { return pages.filter(nom => pageActive(nom)) }
     readonly property bool en: {
         var l = Quickshell.env("NC_LANGUE") || ""
