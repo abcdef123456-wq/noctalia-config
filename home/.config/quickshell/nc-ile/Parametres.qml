@@ -1243,13 +1243,20 @@ FloatingWindow {
                                             border.width: 2; border.color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.accent
                                         }
                                         MouseArea {
+                                            // Pendant le geste, l'affichage seul suit ; une commande au plus, au relâchement
+                                            property string depart: ""
+                                            property string voulue: ""
                                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                            preventStealing: true
                                             function appliquer(mx) {
                                                 var f = Math.max(0, Math.min(1, mx / width))
-                                                fen.regler(ligne.r.cle, fen.borner(ligne.r, ligne.r.mini + f * (ligne.r.maxi - ligne.r.mini)))
+                                                voulue = String(fen.borner(ligne.r, ligne.r.mini + f * (ligne.r.maxi - ligne.r.mini)))
+                                                fen.localement(ligne.r.cle, voulue)
                                             }
-                                            onPressed: m => { liste.currentIndex = ligne.index; appliquer(m.x) }
+                                            onPressed: m => { liste.currentIndex = ligne.index; depart = String(ligne.r.valeur); appliquer(m.x) }
                                             onPositionChanged: m => { if (pressed) appliquer(m.x) }
+                                            onReleased: if (voulue !== depart) fen.regler(ligne.r.cle, voulue)
+                                            onCanceled: fen.localement(ligne.r.cle, depart)
                                         }
                                     }
                                     Rectangle {
