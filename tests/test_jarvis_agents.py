@@ -931,23 +931,33 @@ class EcrireDistant(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.entrees(), 1)
 
-    def test_ile_sans_distant_entree_meme_si_autorisation(self):
-        """L'île ne change pas : l'Entrée part sans relire l'état."""
-        self.session(etat="travail")
+    def test_ile_refuse_comme_distant(self):
+        """Sans --distant (l'île) : la même Entrée validerait la même autorisation, les refus sont donc les mêmes."""
+        self.premier_plan(["claude"])
+        for etat in ("demande", "terminal"):
+            self.session(etat=etat)
+            r = self.lancer("s1", "bonjour")
+            self.assertEqual((r.returncode, self.journal()), (4, ""), etat)
+            self.assertIn("une autorisation attend", r.stderr)
         self.session(etat="demande")
         (self.home / "etat-apres.json").write_text((self.home / "run/nc-claude/etat.json").read_text())
-        r = self.lancer("s1", "bonjour")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.entrees(), 1)
-
-    def test_sans_distant_comme_avant_l_ile_ne_change_pas(self):
-        self.session(etat="terminal")
+        self.session(etat="travail")
+        self.assertEqual(self.lancer("s1", "bonjour").returncode, 4, "ouverte pendant la pause")
+        self.assertEqual(self.entrees(), 0, "l'Entrée ne part JAMAIS")
+        (self.home / "etat-apres.json").unlink()
+        self.session(agent="kiro", etat="travail", sid="kiro-1")
+        self.assertEqual(self.lancer("kiro-1", "x").returncode, 4, "agent qui ne signale pas ses autorisations")
+        self.session()
         self.premier_plan(["vim"])
+        self.assertEqual(self.lancer("s1", "bonjour").returncode, 3)
+
+    def test_ile_ecrit_quand_rien_n_attend(self):
+        self.session()
+        self.premier_plan(["claude"])
         r = self.lancer("s1", "depuis", "l'île")
         self.assertEqual(r.returncode, 0, r.stderr)
-        j = self.journal()
-        self.assertNotIn(" ls ", j)
-        self.assertIn("depuis l'île", j)
+        self.assertIn("depuis l'île", self.journal())
+        self.assertEqual(self.entrees(), 1)
 
     def test_opencode_jamais_de_double_tiret_et_tiret_refuse(self):
         """yargs : un texte placé après « -- » peut ne pas remplir le positionnel message. Le tiret en tête est refusé à la place."""

@@ -5,7 +5,7 @@
                                    graphique), sinon les questions dans le terminal (--terminal pour les forcer)
   nc-assistant ouvrir [question]    ouvre le chat dans kitty
   nc-assistant chat [question]      chat dans le terminal courant
-  nc-assistant demander "question"  une réponse ; --flux : lignes JSON pour Spotlight
+  nc-assistant demander "question"  une réponse ; --flux : lignes JSON pour l'île
                                    -f FICHIER : joint un fichier (5 au plus, 20 Mo chacun ; au serveur JARVIS seulement)
   nc-assistant briefing            briefing et notification
   nc-assistant verifier            test réseau + diagnostic ; --json
@@ -52,7 +52,7 @@ DOC_EN = """Remote assistant client (Python standard library only).
   nc-assistant configurer          server URL and secret key (hidden input)
   nc-assistant ouvrir [question]    open a kitty chat window
   nc-assistant chat [question]      chat in the current terminal
-  nc-assistant demander "question"  print an answer; --flux: JSON lines for Spotlight
+  nc-assistant demander "question"  print an answer; --flux: JSON lines for the island
                                    -f FILE: attach a file (5 at most, 20 MB each; to the JARVIS server only)
   nc-assistant briefing            daily briefing and notification
   nc-assistant verifier            network test + diagnostic; --json
@@ -1929,7 +1929,7 @@ def main():
                 question = " ".join(getattr(a, "question", []))
                 if fichiers and not question.strip():
                     question = T("Analyse ces fichiers", "Analyze these files")
-                proposes = []                          # choix proposés par JARVIS (issue #7) : en flux, pour le Spotlight
+                proposes = []                          # choix proposés par JARVIS (issue #7) : en flux, pour l'île
                 try:
                     t = demander(c, uuid.uuid4().hex, question, briefing=commande == "briefing",
                                  mesures=mesures, choix=proposes, fichiers=fichiers)

@@ -341,18 +341,31 @@ CLIC_APPEL_MUET = """
         souris.mousePress(i, 24, f.ligne / 2, Qt.LeftButton, Qt.NoModifier, 0)
         souris.mouseRelease(i, 24, f.ligne / 2, Qt.LeftButton, Qt.NoModifier, 0)
         console.log("ETAPE " + JSON.stringify({ nom: "clic-appel-muet", mode: mode, ouverte: Etat.ecranOuvert,
-                                               recherche: Etat.recherche, vue: Etat.vueActive }))
+                                               recherche: Etat.recherche, vue: Etat.vueActive,
+                                               centre: Etat.controleOuvert ? Etat.controleSection : "" }))
     })
 """
 
-# Deux clics au même point de l'écran : le second tombe sur le fond, pas sur la bulle qui vient de partir.
-DOUBLE_CLIC_BULLE = """
-    var f = vs.instances[0], i = f.ilot
+# Clic sur la bulle (minuteur pendant la musique), page Minuteur coupée dans l'île : celle du Centre, pas le lanceur.
+CLIC_BULLE = """
+    var f = vs.instances[0]
     var souris = Qt.createQmlObject('import QtTest; TestCase { name: "Souris"; when: false }', f.cible)
     Etat.lancerMinuteur(5)
     Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
         var b = f.cible.children.find(x => x.minuteur !== undefined && x.agent !== undefined)
-        var p = b.mapToItem(f.cible, b.width - 2, b.height / 2)
+        var montre = b.montre && b.visible
+        souris.mouseClick(b, b.width / 2, b.height / 2, Qt.LeftButton, Qt.NoModifier, 0)
+        console.log("ETAPE " + JSON.stringify({ nom: "clic-bulle", montre: montre, musique: Etat.aMusique, ouverte: Etat.ecranOuvert,
+                                               recherche: Etat.recherche, centre: Etat.controleOuvert ? Etat.controleSection : "" }))
+    })
+"""
+
+# Lanceur ouvert par un appui, puis un second clic au même point de l'écran : il tombe sur le fond, l'île n'y est pas encore.
+DOUBLE_CLIC = """
+    var f = vs.instances[0], i = f.ilot
+    var souris = Qt.createQmlObject('import QtTest; TestCase { name: "Souris"; when: false }', f.cible)
+    Qt.createQmlObject('import QtQuick; Timer { interval: 1200; running: true }', racine).triggered.connect(function() {
+        var p = i.mapToItem(f.cible, i.width + 20, f.ligne / 2)
         function clic() {
             souris.mousePress(f.cible, p.x, p.y, Qt.LeftButton, Qt.NoModifier, 0)
             souris.mouseRelease(f.cible, p.x, p.y, Qt.LeftButton, Qt.NoModifier, 0)
@@ -360,9 +373,8 @@ DOUBLE_CLIC_BULLE = """
         function note(nom) {
             console.log("ETAPE " + JSON.stringify({ nom: nom, ouverte: Etat.ecranOuvert, recherche: Etat.recherche }))
         }
-        console.log("ETAPE " + JSON.stringify({ nom: "bulle", visible: b.montre && b.visible, musique: Etat.aMusique,
-                                               minuteur: Etat.minuteurFin > 0, page: Etat.vues.indexOf("minuteur") >= 0 }))
-        clic()
+        f.noterAppui(f.cible, { x: p.x, y: p.y, button: Qt.LeftButton })
+        Etat.chercher(f.modelData.name || "ecran-rendu")
         note("premier-clic")
         // repère de l'appui : par rapport au milieu de la surface (centrée sur l'écran), donc le même point de l'écran
         // quand la surface s'élargit ; le rendu hors écran ne peut pas élargir la fenêtre, d'où cette vérification directe
@@ -428,21 +440,24 @@ class Clic(unittest.TestCase):
         e, journal = self.etapes("musique", CLIC_MUSIQUE, 1600, "ILE_PAGE_MUSIQUE=non\n")
         self.assertTrue(e["clic-musique"]["recherche"], journal[-1500:])
 
-    def test_clic_appel_muet_page_si_affichee_sinon_lanceur(self):
+    def test_clic_appel_muet_page_si_affichee_sinon_son_au_centre(self):
         for page in ("oui", "non"):
             with self.subTest(page_appel=page):
                 e, journal = self.etapes("fermee", CLIC_APPEL_MUET, 1800, f"ILE_PAGE_APPEL={page}\n")
                 c = e["clic-appel-muet"]
                 self.assertEqual(c["mode"], "appel-muet", journal[-1500:])
-                self.assertNotEqual(c["ouverte"], "")
-                self.assertEqual(c["recherche"], page == "non", c)
+                self.assertFalse(c["recherche"], c)
+                self.assertEqual((c["ouverte"] != "", c["centre"]), (True, "") if page == "oui" else (False, "son"), c)
                 if page == "oui":
                     self.assertEqual(c["vue"], "appel", c)
 
-    def test_double_clic_bulle_sans_page_minuteur_garde_le_lanceur(self):
-        e, journal = self.etapes("musique", DOUBLE_CLIC_BULLE, 1900, "ILE_PAGE_MINUTEUR=non\n")
-        self.assertEqual(e["bulle"], {"nom": "bulle", "visible": True, "musique": True, "minuteur": True, "page": False},
-                         journal[-1500:])
+    def test_clic_bulle_sans_page_minuteur_ouvre_le_centre(self):
+        e, journal = self.etapes("musique", CLIC_BULLE, 1900, "ILE_PAGE_MINUTEUR=non\n")
+        self.assertEqual(e["clic-bulle"], {"nom": "clic-bulle", "montre": True, "musique": True, "ouverte": "", "recherche": False,
+                                           "centre": "minuteur"}, journal[-1500:])
+
+    def test_double_clic_garde_le_lanceur(self):
+        e, _ = self.etapes("musique", DOUBLE_CLIC, 1900)
         self.assertTrue(e["second-clic-sur-fond"]["horsIle"], "le second clic doit atteindre le fond pendant l'élargissement")
         r = e["repere"]
         # QTest envoie des positions entières : à un pixel près

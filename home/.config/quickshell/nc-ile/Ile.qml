@@ -187,7 +187,7 @@ PanelWindow {
         || variante === "pixels-jumeaux" || variante === "verre-double" || variante === "satellites" || variante === "arcade-flottante" || variante === "panneau-de-ligne" || variante === "echo-rose" || variante === "heliographe" || variante === "socle"
     // Garder la même capsule lorsqu'on ouvre ou replie sa carte.
     readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
-        ? !Etat.recherche && (Etat.vueActive === "notifications" || Etat.vueActive === "musique")
+        ? !Etat.recherche && ((Etat.vueActive === "notifications" && !Etat.notifsCompletes) || Etat.vueActive === "musique")
         : capsuleAuRepos)
     // La pilule fermée est-elle une capsule du thème ? Lu aussi île ouverte (Spotlight : quelle pilule revient)
     readonly property bool capsuleAuRepos: PetalePanneaux.actif && !banniere && !enCarte && Couleurs.forme !== "point"
@@ -426,7 +426,8 @@ PanelWindow {
     function clicPilule() {
         if (vapeur || tokyo || synthwave || soleil) { Etat.ouvrirControle(modelData.name, "accueil"); return }
         const page = pageDuMode[compact.mode]
-        if (page && Etat.ouvrirSur(modelData.name, page)) return
+        if (page && Etat.ouvrirPage(modelData.name, page)) return
+        if (page === "terminal") { Terminal.aller(); return }
         if (page === "musique" && Etat.lecteur && Etat.lecteur.canRaise) { Etat.lecteur.raise(); return }
         Etat.chercher(modelData.name)
     }
@@ -557,8 +558,8 @@ PanelWindow {
     // Demande de Claude Code (autoriser, question) : l'île s'étire en bannière, avant les notifications
     readonly property bool demandeClaude: !ouverte && !confirmGpu && !confirmNoeud && Agents.demande !== null
         && (!Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === modelData.name)
-    readonly property int hauteurDemande: Agents.demande && Agents.demande.genre === "question"
-                                          ? 78 + 40 * Math.ceil((Agents.demande.options || []).length / 2) : 146
+    // (une commande longue agrandit la carte : DemandeClaude donne sa hauteur)
+    readonly property int hauteurDemande: chargeurDemande.item ? Math.ceil(chargeurDemande.item.implicitHeight) : 146
     // Session de confiance de JARVIS en cours (Noeud.qml, SessionNoeud.qml) : un bandeau avec « Arrêter la session »,
     // sous les cartes de confirmation et les demandes (il est persistant, pas urgent)
     readonly property bool sessionNoeud: !ouverte && !confirmGpu && !confirmNoeud && !demandeClaude && Noeud.sessionActive
@@ -679,12 +680,11 @@ PanelWindow {
         }
         Ico { anchors.centerIn: parent; nom: "timer"; taille: 13; color: PetalePanneaux.actif ? PetalePanneaux.ambre : Couleurs.orange; visible: bulle.minuteur }
         Ico { anchors.centerIn: parent; nom: "terminal"; taille: 14; color: PetalePanneaux.actif ? PetalePanneaux.accent : Couleurs.accentClair; visible: bulle.terminal }
-        // Sa page si elle est affichée, sinon le lanceur (comme un clic sur la pilule, fen.clicPilule). Coupée dès que la
-        // bulle part ; son appui est noté pour que le second clic d'un double-clic ne ferme pas le lanceur (fondClic).
+        // Sa page, dans l'île ou au Centre, sinon le terminal (comme un clic sur la pilule, fen.clicPilule). Coupée dès que
+        // la bulle part ; son appui est noté pour que le second clic d'un double-clic ne referme pas l'île (fondClic)
         MouseArea { anchors.fill: parent; enabled: bulle.montre
                     onPressed: e => fen.noterAppui(this, e)
-                    onClicked: Etat.ouvrirSur(fen.modelData.name, bulle.minuteur ? "minuteur" : "terminal")
-                               || Etat.chercher(fen.modelData.name) }
+                    onClicked: Etat.ouvrirPage(fen.modelData.name, bulle.minuteur ? "minuteur" : "terminal") || Terminal.aller() }
     }
 
     // Contour de l'île ouverte : le dégradé de la bordure des fenêtres (comme une fenêtre active), dessiné derrière
@@ -970,7 +970,7 @@ PanelWindow {
             function onReplier() { Etat.fermer() }
             function onOuvrirControle() { Etat.ouvrirControle(fen.modelData.name, "accueil") }
             function onBasculerAgents(source) { fen.basculerPanneauAgents(source) }
-            function onOuvrirAppel() { if (!Etat.ouvrirSur(fen.modelData.name, "appel")) Etat.ouvrirControle(fen.modelData.name, "son") }
+            function onOuvrirAppel() { Etat.ouvrirPage(fen.modelData.name, "appel") }
         }
         Binding {
             target: capsule.item
@@ -1347,6 +1347,7 @@ PanelWindow {
         }
         Timer { id: garderBanniere; interval: 400; onTriggered: if (!fen.banniere) chargeurBanniere.garde = false }
         Loader {
+            id: chargeurDemande
             anchors.fill: parent
             active: fen.demandeClaude || garderDemande.running
             sourceComponent: DemandeClaude {
@@ -1530,7 +1531,10 @@ PanelWindow {
                     id: chargeur
                     anchors.fill: parent
                     asynchronous: true
-                    active: !fen.capsuleActive && (pageIle.visible || pageIle.active || (fen.ouverte && (pageIle.dejaVue || pageIle.voisine)))
+                    // Île fermée : la page affichée reste prête, sauf sous une pilule de thème, qui revient après chaque réaction
+                    // (volume…) : la page était construite puis jetée à chaque fois
+                    active: !fen.capsuleActive && (pageIle.visible || (pageIle.active && (fen.ouverte || !PetalePanneaux.actif))
+                                                   || (fen.ouverte && (pageIle.dejaVue || pageIle.voisine)))
                     sourceComponent: ({ concentration: pConcentration, musique: pMusique, minuteur: pMinuteur, charge: pCharge, centre: pCentre,
                                         son: pSon, notifications: pNotifs, reseau: pReseau, bluetooth: pBluetooth, systeme: pSysteme,
                                         sante: pSante, calendrier: pCalendrier, claude: pClaude, assistant: pAssistant, meteo: pMeteo, presse: pPresse, fenetres: pFenetres,

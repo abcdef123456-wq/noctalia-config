@@ -38,8 +38,8 @@ DOC_EN = """nc-alertes: machine alerts to Telegram, through the JARVIS bot (noti
 
 Nothing is sent without ALERTES_TELEGRAM=oui (nc-settings → AI agents) or without a configured connection (nc-assistant
 configurer); the message goes to the Telegram chats that already wrote to the bot. State: ~/.local/state/nc/alertes.json.
-Battery and failed-service alerts are sent even in Economy on battery; update and version messages are skipped there. IA_MODE=non
-stops everything. Errors go to stderr; the exit code stays 0 (timer).
+Battery and failed-service alerts are sent even in Economy on battery; update and version messages are skipped there. Errors
+go to stderr; the exit code stays 0 (timer).
 """
 
 BIN = Path(__file__).resolve().parent
@@ -159,8 +159,7 @@ def envoyer(texte, urgent=False, prive=False):
     que les envois d'arrière-plan sans urgence (mise à jour, version, message libre) : la batterie faible et les
     services en échec sont un petit message sans IA, et nc-profile-sync passe seul en Économie sous ECO_AUTO,
     précisément quand la batterie est faible."""
-    if reglages().get("ALERTES_TELEGRAM", "non") != "oui" or reglages().get("IA_MODE", "auto") == "non" or \
-            (not urgent and en_pause()):
+    if reglages().get("ALERTES_TELEGRAM", "non") != "oui" or (not urgent and en_pause()):
         return False
     m = client()
     try:
@@ -254,11 +253,10 @@ def main():
         print(DOC_EN.strip() if en_anglais() else __doc__.strip())
         return 0
     r = reglages()
-    if r.get("ALERTES_TELEGRAM", "non") != "oui" or r.get("IA_MODE", "auto") == "non":
+    if r.get("ALERTES_TELEGRAM", "non") != "oui":
         if action == "envoyer":          # à la main : on dit pourquoi rien ne part (la minuterie, elle, reste muette)
-            print(T("nc-alertes : rien envoyé, les alertes Telegram sont coupées (nc-reglages → Agents IA → alertes Telegram ; "
-                    "IA_MODE=non coupe tout).", "nc-alertes: nothing sent, Telegram alerts are off (nc-settings → AI agents → "
-                    "Telegram alerts; IA_MODE=non stops everything)."), file=sys.stderr)
+            print(T("nc-alertes : rien envoyé, les alertes Telegram sont coupées (nc-reglages → Agents IA → alertes Telegram).",
+                    "nc-alertes: nothing sent, Telegram alerts are off (nc-settings → AI agents → Telegram alerts)."), file=sys.stderr)
         return 0        # rien ne peut partir : sans charger nc-assistant (toutes les 5 min, sur batterie aussi : OPT-01)
     try:
         if action == "verifier":

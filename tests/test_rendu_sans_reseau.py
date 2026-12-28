@@ -443,7 +443,7 @@ class SourcesDuRendu(unittest.TestCase):
         for nom in ("Assistant.qml", "JarvisResultat.qml"):
             self.assertIn("AssistantEtat.copierSansInvisible(selectedText)", (QML / nom).read_text(), nom)
         self.assertIn("page.ouvrirLien(AssistantEtat.sansInvisible(lien))", (QML / "Assistant.qml").read_text(), "un lien ouvert sans le caractère")
-        for nom, ligne in (("DemandeClaude.qml", 'text: d.vue ? (d.vue.detail || "") : ""\n                textFormat: Text.PlainText'),
+        for nom, ligne in (("DemandeClaude.qml", 'text: d.vue ? (d.vue.detail || "") : ""\n                    textFormat: Text.PlainText'),
                            ("AssistantCommande.qml", "text: bouton.texte; textFormat: Text.PlainText")):
             self.assertIn(ligne, (QML / nom).read_text(), nom)
 

@@ -326,6 +326,15 @@ class Fenetre(Isole):
         self.assertEqual(ui.liste.get_row_at_index(0).get_title(), "Conflit : .config/hypr/nc/ecrans.lua")
         self.assertEqual(ui.btn_annuler.get_label(), "Fermer")
 
+    def test_fichiers_laisses_de_cote_lisibles_a_la_fin(self):
+        ui = self.interface_maj()
+        ui._evenement({"type": "plan", "texte": "Garder ta version, impossible à fusionner : ~/.config/a&b"})
+        ui._evenement({"type": "plan", "texte": "Nouvelle version : ~/x ; puis supprime cette copie."})
+        ui._terminer(0, False)
+        self.assertEqual(ui.pile.get_visible_child_name(), "fin")
+        self.assertEqual(ui.fin_page.get_description(), "Garder ta version, impossible à fusionner : ~/.config/a&amp;b\n"
+                         "Nouvelle version : ~/x ; puis supprime cette copie.")
+
     def test_apercu_reste_visible_apres_succes(self):
         ui = self.interface_maj("--apercu")
         ui._terminer(0, False)

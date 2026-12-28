@@ -294,6 +294,34 @@ if(etape===5){verifier(fen.reglage("FENETRES_FLOU_FORCE").valeur==="normal"&&!fe
 ''', evenements=True)
         self.assertEqual([a for a in appels if a[0] in ("set", "reset")], [["set", "SOURIS_VITESSE", "1"], ["set", "GESTES", "non"], ["set", "FENETRES_FLOU_FORCE", "leger"], ["reset", "FENETRES_FLOU_FORCE"]])
 
+    def test_curseur_une_commande_au_relachement(self):
+        """Glisser un curseur : l'affichage suit, une seule commande part au relâchement ; rien si la valeur n'a pas changé."""
+        appels = self.executer('''
+if(etape===0){creer("Clavier et souris");etape++;return}
+if(fen.enCours||fen.commandeEnCours||fen.file.length)return
+function chercher(it){if(it.appliquer)return it;for(var i=0;i<it.children.length;i++){var r=chercher(it.children[i]);if(r)return r}return null}
+var z=chercher(trouver(fen.contentItem,"nc-reglages-liste"));if(!z)return
+var r=()=>fen.reglage("SOURIS_VITESSE")
+if(etape===1){
+ racine.y0=Number(r().valeur)
+ var x=z.width*z.parent.frac
+ clavier.mousePress(z,x,10);clavier.mouseMove(z,z.width-1,10)
+ verifier(Number(r().valeur)!==racine.y0,"l’affichage suit le curseur")
+ clavier.mouseMove(z,x,10);clavier.mouseRelease(z,x,10)
+ verifier(Number(r().valeur)===racine.y0&&!fen.commandeEnCours,"revenu au départ : aucune commande")
+ clavier.mousePress(z,x,10)
+ for(var i=0;i<40;i++)clavier.mouseMove(z,z.width/2+i,10+i)
+ verifier(!fen.commandeEnCours&&!fen.file.length,"aucune commande pendant le geste")
+ clavier.mouseMove(z,z.width-1,10);clavier.mouseRelease(z,z.width-1,10)
+ verifier(Number(r().valeur)===r().maxi,"valeur du relâchement affichée")
+ fen.changer(r(),-1)
+ etape++;return}
+Qt.quit()
+''', evenements=True)
+        poses = [a[2] for a in appels if a[0] == "set"]
+        self.assertEqual(len(poses), 2, "un geste, puis un bouton − : " + str(poses))
+        self.assertGreater(int(poses[0]), int(poses[1]))
+
     def test_accueil_domaine_rubrique_et_retour_au_clavier(self):
         appels = self.executer('''
 if(etape===0){creer();etape++;return}

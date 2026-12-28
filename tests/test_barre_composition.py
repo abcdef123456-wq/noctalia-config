@@ -194,6 +194,34 @@ class Composition(unittest.TestCase):
         self.assertEqual(tomllib.loads(texte)["bar"]["default"]["capsule_group"][-1], {"id": "t-etat", "members": ["network", "volume"]})
 
 
+@unittest.skipUnless(shutil.which("node"), "Node.js requis")
+class LancementBarreTaches(unittest.TestCase):
+    def test_clic_et_nouvelle_fenetre_passent_par_le_lanceur(self):
+        src = (REPO / "home/.config/quickshell/nc-ile/WidgetBarreTaches.qml").read_text()
+        fonctions = src[src.index("    function activer(app)"):src.index("    function changer(pas)")]
+        choix = re.search(r'label: Reglages.t\("Nouvelle fenêtre", "New window"\); onChoisi: (\{[^\n]*?\})', src)
+        self.assertIsNotNone(choix)
+        code = """
+const assert = require("node:assert/strict")
+const appels = []
+const Etat = { bin: "/bin/" }
+const Quickshell = { execDetached: (args) => appels.push(args) }
+const Hyprland = { activeToplevel: null }
+const Fenetres = { agir: (bin, geste, cible) => appels.push([bin, geste, cible]) }
+const entree = { id: "org.exemple.Editeur", execute: () => appels.push(["execute"]) }
+const w = { lancer: typeof lancer === "function" ? lancer : undefined }
+const tuile = { app: { entree, fenetres: ["fenêtre"] }, menuOuvert: true }
+activer({ entree, fenetres: [] })  // clic sur une appli épinglée, encore fermée
+activer(tuile.app)               // clic sur une appli ouverte : focus
+""" + choix[1] + """
+assert.equal(tuile.menuOuvert, false)
+const lancement = ["/bin/nc-apps", "launch", "org.exemple.Editeur"]
+assert.deepEqual(appels, [lancement, ["/bin/", "aller", "fenêtre"], lancement])
+"""
+        r = subprocess.run(["node", "-"], input=fonctions + code, capture_output=True, text=True, timeout=5)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 class Nord(unittest.TestCase):
     """nord (validé à l'écran) : une seule pilule centrée en bas (logo, bureaux, applis du bureau, état, heure), barre sans
     fond, le plateau à droite ; group:sys (BARRE_SYSTEME) tombe à droite en pastille."""

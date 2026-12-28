@@ -44,8 +44,8 @@ fenêtres comme les autres ; le même raccourci la ramène, la met devant ou la 
 
 ## Tiroir de chat
 
-`JarvisChat.qml` est un tiroir `PanelWindow` Quickshell (calque `nc-jarvis-chat`, sans animation Hyprland, pré-chauffé
-en asynchrone si l’IA est active) qui émerge de la pilule de l’île par un ressort bidirectionnel réversible à tout
+`JarvisChat.qml` est un tiroir `PanelWindow` Quickshell (calque `nc-jarvis-chat`, sans animation Hyprland, créé
+en asynchrone à la première ouverture) qui émerge de la pilule de l’île par un ressort bidirectionnel réversible à tout
 moment sans saut (`LanceurFondu.qml`, `Mouvement.qml`). Il reprend le style de l’île : orbe, en-tête J.A.R.V.I.S.,
 micro, Markdown et LaTeX. Le champ de saisie a le focus à l’ouverture, Entrée envoie, Échap ou un clic dehors referme
 (un premier Échap masque les propositions de commandes ; un second appui sur **Super + Maj + A** inverse la transition
@@ -980,7 +980,7 @@ Le code est dans la surcouche (`server/nc_agents.py`, branché par `nc_telegram.
    `/repondre` est refusé.
 3. Relance `nc-jarvis deployer` (c'est toi qui le lances) pour que le gateway reçoive `nc_agents.py`.
 4. `nc-claude installer IA` (ou `tout`) pour chaque agent à suivre : sans ses hooks, l'agent n'apparaît pas.
-   `IA_MODE=non` coupe tout, partout.
+   `IA_MODE=non` coupe JARVIS partout ; les agents de code et les alertes Telegram ont leurs propres réglages.
 
 ### Les commandes
 
