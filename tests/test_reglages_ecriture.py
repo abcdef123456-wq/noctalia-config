@@ -103,6 +103,48 @@ class Ecriture(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.mod.lire()["ILE_SURVOL"], "non")
 
+    def test_fichier_illisible_garde_octet_pour_octet(self):
+        avant = b"ILE_DATE=non\nILE_SURVOL=ouvrir\nFENETRES_MARGE=8\n"
+        self.conf.write_bytes(avant)
+        self.conf.chmod(0)
+        try:
+            if os.access(self.conf, os.R_OK):
+                self.skipTest("les permissions du fichier ne sont pas appliquées")
+            r = self.nc("get", "ILE_DATE")
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, "oui"), r.stderr)
+            r = self.nc("set", "FENETRES_MARGE", "12")
+        finally:
+            self.conf.chmod(0o600)
+        self.assertNotEqual(r.returncode, 0, r.stdout)
+        self.assertIn("reglages.conf", r.stderr)
+        self.assertEqual(self.conf.read_bytes(), avant)
+
+    def test_application_refusee_mais_reglage_enregistre(self):
+        faux = self.home / "bin"
+        faux.mkdir()
+        for outil in ("hyprctl", "systemctl"):
+            script = faux / outil
+            script.write_text("#!/bin/sh\nexit 1\n")
+            script.chmod(0o755)
+        self.env["PATH"] = f"{faux}:{self.env['PATH']}"
+        self.env["HYPRLAND_INSTANCE_SIGNATURE"] = "essai"
+        for args, groupe, valeur in (
+            (("set", "FENETRES_MARGE", "12"), "hypr", "12"),
+            (("reset", "FENETRES_MARGE"), "hypr", "10"),
+            (("set", "ECO_AUTO", "20"), "energie", "20"),
+        ):
+            with self.subTest(args=args):
+                r = self.nc(*args)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(f"Enregistré, mais pas appliqué : {groupe}", r.stdout)
+                self.assertEqual(self.nc("get", args[1]).stdout.strip(), valeur)
+
+        del self.env["HYPRLAND_INSTANCE_SIGNATURE"]
+        r = self.nc("set", "FENETRES_MARGE", "12")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("pas appliqué", r.stdout)
+        self.assertEqual(r.stderr, "")
+
     def test_home_au_milieu_du_chemin(self):
         r = self.mod.PAR_CLE["FONDS_DOSSIER"]
         h = self.mod.HOME

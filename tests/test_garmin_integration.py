@@ -72,6 +72,24 @@ class InstallGarmin(unittest.TestCase):
         self.assertEqual(t.count("GARMIN_ACTIF="), 1, t)
         self.assertIn("AUTRE=1", t)
 
+    def test_garmin_preserve_un_fichier_de_reglages_illisible(self):
+        b = self.banc()
+        conf = b.home / ".config/nc/reglages.conf"
+        conf.parent.mkdir(parents=True)
+        avant = b"ILE_DATE=non\nFENETRES_MARGE=8\n"
+        conf.write_bytes(avant)
+        conf.chmod(0)
+        try:
+            if os.access(conf, os.R_OK):
+                self.skipTest("les permissions du fichier ne sont pas appliquées")
+            r = self.lance(b, "--oui", "--garmin")
+        finally:
+            conf.chmod(0o600)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("reglages.conf", r.stderr)
+        self.assertEqual(conf.read_bytes(), avant)
+        self.assertEqual(self.lances(), "")
+
     def test_question_par_defaut_non(self):
         src = (REPO / "install.sh").read_text()
         m = re.search(r'ask "\$\(t "Tableau de bord Santé Garmin[^\n]*', src)

@@ -346,20 +346,39 @@ def bannieres_pause(oui):
     return r.returncode == 0 and r.stdout.strip() == "oui"
 
 
+def bureau_capture(w):
+    """Nom d'un bureau spécial (0.57), ou identifiant numérique (bureaux ordinaires et repli pour 0.56)."""
+    if not isinstance(w, dict):
+        return None
+    nom = w.get("name") or w.get("address")
+    if isinstance(nom, str) and nom.startswith("special:"):
+        return nom
+    identifiant = entier(w.get("id"))
+    if identifiant == 0 and w.get("name") != "":           # en 0.56, 0 et un nom vide signifient « aucun spécial »
+        return None
+    return identifiant
+
+
 def sensible_visible(m):
     """Vrai si une fenêtre sensible (voir sensible) est visible sur l'écran m : sur son bureau affiché (ou le bureau
     spécial affiché), dans la zone. Sans l'information du bureau affiché, toute fenêtre de l'écran compte."""
     z = zone_utile(m)
-    visibles = set()
-    for cle in ("activeWorkspace", "specialWorkspace"):
-        w = m.get(cle)
-        if isinstance(w, dict) and entier(w.get("id")):
-            visibles.add(entier(w["id"]))
+    actif = bureau_capture(m.get("activeWorkspace"))
+    special = bureau_capture(m.get("specialWorkspace"))
+    moniteur = entier(m.get("id"))
     for c in clients():
-        if not sensible(c) or c.get("hidden") or c.get("monitor") != m.get("id"):
+        if not sensible(c) or c.get("hidden"):
             continue
-        ws = entier((c.get("workspace") or {}).get("id"))
-        if visibles and ws not in visibles:
+        ecran = entier(c.get("monitor"))
+        if moniteur is not None and ecran is not None and ecran >= 0 and ecran != moniteur:
+            continue
+        ws = bureau_capture(c.get("workspace"))
+        if isinstance(ws, int) and ws > 0:
+            ailleurs = isinstance(actif, int) and actif > 0 and ws != actif
+        else:
+            # Un spécial peut être connu par son nom ou par un ancien id négatif. Au moindre doute, il compte.
+            ailleurs = bool(ws) and (special == 0 or (type(ws) is type(special) and ws != special))
+        if ailleurs and not c.get("pinned"):
             continue
         b = boite(dict(position=c.get("at"), taille=c.get("size")))
         if z and b:
@@ -376,8 +395,9 @@ def capturer(nom):
     effacé (il ne montrerait plus la session)."""
     png = apercu_fichier(nom)
     effacer_anciennes(nom)
-    zone = zone_capture(ecran_actif() or {}) if shutil.which("grim") else None
-    if reglage("SESSIONS_CAPTURE", "oui") == "non" or not zone or sensible_visible(ecran_actif() or {}):
+    ecran = ecran_actif() if shutil.which("grim") else None
+    zone = zone_capture(ecran) if ecran else None
+    if reglage("SESSIONS_CAPTURE", "oui") == "non" or not zone or sensible_visible(ecran):
         png.unlink(missing_ok=True)
         return None
     APERCUS.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -550,12 +570,12 @@ def enregistrer(nom):
     mon = ecrans()
     par_id = {m["id"]: n for n, m in mon.items()}
     fenetres = []
-    for c in sorted(clients(), key=lambda c: (c["workspace"]["id"], c.get("at", [0, 0]))):
+    for c in sorted(clients(), key=lambda c: ((c.get("workspace") or {}).get("id") or 0, c.get("at", [0, 0]))):
         classe = c.get("class") or c.get("initialClass") or ""
-        ws = c.get("workspace") or {}
-        if not classe or ws.get("id", 0) <= 0 or classe in EXCLUS_CLASSES or (c.get("title") or "") in EXCLUS_TITRES:
+        bureau = (c.get("workspace") or {}).get("id") or 0
+        if not classe or bureau <= 0 or classe in EXCLUS_CLASSES or (c.get("title") or "") in EXCLUS_TITRES:
             continue
-        e = dict(classe=classe, titre="" if sensible(c) else (c.get("title") or "")[:80], bureau=ws.get("id"),
+        e = dict(classe=classe, titre="" if sensible(c) else (c.get("title") or "")[:80], bureau=bureau,
                  ecran=par_id.get(c.get("monitor"), c.get("monitor")),          # son nom (eDP-1…)
                  flottant=bool(c.get("floating")), position=c.get("at"), taille=c.get("size"),
                  plein_ecran=int(c.get("fullscreen") or 0), inclure=True)     # 0 : non, 1 : agrandie, 2 : plein écran

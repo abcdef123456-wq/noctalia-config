@@ -98,6 +98,17 @@ class MemeAppli(unittest.TestCase):
         self.assertEqual(self.lancer(cs, "0xa"), "0xc")
         self.assertEqual(self.lancer(cs, "0xc"), "0xa", "le tour revient au début sans passer par le bureau spécial")
 
+    def test_depuis_un_bureau_special_seules_ses_voisines_comptent(self):
+        for ancien in (True, False):
+            with self.subTest(ancien=ancien):
+                cs = [cl("0xa", ws=(-98, "special:magic")), cl("0xb", ws=(-99, "special:term")),
+                      cl("0xc", ws=(-98, "special:magic")), cl("0xd")]
+                if not ancien:
+                    for c in cs[:3]:
+                        w = c["workspace"]
+                        c["workspace"] = dict(address=w["name"], type="special", name=w["name"])
+                self.assertEqual(self.lancer(cs, "0xa"), "0xc")
+
     def test_fenetre_non_affichee_sautee(self):
         cs = [cl("0xa"), dict(cl("0xb"), mapped=False), cl("0xc")]
         self.assertEqual(self.lancer(cs, "0xa"), "0xc")
@@ -128,6 +139,55 @@ class MemeAppli(unittest.TestCase):
     def test_plein_ecran_rien(self):
         self.lancer([cl("0xa", plein=2), cl("0xb")], "0xa")
         self.assertEqual(self.focus(), [])
+
+
+class Etat(unittest.TestCase):
+    def test_bureaux_speciaux_sur_la_socket(self):
+        for ancien in (True, False):
+            with self.subTest(ancien=ancien), tempfile.TemporaryDirectory() as d:
+                dossier = Path(d) / "hypr/test"
+                dossier.mkdir(parents=True)
+                (dossier / ".socket.sock").touch()
+                reduite = cl("0xa", ws=(-99, "special:reduites"))
+                autre = cl("0xb", ws=(-98, "special:magic"))
+                if not ancien:
+                    for c in (reduite, autre):
+                        nom = c["workspace"]["name"]
+                        c["workspace"] = dict(address=nom, name=nom, type="special")
+                cs = [dict(c, at=[x, 0]) for x, c in enumerate((reduite, autre, cl("0xd"), cl("0xc")))]
+                ecran = dict(name="DP-1", focused=True, activeWorkspace={"id": 1}, specialWorkspace=autre["workspace"])
+                reponses = {"j/clients": cs, "j/monitors": [ecran], "j/activewindow": {"address": "0xc"}}
+                # Le vrai script lit les trois réponses IPC d'un faux module socket.
+                (Path(d) / "socket.py").write_text("""
+import io
+import json
+import os
+
+AF_UNIX = 1
+
+class socket:
+    def __init__(self, famille):
+        assert famille == AF_UNIX
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        pass
+    def connect(self, chemin):
+        assert chemin == os.environ["XDG_RUNTIME_DIR"] + "/hypr/test/.socket.sock"
+    def sendall(self, requete):
+        reponses = json.loads(os.environ["NC_TEST_REPONSES"])
+        self.reponse = io.BytesIO(json.dumps(reponses[requete.decode()]).encode())
+    def recv(self, taille):
+        return self.reponse.read(taille)
+""")
+                env = dict(os.environ, HOME=d, XDG_RUNTIME_DIR=d, HYPRLAND_INSTANCE_SIGNATURE="test",
+                           PYTHONPATH=d, NC_TEST_REPONSES=json.dumps(reponses))
+                r = subprocess.run(["bash", str(NC_FENETRE), "etat"], env=env, text=True, capture_output=True, timeout=5)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                etat = json.loads(r.stdout)
+                self.assertEqual(etat["bureau"], 1)
+                self.assertEqual([f["adresse"] for f in etat["fenetres"]], ["0xd", "0xc"])
+                self.assertEqual([f["adresse"] for f in etat["masquees"]], ["0xa"])
 
 
 class Declaration(unittest.TestCase):

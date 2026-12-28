@@ -3,12 +3,15 @@ l'application tout ou rien avec retour arrière, « revenir ». Tout est isolé 
 temporaire, faux /sys (NC_SYSFS), faux /proc, faux outils (nc-reglages, nc-brightness, powerprofilesctl, hyprctl, iw,
 nvidia-smi, nc-gpu-mode, nc-limite-charge) qui notent leurs arguments, et le VRAI assistant root lancé dans son mode d'essai
 sur le même faux /sys. Aucun réseau, aucune vraie IA, aucun vrai outil du système."""
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
 import stat
 import subprocess
 import unittest
+from unittest.mock import patch
 
 from tests.test_energie_root import Base, REPO, ecrire
 
@@ -73,7 +76,7 @@ case "$1" in
   get) if [ -f "{e}/reg_$2" ]; then cat "{e}/reg_$2"; else case "$2" in
 {defauts}
   *) echo oui ;; esac; fi ;;
-  set) [ -f "{e}/echec_$2" ] && exit 1; echo "$3" > "{e}/reg_$2" ;;
+  set) [ "$3" = non ] && [ -f "{e}/echec_$2" ] && exit 1; echo "$3" > "{e}/reg_$2" ;;
 esac
 ''')
         self.outil("nc-brightness", f'''echo "nc-brightness $*" >> "{j}"
@@ -494,6 +497,7 @@ class Appliquer(Energie):
         self.assertFalse(self.json("revenir")["revenu"])
 
     def test_echec_au_milieu_tout_est_remis(self):
+        (self.etat / "reg_FOND_ANIME").write_text("aurore\n")
         avant = self.etat_materiel()
         (self.etat / "echec_FOND_ANIME").write_text("")       # nc-reglages refuse : le niveau 1 vient après le matériel
         r = self.nc("appliquer", "cours-bureautique", "--oui", "--json")
@@ -503,6 +507,48 @@ class Appliquer(Energie):
         self.assertEqual({k: v for k, v in retour.items() if k not in ("wifi",)}, {k: v for k, v in avant.items() if k not in ("wifi",)})
         self.assertEqual(retour["wifi"], "off")
         self.assertFalse((self.tmp / "state/nc/energie-avant.json").exists())
+
+    def test_retour_incomplet_garde_les_valeurs_a_restaurer(self):
+        self.sauver_profils([dict(self.profil, reglages={"FOND_ANIME": "non", "luminosite": "40"})])
+        fichier = self.tmp / "state/nc/energie-avant.json"
+        fichier.parent.mkdir(exist_ok=True)
+        luminosite = self.etat / "lum"
+        for precedent in ({}, {"FOND_ANIME": "vivant"}, {"luminosite": "80"}):
+            with self.subTest(precedent=precedent):
+                luminosite.write_text("70\n")
+                if precedent:
+                    fichier.write_text(json.dumps({"profil": "ancien", "avant": precedent}))
+                self.outil("nc-brightness", f'case "$*" in get) cat "{luminosite}" ;; "set 70") exit 1 ;;\n'
+                                           f'  "set 40") echo 40 > "{luminosite}"; exit 1 ;; esac\n')
+                r = self.json("appliquer", "cours-bureautique", "--oui", code=1)
+                self.assertIn("sauf : luminosite", r["erreur"])
+                self.assertTrue(fichier.exists())
+                attendus = {"luminosite": "70", **precedent}
+                self.assertEqual(json.loads(fichier.read_text())["avant"], attendus)
+                self.outil("nc-brightness", f'case "$*" in get) cat "{luminosite}" ;; set*) echo "$2" > "{luminosite}" ;; esac\n')
+                self.assertTrue(self.json("revenir")["ok"])
+                self.assertEqual(luminosite.read_text().strip(), attendus["luminosite"])
+                self.assertFalse(fichier.exists())
+
+    def test_revenir_lit_la_sauvegarde_sous_le_verrou(self):
+        chargeur = importlib.machinery.SourceFileLoader("nc_energie_test_verrou", str(SCRIPT))
+        spec = importlib.util.spec_from_loader(chargeur.name, chargeur)
+        module = importlib.util.module_from_spec(spec)
+        with patch.dict(os.environ, self.env):
+            chargeur.exec_module(module)
+        chemin = module.FICHIER_AVANT
+        module.ecrire_json(chemin, {"avant": {"luminosite": "60"}})
+        verrou = module.Verrou
+
+        class RemplacementSousVerrou(verrou):
+            def __enter__(self):
+                # L'autre action termine juste avant la prise du verrou de « revenir ».
+                module.ecrire_json(chemin, {"avant": {"luminosite": "75"}})
+                return super().__enter__()
+
+        with patch.object(module, "Verrou", RemplacementSousVerrou), patch.object(module, "defaire", return_value=[]) as defaire:
+            self.assertTrue(module.revenir()["ok"])
+        defaire.assert_called_once_with([("luminosite", "75")])
 
     def test_le_profil_logiciel_passe_avant_le_profil_de_la_plateforme(self):
         """Un service (tlp-pd, power-profiles-daemon) réécrit le profil de la plateforme en changeant de profil : celui-ci
