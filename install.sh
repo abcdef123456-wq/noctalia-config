@@ -1704,8 +1704,10 @@ sortie_install() {
   if [ "${NC_UI:-0}" = 1 ]; then nc_ui_fin "$code"; fi
   # Pas de sauvegarde vide : les dossiers laissés vides par les sauvegardes retirées (dossiers utilisateur, signets), puis
   # $BK lui-même s'il ne garde rien. rmdir ne retire qu'un dossier vide : rien d'autre n'est touché.
-  if [ -n "${BK:-}" ] && [ -d "$BK" ]; then rmdir -- "$BK/.config/gtk-3.0" "$BK/.config" "$BK" 2>/dev/null || true; fi
-  noter_origine || true
+  if [ -n "${BK:-}" ] && [ -d "$BK" ]; then
+    rmdir -- "$BK/.config/gtk-3.0" "$BK/.config" "$BK" 2>/dev/null || true
+    (noter_origine) 2>/dev/null || true   # sous-shell : quoi qu'il arrive, le code de sortie reste celui de l'installation
+  fi
   exit "$code"
 }
 trap 'sortie_install 130' INT
