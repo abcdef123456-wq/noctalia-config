@@ -1986,6 +1986,7 @@ if ! resultat="$(maj_fichiers "$ACTION_RENDU" "$BK" "$FAMILY" "$MODE" "$NIXOS_TE
   die "$resultat"
 fi
 read -r copied same hypr_changed <<<"$resultat"
+BILAN_MAJ="${resultat#"${resultat%%$'\n'*}"}"   # après la première ligne : ce qui n'a pas pu être mis à jour
 if [ -n "${POLICE_STAGE:-}" ]; then
   mv -fT -- "$POLICE_STAGE" "$POLICE_ICONES"
   fc-cache -f "$(dirname "$POLICE_ICONES")" >/dev/null 2>&1 || true
@@ -2327,6 +2328,9 @@ noter_version() {
   if [ "$MAJ" = 1 ]; then
     maj_fichiers finish "$BK" || die "$(t "Impossible de noter la version installée." "Could not record the installed version.")"
     MAJ_COMMENCE=0
+    if [ -n "$BILAN_MAJ" ]; then
+      maj_lignes "$(t "Fichiers à toi laissés de côté par cette mise à jour :" "Your files this update left alone:")$BILAN_MAJ"
+    fi
   else
     local tete amont=""
     if [ -e "$REPO/.git" ] && tete="$(git -C "$REPO" rev-parse --verify HEAD 2>/dev/null)"; then

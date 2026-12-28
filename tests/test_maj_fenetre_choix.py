@@ -264,7 +264,7 @@ raise SystemExit(fin[0][0])
             cible = auteur / nom
             cible.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(REPO / nom, cible)
-        fichier = auteur / "home/.config/hypr/test.conf"
+        fichier = auteur / "home/.config/hypr/test.lua"
         fichier.parent.mkdir(parents=True, exist_ok=True)
         fichier.write_text("version=base\n")
         self.git("-C", str(auteur), "add", ".")
@@ -287,9 +287,9 @@ raise SystemExit(fin[0][0])
                        env=self.env, check=True, capture_output=True)
         for nom in ("version-amont", "version-installee"):
             (home / ".config/nc" / nom).write_text(self.git_ami("rev-parse", "HEAD") + "\n")
-        p = home / ".config/hypr/test.conf"
+        p = home / ".config/hypr/test.lua"
         self.assertEqual(p.read_text(), "version=base\n")
-        self.publier_amont("home/.config/hypr/test.conf", "version=amont\n")
+        self.publier_amont("home/.config/hypr/test.lua", "version=amont\n")
         return p
 
     def verifier_refus_installateur_reel(self, message):
