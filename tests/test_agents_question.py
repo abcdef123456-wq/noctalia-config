@@ -121,6 +121,21 @@ class Claude(Module):
         self.assertEqual(s["etat"], "terminal")
         self.assertEqual(s["question"]["texte"], "Quelle base ?\n• Postgres\n• SQLite")
 
+    def test_reponse_longue_rendue_entiere(self):
+        """L'île renvoie le libellé qu'elle a reçu : coupé, Claude recevrait une réponse qui n'existe pas."""
+        longue = "PostgreSQL avec réplication logique et sauvegarde chaque nuit"
+        vues = []
+
+        def attendre(ident, pid):
+            vues.append(json.loads(Path(self.m.ETAT).read_text())["demandes"][ident])
+            return "choix:" + vues[0]["options"][0]
+        self.m.attendre = attendre
+        os.environ["NC_CLAUDE_SYNC"] = "1"
+        self.addCleanup(os.environ.pop, "NC_CLAUDE_SYNC", None)
+        sortie = self.hook(hook_event_name="PreToolUse", session_id="C", cwd="/p", tool_name="AskUserQuestion",
+                           tool_input={"questions": [{"question": "Quelle base ?", "options": [{"label": longue}, {"label": "SQLite"}]}]})
+        self.assertEqual(json.loads(sortie)["hookSpecificOutput"]["updatedInput"]["answers"], {"Quelle base ?": longue})
+
     def test_notif_ouverte_sans_notification(self):
         # os.kill(-1, 0) réussissait toujours : idle_prompt ne notifiait jamais
         self.assertFalse(self.m.notif_ouverte({}, "X"))

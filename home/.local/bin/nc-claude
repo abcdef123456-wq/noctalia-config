@@ -705,7 +705,7 @@ def demande(ev, genre, ia="claude"):
             q = e["questions"][0]
             d["demandes"][ident] = {"id": ident, "session": s["id"], "projet": s["projet"], "terminal": pid,
                                     "genre": "question", "titre": court(q.get("question"), 140),
-                                    "options": [court(o.get("label"), 40) for o in q.get("options", [])][:4], "agent": ia,
+                                    "options": [str(o.get("label") or "") for o in q.get("options", [])][:4], "agent": ia,
                                     "t": time.time(), "hook": hook}
         else:
             titre, detail = demande_texte(outil, e)
