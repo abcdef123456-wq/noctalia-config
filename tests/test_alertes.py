@@ -158,11 +158,12 @@ class Alertes(unittest.TestCase):
         self.lancer("maj", "0", eco=True)
         self.assertEqual(len(self.textes()), 2, "la mise à jour reste en pause en Économie")
 
-    def test_ia_mode_non_coupe_aussi_les_alertes_urgentes(self):
+    def test_ia_mode_non_ne_coupe_pas_les_alertes(self):
+        """Une batterie faible ou un service en échec n'ont rien d'une IA : seuls les réglages ALERTES_* les coupent."""
         self.batterie(15, "Discharging")
         (self.home / ".config/nc/reglages.conf").write_text("LANGUE=fr\nALERTES_TELEGRAM=oui\nIA_MODE=non\n")
-        self.lancer("verifier", eco=True)
-        self.assertEqual(self.textes(), [])
+        self.lancer("verifier", echecs="nc-pouls.service loaded failed failed Halo\n", eco=True)
+        self.assertEqual(len(self.textes()), 2, self.textes())
 
     def test_assistant_charge_seulement_quand_une_alerte_part(self):
         # Divers-3 : activé mais rien à envoyer (batterie pleine, aucun service en échec) : nc-assistant n'est pas chargé
@@ -242,10 +243,12 @@ class Alertes(unittest.TestCase):
         self.assertNotIn("\x1b", t)
         self.assertNotIn("\u202e", t)
 
-    def test_agent_ia_mode_non_et_arguments_manquants(self):
+    def test_agent_part_aussi_avec_ia_mode_non(self):
         (self.home / ".config/nc/reglages.conf").write_text("LANGUE=fr\nALERTES_TELEGRAM=oui\nALERTES_AGENTS=oui\nIA_MODE=non\n")
         self.lancer("agent", "Codex", "site", "s1")
-        self.assertEqual(self.textes(), [])
+        self.assertEqual(len(self.textes()), 1)
+
+    def test_agent_arguments_manquants(self):
         self.regler_agents()
         r = subprocess.run([str(self.home / "bin/nc-alertes"), "agent", "Codex"], capture_output=True, text=True, timeout=20,
                            env=dict(HOME=str(self.home), XDG_STATE_HOME=str(self.home / "state"), NC_LANGUE="fr",

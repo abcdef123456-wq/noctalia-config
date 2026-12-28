@@ -67,7 +67,6 @@ Singleton {
     property string _signatureActives: ""
 
     function calculerSessionsActives() {
-        if (Reglages.iaCoupee) return { liste: [], sig: "" }
         var brutSessions = (a.donnees && a.donnees.sessions) || {}
         var brutDemandes = (a.donnees && a.donnees.demandes) || {}
         var maintenant = Etat.maintenant.getTime() / 1000
@@ -200,14 +199,13 @@ Singleton {
         target: Reglages
         ignoreUnknownSignals: true
         function onValeursChanged() { a.synchroniserSessionsActives() }
-        function onIaCoupeeChanged() { a.synchroniserSessionsActives() }
     }
     Connections {
         target: Etat
         ignoreUnknownSignals: true
         function onMaintenantChanged() { a.synchroniserSessionsActives() }
     }
-    readonly property bool aActivite: !Reglages.iaCoupee && sessionsActives.length > 0
+    readonly property bool aActivite: sessionsActives.length > 0
     readonly property int nbActives: sessionsActives.length
     readonly property int nbEnAttente: sessionsActives.filter(s => s.statut === "waiting").length
     readonly property int nbEnCours: sessionsActives.filter(s => s.statut === "working").length

@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import time
@@ -361,6 +362,62 @@ class HookMort(Module):
         self.assertIn('Quickshell.env("HOME") + "/.local/bin/nc-claude"])', q)
 
 
+class SansIaDuBureau(unittest.TestCase):
+    """IA_MODE=non coupe l'IA du bureau, pas le suivi des agents de code ni leurs notifications (vrai nc-claude, HOME isolé,
+    faux notify-send) : ce sont CLAUDE_ILE, CODEX_ILE… qui les coupent."""
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(prefix="nc-sans-ia-")
+        self.addCleanup(d.cleanup)
+        self.home = Path(d.name)
+        (self.home / "bin").mkdir()
+        (self.home / "run").mkdir(mode=0o700)
+        (self.home / ".config/nc").mkdir(parents=True)
+        for nom, corps in (("notify-send", 'printf "%s\\n" "$*" >> "' + str(self.home) + '/notifs"'), ("hyprctl", "echo '[]'"),
+                           ("systemctl", "exit 0")):
+            f = self.home / "bin" / nom
+            f.write_text("#!/bin/sh\n" + corps + "\n")
+            f.chmod(0o755)
+
+    def lancer(self, reglages, *args, **ev):
+        (self.home / ".config/nc/reglages.conf").write_text(reglages)
+        env = dict(HOME=str(self.home), XDG_RUNTIME_DIR=str(self.home / "run"), PATH=str(self.home / "bin") + ":/usr/bin:/bin", NC_LANGUE="fr",
+                   TMPDIR=str(self.home))
+        r = subprocess.run([sys.executable, str(BIN / "nc-claude"), *args], env=env, input=json.dumps(ev), capture_output=True,
+                           text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def sessions(self):
+        f = self.home / "run/nc-claude/etat.json"
+        return json.loads(f.read_text())["sessions"] if f.exists() else {}
+
+    def test_claude_a_termine_est_annonce_et_suivi(self):
+        self.lancer("IA_MODE=non\n", "hook", hook_event_name="Stop", session_id="S", cwd="/p/projet", last_assistant_message="fini")
+        fin = time.monotonic() + 5
+        notifs = self.home / "notifs"
+        while time.monotonic() < fin and not notifs.exists():
+            time.sleep(0.05)
+        self.assertIn("Claude a terminé projet : fini", notifs.read_text() if notifs.exists() else "")
+        self.assertEqual(self.sessions()["S"]["etat"], "fini")
+
+    def test_autres_agents_suivis_jarvis_non(self):
+        self.lancer("IA_MODE=non\n", "ia", "codex", "UserPromptSubmit", session_id="C", cwd="/p")
+        self.lancer("IA_MODE=non\n", "agy", "PreInvocation", conversationId="A", workspacePaths=["/p"])
+        self.lancer("IA_MODE=non\n", "assistant", "debut", session_id="a" * 32)
+        self.assertEqual(sorted(self.sessions()), ["antigravity-A", "codex-C"])
+
+    def test_leurs_reglages_les_coupent_toujours(self):
+        self.lancer("CODEX_ILE=non\n", "ia", "codex", "UserPromptSubmit", session_id="C", cwd="/p")
+        self.lancer("CLAUDE_ILE=non\n", "hook", hook_event_name="PermissionRequest", session_id="S", cwd="/p", tool_name="Bash",
+                    tool_input={"command": "ls"})
+        self.assertEqual(self.sessions(), {})
+
+    def test_l_ile_ouvre_la_session_demandee(self):
+        shell = (QML / "shell.qml").read_text()
+        debut = shell.index("function agent(session: string)")
+        self.assertNotIn("iaCoupee", shell[debut:shell.index("function pageOu(", debut)])
+
+
 class Notification(unittest.TestCase):
     """« nc-claude notification … voir » lancé pour de vrai : faux notify-send qui répond « default »."""
     def lancer(self, reponse_qs, voir=True):
@@ -408,7 +465,7 @@ class Notification(unittest.TestCase):
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class Ile(unittest.TestCase):
     """Agents.qml, Claude.qml et la navigation réelle d'Etat.qml, hors écran."""
-    def executer(self, etat, scenario):
+    def executer(self, etat, scenario, reglages=""):
         with tempfile.TemporaryDirectory(prefix="nc-question-qml-") as d:
             root = Path(d)
             (root / "runtime/nc-claude").mkdir(parents=True, mode=0o700)
@@ -416,7 +473,7 @@ class Ile(unittest.TestCase):
             # La page des agents est coupée par défaut depuis le 22/11 (Reglages.pagesCoupees) : ces tests la naviguent.
             # Lue en arrière-plan (FileView) : les scénarios attendent que Reglages l'ait chargée.
             (root / ".config/nc").mkdir(parents=True)
-            (root / ".config/nc/reglages.conf").write_text("ILE_PAGE_CLAUDE=oui\n")
+            (root / ".config/nc/reglages.conf").write_text("ILE_PAGE_CLAUDE=oui\n" + reglages)
             for nom in ("Agents", "Reglages", "Claude", "VueAgents", "LogoAgent", "ControleAction",
                         "PetalePanneaux", "DemandeClaude", "Texte", "Ico", "Defilement", "Couleurs"):
                 shutil.copy2(QML / (nom + ".qml"), root)
@@ -534,6 +591,14 @@ ShellRoot {
  if (etape === 1) { verifier(Agents.demande.id === "d1", "plus ancienne d'abord"); Agents.cible = "Q"; etape++; return }
  if (etape === 2) { verifier(Agents.demande.id === "d2", "demande de la session voulue pas montrée"); Qt.quit() }
 ''')
+
+    def test_agents_montres_sans_ia_du_bureau(self):
+        etat = self.etat(age_question=10)
+        etat["demandes"] = {"d": {"id": "d", "session": "Q", "genre": "permission", "titre": "t", "detail": "ls", "t": time.time()}}
+        self.executer(etat, '''
+ if (etape === 0) { if (Agents.sessions.length === 2 && Reglages.iaCoupee) etape++; return }
+ if (etape === 1) { verifier(Agents.aActivite && Agents.nbActives === 2 && Agents.demande !== null, "agents cachés avec IA_MODE=non : " + Agents.nbActives); Qt.quit() }
+''', reglages="IA_MODE=non\n")
 
     def test_demande_de_plus_de_600_s_ignoree(self):
         """Hook mort, sans événement ni clic pour la retirer de l'état : l'île ne la montre plus."""
