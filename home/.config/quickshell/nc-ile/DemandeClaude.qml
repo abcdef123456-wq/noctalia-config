@@ -1,6 +1,8 @@
 // Demande de Claude Code (nc-claude) : l'île s'étire en bannière, comme coucou. Autoriser une commande (une fois,
 // toujours, ou refuser), ou choisir la réponse à une question ; « Terminal » : y répondre dans le terminal de Claude
 // (il passe au premier plan). Aussi en haut de la page Claude de l'île.
+// Autoriser n'est possible qu'une fois la FIN du texte affichée : plus long que la carte, il défile (« La suite ») ; trop
+// long pour l'île (nc-claude : coupe), la carte le dit et renvoie au terminal.
 import QtQuick
 
 Item {
@@ -12,7 +14,19 @@ Item {
     Component.onCompleted: vue = dem
     readonly property bool question: vue !== null && vue.genre === "question"
     readonly property color teinte: (Agents.ias[vue && vue.agent ? vue.agent : "claude"] || Agents.ias.claude).couleur
-    implicitHeight: question ? 78 + 40 * Math.ceil((vue.options || []).length / 2) : 146
+    implicitHeight: question ? 78 + 40 * Math.ceil((vue.options || []).length / 2)
+        : 146 + Math.ceil((lignes - 1) * ligne + titre.implicitHeight * (1 - 1 / Math.max(1, titre.lineCount)))
+    readonly property bool coupee: vue !== null && vue.coupe === true
+    readonly property real ligne: det.implicitHeight / Math.max(1, det.lineCount)
+    readonly property int lignes: Math.max(1, Math.min(det.lineCount, 10))      // au-delà, le texte défile
+    readonly property bool finVisible: zone.width > 0 && zone.contentY + zone.height >= zone.contentHeight - 1
+    // Fin affichée depuis un instant : un double clic sur « La suite », ou la demande suivante arrivée sous le pointeur,
+    // n'autorise rien
+    property bool lu: false
+    onFinVisibleChanged: if (!finVisible) lu = false
+    readonly property string ident: vue ? String(vue.id) : ""
+    onIdentChanged: { lu = false; zone.positionner(0) }
+    Timer { interval: 600; running: d.finVisible && !d.lu; onTriggered: d.lu = true }
 
     component Bouton: Rectangle {
         property string texte: ""
@@ -22,6 +36,7 @@ Item {
         width: Math.max(86, lb.implicitWidth + 28); height: 32; radius: Couleurs.rayon(16, width, height)
         color: principal ? (zb.containsMouse ? Qt.lighter(teinte, 1.12) : teinte)
                          : (zb.containsMouse ? Couleurs.gris4 : Couleurs.gris2)
+        opacity: enabled ? 1 : 0.45
         scale: zb.pressed ? 0.94 : 1
         Behavior on scale { SpringAnimation { spring: 6; damping: 0.4 } }
         Texte { id: lb; anchors.centerIn: parent; text: parent.texte; font.pixelSize: 13; font.weight: Font.DemiBold
@@ -29,6 +44,7 @@ Item {
         MouseArea { id: zb; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clic() }
     }
     function choisir(c) { if (vue) Agents.repondre(vue.id, c) }
+    function auTerminal() { if (vue) { Agents.repondre(vue.id, "terminal"); Agents.allerTerminal(vue.terminal) } }
 
     // En-tête : étincelle, « Claude Code · projet », bouton Terminal
     Row {
@@ -48,34 +64,57 @@ Item {
             Ico { anchors.verticalCenter: parent.verticalCenter; nom: "terminal"; taille: 14 }
             Texte { anchors.verticalCenter: parent.verticalCenter; text: "Terminal"; font.pixelSize: 12 }
         }
-        MouseArea { id: zt; anchors.fill: parent; hoverEnabled: true
-                    onClicked: { if (d.vue) { Agents.repondre(d.vue.id, "terminal"); Agents.allerTerminal(d.vue.terminal) } } }
+        MouseArea { id: zt; anchors.fill: parent; hoverEnabled: true; onClicked: d.auTerminal() }
     }
 
     Column {
         x: 18; y: 40; width: d.width - 36; spacing: 8
-        Texte { width: parent.width; text: d.vue ? d.vue.titre : ""; font.pixelSize: 14; font.weight: Font.DemiBold
+        Texte { id: titre; width: parent.width; font.pixelSize: 14; font.weight: Font.DemiBold
+                text: d.vue ? d.vue.titre + (d.coupee ? Reglages.t(" · texte trop long, coupé ici", " · text too long, cut here") : "") : ""
                 wrapMode: Text.Wrap; maximumLineCount: 2 }
-        // Commande ou fichier concerné, en police de terminal
+        // Commande ou fichier concerné, en police de terminal : en entier, sur la hauteur que donne l'île
         Rectangle {
             visible: !d.question && d.vue !== null && (d.vue.detail || "") !== ""
-            width: parent.width; height: det.implicitHeight + 12; radius: Couleurs.rayon(9, width, height); color: Couleurs.gris2
-            Text {
-                id: det
+            width: parent.width; height: zone.height + 12; radius: Couleurs.rayon(9, width, height); color: Couleurs.gris2
+            Defilement {
+                id: zone
+                objectName: "nc-demande-zone"
                 x: 10; y: 6; width: parent.width - 20
-                text: d.vue ? (d.vue.detail || "") : ""
-                textFormat: Text.PlainText
-                font.family: "monospace"; font.pixelSize: 12; color: Couleurs.texteDoux
-                elide: Text.ElideRight; maximumLineCount: 1
+                height: Math.max(d.ligne, d.lignes * d.ligne - Math.max(0, d.implicitHeight - d.height))
+                contentHeight: det.implicitHeight
+                interactive: contentHeight > height
+                Text {
+                    id: det
+                    objectName: "nc-demande-detail"
+                    width: zone.width
+                    text: d.vue ? (d.vue.detail || "") : ""
+                    textFormat: Text.PlainText
+                    font.family: "monospace"; font.pixelSize: 12; color: Couleurs.texteDoux
+                    wrapMode: Text.Wrap
+                }
+            }
+            Rectangle {                                    // où l'on en est, dès que le texte dépasse
+                visible: zone.interactive
+                x: parent.width - 6; width: 3; radius: Couleurs.rayon(1.5, width, height); color: Couleurs.texteSec
+                y: 6 + zone.visibleArea.yPosition * zone.height; height: Math.max(8, zone.visibleArea.heightRatio * zone.height)
             }
         }
-        // Permission : Refuser · Toujours · Autoriser
+        // Permission : Refuser · Toujours · Autoriser (ou lire la suite, ou le terminal si le texte est coupé)
         Row {
             visible: !d.question
             anchors.right: parent.right; spacing: 8
-            Bouton { texte: Reglages.t("Refuser", "Deny"); onClic: d.choisir("non") }
-            Bouton { texte: Reglages.t("Toujours", "Always"); visible: d.vue !== null && d.vue.toujours === true; onClic: d.choisir("toujours") }
-            Bouton { texte: Reglages.t("Autoriser", "Allow"); principal: true; teinte: d.teinte; onClic: d.choisir("oui") }
+            Bouton { objectName: "nc-demande-refuser"; texte: Reglages.t("Refuser", "Deny"); onClic: d.choisir("non") }
+            Bouton { objectName: "nc-demande-toujours"; texte: Reglages.t("Toujours", "Always"); enabled: d.lu
+                     visible: d.vue !== null && d.vue.toujours === true && !d.coupee; onClic: d.choisir("toujours") }
+            Bouton {
+                objectName: "nc-demande-principal"
+                principal: true; teinte: d.teinte
+                enabled: d.coupee || !d.finVisible || d.lu
+                texte: d.coupee ? Reglages.t("Répondre au terminal", "Answer in terminal")
+                    : d.finVisible ? Reglages.t("Autoriser", "Allow") : Reglages.t("La suite", "Read on")
+                onClic: d.coupee ? d.auTerminal() : d.lu ? d.choisir("oui") 
+                    : zone.positionner(zone.contentY + Math.max(1, Math.floor(zone.height / d.ligne)) * d.ligne)      // par lignes entières
+            }
         }
         // Question : un bouton par réponse
         Flow {

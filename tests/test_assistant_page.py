@@ -995,6 +995,23 @@ else if(etape===2&&page.information!=="Transcribing…"){verifier(page.informati
 ''', dictee={"start": {"ok": True, "recording": True}, "stop": {"ok": False, "error": "Transcription impossible : serveur arrêté"}})
         self.assertEqual(appels, [["start"], ["stop"]], "double clic : un seul démarrage ; haut-parleur : aucun appel")
 
+    # Quitter l'écoute sans transcrire (réglages, haut-parleur, message envoyé, page cachée ou détruite) : le micro est coupé
+    def test_quitter_l_ecoute_coupe_vraiment_le_micro(self):
+        dictee = {"start": {"ok": True, "recording": True}, "cancel": {"ok": True, "recording": False}}
+        for nom, geste in (("réglages", "page.reglages()"), ("haut-parleur", 'trouver(page,"nc-jarvis-voice-output").clic()'),
+                           ("message envoyé", 'AssistantEtat.brouillon="salut";page.validerSaisie()'),
+                           ("page cachée", "page.visible=false"), ("fenêtre cachée", "page.animationsActives=false"),
+                           ("page détruite", "page.destroy()")):
+            for delai in (0, 400):          # tout de suite (« start » encore en route), ou en pleine écoute
+                with self.subTest(geste=nom, delai=delai):
+                    appels = self.executer('''
+if(etape===0){creer();trouver(page,"nc-jarvis-mic").clic();verifier(page.ecouteVocale,"écoute non démarrée");memo.t0=Date.now();etape++}
+if(etape===1&&Date.now()-memo.t0>=%d){memo.detruite=%s;%s;verifier(memo.detruite||!page.ecouteVocale,"écoute encore affichée");memo.t1=Date.now();etape++}
+else if(etape===2&&Date.now()-memo.t1>700){Qt.quit()}
+''' % (delai, str("destroy" in geste).lower(), geste), dictee=dictee)
+                    self.assertEqual(appels[-1:], [["cancel"]], appels)
+                    self.assertEqual(appels.count(["cancel"]), 1, appels)
+
     def test_dictation_start_failure_resets_listening(self):
         self.executer('''
 if(etape===0){creer();trouver(page,"nc-jarvis-mic").clic();verifier(page.ecouteVocale,"écoute non démarrée");etape++}

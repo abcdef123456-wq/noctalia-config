@@ -13,9 +13,10 @@ dépendance à installer (Python seul).
 - **Celle que je choisis** : une seule, celle de « IA choisie ». Une IA qui ne lit pas les images laisse les captures
   à la meilleure qui sait le faire.
 - **Aucune (tout couper)** : plus d'IA nulle part. Le Spotlight ne propose plus que les réponses de la config (sans
-  IA), les pages JARVIS et Agents disparaissent de l'île, JARVIS, la dictée, les alertes Telegram et les raccourcis d'IA
-  répondent « IA désactivée », et les hooks des agents (Claude Code, Codex…) ne montrent plus rien dans l'île. Rien
-  n'est désinstallé : remettre « Automatique » rallume tout.
+  IA), la page JARVIS disparaît de l'île, JARVIS, la dictée et les raccourcis d'IA répondent « IA désactivée ». Rien
+  n'est désinstallé : remettre « Automatique » rallume tout. **Restent** les agents de code que tu lances toi-même
+  (Claude Code, Codex…) dans l'île, leurs demandes et leurs notifications, et les alertes Telegram (batterie, services) :
+  ils ont leurs propres réglages, section « Agents IA ».
 
 **Sans connexion internet**, l'IA disparaît partout (Spotlight, presse-papiers, notifications, raccourcis, terminal)
 et revient d'elle-même avec la connexion ; seule une IA de ce PC (Ollama) reste proposée. **En profil Économie sur
@@ -210,7 +211,8 @@ pour une passerelle ou un serveur compatible (LiteLLM, LM Studio…), en HTTPS (
   - **Secours** : en mode automatique, si JARVIS ne répond pas, l'audio part chez Groq, OpenAI ou Gemini, et la
     notification le dit (« Écrit — via Groq »). Réglage `DICTEE_SECOURS=non` pour l'interdire.
 - **Dictée** (micro du chat) : par JARVIS ; sans JARVIS, ou s'il ne répond pas, par Groq, OpenAI ou Gemini (Whisper).
-- **Agents** (Claude Code, Codex, OpenCode… dans l'île) : section « Agents IA » des réglages ; coupés avec le reste.
+- **Agents** (Claude Code, Codex, OpenCode… dans l'île) : section « Agents IA » des réglages, un par agent ; « Aucune (tout
+  couper) » ne les coupe pas.
 - `nc-diag` dit quelle IA répond et vérifie que le fichier des clés est privé.
 
 ## L'IA qui gère le bureau (avec ta confirmation)

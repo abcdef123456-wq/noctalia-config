@@ -614,7 +614,6 @@ ShellRoot {
         // (sa demande avec ses choix, sinon sa session en tête de la page des agents, avec le texte entier)
         // « non » : page des agents coupée dans les réglages, nc-claude va alors sur le terminal
         function agent(session: string): string {
-            if (Reglages.iaCoupee) return "non"
             if (session !== "" && Agents.brut !== "" && !Agents.sessionActiveOuVisible(session)) return "non"
             if (Reglages.pageActive("claude") && Etat.ecranOuvert !== "") {
                 racine.retenirIle()

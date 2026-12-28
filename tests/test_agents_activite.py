@@ -352,7 +352,7 @@ class NcClaudeMultiAgents(unittest.TestCase):
         self.assertNotIn("outils_en_cours", s)
 
 
-def lancer_qml(root, scenario, ecrire_log=None):
+def lancer_qml(root, scenario, ecrire_log=None, refus=""):
     outil = runpy.run_path(str(H.REPO / "outils/rendu-ile.py"))
     reglages = root / "reglages.conf"
     reglages.write_text("ILE_ANIM=vif\nILE_RESUME_REVEIL=non\nILE_METEO=non\n")
@@ -361,7 +361,8 @@ def lancer_qml(root, scenario, ecrire_log=None):
         stub = root / "home/.local/bin/nc-claude"
         if stub.exists() or stub.is_symlink():
             stub.unlink()
-        stub.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"" + str(ecrire_log) + "\"\n")
+        stub.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"" + str(ecrire_log) + "\"\n"
+                        + ("echo '" + refus + "' >&2; exit 4\n" if refus else ""))
         stub.chmod(0o755)
     # Sans couche PanelWindow pour PanneauAgents, mais avec ses propriétés et son contenu réels
     panneau_f = qml / "PanneauAgents.qml"
@@ -489,6 +490,49 @@ class AgentsIleHorsEcran(unittest.TestCase):
                 self.assertNotIn(erreur, journal)
             ecrit = ecrire_log.read_text() if ecrire_log.exists() else ""
             self.assertEqual(ecrit, "", f"Un brouillon ne devait pas partir vers sB : {ecrit}")
+
+    def test_envoi_refuse_rend_le_texte_et_autorisation_bloque(self):
+        """nc-claude refuse (une autorisation vient de s'ouvrir) : le texte revient avec la raison ; et tant que l'état le dit, rien
+        ne part : l'Entrée validerait le choix surligné."""
+        with tempfile.TemporaryDirectory(prefix="nc-refus-") as dossier:
+            root = Path(dossier)
+            ecrire_log = root / "ecrire.log"
+            scenario = r'''
+    id: test
+    property int etape: 0
+    property real arret: 0
+    Window { visible: true; width: 460; height: 700; Claude { id: page; width: 420; height: 660 } }
+    function etat(e) {
+        Agents.donnees = { sessions: { sA: { id: "sA", agent: "claude", projet: "alpha", etat: e, etape: "A", terminal: 11, shell: 12, ecrire: true, maj: Date.now() / 1000 } }, demandes: {} }
+    }
+    Timer {
+        interval: 60; running: true; repeat: true
+        onTriggered: {
+            const msg = trouver(page, "nc-agents-msg"), avis = trouver(page, "nc-agents-brouillon-orphelin"), bouton = trouver(page, "nc-agents-envoi")
+            if (etape === 0) { etat("travail"); etape++; return }
+            if (etape === 1) { if (!msg || !msg.visible) return; msg.text = "continue"; msg.accepted(); verifier(msg.text === "", "champ pas vidé à l'envoi"); etape++; return }
+            if (etape === 2) {
+                if (msg.text === "") return
+                verifier(msg.text === "continue" && avis.visible && avis.text === "texte refusé par nc-claude", "refus : " + msg.text + " / " + avis.text)
+                etat("terminal"); etape++; return
+            }
+            if (etape === 3) {
+                verifier(!bouton.enabled && avis.visible && avis.text === "Une autorisation attend : réponds-y d'abord", "envoi offert : " + avis.text)
+                msg.accepted(); arret = Date.now(); etape++; return
+            }
+            if (etape === 4 && Date.now() - arret > 400) { verifier(msg.text === "continue", "brouillon perdu"); console.warn("REFUS_OK"); Qt.quit() }
+        }
+    }
+    Timer { interval: 10000; running: true; onTriggered: { verifier(false, "bloqué : " + etape); Qt.quit() } }
+}
+'''
+            r = lancer_qml(root, scenario, ecrire_log=ecrire_log, refus="nc-claude : texte refusé par nc-claude")
+            journal = r.stdout + r.stderr
+            self.assertEqual(r.returncode, 0, journal)
+            self.assertIn("REFUS_OK", journal)
+            for erreur in (*ECHECS_QML, "Unable to assign", "Binding loop"):
+                self.assertNotIn(erreur, journal)
+            self.assertEqual(ecrire_log.read_text(), "ecrire sA continue\n", "un seul essai, avant que l'autorisation soit connue")
 
 
 SCENARIO = r'''
