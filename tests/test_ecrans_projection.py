@@ -649,6 +649,15 @@ class Projection(unittest.TestCase):
         self.assertEqual(self.etat()["mode"], "pc")
         self.assertEqual(chemin.read_bytes(), corrompu)
 
+    def test_confirmation_ecran_urgente_avec_delai_complet(self):
+        self.scenario(choix="garder")
+        self.reussit("etendre", "gauche")
+        conf = [e for e in map(json.loads, self.journal.read_text().splitlines()) if e["evenement"] == "confirmation"]
+        self.assertEqual(len(conf), 1)
+        args = conf[0]["args"]
+        self.assertEqual(args[args.index("-u") + 1], "critical")
+        self.assertEqual(args[args.index("-t") + 1], "15000")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -529,7 +529,7 @@ def attendre(plan):
 def confirmer(plan):
     try:
         notification = subprocess.Popen(
-            ["notify-send", "-a", t("Écrans", "Displays"), "-i", "video-display", "-t", str(ESSAI * 1000),
+            ["notify-send", "-a", t("Écrans", "Displays"), "-i", "video-display", "-u", "critical", "-t", str(ESSAI * 1000),
              "-A", "garder=" + t("Garder", "Keep"), "-A", "annuler=" + t("Annuler", "Cancel"), "--",
              t("Garder cet affichage ?", "Keep this display?"),
              t("Confirme seulement si l’image est stable. Retour automatique dans 15 secondes.",
