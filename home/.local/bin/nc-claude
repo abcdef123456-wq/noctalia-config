@@ -16,9 +16,9 @@ fini, et ses demandes (autoriser une commande, répondre à une question) depuis
                         quand elles t'attendent ; leurs demandes restent dans leur terminal
   nc-claude ia IA EVENEMENT   appelé par leurs hooks ou leur extension ; nc-claude agy EVENEMENT : par Antigravity
   nc-claude detecter | actualiser   IA présentes pas encore branchées / remettre celles branchées au format du jour
-  nc-claude ecrire SESSION TEXTE   écrit à l'agent de cette session (tapé dans son terminal kitty, puis Entrée)
-  nc-claude ecrire --distant SESSION TEXTE   pour JARVIS (Telegram) : refuse (sortie 3 ou 4, rien n'est envoyé) si l'agent n'est plus
-                        au premier plan de son terminal ou si une autorisation attend
+  nc-claude ecrire [--distant] SESSION TEXTE   écrit à l'agent de cette session (tapé dans son terminal kitty, puis Entrée) ;
+                        refuse (sortie 3 ou 4, rien n'est envoyé) si l'agent n'est plus au premier plan de son terminal ou si
+                        une autorisation attend ; --distant : JARVIS (Telegram)
   nc-claude aller PID [SHELL]      va sur ce terminal (et, dans kitty, sur l'onglet de ce shell)
 Notifications de Claude (terminé, t'attend) : envoyées par nc-claude à la place des siennes ; un clic sur « t'attend »
 (Voir) ouvre l'île sur sa question en entier, sur « terminé » ramène sur son terminal ; elles s'en vont seules quand
@@ -90,7 +90,8 @@ done, and its requests (allow a command, answer a question) from the island.
                         when they are waiting for you; their requests stay in their terminal
   nc-agents ia AI EVENT        called by their hooks or extension; nc-agents agy EVENT: by Antigravity
   nc-agents detect | refresh   AIs present but not hooked up yet / bring the hooked-up ones to the current format
-  nc-agents write SESSION TEXT   writes to the agent of that session (typed into its kitty terminal, then Enter)
+  nc-agents write SESSION TEXT   writes to the agent of that session (typed into its kitty terminal, then Enter);
+                        refused if a permission is waiting or if the agent is no longer in the foreground
   nc-agents goto PID [SHELL]     goes to that terminal (and, in kitty, to that shell's tab)
 Claude's notifications (done, waiting for you): sent by nc-agents instead of its own; a click on “waiting” (View)
 opens the island on its whole question, on “done” brings you back to its terminal; they go away on their own when
@@ -1921,9 +1922,9 @@ PROCESSUS_AGENT = {"claude": ("claude", "claude-code"), "codex": ("codex",), "ge
 INTERPRETES = ("node", "nodejs", "bun", "deno", "python", "python3")
 # Quels agents SIGNALENT une autorisation (ou une question à choix) par un événement de hook DÉDIÉ, vérifié dans leur doc officielle
 # (jamais de lecture de l'écran ni d'heuristique sur le texte). Pendant ces moments, un texte + Entrée validerait le choix surligné :
-# l'état passe à « demande » (Claude) ou « terminal » (les autres, via suivre) et JARVIS n'écrit pas. Pour les autres agents (repli),
-# on ne sait pas quand ils attendent une autorisation (l'état reste « travail » pendant qu'elle attend) : JARVIS n'écrit que
-# lorsqu'ils sont « fini » ou « prêt ».
+# l'état passe à « demande » (Claude) ou « terminal » (les autres, via suivre) et ni l'île ni JARVIS n'écrivent. Pour les autres
+# agents (repli), on ne sait pas quand ils attendent une autorisation (l'état reste « travail » pendant qu'elle attend) : on ne leur
+# écrit que lorsqu'ils sont « fini » ou « prêt ».
 #   claude   PermissionRequest ; Notification permission_prompt / elicitation_dialog (idle_prompt = simple saisie, « attente »)
 #            https://code.claude.com/docs/en/hooks
 #   codex    PermissionRequest : « runs when Codex is about to ask for approval » (aucun événement d'attente de saisie : au prompt,
@@ -1943,7 +1944,7 @@ INTERPRETES = ("node", "nodejs", "bun", "deno", "python", "python3")
 #   omp      extensions : docs/extensions.md et docs/extension-loading.md du dépôt can1357/oh-my-pi (événements agent_start,
 #            tool_execution_end, agent_end, session_shutdown ; dossier ~/.omp/agent/extensions)
 SIGNALENT_AUTORISATION = ("claude", "codex", "gemini", "qwen", "copilot", "opencode")
-SORTIE_AGENT_ABSENT = 3                    # nc-claude ecrire --distant : l'agent ne tourne plus dans ce terminal
+SORTIE_AGENT_ABSENT = 3                    # nc-claude ecrire : l'agent ne tourne plus dans ce terminal
 SORTIE_AUTORISATION = 4                    # … ou une autorisation attend (n'importe quel texte + Entrée la validerait)
 
 
@@ -1985,21 +1986,21 @@ def agent_au_premier_plan(sock, shell, agent):
     return False
 
 
-def ecrire(sid, texte, distant=False):
-    """Écrit un message à l'agent d'une session depuis l'île : tapé dans son terminal (kitty), puis Entrée. distant (JARVIS,
-    Telegram) : refuse, sans rien envoyer, si une autorisation attend (état demande ou terminal : un texte + Entrée la validerait)
-    ou si l'agent n'est plus au premier plan de son terminal (la session est gardée 6 h : le texte partirait dans un shell, ssh, vim…)."""
+def ecrire(sid, texte):
+    """Écrit un message à l'agent d'une session (île, JARVIS) : tapé dans son terminal (kitty), puis Entrée. Refuse, sans rien
+    envoyer, si une autorisation attend (état demande ou terminal : un texte + Entrée la validerait) ou si l'agent n'est plus au
+    premier plan de son terminal (la session est gardée 6 h : le texte partirait dans un shell, ssh, vim…)."""
     texte = re.sub(r"\s+", " ", texte).strip()
     try:
         s = json.load(open(ETAT, encoding="utf-8"))["sessions"][sid]
     except (OSError, ValueError, KeyError):
         sys.exit(T("nc-claude : session inconnue.", "nc-agents: unknown session."))
-    if distant and s.get("etat") in ("demande", "terminal"):
-        print(T("nc-claude : une autorisation attend, réponds sur le PC.", "nc-agents: a permission is waiting, answer on the PC."), file=sys.stderr)
+    if s.get("etat") in ("demande", "terminal"):
+        print(T("nc-claude : une autorisation attend, réponds-y d'abord.", "nc-agents: a permission is waiting, answer it first."), file=sys.stderr)
         sys.exit(SORTIE_AUTORISATION)
-    if distant and (s.get("agent") or "claude") not in SIGNALENT_AUTORISATION and s.get("etat") not in ("fini", "pret"):
-        print(T("nc-claude : cet agent ne signale pas s'il attend une autorisation.", "nc-agents: this agent does not report whether it waits for a permission."),
-              file=sys.stderr)
+    if (s.get("agent") or "claude") not in SIGNALENT_AUTORISATION and s.get("etat") not in ("fini", "pret"):
+        print(T("nc-claude : cet agent ne signale pas s'il attend une autorisation, attends qu'il ait fini.",
+                "nc-agents: this agent does not report whether it waits for a permission, wait until it is done."), file=sys.stderr)
         sys.exit(SORTIE_AUTORISATION)
     sock = socket_kitty(s.get("terminal"))
     if texte and s.get("agent") == "opencode" and not (sock and s.get("shell")) and shutil.which("opencode"):
@@ -2015,11 +2016,11 @@ def ecrire(sid, texte, distant=False):
         sys.exit(T("nc-claude : on ne peut écrire qu'à un agent lancé dans kitty.",
                    "nc-agents: you can only write to an agent started in kitty."))
     else:
-        if distant and not agent_au_premier_plan(sock, s["shell"], s.get("agent") or "claude"):
+        if not agent_au_premier_plan(sock, s["shell"], s.get("agent") or "claude"):
             print(T("nc-claude : l'agent ne tourne plus dans ce terminal.", "nc-agents: the agent is no longer running in this terminal."),
                   file=sys.stderr)
             sys.exit(SORTIE_AGENT_ABSENT)
-        envoyer_kitty(sock, s["shell"], texte, sid if distant else None)
+        envoyer_kitty(sock, s["shell"], texte, sid)
     with Etat() as d:
         x = d["sessions"].get(sid)
         if x:
@@ -2036,15 +2037,15 @@ def autorisation_ouverte(sid):
     return not isinstance(s, dict) or s.get("etat") in ("demande", "terminal")
 
 
-def envoyer_kitty(sock, shell, texte, sid_distant=None):
-    """Colle le texte puis envoie Entrée. sid_distant (JARVIS seulement) : l'état de la session est relu JUSTE avant l'Entrée ; si une
-    autorisation vient de s'ouvrir pendant la pause, l'Entrée validerait l'option surlignée : elle n'est pas envoyée (sortie 4)."""
+def envoyer_kitty(sock, shell, texte, sid):
+    """Colle le texte puis envoie Entrée. L'état de la session est relu JUSTE avant l'Entrée ; si une autorisation vient de
+    s'ouvrir pendant la pause, l'Entrée validerait l'option surlignée : elle n'est pas envoyée (sortie 4)."""
     base = ["kitty", "@", "--to", "unix:" + sock, "send-text", "--match", f"pid:{shell}"]
     r = subprocess.run(base + ["--bracketed-paste", "auto", "--stdin"], input=texte, text=True, capture_output=True, timeout=5)
     if r.returncode:
         sys.exit(T("nc-claude : ", "nc-agents: ") + (r.stderr.strip() or T("kitty n'a pas accepté le texte", "kitty did not accept the text")))
     time.sleep(0.2)                            # Entrée à part : sinon prise pour un retour à la ligne du texte collé
-    if sid_distant is not None and autorisation_ouverte(sid_distant):
+    if autorisation_ouverte(sid):
         sys.exit(_sortie_sans_entree())
     subprocess.run(base + ["--stdin"], input="\r", text=True, capture_output=True, timeout=5)
 
@@ -2178,7 +2179,7 @@ def main():
     elif a[0] == "ecrire" and a[1:2] == ["--distant"] and len(a) >= 4:
         if not os.environ.get("XDG_RUNTIME_DIR"):          # pas de repli sur /tmp : l'état d'un autre compte pourrait s'y trouver
             sys.exit(T("nc-claude : XDG_RUNTIME_DIR manque, rien n'est envoyé.", "nc-agents: XDG_RUNTIME_DIR is missing, nothing sent."))
-        ecrire(a[2], " ".join(a[3:]), distant=True)
+        ecrire(a[2], " ".join(a[3:]))
     elif a[0] == "ecrire" and len(a) >= 3:
         ecrire(a[1], " ".join(a[2:]))
     elif a[0] == "notification" and len(a) >= 4:
