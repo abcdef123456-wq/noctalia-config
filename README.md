@@ -101,6 +101,7 @@ en charge** par l'installateur : il copie tout dans `~/.config` et `~/.local/sta
 | `./install.sh --no-system` | seulement ta session (aucune modification système, à part l'installation de paquets) |
 | `./install.sh --files-only` | seulement la copie des fichiers |
 | `./install.sh --restore` | remet tes fichiers comme avant la dernière installation |
+| `./install.sh --restore --origine` | remet ton bureau d'avant la toute première installation, même après des mises à jour |
 | `./install.sh --seulement killswitch` ou `energie` | seulement l'assistant root du kill switch VPN, ou celui des profils d'énergie : une question (non par défaut, `--oui` ne l'accepte pas), rien d'autre ; c'est ce que lance le bouton « Installer l'assistant… » de l'île |
 | `./install.sh --graphique` | ouvre l'installeur graphique (GTK4) s'il est possible, sinon continue dans le terminal |
 | `./install.sh --oui` | sans terminal (CI, ssh), répond aussi oui aux étapes de démarrage, de connexion et de pilotes, que le script saute sinon |
@@ -747,6 +748,9 @@ Si le plan te convient, relance la commande sans `--apercu` et avec `--terminal`
 
 Après une interruption, `nc-maj revenir` restaure la sauvegarde liée à cette mise à jour. Il ne revient pas sur les
 paquets ni les réglages système, et ne remplace pas une retouche ultérieure sans la signaler.
+
+Pour retrouver ton bureau d'avant noctalia-config, lance `./install.sh --restore --origine` depuis le dépôt. Ce que
+l'installation et les mises à jour ont ajouté est mis de côté dans la première sauvegarde, jamais supprimé.
 
 **Sessions** (`nc-session`, **Super + Maj + W** ou `session ` dans le Spotlight) : enregistre la disposition du moment
 — applis ouvertes, leur bureau, leur place si elles sont libres, le dossier et le programme des terminaux (Neovim…) —
