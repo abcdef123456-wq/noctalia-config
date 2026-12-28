@@ -15,7 +15,6 @@
                                        sur le texte sélectionné (sinon copié) : resumer, traduire, corriger,
                                        reformuler, expliquer, repondre, ou une consigne libre entre guillemets ;
                                        toujours vers une IA sans outils, le texte annoncé comme une donnée
-  nc-ia terminal QUESTION              la réponse dans un terminal (« ? » du lanceur de Noctalia, sans l'île)
   nc-ia fichier CHEMIN… [ACTION|consigne] [--notifier]
                                        un texte, du code, un PDF ou une image : résumé par défaut (clic droit dans
                                        Fichiers → Scripts → IA)
@@ -150,7 +149,6 @@ DOC_EN = """nc-ai: the desktop's AI, a single door for everything (terminal, scr
                                        corriger (fix), reformuler (rephrase), expliquer (explain), repondre (reply),
                                        or a free instruction in quotes; always to an AI without tools, the text
                                        announced as data
-  nc-ai terminal QUESTION              the answer in a terminal (“?” in the Noctalia launcher, without the island)
   nc-ai file PATH… [ACTION|instruction] [--notifier]
                                        a text, code, a PDF or an image: summarized by default (right click in Files →
                                        Scripts → AI)
@@ -4180,14 +4178,6 @@ def main(a):
             if "--terminal" in a and not sys.stdin.isatty():
                 return dans_terminal(["configurer"], T("Clés des IA", "AI keys"))
             return configurer()
-        if c == "terminal":                     # une question, la réponse dans un terminal (lanceur sans l'île)
-            q = " ".join(x for x in a if x != "--").strip()
-            if not q:
-                return 2
-            if sys.stdout.isatty():
-                demander(q)
-                return 0
-            return dans_terminal(["demander", "--", q], "IA", attendre=True)
         if c == "fenetre-test":
             return dans_terminal(["tester"], T("Essai des IA", "AI test"), attendre=True)
         if c in ("cle", "modele") and a:

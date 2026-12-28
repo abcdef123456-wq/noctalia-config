@@ -202,17 +202,6 @@ local function search()
   files = {}
   appResults = {}
   if q == "" then results = {} return end
-  -- Sans Quickshell : la question va à l'IA du bureau (nc-ia : automatique, choisie ou coupée), réponse dans un terminal
-  if q:sub(1, 1) == "?" then
-    local question = noctalia.string.trim(q:sub(2))
-    results = {{ key = "assistant", name = tr("Demander à l'IA", "Ask the AI"), glyph = "sparkles",
-      hint = tr("La réponse dans un terminal", "The answer in a terminal"), run = function()
-        -- « -- » : une question qui commence par « - » n'est jamais prise pour une option
-        if question ~= "" then noctalia.runAsync({ noctalia.expandPath("~/.local/bin/nc-ia"), "terminal", "--", question }) end
-        panel.close()
-      end }}
-    return
-  end
   local expr = mathExpr(q)
   if not expr then searchApps(q) end
   buildItems()
@@ -238,7 +227,7 @@ end
 -- Recherche de fichiers (après l'anti-rebond). Seule la réponse de la dernière requête compte.
 local function chercherFichiers()
   local q = noctalia.string.trim(query)
-  if #q < 3 or q:sub(1, 1) == "?" or mathExpr(q) then return end
+  if #q < 3 or mathExpr(q) then return end
   numRequete = numRequete + 1
   local mien = numRequete
   noctalia.runAsync({ APPS_CMD[1], "files", "--", q }, function(r)
@@ -431,7 +420,7 @@ local function loadApps(after)
       for _, a in ipairs(apps) do byId[a.id] = a end
       computeFavorites()
       local q = noctalia.string.trim(query)
-      if q ~= "" and q:sub(1, 1) ~= "?" and not mathExpr(q) then searchApps(q); buildItems() end
+      if q ~= "" and not mathExpr(q) then searchApps(q); buildItems() end
     end
     if after then after() end
   end, 5000)

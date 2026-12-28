@@ -815,30 +815,28 @@ class Assistant(unittest.TestCase):
 
 class InstallationPortable(unittest.TestCase):
     @unittest.skipUnless(shutil.which("lua"), "Lua requis pour le lanceur de repli")
-    def test_fallback_launcher_keeps_question_during_async_app_refresh(self):
+    def test_fallback_launcher_never_asks_the_ai(self):
         script = r'''
-local callbacks, launched, closed = {}, nil, false
+local callbacks, launched = {}, nil
 noctalia = {
  getenv = function() return "en" end, expandPath = function(p) return p end,
  readFile = function() return "" end, pluginDataDir = function() return nil end,
  outputs = function() return {} end, focusedOutputName = function() return nil end,
- fileExists = function() return true end,
+ fileExists = function() return true end, nowMs = function() return 0 end,
  string = { trim = function(s) return s:match("^%s*(.-)%s*$") end },
  json = { decode = function() return {} end },
  runAsync = function(args, callback)
-  if type(args) == "table" and args[2] == "terminal" then launched = args
+  if type(args) == "table" and args[1]:find("nc%-ia") then launched = args
   elseif callback then table.insert(callbacks, callback) end
  end,
 }
-panel = { close = function() closed = true end, setNeedsFrameTick = function() end }
+panel = { close = function() end, setNeedsFrameTick = function() end }
 dofile(arg[1])
 render = function() end
 onOpen("? a 'quote' and $(false)")
 for _, f in ipairs(callbacks) do f({exitCode=0,stdout="[]"}) end
 onKey("Return", true)
-assert(closed and launched and #launched == 4)
-assert(launched[1] == "~/.local/bin/nc-ia" and launched[2] == "terminal" and launched[3] == "--")
-assert(launched[4] == "a 'quote' and $(false)")
+assert(not launched, "une question part encore à l'IA")
 '''
         with tempfile.TemporaryDirectory() as d:
             harness = Path(d) / "launcher.lua"

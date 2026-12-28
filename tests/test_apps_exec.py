@@ -182,7 +182,7 @@ class LuauStatique(unittest.TestCase):
         s = self.lire("nc-launcher/panel.luau")
         self.assertNotIn('APPS_CMD[1] .. " list"', s)
         self.assertIn('{ APPS_CMD[1], "list" }', s)
-        self.assertIn('"terminal", "--", question', s)
+        self.assertNotIn("nc-ia", s)                # plus de question à l'IA depuis un lanceur
         self.assertIn('"files", "--", q', s)
         self.assertIn('"(" .. expr .. ")"', s)
 
