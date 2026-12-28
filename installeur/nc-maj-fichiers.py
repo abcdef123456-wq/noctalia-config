@@ -117,7 +117,7 @@ def texte(base, rel):
     return os.fsdecode(f[0]).rstrip('\n') if f is not None else ''
 
 
-def atomique(p, data, mode=0o600):
+def atomique(p, data, mode=0o600, controle=lambda: None):
     p.parent.mkdir(parents=True, exist_ok=True)
     fd, provisoire = tempfile.mkstemp(prefix='.nc-', dir=p.parent)
     try:
@@ -126,6 +126,7 @@ def atomique(p, data, mode=0o600):
             os.fchmod(f.fileno(), mode)
             f.flush()
             os.fsync(f.fileno())
+        controle()  # au dernier moment : un disque lent laisse le temps d'enregistrer une édition
         os.replace(provisoire, p)
     finally:
         if os.path.exists(provisoire):
@@ -177,14 +178,15 @@ class Session:
             raise Erreur(t(f'Objet de sauvegarde corrompu : {ident[0]}', f'Corrupt backup object: {ident[0]}'))
         return data, ident[1]
 
-    def ecrire(self, rel, contenu):
+    def ecrire(self, rel, contenu, controle=lambda: None):
         p = chemin(self.home, rel)
         if p is None:
             raise Erreur(t(f'Chemin devenu inaccessible : ~/{rel}', f'Path is now inaccessible: ~/{rel}'))
         if contenu is None:
+            controle()
             p.unlink(missing_ok=True)
         else:
-            atomique(p, *contenu)
+            atomique(p, *contenu, controle)
 
     def pending(self):
         marque = texte(self.home, PENDING)
@@ -560,6 +562,8 @@ class Plan:
                 entree = legacy.blobs.get(rel) if legacy is not None else None
                 base = session.charger(ancien) if ancien else legacy.base(rel) if entree else None
                 etat, valeur = choix(base, local, candidat, legacy is not None)
+                if entree and etat == 'new':  # base inconnue, mais la version installée l'avait posé
+                    etat, valeur = 'deleted', None
                 # Normaliser une fois les modes hérités d'un fichier déjà géré,
                 # sans changer les permissions d'un fichier personnel identique.
                 if entree and valeur is not None and etat not in ('unknown', 'conflict'):
@@ -698,9 +702,12 @@ class Plan:
             journal['rendu'] = self.rendu
             ecrire_journal(bk, journal)
         for rel, contenu in changements.items():
-            if update and signature(fichier(s.home, rel)) != journal['fichiers'][rel][0]:
-                raise Erreur(t(f'Fichier modifié pendant la copie : ~/{rel}', f'File changed during copying: ~/{rel}'))
-            s.ecrire(rel, contenu)
+            def intact():
+                if update and signature(fichier(s.home, rel)) != journal['fichiers'][rel][0]:
+                    del journal['fichiers'][rel]  # jamais remplacé : l'abandon n'a pas à le remettre
+                    ecrire_journal(bk, journal)
+                    raise Erreur(t(f'Fichier modifié pendant la copie : ~/{rel}', f'File changed during copying: ~/{rel}'))
+            s.ecrire(rel, contenu, intact)
         if nouvel_etat is not None:
             s.ecrire(ETAT, nouvel_etat)
         print(len(changements), self.same, int(any(rel.startswith('.config/hypr/') for rel in changements)))

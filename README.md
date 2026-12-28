@@ -730,7 +730,8 @@ ne sont jamais remplacés.
 `nc-maj` intègre les commits personnels compatibles sans les réécrire ; un conflit Git interrompt la mise à jour avant
 la copie. Si tu as retouché un fichier fourni directement dans ton dossier personnel, la mise à jour garde les
 modifications compatibles. Quand les deux versions ne se fusionnent pas, la tienne reste en place, la nouvelle est rangée
-dans `~/.local/state/noctalia-config/a-fusionner/` et le reste est mis à jour ; un fichier que tu as supprimé reste supprimé.
+dans `~/.local/state/noctalia-config/a-fusionner/` et le reste est mis à jour ; un fichier que tu as supprimé reste supprimé
+(une très ancienne installation, qui n'a pas noté sa version, peut le remettre une fois).
 Les fichiers chargés ensemble (l'île, les modules `.lua` d'Hyprland, les plugins) arrêtent encore la mise à jour avant la
 copie : `nc-maj` affiche alors la commande qui garde ta version à part et débloque. Privilégie `perso.lua` pour tes règles
 Hyprland et tes écrans, et `nc-raccourci` pour tes raccourcis : ces fichiers ne sont pas à refusionner à chaque mise à jour.
