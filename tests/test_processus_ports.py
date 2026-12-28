@@ -244,7 +244,7 @@ ShellRoot {
   Recherche { id: spot; width: 700; actif: true } }
  Timer { interval: 100; running: true; repeat: true; onTriggered: {
   var champ = trouver(spot, "nc-spotlight-champ")
-  if (etape === 0) { if (spot.nomIA === "") return
+  if (etape === 0) {
    champ.text = "process monitor"; spot.changerEspace("fichiers"); etape++; return }      // une recherche ordinaire de fichiers
   if (etape === 1) {
    if (titres().indexOf("process-notes.txt") < 0) { attente++; verifier(attente < 60, "process monitor : recherche ordinaire : " + JSON.stringify(titres())); return }
@@ -309,7 +309,7 @@ class RechercheHorsEcran(unittest.TestCase):
             (q / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {\n property var v: ({})\n readonly property bool iaCoupee: true\n'
                                             ' readonly property bool en: false\n function t(fr,en){return fr}\n function val(k,d){return v[k] !== undefined ? v[k] : d}\n'
                                             ' function pageActive(n){return true}\n}')
-            (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {\n property string saisie: ""\n property string texteIA: ""\n'
+            (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {\n property string saisie: ""\n'
                                         ' property bool recherche: true\n property bool nuit: false\n readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"\n'
                                         ' property int fermetures: 0\n signal validerRecherche()\n'
                                         ' function faire(c) {} function fermer() { fermetures++ } function aller(p) {} function basculer(e, c) {}\n}')
@@ -325,7 +325,6 @@ class RechercheHorsEcran(unittest.TestCase):
             b = root / ".local/bin"
             b.mkdir(parents=True)
             scripts = {"nc-apps": FAUX_APPS, "hyprctl": "#!/bin/sh\nprintf '%s\\n' '[]'\n", "nc-aide-config": "#!/bin/sh\nexit 0\n",
-                       "nc-demander": '#!/bin/sh\ncase "$1" in --ia) printf \'%s\\n\' \'{"nom": "-", "agent": "claude", "coupee": true}\' ;; esac\n',
                        "nc-processus": FAUX_PROC, "nc-logiciels": "#!/bin/sh\nprintf '%s\\n' '[]'\n", "qalc": "#!/bin/sh\nexit 0\n"}
             for nom, code in scripts.items():
                 (b / nom).write_text(code)

@@ -115,7 +115,7 @@ ShellRoot {
   Recherche { id: spot; width: 700; actif: true } }
  Timer { interval: 100; running: true; repeat: true; onTriggered: {
   var champ = trouver(spot, "nc-spotlight-champ")
-  if (etape === 0) { if (spot.nomIA === "") return
+  if (etape === 0) {
    etape++; return }
   if (etape === 1) {
    // Au démarrage et avec une saisie ordinaire : la liste n'est ni demandée ni lue
@@ -193,7 +193,6 @@ import QtQuick
 import Quickshell
 QtObject {
  property string saisie: ""
- property string texteIA: ""
  property bool recherche: true
  property bool nuit: false
  readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
@@ -220,7 +219,6 @@ QtObject {
                 "nc-apps": '#!/bin/sh\necho "[]"\n',
                 "hyprctl": "#!/bin/sh\necho '[]'\n",
                 "nc-aide-config": "#!/bin/sh\nexit 0\n",
-                "nc-demander": '#!/bin/sh\ncase "$1" in --ia) echo \'{"nom": "-", "agent": "claude", "coupee": true}\' ;; esac\n',
                 "wl-copy": '#!/bin/sh\necho "wl-copy $*" >> "$HOME/appels"\n',
             }
             for nom, code in scripts.items():

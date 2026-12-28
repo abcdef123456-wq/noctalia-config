@@ -72,7 +72,7 @@ DOUBLURE_ETAT = '''pragma Singleton
 import QtQuick
 import Quickshell
 QtObject {
- property string saisie:""; property string texteIA:""; property bool recherche:true; property bool nuit:false
+ property string saisie:""; property bool recherche:true; property bool nuit:false
  readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
  signal validerRecherche()
  function faire(c){} function fermer(){} function aller(p){} function basculer(e,c){}
@@ -242,7 +242,7 @@ if(etape===0){
                 f.unlink()
             b = root / ".local/bin"
             b.mkdir(parents=True)
-            for nom, code in {"nc-apps": 'echo "[]"', "nc-aide-config": "exit 0", "nc-reglages": 'echo "[]"', "nc-demander": 'echo "{}"', "nc-ia": "exit 0"}.items():
+            for nom, code in {"nc-apps": 'echo "[]"', "nc-aide-config": "exit 0", "nc-reglages": 'echo "[]"', "nc-ia": "exit 0"}.items():
                 (b / nom).write_text("#!/bin/sh\n" + code + "\n")
                 (b / nom).chmod(0o755)
             (q / "shell.qml").write_text(corps)

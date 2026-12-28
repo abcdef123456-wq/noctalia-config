@@ -351,7 +351,7 @@ ShellRoot {
   Recherche { id: spot; width: 700; actif: true } }
  Timer { interval: 100; running: true; repeat: true; onTriggered: {
   var champ = trouver(spot, "nc-spotlight-champ")
-  if (etape === 0) { if (spot.nomIA === "" || spot.liensWeb.length !== 1) return
+  if (etape === 0) { if (spot.liensWeb.length !== 1) return
    verifier(spot.liensWeb[0].p === "amz", "un seul lien valide : " + JSON.stringify(spot.liensWeb))
    champ.text = "yt a&b c"; etape++; return }
   if (etape === 1) {
@@ -382,7 +382,6 @@ import QtQuick
 import Quickshell
 QtObject {
  property string saisie: ""
- property string texteIA: ""
  property bool recherche: true
  property bool nuit: false
  readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
@@ -402,7 +401,6 @@ FAUX_BIN = {
     "nc-apps": '#!/bin/sh\nprintf "%s\\n" "[]"\n',
     "hyprctl": "#!/bin/sh\nprintf '%s\\n' '[]'\n",
     "nc-aide-config": "#!/bin/sh\nexit 0\n",
-    "nc-demander": '#!/bin/sh\ncase "$1" in --ia) printf "%s\\n" \'{"nom": "-", "agent": "claude", "coupee": true}\' ;; esac\n',
     "xdg-open": '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$HOME/ouverts"\n',
     "gio": '#!/bin/sh\nprintf \'%s\\n\' "gio $*" >> "$HOME/ouverts"\n',
 }

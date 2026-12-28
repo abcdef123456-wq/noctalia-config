@@ -2,7 +2,7 @@
 première modification ; nc-session json (format figé) ; modifier (chaque clé, valide et refusée) ; renommer et
 dupliquer (aperçu compris) ; aperçu (grim sous la barre, à la taille exacte de la carte du carrousel, réglage
 SESSIONS_CAPTURE, sans grim : le schéma seul ; plus de tranches inclinées ni d'ImageMagick) ; ouvrir et ses
-étapes (fond, profil, Ne pas déranger, noms des bureaux, zones, fermer les autres), chacune sautée sans son outil.
+étapes (fond, profil, Ne pas déranger, noms des bureaux, fermer les autres), chacune sautée sans son outil.
 Tout se passe dans un faux HOME ; chaque faux outil prend ce dossier à partir de son propre chemin et note ses appels."""
 import json
 import os
@@ -33,8 +33,6 @@ elif a[:2] == ["monitors", "-j"]:
     print(f.read_text() if f.exists() else "[]")
 elif a and a[0] in ("dispatch", "eval"):
     with (H / "appels").open("a") as f: f.write("hyprctl " + a[0] + " " + a[1] + "\n")
-    if a[0] == "eval" and "zones_dispo" in a[1] and not (H / "zones_dispo").exists():
-        sys.exit(1)
     # Une fenêtre fermée disparaît
     if "window.close" in a[1]:
         adr = a[1].split("address:")[1].split("'")[0]
@@ -274,8 +272,6 @@ class Modifier(Base):
         self.assertEqual((t["dossier"], t["commande"]), (str(dossier), "htop -d 5"))
         self.ok("fenetre.0.commande", "")
         self.assertIsNone(self.session()["fenetres"][0]["terminal"]["commande"])
-        self.ok("zones.1", json.dumps({"sens": "v", "r": 0.6, "a": {"f": 0}, "b": {"f": 1}}))
-        self.assertEqual(json.loads(self.f.read_text())["zones"], {"1": {"sens": "v", "r": 0.6, "a": {"f": 0}, "b": {"f": 1}}})
         # Démarrage : le réglage SESSION_DEMARRAGE, que nc-session demarrage suit
         self.ok("demarrage", "oui", "demarrage", True)
         self.assertIn("nc-reglages set SESSION_DEMARRAGE Dev", self.appels())
@@ -308,10 +304,7 @@ class Modifier(Base):
                             ("fenetre.3.inclure", "non"), ("fenetre.-1.inclure", "non"), ("fenetre.0.inclure", "bof"),
                             ("fenetre.1.dossier", "/tmp"), ("fenetre.1.commande", "firefox"),
                             ("fenetre.0.dossier", "/nexiste/pas"), ("fenetre.0.dossier", "relatif"),
-                            ("fenetre.0.commande", "nvim 'a"), ("zones.1", '{"f": 7}'), ("zones.1", "pas du json"),
-                            ("zones.1", '{"sens": "x", "a": {"f": 0}, "b": {"f": 1}}'),
-                            ("zones.1", '{"sens": "v", "r": 0.6, "a": {"f": 0}, "b": {"f": 0}}'),
-                            ("inconnue", "1")):
+                            ("fenetre.0.commande", "nvim 'a"), ("zones.1", '{"f": 0}'), ("inconnue", "1")):
             self.refus(cle, valeur)
         self.assertIn("déjà pris", self.lancer("modifier", "Dev", "raccourci", "Super+Alt+9").stderr)
         r = self.lancer("modifier", "Rien", "icone", "code")
@@ -535,11 +528,10 @@ class Apercu(Base):
     def test_reenregistrer_garde_la_personnalisation(self):
         self.lancer("enregistrer", "Dev")
         self.lancer("modifier", "Dev", "icone", "code")
-        self.lancer("modifier", "Dev", "zones.1", '{"f": 0}')
         self.clients(client("0xa", "firefox", 1), client("0xb", "gimp", 2))
         self.assertEqual(self.lancer("enregistrer", "Dev").returncode, 0)
         d = json.loads((self.sessions / "Dev.json").read_text())
-        self.assertEqual((d["icone"], d["zones"], len(d["fenetres"])), ("code", {}, 2))
+        self.assertEqual((d["icone"], len(d["fenetres"])), ("code", 2))
 
 
 class Ouvrir(Base):
@@ -551,13 +543,12 @@ class Ouvrir(Base):
         self.projet.mkdir()
         d = {"version": 2, "nom": "Dev", "date": 1, "fond": str(self.fond), "profil": "performance", "npd": True,
              "fermer_autres": "oui", "bureaux_noms": {"1": "Code", "2": "Web"},
-             "zones": {"1": {"sens": "v", "r": 0.6, "a": {"f": 0}, "b": {"f": 1}}, "4": {"f": 2}},
+             "zones": {"1": {"f": 0}},                  # d'une ancienne version : ignoré, sans message
              "fenetres": [
                  {"classe": "kitty", "bureau": 1, "terminal": {"programme": "kitty", "dossier": str(self.projet), "commande": None}},
                  {"classe": "firefox", "bureau": 1, "appli": "firefox"},
                  {"classe": "discord", "bureau": 4, "appli": "discord", "inclure": False}]}
         (self.sessions / "Dev.json").write_text(json.dumps(d))
-        (self.home / "zones_dispo").touch()
         # Un terminal occupé (un programme tourne dans son shell) et un terminal au repos
         occupe = subprocess.Popen(["sh", "-c", "sh -c 'sleep 30; :'; :"])
         repos = subprocess.Popen(["sleep", "30"])
@@ -573,7 +564,7 @@ class Ouvrir(Base):
     def ouvrir(self):
         r = self.lancer("ouvrir", "Dev")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(len(r.stdout.strip().splitlines()), 1)
+        self.assertEqual((len(r.stdout.strip().splitlines()), r.stderr), (1, ""))
         return self.appels()
 
     def test_toutes_les_etapes_dans_l_ordre(self):
@@ -583,9 +574,7 @@ class Ouvrir(Base):
                   "hyprctl dispatch hl.dsp.window.close({ window = 'address:0x9a' })",
                   "hyprctl dispatch hl.dsp.window.move({ workspace = 1, follow = false, window = 'address:0xf' })",
                   "hyprctl dispatch hl.dsp.workspace.rename({ workspace = 1, name = [[Code]] })",
-                  "hyprctl dispatch hl.dsp.workspace.rename({ workspace = 2, name = [[Web]] })",
-                  "hyprctl eval if not (nc and nc.zones_dispo) then error('absent') end",
-                  'hyprctl eval nc.zones_poser(1, { sens = "v", r = 0.6, a = { f = "0x1c" }, b = { f = "0xf" } })']
+                  "hyprctl dispatch hl.dsp.workspace.rename({ workspace = 2, name = [[Web]] })"]
         pos = [a.find(e) for e in etapes]
         self.assertNotIn(-1, pos, "\n".join(e for e, p in zip(etapes, pos) if p < 0) + "\n---\n" + a)
         self.assertEqual(pos, sorted(pos), "dans l'ordre :\n" + a)
@@ -593,24 +582,20 @@ class Ouvrir(Base):
         # le bureau lui-même, et les fenêtres reprises par la session
         fermees = sorted(l.split("address:")[1].split("'")[0] for l in a.splitlines() if "window.close" in l)
         self.assertEqual(fermees, ["0x2e", "0x9a"])
-        # L'exclue n'est ni lancée ni dans les zones (la zone du bureau 4 n'a plus de fenêtre : pas posée)
-        self.assertNotIn("discord", a)
-        self.assertNotIn("zones_poser(4", a)
+        self.assertNotIn("discord", a, "l'exclue n'est pas lancée")
+        self.assertNotIn("hyprctl eval", a, "les zones d'une ancienne version ne sont pas posées")
         self.assertNotIn("gdbus", a, "powerprofilesctl a suffi")
         self.assertNotIn("kitty --directory", a, "le terminal du bureau 1 est repris")
 
     def test_variantes_des_outils(self):
-        # L'île tourne : sa concentration, pas celle de Noctalia ; sans powerprofilesctl : le service par gdbus ;
-        # zones non chargées dans Hyprland : pas posées
+        # L'île tourne : sa concentration, pas celle de Noctalia ; sans powerprofilesctl : le service par gdbus
         (self.home / "ile").touch()
-        (self.home / "zones_dispo").unlink()
         self.retirer("powerprofilesctl")
         a = self.ouvrir()
         self.assertIn("qs -c nc-ile ipc call ile concentrationRegler true", a)
         self.assertNotIn("notification-dnd-set", a)
         self.assertIn("gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles "
                       "--method org.freedesktop.DBus.Properties.Set net.hadess.PowerProfiles ActiveProfile <'performance'>", a)
-        self.assertNotIn("zones_poser", a)
 
     def test_sans_aucun_outil_les_etapes_sont_sautees(self):
         self.retirer("noctalia", "powerprofilesctl", "gdbus", "qs", "notify-send")

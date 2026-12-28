@@ -192,7 +192,6 @@ QtObject {
             b = root / ".local/bin"; b.mkdir(parents=True)
             scripts = {
                 "nc-apps": '#!/bin/sh\ncase "$1" in list) echo \'[{"id":"obsidian.desktop","name":"Obsidian","generic":"Notes","keywords":"","icon":"obsidian","exe":"obsidian"}]\' ;; *) echo "[]" ;; esac\n',
-                "nc-demander": "#!/bin/sh\necho Claude\n",
                 "nc-logiciels": '''#!/bin/sh
 echo "$*" >> "$HOME/appels"
 case "$1" in

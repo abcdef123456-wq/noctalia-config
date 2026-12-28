@@ -89,7 +89,7 @@ class CloudReglages(unittest.TestCase):
         pc = self.nc["pour_le_cloud"]
         for cle, v in (("GARMIN_JARVIS", "oui"), ("DICTEE_SECOURS", "oui"), ("NOTIFS_IA", "oui"), ("TELEGRAM_AGENTS", "oui"),
                        ("VPN_KILLSWITCH", "non"), ("VPN_IP_PUBLIQUE", "oui"), ("VPN_IP_SERVICE", "https://x"), ("CLOUD_JARVIS", "oui"),
-                       ("VEILLE_VERROU", "0"), ("IA_MODE", "non"), ("SPOTLIGHT_IA", "jarvis"), ("IA_CHALEUR", "oui"),
+                       ("VEILLE_VERROU", "0"), ("IA_MODE", "non"), ("IA_CHALEUR", "oui"),
                        ("GOOGLE_INTEGRATION", "oui"), ("MAJ_SYSTEME", "auto"), ("NOEUD_JARVIS", "oui"), ("ALERTES_TELEGRAM", "oui"),
                        ("SESSIONS_CAPTURE", "oui"), ("SESSION_DEMARRAGE", "vide"), ("VERROU_PHOTO", "oui"), ("ANIM_VERROU", "fade"),
                        ("HZ_ECO", "60"), ("CAPTURES_COPIER", "oui"), ("APPLI_TERMINAL", "kitty"), ("CODE_AGENT", "auto"),

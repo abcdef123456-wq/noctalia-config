@@ -283,12 +283,9 @@ def collect(exiger=False):
     if "grp:win_space_toggle" in opts:
         by_sec["Système"].append({"keys": ["Super", T("Espace", "Space")],
                                   "text": T("Changer la disposition du clavier", "Switch keyboard layout")})
-    # L'IA ailleurs que dans Hyprland : préfixes du Spotlight, terminal, Neovim (pas si elle est coupée dans les réglages)
+    # L'IA ailleurs que dans Hyprland : terminal, Neovim (pas si elle est coupée dans les réglages)
     if reglage("IA_MODE") != "non":
         by_sec["IA"] += [
-            {"keys": ["Super", "R", "?"], "text": T("Poser une question à l'IA", "Ask the AI a question")},
-            {"keys": ["Super", "R", "!"], "text": T("L'IA sur le texte sélectionné", "AI on the selected text")},
-            {"keys": ["Super", "R", "@"], "text": T("L'IA agit (tu confirmes)", "The AI acts (you confirm)")},
             {"keys": ["Alt", "I"], "text": T("Terminal : écrire la commande décrite", "Terminal: write the described command")},
             {"keys": [T("Espace", "Space"), "i"], "text": T("Neovim : demander, expliquer, corriger", "Neovim: ask, explain, fix")},
         ]

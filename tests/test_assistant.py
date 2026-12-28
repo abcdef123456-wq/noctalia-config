@@ -71,7 +71,7 @@ class Assistant(unittest.TestCase):
         self.bin.mkdir(parents=True)
         self.run = self.root / "run"
         self.run.mkdir(mode=0o700)
-        for nom in ("nc-assistant", "nc-claude", "nc-demander", "nc-ia"):
+        for nom in ("nc-assistant", "nc-claude", "nc-ia"):
             shutil.copy2(BIN / nom, self.bin / nom)
         # Les IA installées sur la machine de test ne répondent pas à la place du faux serveur
         for nom in ("claude", "codex", "opencode", "gemini", "qwen", "omp"):
@@ -530,18 +530,15 @@ class Assistant(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(len(self.etat()["sessions"]), 8)
 
-    def test_spotlight_selection_and_json_contract(self):
-        # « assistant » (ancienne valeur du réglage) : JARVIS, par nc-ia
-        self.settings("SPOTLIGHT_IA=assistant\n")
-        self.assertEqual(self.cli("--ia", nom="nc-demander").stdout.strip(), "JARVIS")
-        r = self.cli("--flux", "test", nom="nc-demander")
+    def test_choix_de_jarvis_et_contrat_json(self):
+        r = self.cli("demander", "--ia", "jarvis", "--flux", "test", nom="nc-ia")
         self.assertEqual(r.returncode, 0, r.stderr)
         lignes = [json.loads(l) for l in r.stdout.splitlines()]
         self.assertEqual(lignes[0]["id"], "jarvis")
         self.assertEqual("".join(l.get("t", "") for l in lignes), "Bonjour\n$ echo ok")
         self.assertIn("Hyprland", self.server.recus[0][3]["prompt"])
         self.m.CONF.unlink()
-        r = self.cli("--flux", "test", nom="nc-demander")
+        r = self.cli("demander", "--ia", "jarvis", "--flux", "test", nom="nc-ia")
         self.assertEqual(r.returncode, 1)
         self.assertIn("configurer", json.loads(r.stdout)["t"])
 
@@ -1067,7 +1064,7 @@ class ReglagesAssistant(unittest.TestCase):
                 shutil.copy2(BIN / nom, bindir / nom)
             settings = root / ".config/nc/reglages.conf"
             settings.parent.mkdir(parents=True)
-            settings.write_text("SPOTLIGHT_IA=assistant\nASSISTANT_ILE=non\n")
+            settings.write_text("ILE_HEURE=non\nASSISTANT_ILE=non\n")
             original = settings.read_bytes()
             env = dict(os.environ, HOME=d, NC_LANGUE="en", USER="test-user", TERM="xterm")
             # Sans session graphique (serveur, SSH) : les questions dans le terminal ; avec, c'est la fenêtre de l'île

@@ -480,7 +480,7 @@ class SpotlightSessions(unittest.TestCase):
             root = Path(d); shutil.copytree(QML, root / "qml"); (root / "runtime").mkdir(mode=0o700)
             q = root / "qml"
             (q / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {readonly property bool iaCoupee: false; function t(fr,en){return fr} function val(k,d){return d} function pageActive(n){return true}}')
-            (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {property string saisie: ""; property string texteIA: ""; property bool recherche: true\n'
+            (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {property string saisie: ""; property bool recherche: true\n'
                                         ' readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"; property int fermetures: 0; signal validerRecherche()\n'
                                         ' function faire(c) {} function fermer() { fermetures++ } function aller(p) {}}')
             (q / "AssistantEtat.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {function formater(t){return t} function sansReseau(t){return t}}')
@@ -505,7 +505,7 @@ case "$1" in
 esac
 '''
             scripts = {"nc-apps": '#!/bin/sh\necho "[]"\n', "hyprctl": "#!/bin/sh\necho '[]'\n", "nc-aide-config": "#!/bin/sh\nexit 0\n",
-                       "nc-demander": '#!/bin/sh\necho \'{"nom": "", "agent": "", "coupee": false}\'\n', "nc-session": faux_session}
+                       "nc-session": faux_session}
             for nom, code in scripts.items():
                 (b / nom).write_text(code); (b / nom).chmod(0o755)
             (q / "shell.qml").write_text('''import QtQuick
@@ -573,7 +573,7 @@ ShellRoot {
             root = Path(d); shutil.copytree(QML, root / "qml"); (root / "runtime").mkdir(mode=0o700)
             q = root / "qml"
             (q / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {readonly property bool iaCoupee: false; readonly property bool sobre: true; function t(fr,en){return fr} function val(k,d){return d} function pageActive(n){return true}}')
-            (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {property string saisie: ""; property string texteIA: ""; property bool recherche: true\n'
+            (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {property string saisie: ""; property bool recherche: true\n'
                                         ' readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"; property int fermetures: 0; signal validerRecherche()\n'
                                         ' function faire(c) {} function fermer() { fermetures++ } function aller(p) {}}')
             (q / "AssistantEtat.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {function formater(t){return t} function sansReseau(t){return t}}')
@@ -595,7 +595,7 @@ case "$1" in
 esac
 '''
             scripts = {"nc-apps": '#!/bin/sh\necho "[]"\n', "hyprctl": "#!/bin/sh\necho '[]'\n", "nc-aide-config": "#!/bin/sh\nexit 0\n",
-                       "nc-demander": '#!/bin/sh\necho \'{"nom": "", "agent": "", "coupee": false}\'\n', "nc-session": faux_session}
+                       "nc-session": faux_session}
             for nom, code in scripts.items():
                 (b / nom).write_text(code); (b / nom).chmod(0o755)
             (q / "shell.qml").write_text('''import QtQuick

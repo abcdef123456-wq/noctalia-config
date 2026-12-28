@@ -150,17 +150,11 @@ batterie et sans connexion). Détails : [docs/ia.md](docs/ia.md).
 |---|---|
 | `Super` + `Maj` + `A` | Chat JARVIS : petite fenêtre de conversation vierge (`Super` + `Ctrl` + `P` l'épingle sur tous les bureaux) ; déjà ouverte : la ramène sur ton bureau, la met devant, ou la masque |
 | `Super` + `Ctrl` + `A` | Cockpit JARVIS (grande fenêtre) ; déjà ouvert : le ramène, le met devant, ou le masque |
-| `Super` + `I` | IA sur le texte sélectionné (sinon copié) : résumer, traduire, corriger, reformuler, expliquer, répondre, ou une consigne libre (le Spotlight sur `!`) ; résultat copié |
-| `Super` + `Maj` + `O` | L'IA organise toutes les fenêtres : regroupées par activité sur des bureaux nommés, puis bien disposées. Fait tout de suite, avec « Annuler » dans la notification ; un second appui, si rien n'a bougé, remet comme avant (réglage « Ranger les fenêtres » : tout de suite, me montrer le plan d'abord, ou non) |
-| `Super` + `Ctrl` + `O` | Pareil, seulement pour les fenêtres du bureau affiché |
 | `Super` + `D` (maintenir) | Dicter : parle, relâche, le texte est écrit dans la fenêtre active ; un appui bref lance une dictée longue, le suivant l'écrit |
 | `Super` + `Maj` + `I` | Expliquer une zone de l'écran avec l'IA : la réponse arrive dans la conversation (une notification l'ouvre), pour continuer à poser des questions |
 | `Alt` + `I` (terminal) | La description tapée devient une commande, laissée dans l'invite pour être relue |
 | `Ctrl` + `R` · `Ctrl` + `T` · `Alt` + `C` (terminal) | fzf : chercher dans l'historique · choisir un fichier · aller dans un dossier ; `Tab` ouvre la liste filtrable (fzf-tab). Aux couleurs du fond ; seulement si fzf est installé |
 | `G` (dans lazygit, onglet fichiers) | Message de commit écrit par l'IA, à relire avant de valider ; pour annuler, vide le message (lance lazygit avec `lg`) |
-| `Super` + `R` puis `?` | Question à l'IA (d'abord les réponses de la config) ; la commande proposée se lance avec Entrée |
-| `Super` + `R` puis `!` | L'IA sur le texte sélectionné ou copié : résumer, traduire, corriger… ou une consigne libre |
-| `Super` + `R` puis `@` | L'IA agit : un plan (services de la session, Wi-Fi, Bluetooth, énergie, son, réglages, mises à jour), chaque action confirmée par Entrée |
 | `Espace` + `i` (Neovim) | `i` demander, `e` expliquer, `t` transformer selon une consigne, `c` corriger la sélection, `f` faire une tâche (aperçu avant d'insérer), `d` expliquer et corriger le diagnostic de la ligne (aperçu : `a` applique, `r` refuse), `m` écrire le message dans un commit (sans toucher à un message déjà écrit) |
 | `Espace` + `i` puis `a` / `A` / `s` / `p` / `F` / `w` (Neovim) | Agents en terminal (sidekick) : `a` ouvre ou masque le panneau avec l'agent de l'IA choisie, `A` choisit l'agent, `s` envoie le code ou la sélection, `p` choisit un prompt, `F` envoie le fichier, `w` va au terminal d'un agent suivi par nc-claude ; `Ctrl` + `.` va au panneau |
 | `Espace` + `a` (Neovim) | Claude Code en IDE : `c` ouvre ou ferme, `f` y va, `r` reprend, `C` continue, `b` ajoute le fichier, `s` envoie la sélection, `a` accepte et `d` refuse la modification proposée |
@@ -172,6 +166,7 @@ batterie et sans connexion). Détails : [docs/ia.md](docs/ia.md).
 - Barre vide : tes applications fréquentes, en une rangée d'icônes.
 - Texte : applications, puis fichiers et dossiers (à partir de 3 lettres).
 - Calcul : `12*8`, ou `=` suivi de n'importe quelle expression (`=20 % de 80`, `=5 km en miles`). **Entrée** copie le résultat.
+- `?` : chercher dans l'aide de la config ; `?` seul propose « Que se passe-t-il ? » (bilan et réparations). Sans IA.
 - **← →** (ou **Tab**) pour choisir une icône, **Entrée** pour lancer, **Échap** pour fermer.
 
 ## Fonds d'écran (Super + W)

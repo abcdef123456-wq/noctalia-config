@@ -80,6 +80,21 @@ class Chargement(unittest.TestCase):
         self.assertIn('nc.charger("perso")', src)
         self.assertIn("nc.signaler_echecs()", src)
 
+    def test_changements_sur_des_raccourcis_retires(self):
+        """Super + I, Super + Maj + O et Super + Ctrl + O ne sont plus des raccourcis de la config : leurs lignes de
+        raccourcis.conf restent sans effet ni message, et ces touches peuvent recevoir un raccourci à soi."""
+        out = self.lancer('print("n", #notifs, #nc.echecs) for _, k in ipairs(touches) do print("bind", k) end',
+                          conf="change\t64:code:31\tSUPER + F9\tL'IA sur le texte\n"
+                               "aucun\t65:code:32\tDispositions\naucun\t68:code:32\tRanger\n"
+                               "ajout\tSUPER + CTRL + O\tcommande\techo a\tÀ moi\n",
+                          avant="touches = {} local b = hl.bind hl.bind = function(k, ...) touches[#touches + 1] = k return b(k, ...) end\n")
+        lignes = [l.split("\t") for l in out.strip().splitlines()]
+        self.assertEqual(lignes[0], ["n", "0", "0"], out)
+        binds = [l[1] for l in lignes[1:]]
+        self.assertIn("SUPER + CTRL + O", binds)
+        for t in ("SUPER + F9", "SUPER + code:31", "SUPER + SHIFT + code:32", "SUPER + CTRL + code:32"):
+            self.assertNotIn(t, binds)
+
     def test_module_en_echec_n_arrete_pas_les_suivants(self):
         out = self.lancer('print("suite", nc.mode_jeu ~= nil, #notifs, notifs[1] and (notifs[1].text:gsub("\\n", " ")))',
                           env={"MODE_BIND": "casse"})

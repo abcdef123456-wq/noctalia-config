@@ -595,7 +595,7 @@ ShellRoot {
   Recherche { id: spot; width: 700; actif: true } }
  Timer { interval: 100; running: true; repeat: true; onTriggered: {
   var champ = trouver(spot, "nc-spotlight-champ")
-  if (etape === 0) { if (spot.nomIA === "") return
+  if (etape === 0) {
    champ.text = "mdp"; etape++; return }
   if (etape === 1) {
    verifier(titres().length === 1 && titres()[0].indexOf("Copier un mot de passe de 20 caractères") === 0, "mdp seul : " + JSON.stringify(titres()))
@@ -654,7 +654,6 @@ import QtQuick
 import Quickshell
 QtObject {
  property string saisie: ""
- property string texteIA: ""
  property bool recherche: true
  property bool nuit: false
  readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
@@ -675,7 +674,6 @@ QtObject {
                 "nc-apps": '#!/bin/sh\nprintf "%s\\n" "[]"\n',
                 "hyprctl": "#!/bin/sh\nprintf '%s\\n' '[]'\n",
                 "nc-aide-config": "#!/bin/sh\nexit 0\n",
-                "nc-demander": '#!/bin/sh\ncase "$1" in --ia) printf "%s\\n" \'{"nom": "-", "agent": "claude", "coupee": true}\' ;; esac\n',
                 # Faux nc-mdp : note seulement le nombre d'arguments et leur valeur ; ne copie rien
                 "nc-mdp": '#!/bin/sh\nprintf "%s\\n" "nc-mdp $# $*" >> "$HOME/appels"\n',
                 "wl-copy": '#!/bin/sh\nprintf "%s\\n" "wl-copy $*" >> "$HOME/appels-wl"\n',

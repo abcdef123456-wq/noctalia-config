@@ -210,7 +210,7 @@ class EspacesHorsEcran(unittest.TestCase):
                                             ' readonly property bool sobre: true\n readonly property bool en: false\n function t(fr,en){return fr}\n'
                                             ' function val(k,d){return v[k] !== undefined ? v[k] : d}\n function pageActive(n){return true}\n}')
             # faits / fermetures : ce qu'une Entrée a vraiment lancé
-            (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {\n property string saisie: ""\n property string texteIA: ""\n'
+            (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {\n property string saisie: ""\n'
                                         ' property bool recherche: true\n property bool nuit: false\n readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"\n'
                                         ' property var faits: []\n property int fermetures: 0\n signal validerRecherche()\n'
                                         ' function faire(c) { faits = faits.concat([c.join(" ")]) } function fermer() { fermetures++ } function aller(p) {} function basculer(e, c) {}\n}')
@@ -227,7 +227,6 @@ class EspacesHorsEcran(unittest.TestCase):
             b = root / ".local/bin"
             b.mkdir(parents=True)
             scripts = {"nc-apps": FAUX_APPS, "qalc": FAUX_QALC, "hyprctl": "#!/bin/sh\nprintf '%s\\n' '[]'\n", "nc-aide-config": "#!/bin/sh\nexit 0\n",
-                       "nc-demander": '#!/bin/sh\ncase "$1" in --ia) printf \'%s\\n\' \'{"nom": "-", "agent": "claude", "coupee": true}\' ;; esac\n',
                        "nc-logiciels": "#!/bin/sh\nprintf '%s\\n' '[]'\n", "nc-processus": "#!/bin/sh\nprintf '%s\\n' '{\"ss\": true, \"lignes\": []}'\n",
                        # une session qui répond aussi à « 7*8 » : les Actions ont deux lignes après la bascule du calcul
                        "nc-session": FAUX_SESSION}

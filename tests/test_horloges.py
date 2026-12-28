@@ -123,7 +123,7 @@ ShellRoot {
   Recherche { id: spot; width: 700; actif: true } }
  Timer { interval: 100; running: true; repeat: true; onTriggered: {
   var champ = trouver(spot, "nc-spotlight-champ")
-  if (etape === 0) { if (spot.nomIA === "" || !spot.applisLues) return
+  if (etape === 0) { if (!spot.applisLues) return
    champ.text = "horloges"; etape++; return }
   if (etape === 1) { attente++
    var t = titres()

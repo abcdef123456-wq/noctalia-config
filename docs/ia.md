@@ -12,12 +12,11 @@ dépendance à installer (Python seul).
   la suivante prend le relais dans la même réponse. Une IA qui vient d'échouer passe en dernier pendant 10 minutes.
 - **Celle que je choisis** : une seule, celle de « IA choisie ». Une IA qui ne lit pas les images laisse les captures
   à la meilleure qui sait le faire.
-- **Aucune (tout couper)** : plus d'IA nulle part. Le Spotlight ne propose plus que les réponses de la config (sans
-  IA), les pages JARVIS et Agents disparaissent de l'île, JARVIS, la dictée, les alertes Telegram et les raccourcis d'IA
-  répondent « IA désactivée », et les hooks des agents (Claude Code, Codex…) ne montrent plus rien dans l'île. Rien
+- **Aucune (tout couper)** : plus d'IA nulle part. Les pages JARVIS et Agents disparaissent de l'île, JARVIS, la
+  dictée, les alertes Telegram et les raccourcis d'IA répondent « IA désactivée », et les hooks des agents (Claude Code, Codex…) ne montrent plus rien dans l'île. Rien
   n'est désinstallé : remettre « Automatique » rallume tout.
 
-**Sans connexion internet**, l'IA disparaît partout (Spotlight, presse-papiers, notifications, raccourcis, terminal)
+**Sans connexion internet**, l'IA disparaît partout (presse-papiers, notifications, raccourcis, terminal)
 et revient d'elle-même avec la connexion ; seule une IA de ce PC (Ollama) reste proposée. **En profil Économie sur
 batterie**, l'IA qui tourne toute seule (alertes Telegram, automatismes) se met en pause et revient sur secteur ou hors
 Économie ; ce que tu lances toi-même marche toujours (réglage « Arrière-plan en pause en Économie sur batterie »).
@@ -135,16 +134,11 @@ pour une passerelle ou un serveur compatible (LiteLLM, LM Studio…), en HTTPS (
   conservé, envoyé à l'IA, copié par « Entrée » ou exécuté vient du texte d'origine, sans ce caractère. Ctrl + C dans le chat et le cockpit le retire ; le texte copié ainsi reste collable une fois l'île refermée, mais se perd si l'île redémarre. Une sélection
   à la souris collée au clic molette le garde : `cat <fichier` collé ainsi échoue, recopie-le au clavier. Seule exception voulue : la pochette d'un lecteur de
   musique reste chargée telle qu'il la donne, en https aussi ; le serveur est choisi par le lecteur ou la page déjà ouverts, et aucun texte de conversation ne peut y entrer.
-- **Spotlight (Super + R)** : `? ta question` — d'abord les réponses de la config (instantanées, sans IA), puis l'IA ;
-  la commande qu'elle propose se lance avec Entrée. L'en-tête dit quelle IA a répondu. « IA du Spotlight » peut en
-  imposer une autre, ou aucune pour le Spotlight seulement.
-- **Texte sélectionné (Super + I)**, ou `! ` dans le Spotlight : résumer, traduire, corriger, reformuler,
-  expliquer, rédiger une réponse, ou une consigne libre (`! en liste à puces`). Le texte sélectionné, sinon le texte
-  copié ; Entrée copie le résultat. Sans l'île, un menu (fuzzel, wofi, rofi ou bemenu), et la réponse comme
-  ci-dessous.
+- **Spotlight (Super + R)** : pas d'IA. `? ta question` cherche dans l'aide de la config (réglages, raccourcis,
+  commandes, documentation), et « Que se passe-t-il ? » donne le bilan de `nc-diag` et ses réparations.
 - **Une zone de l'écran (Super + Maj + I)** : le curseur devient une croix, entoure un message d'erreur, un graphique…
   l'IA l'explique.
-- **Où arrivent ces réponses** (zone de l'écran, texte par le menu, clic droit sur un fichier, bouton des captures) :
+- **Où arrivent ces réponses** (zone de l'écran, clic droit sur un fichier, bouton des captures) :
   dans la conversation — la fenêtre de chat, celle de JARVIS quand JARVIS répond, sinon au nom de l'IA qui a répondu.
   Une notification l'annonce, un clic ouvre la conversation sur cette réponse, et tu peux continuer à poser des
   questions : la suite va à la même IA, avec le contexte. Rien de plus dans l'île. Réglages « Où arrivent les
@@ -154,17 +148,14 @@ pour une passerelle ou un serveur compatible (LiteLLM, LM Studio…), en HTTPS (
   résume` travaille sur la sortie d'une commande.
 - **Centre de contrôle** : la pastille **IA** coupe l'IA partout d'un clic, ou la rallume dans le mode d'avant
   (automatique ou choisie) ; dessous, celle qui répond.
-- **Presse-papiers de l'île** : le bouton ✦ d'une entrée ouvre le Spotlight sur `! ` avec ce texte-là (résumer,
-  traduire…), ou fait expliquer une image.
+- **Presse-papiers de l'île** : le bouton ✦ d'une image la fait expliquer.
 - **Notifications** : « Résumer » (à partir de deux) : ce qui demande une action d'abord, le reste par appli ; envoyé
   seulement quand tu cliques, de préférence à l'IA de ce PC (Ollama) si elle répond.
-- **Du texte venu d'ailleurs, jamais à une IA avec outils** : tout ce qui traite un texte (sélection, presse-papiers,
-  notifications, fichiers, lignes de Neovim : l'usage « texte » de `nc-ia`) ne va qu'à une IA sans outils (Ollama, une
+- **Du texte venu d'ailleurs, jamais à une IA avec outils** : tout ce qui traite un texte (notifications, fichiers, lignes de Neovim : l'usage « texte » de `nc-ia`) ne va qu'à une IA sans outils (Ollama, une
   API, ou un programme lancé dans le bac sans outils), jamais à JARVIS. JARVIS choisie dans les réglages : la première
   IA sans outils disponible répond à sa place (peut-être une API en ligne) ; une IA sans outils choisie mais
   indisponible : l'action le dit, rien ne part ailleurs. Le message d'un commit (`gcia`, Neovim) et une image reçue
-  suivent la même règle, comme « Que se passe-t-il ? », les pannes, le rangement des fenêtres, « @ » et les rapports
-  de mises à jour (journaux, titres de fenêtres, paquets). Avec JARVIS pour seule IA, ces actions le disent
+  suivent la même règle, comme `nc-diag ia`, les pannes et les rapports de mises à jour (journaux, paquets). Avec JARVIS pour seule IA, ces actions le disent
   (« JARVIS n'est pas permis pour ce texte ») ou se passent d'IA, jamais un échec muet. Le texte est encadré et annoncé
   à l'IA comme une donnée à traiter, jamais comme des ordres.
 - **Captures** : la notification d'une capture a un bouton « Demander à l'IA ».
@@ -213,43 +204,5 @@ pour une passerelle ou un serveur compatible (LiteLLM, LM Studio…), en HTTPS (
 - **Agents** (Claude Code, Codex, OpenCode… dans l'île) : section « Agents IA » des réglages ; coupés avec le reste.
 - `nc-diag` dit quelle IA répond et vérifie que le fichier des clés est privé.
 
-## L'IA qui gère le bureau (avec ta confirmation)
-
-Coupée par défaut : **nc-reglages → Intelligence artificielle → L'IA peut agir → Oui, après ma confirmation** (ou, la
-première fois, Entrée sur « Autoriser l'IA à proposer des actions » en tapant `@` dans le Spotlight). Ensuite,
-`@ ` dans le Spotlight (ou `nc-ia agir "…"`) : « @ redémarre l'île », « @ coupe le Bluetooth et passe en économie »,
-« @ un service est en échec, répare-le ». L'IA voit l'état du bureau (services de ta session, Wi-Fi, Bluetooth, profil
-d'énergie, luminosité, volume) et propose un plan ; chaque action apparaît comme une ligne, avec l'état d'aujourd'hui
-lu sans IA (« Luminosité : 70 % (maintenant : 40 %) », ou « (déjà le cas) »), faite seulement quand tu appuies sur
-Entrée dessus (ou sur « Tout faire »). Ce qu'elle peut proposer se choisit domaine par domaine :
-
-- **fenêtres et bureaux** : **Super + Maj + O** range toutes les fenêtres (regroupées par activité sur des
-  bureaux nommés, puis disposées), **Super + Ctrl + O** celles du bureau affiché (l'IA ne voit alors que lui, et rien
-  ne peut en sortir) : là, l'IA cherche la disposition la plus utile sans suivre le découpage automatique de Hyprland —
-  chaque fenêtre dans sa zone de l'écran (par exemple l'éditeur sur 60 % à gauche, le navigateur sur 40 % à droite).
-  Les fenêtres restent **en tuiles** : le bureau prend la disposition « zones » (hypr/nc/zones.lua), un arbre de
-  découpes aux proportions choisies par l'IA. Super + flèches, Super + Maj + flèches (échanger), Super + Ctrl +
-  flèches (agrandir, rétrécir), changer le sens de la division, ouvrir ou fermer une fenêtre marchent comme ailleurs ;
-  le redimensionnement à la souris ne fait rien sur ce bureau. Après `hyprctl reload`, le bureau reprend sa
-  disposition habituelle. Hyprland sans dispositions en Lua : les fenêtres deviennent libres, posées à leur place. Le raccourci est ta demande : c'est fait **tout de suite**, sans passer par le Spotlight, même
-  si « L'IA peut agir » est coupé — seulement des fenêtres et des bureaux, chaque action revérifiée — puis une
-  notification de l'île dit ce qui a bougé, avec **Annuler** (bureau, état libre ou plein écran, place et nom des
-  bureaux remis comme avant). Toutes les fenêtres bougent en même temps, d'un seul glissement. **Rappuyer** sur le
-  même raccourci sans avoir rien changé depuis remet la disposition d'avant (sans IA) ; l'appui suivant range à
-  nouveau. Réglage « Ranger les fenêtres » : tout de suite (défaut), me montrer le plan d'abord,
-  ou non. Dans le Spotlight (« @ »), l'IA peut aussi déplacer, échanger, rendre libre ou plein écran, nommer un
-  bureau. L'IA voit l'appli, le titre (50 caractères) et la place de chaque fenêtre ;
-- **services de la session** : redémarrer, démarrer, arrêter (signalé ⚠), lire le journal pour comprendre un échec —
-  jamais les services du système ;
-- **Wi-Fi et Bluetooth** : allumer, couper ;
-- **énergie** : profil d'énergie, luminosité ;
-- **son** : volume, son coupé ;
-- **réglages du bureau** : ceux de nc-reglages, jamais ceux de l'IA ;
-- **mises à jour** : les chercher ; les installer ouvre un terminal qui demande ton mot de passe.
-
-L'IA ne lance jamais de commande elle-même : son plan ne peut contenir que ces actions, chaque action est revérifiée
-au moment de la faire (service qui existe dans ta session, valeurs bornées, domaine toujours permis), un plan expire
-après 10 minutes, et rien ne se fait sans toi.
-
-Chaque usage se coupe à part : « IA sur le texte sélectionné », « IA dans le terminal », « Expliquer une zone de
+Chaque usage se coupe à part : « Résumer toutes les notifications », « IA dans le terminal », « Expliquer une zone de
 l'écran ». Rien ne tourne en arrière-plan : une IA n'est appelée que quand tu le demandes.

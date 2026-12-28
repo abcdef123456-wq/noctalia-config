@@ -105,7 +105,7 @@ class Spotlight(unittest.TestCase):
             q = root / "qml"
             (q / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property var v: ({}); readonly property bool iaCoupee: false\n'
                                             ' function t(fr,en){return fr} function val(k,d){return v[k] !== undefined ? v[k] : d} function pageActive(n){return true}}')
-            (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {property string saisie: ""; property string texteIA: ""\n'
+            (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {property string saisie: ""\n'
                                         ' property bool recherche: true; property bool nuit: false; readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"\n'
                                         ' property int fermetures: 0; signal validerRecherche()\n'
                                         ' function faire(c) {} function fermer() { fermetures++ } function aller(p) {} function basculer(e, c) {}}')
@@ -123,7 +123,6 @@ class Spotlight(unittest.TestCase):
                 "nc-logiciels": '#!/bin/sh\necho "nc-logiciels $*" >> "$HOME/appels"\necho "[]"\n',
                 "hyprctl": "#!/bin/sh\necho '[]'\n",
                 "nc-aide-config": "#!/bin/sh\nexit 0\n",
-                "nc-demander": '#!/bin/sh\necho \'{"nom": "Claude", "agent": "claude", "coupee": false}\'\n',
                 # Le vrai nc-note, derrière un enregistreur de ses arguments
                 "nc-note": f'#!/bin/sh\necho "nc-note $*" >> "$HOME/appels"\nexec {sys.executable} {NC_NOTE} "$@"\n',
                 "xdg-open": '#!/bin/sh\necho "xdg-open $*" >> "$HOME/appels"\n',

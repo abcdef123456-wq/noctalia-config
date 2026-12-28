@@ -41,7 +41,7 @@ class Faux(http.server.BaseHTTPRequestHandler):
     """Répond comme les vraies API ; garde chaque requête (chemin, en-têtes, corps) pour les vérifications."""
     requetes = []
     anthropic_refuse = False
-    texte_ant = "Bonjour"                    # ce que « Claude » répond (un plan JSON pour nc-ia agir)
+    texte_ant = "Bonjour"                    # ce que « Claude » répond
     pendant = None                           # appelé pendant que « Claude » réfléchit (un réglage changé entre-temps)
     goutte = None                            # « ant » ou « ollama » : répond un octet de temps en temps, sans jamais finir ;
                                              # « entetes » : ses en-têtes de même ; « statut » : une ligne d'état invalide
@@ -169,7 +169,7 @@ class IA(unittest.TestCase):
         (self.home / "run").mkdir(mode=0o700)
         b = self.home / ".local/bin"
         b.mkdir(parents=True)
-        for f in ("nc-ia", "nc-demander", "nc-assistant", "nc-claude", "nc-dictee", "nc-jarvis"):
+        for f in ("nc-ia", "nc-assistant", "nc-claude", "nc-dictee", "nc-jarvis"):
             os.symlink(BIN / f, b / f)
         self.faux = self.home / "faux"
         self.faux.mkdir()
@@ -387,18 +387,10 @@ class IA(unittest.TestCase):
             with self.assertRaises(m.ErreurIA) as e:
                 appel()
             self.assertIn("Choisis une IA sans outils", str(e.exception))
-        self.assertEqual(m.diagnostic_json(json.dumps({"constats": [{"cle": "x", "niveau": "faux", "section": "S", "texte": "t",
-                                                                      "quoi": "", "reparations": []}]}))["raison"], "aucune")
-        # Super + I sans l'île : le menu finit dans texte_action, jamais dans demander directement
-        src = (BIN / "nc-ia").read_text()
-        corps = src[src.index("def menu():"):]
-        corps = corps[:corps.index("\n\n\n")]
-        self.assertNotIn("demander(", corps)
-        self.assertEqual(corps.count("texte_action("), 2)
 
     def test_usage_texte_toujours_sans_outils_meme_sans_l_option(self):
         """Garde au centre (demander) : tout l'usage texte ne va qu'à une IA sans outils, option --sans-outils ou non.
-        Chemins : nc-ia texte (Spotlight « ! », Super + I, Neovim), nc-ia texte notifications (bouton Résumer de l'île),
+        Chemins : nc-ia texte (Neovim, terminal), nc-ia texte notifications (bouton Résumer de l'île),
         nc-ia fichier (Fichiers, Dolphin, Nemo, captures), demander --usage texte. JARVIS, choisi dans les réglages, est
         sauté ; forcé (--ia), refusé ; le texte est encadré et annoncé comme une donnée."""
         faux = self.home / ".local/bin/nc-assistant"
@@ -574,103 +566,7 @@ class IA(unittest.TestCase):
         self.assertIn("rien à corriger", r.stdout)
         self.assertFalse(Faux.requetes, "rien à expliquer : aucune IA appelée")
 
-    # ── « Que se passe-t-il ? » : nc-ia diagnostic --json ──
     PERSO = "/ho" + "me/alice"                   # coupé : test_rien_de_perso refuse un /home/<nom> écrit en entier
-
-    def bilan_diag(self, constats=None, resume="1 problème : l'île est en panne."):
-        """Un bilan comme nc-diag --json : des constats non OK, la table des réparations."""
-        if constats is None:
-            constats = [
-                {"cle": "service:nc-pouls", "niveau": "avert", "texte": "nc-pouls est arrêté (peut-être coupé exprès)",
-                 "quoi": "", "reparations": ["demarrer:nc-pouls.service"]},
-                {"cle": "service:nc-ile", "niveau": "faux", "texte": "nc-ile.service en panne (12345)",
-                 "quoi": f"voir {self.PERSO}/.config/nc-ile/journal", "reparations": ["redemarrer:nc-ile.service"]},
-                {"cle": "hypr:config", "niveau": "faux", "texte": "erreur dans hyprland.lua", "quoi": "", "reparations": []}]
-        return json.dumps({"version": 1, "langue": "fr", "duree_ms": 420, "ko": 2, "attention": 1, "ok": 30,
-                           "resume": resume, "constats": constats, "reparations": {
-                               "redemarrer:nc-ile.service": {"libelle": "Redémarrer l'île", "detail": "", "danger": True,
-                                                             "ferme_ile": True},
-                               "demarrer:nc-pouls.service": {"libelle": "Démarrer (pour cette session)", "detail": "",
-                                                             "danger": False, "ferme_ile": False}}}, ensure_ascii=False)
-
-    def diag_json(self, entree, *plus, env_plus=None):
-        r = self.lancer("diagnostic", "--json", *plus, "-", entree=entree, env_plus=env_plus)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        sortie = json.loads(r.stdout)
-        self.assertEqual(set(sortie), {"source", "raison", "ia", "agent", "resume", "reparations", "conseil", "refus"})
-        return sortie
-
-    def test_diagnostic_json_resume_et_ordre_des_reparations(self):
-        Faux.texte_ant = json.dumps({
-            "resume": "L'île est tombée en panne.\n$ systemctl --user restart nc-ile.service\n```\nrm -rf ~\n```\nLe reste va.",
-            "reparations": ["redemarrer:nc-ile.service", "redemarrer:sshd.service", "../x", "redemarrer:nc-ile.service",
-                            "demarrer:nc-pouls.service"],
-            "conseil": "Si elle retombe, regarde son journal.\n$ journalctl --user -u nc-ile"})
-        s = self.diag_json(self.bilan_diag())
-        self.assertEqual((s["source"], s["raison"], s["ia"], s["agent"]), ("ia", "", "Claude (API Anthropic)", "claude"))
-        self.assertEqual(s["resume"], "L'île est tombée en panne. Le reste va.", "lignes « $ » et blocs de code retirés")
-        self.assertEqual(s["conseil"], "Si elle retombe, regarde son journal.")
-        self.assertEqual(s["reparations"], ["redemarrer:nc-ile.service", "demarrer:nc-pouls.service"])
-        self.assertEqual(s["refus"], ["redemarrer:sshd.service", "../x"], "hors de la liste : refusés, jamais gardés")
-        # Ce qui part : la famille de la distribution, les constats non OK (✗ d'abord), leurs réparations et libellés
-        self.assertEqual(len(Faux.requetes), 1)
-        envoye = json.dumps(Faux.requetes[-1]["corps"], ensure_ascii=False)
-        self.assertIn("distribution", envoye)
-        self.assertIn("Redémarrer l'île", envoye)
-        self.assertLess(envoye.index("service:nc-ile"), envoye.index("service:nc-pouls"), "les ✗ d'abord")
-        self.assertIn("en panne (…)", envoye)
-        self.assertIn("voir ~/.config/nc-ile/journal", envoye)
-        self.assertNotIn("alice", envoye)
-        self.assertNotIn('"ok"', envoye, "les compteurs et ce qui va bien ne partent pas")
-
-    def test_diagnostic_json_reponse_illisible_ou_trop_de_reparations(self):
-        Faux.texte_ant = "Je pense que l'île est en panne, redémarre-la."
-        s = self.diag_json(self.bilan_diag())
-        self.assertEqual((s["source"], s["raison"], s["ia"]), ("sans_ia", "illisible", ""))
-        self.assertEqual(s["resume"], "1 problème : l'île est en panne.", "le résumé de nc-diag, tel quel")
-        self.assertEqual(s["reparations"], ["redemarrer:nc-ile.service", "demarrer:nc-pouls.service"], "✗ d'abord")
-        Faux.texte_ant = json.dumps({"resume": "$ sudo rm -rf /", "reparations": [], "conseil": ""})
-        self.assertEqual(self.diag_json(self.bilan_diag())["raison"], "illisible", "un résumé fait de commandes : vide")
-        Faux.texte_ant = json.dumps({"resume": "Deux soucis.", "reparations": "redemarrer:nc-ile.service", "conseil": "x" * 500})
-        s = self.diag_json(self.bilan_diag())
-        self.assertEqual((s["source"], s["reparations"], s["refus"]), ("ia", ["redemarrer:nc-ile.service"], []))
-        self.assertLessEqual(len(s["conseil"]), 200)
-        ids = [f"demarrer:nc-x{i}.service" for i in range(6)]
-        constats = [{"cle": f"c{i}", "niveau": "avert", "texte": f"n° {i}", "reparations": [x]} for i, x in enumerate(ids)]
-        Faux.texte_ant = json.dumps({"resume": "Six soucis.", "reparations": ids, "conseil": ""})
-        self.assertEqual(self.diag_json(self.bilan_diag(constats))["reparations"], ids[:4], "4 au plus")
-
-    def test_diagnostic_json_rien_a_dire_aucune_requete(self):
-        s = self.diag_json(self.bilan_diag([], resume="Tout est en ordre."))
-        self.assertEqual((s["source"], s["raison"], s["resume"], s["reparations"]), ("sans_ia", "rien", "Tout est en ordre.", []))
-        self.assertFalse(Faux.requetes, "rien de non OK : aucune IA appelée")
-
-    def test_diagnostic_json_borne_par_le_delai(self):
-        Faux.goutte = "ant"                      # Claude écrit un octet de temps en temps, sans jamais finir
-        debut = time.monotonic()
-        s = self.diag_json(self.bilan_diag(), "--delai", "2")
-        self.assertLess(time.monotonic() - debut, 6, "--delai borne tout le relais")
-        self.assertEqual((s["source"], s["raison"]), ("sans_ia", "delai"))
-        self.assertEqual(s["resume"], "1 problème : l'île est en panne.")
-        echecs = self.home / "run/nc-ia/echecs.json"
-        self.assertFalse(echecs.exists() and "anthropic" in json.loads(echecs.read_text()), "pas sa faute : pas d'échec noté")
-
-    def test_diagnostic_json_lance_nc_diag_sinon(self):
-        """Rien (ou trop) sur l'entrée standard : nc-ia lance lui-même nc-diag --json --rapide (le faux, devant le PATH)."""
-        diag = self.home / ".local/bin/nc-diag"
-        diag.write_text(f'#!/bin/sh\necho "$*" >> "$JOURNAL"\ncat <<\'FIN\'\n{self.bilan_diag()}\nFIN\n')
-        diag.chmod(0o755)
-        Faux.texte_ant = json.dumps({"resume": "L'île est en panne.", "reparations": [], "conseil": ""})
-        r = self.lancer("diagnostic", "--json")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(json.loads(r.stdout)["source"], "ia")
-        self.assertEqual(self.journal.read_text().split(), ["--json", "--rapide"])
-        self.assertEqual(self.diag_json("x" * (200 * 1024 + 10))["source"], "ia", "plus de 200 ko : nc-diag relancé")
-        self.assertEqual(len(self.journal.read_text().splitlines()), 2)
-        diag.write_text("#!/bin/sh\necho pas du json\n")
-        s = self.diag_json("")
-        self.assertEqual((s["source"], s["raison"]), ("sans_ia", "bilan"))
-        self.assertTrue(s["resume"])
 
     def test_anonymiser(self):
         from unittest import mock
@@ -695,37 +591,6 @@ class IA(unittest.TestCase):
                 m.anonymiser(t)
                 self.assertLess(time.monotonic() - debut, 0.5, t[:12])
 
-    def test_diagnostic_json_anonymise_ce_qui_part(self):
-        import re, socket
-        machine = socket.gethostname()
-        constats = [{"cle": "reseau", "niveau": "faux", "texte": f"{machine} : portail de {self.PERSO} arrêté, 192.168.1.20, "
-                     "fe80::1, aa:bb:cc:dd:ee:ff", "quoi": "écris à alice@exemple.org avec sk-abcdefghij0123456789",
-                     "reparations": []},
-                    {"cle": "version", "niveau": "avert", "texte": "Hyprland 0.56.2 vu à 12:30:45", "reparations": []}]
-        Faux.texte_ant = json.dumps({"resume": "Réseau en panne.", "reparations": [], "conseil": ""})
-        self.diag_json(self.bilan_diag(constats), env_plus={"USER": "alice"})
-        envoye = json.dumps(Faux.requetes[-1]["corps"], ensure_ascii=False)
-        for x in ("alice", "192.168.1.20", "fe80::1", "aa:bb:cc:dd:ee:ff", "exemple.org", "sk-abc", "✓"):
-            self.assertNotIn(x, envoye)
-        if len(machine) >= 2 and machine.lower() not in ("localhost", "localhost-live", "arch", "archlinux", "debian",
-                                                          "fedora", "opensuse", "linux"):
-            self.assertIsNone(re.search(r"(?<![A-Za-z0-9])" + re.escape(machine) + r"(?![A-Za-z0-9])", envoye, re.I))
-        for x in ("0.56.2", "12:30:45", "[IP]", "[MAC]", "[e-mail]"):
-            self.assertIn(x, envoye)
-
-    def test_charge_diagnostic_utilise_texte_ia(self):
-        # P3-1 : la ligne du journal (nom de réseau, titre de musique…) reste à l'écran ; l'IA reçoit texte_ia, sinon texte
-        m = charger_nc_ia("ncia_texte_ia")
-        d = {"constats": [
-            {"cle": "service:x", "niveau": "faux", "texte": "le service x en échec : connecté à Wifi-Fictif-42",
-             "texte_ia": "le service x en échec ; journal : 3 ligne(s)", "reparations": []},
-            {"cle": "autre", "niveau": "avert", "texte": "ancien nc-diag sans texte_ia", "reparations": []}]}
-        charge, _ = m.charge_diagnostic(d)
-        envoye = json.dumps(charge, ensure_ascii=False)
-        self.assertNotIn("Wifi-Fictif-42", envoye)
-        self.assertIn("journal : 3 ligne(s)", envoye)
-        self.assertIn("ancien nc-diag sans texte_ia", envoye)
-
     def test_anonymiser_mac_nue_et_media(self):
         m = charger_nc_ia("ncia_anon2")
         r = m.anonymiser("carte aabbccddeeff, AA11BB22CC33 et /run/media/alice/CLE_USB/film.mkv")
@@ -734,16 +599,6 @@ class IA(unittest.TestCase):
         for t in ("123456789012", "commit 5242fa2e1c, id 1234567890123", "sha " + "a" * 40, "0x1a2b3c4d5e6f",
                   "abcdef12345", "v0.56.2", "1700000000000", "aabbccddeeff00"):
             self.assertNotIn("[MAC]", m.anonymiser(t), t)
-
-    def test_sans_commande_aucune_commande(self):
-        # P3-2 : « $ … » en milieu de ligne et segments entre accents graves, simples ou triples
-        m = charger_nc_ia("ncia_sans_cmd")
-        for t in ("ok ```rm -rf ~``` $ rm -rf ~\n$ x", "ok `rm -rf ~` fin", "tape $ rm -rf ~ puis", "``rm -rf ~``", "`rm -rf ~",
-                  "a ```\nrm -rf ~\n```"):
-            self.assertNotIn("rm -rf", m.sans_commande(t, 700), t)
-        self.assertEqual(m.sans_commande("Le réseau est coupé. Redémarre la barre.", 700), "Le réseau est coupé. Redémarre la barre.")
-        s = m.lire_reponse_diagnostic(json.dumps({"resume": "ok ```rm -rf ~``` $ rm -rf ~\n$ x"}), [])
-        self.assertNotIn("rm -rf", s["resume"])
 
     def test_scripts_des_gestionnaires_de_fichiers(self):
         nautilus = REPO / "home/.local/share/nautilus/scripts/IA"
@@ -805,7 +660,7 @@ class IA(unittest.TestCase):
         eco = {"NC_POWER_SUPPLY": "batterie", "NC_PROFIL": "power-saver"}
         # Ce que tu lances toi-même marche toujours
         self.assertEqual(self.lancer("demander", "q", env_plus=eco).stdout.strip(), "Bonjour")
-        self.assertFalse(json.loads(self.lancer("--ia", "--json", prog="nc-demander", env_plus=eco).stdout)["coupee"])
+        self.assertFalse(json.loads(self.lancer("quelle", "--json", env_plus=eco).stdout)["coupee"])
         self.assertEqual(self.lancer("actif", env_plus=eco).returncode, 0)
         # Un automatisme (--fond, NC_IA_FOND=1) se met en pause, sans rien appeler
         Faux.requetes.clear()
@@ -833,79 +688,24 @@ class IA(unittest.TestCase):
         self.assertEqual(self.lancer("demander", "q", env_plus=hors).stdout.strip(), "Local")
         self.assertEqual(json.loads(self.lancer("quelle", "--json").stdout)["id"], "anthropic")
 
-    # ── L'IA qui agit ──
-    def preparer_agent(self):
-        self.programme("systemctl", 'echo "systemctl $*" >> "$JOURNAL"; case "$*" in *list-units*) echo "nc-ile.service loaded active running Ile";; '
-                                    '*is-active*) echo active;; esac')
-        for p in ("bluetoothctl", "nmcli", "wpctl", "busctl", "journalctl"):
-            self.programme(p, f'echo "{p} $*" >> "$JOURNAL"')
-        Faux.texte_ant = json.dumps({"reponse": "Je redémarre l'île et coupe le Bluetooth.", "actions": [
-            {"outil": "service_redemarrer", "args": {"nom": "nc-ile.service"}},
-            {"outil": "bluetooth", "args": {"etat": "off"}},
-            {"outil": "reglage", "args": {"cle": "IA_ACTIONS", "valeur": "auto"}},
-            {"outil": "service_redemarrer", "args": {"nom": "sshd.service"}},
-            {"outil": "shell", "args": {"cmd": "rm -rf ~"}}]})
-
     def appels(self):
         return self.journal.read_text() if self.journal.exists() else ""
 
-    def test_agir_coupe_par_defaut(self):
-        self.preparer_agent()
-        r = self.lancer("agir", "coupe le bluetooth")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("pas le droit", r.stderr)
-        self.assertFalse(Faux.requetes)
-
-    def test_agir_propose_puis_seulement_ce_qui_est_confirme(self):
-        self.preparer_agent()
-        self.reglages("IA_ACTIONS=confirmer\n")
-        r = self.lancer("agir", "--json", "redémarre l'île et coupe le bluetooth")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        plan = json.loads(r.stdout)
-        self.assertEqual([a["libelle"] for a in plan["actions"]], ["Redémarrer nc-ile.service", "Bluetooth : off"])
-        self.assertFalse(any(a["fait"] for a in plan["actions"]), "rien n'est fait avant la confirmation")
-        self.assertEqual(len(plan["refus"]), 3, plan["refus"])          # son propre réglage, service hors session, outil inconnu
-        self.assertNotIn("restart", self.appels())
-        self.assertNotIn("bluetoothctl power", self.appels())
-        consigne = json.dumps(Faux.requetes[-1]["corps"], ensure_ascii=False)
-        self.assertIn("service_redemarrer", consigne)
-        self.assertIn("nc-ile.service", consigne, "l'IA voit l'état des services")
-        # Une seule action confirmée : seulement elle
-        r = self.lancer("executer", plan["id"], "1", "--json")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("bluetoothctl power off", self.appels())
-        self.assertNotIn("systemctl --user restart", self.appels())
-        r = self.lancer("executer", plan["id"], "--json")
-        self.assertIn("systemctl --user restart nc-ile.service", self.appels())
-        self.assertEqual(self.appels().count("bluetoothctl power off"), 1, "une action faite ne se refait pas")
-        self.assertEqual(self.lancer("executer", "pas-un-plan").returncode, 1)
-
     def test_secrets_masques_avant_l_ia(self):
-        """Revue PRIV-01 : les secrets nommés par une variable (DB_PASSWORD=, TELEGRAM_TOKEN=, X-Secret-Key:…) passaient,
-        et le journal lu par « L'IA peut agir » (service_journal, sans confirmation) partait en clair."""
+        """Revue PRIV-01 : les secrets nommés par une variable (DB_PASSWORD=, TELEGRAM_TOKEN=, X-Secret-Key:…) passaient
+        dans le journal envoyé par « Expliquer » (nc-ia panne)."""
         secrets = ["DB_PASSWORD=zzz1", "MY_API_KEY=zzz2", "TELEGRAM_TOKEN=zzz3", "SECRET_KEY=zzz4", "X-Secret-Key: zzz5",
                    '{"access_token":"zzz6"}', "https://alice:zzz7@hote/x", "api.telegram.org/bot123456789:AAzzz8zzzzzzzzzzzzzzzzzzzz/getMe",
                    "Authorization: Basic enp6OTp4eA==", "-----BEGIN PRIVATE KEY-----", "zzz10", "-----END PRIVATE KEY-----",
                    "AKIAZZZ1100000000000", f"chemin {self.home}/.config/x"]
-        self.preparer_agent()
         self.programme("journalctl", "cat <<'FIN'\n" + "\n".join(secrets) + "\nauthentication failed for user\nFIN")
-        self.reglages("IA_ACTIONS=confirmer\n")
-        Faux.texte_ant = json.dumps({"reponse": "Je lis le journal.", "actions": [{"outil": "service_journal", "args": {"nom": "nc-ile.service"}}]})
-        r = self.lancer("agir", "--json", "pourquoi l'île plante")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        envoye = json.dumps(Faux.requetes[-1]["corps"], ensure_ascii=False)
-        self.assertIn("Résultats de tes lectures", envoye)
-        envoye = envoye[envoye.index("Résultats de tes lectures"):]
-        self.assertIn("authentication failed for user", envoye, "le reste du journal est gardé")
-        self.assertIn("chemin ~/.config/x", envoye, "le dossier personnel devient ~")
-        for x in ("zzz", "ZZZ", "enp6OTp4eA", str(self.home)):
-            self.assertNotIn(x, envoye)
-        # « Expliquer » une panne : même masquage
         self.programme("systemctl", f'printf "Description=Île\\nLoadState=loaded\\nFragmentPath={self.home}/.config/systemd/user/nc-ile.service\\n"')
         self.assertEqual(self.lancer("panne", "nc-ile.service").returncode, 0)
         envoye = json.dumps(Faux.requetes[-1]["corps"], ensure_ascii=False)
+        self.assertIn("authentication failed for user", envoye, "le reste du journal est gardé")
+        self.assertIn("chemin ~/.config/x", envoye, "le dossier personnel devient ~")
         self.assertIn("FragmentPath=~/.config/systemd/user/nc-ile.service", envoye)
-        for x in ("zzz", "ZZZ", str(self.home)):
+        for x in ("zzz", "ZZZ", "enp6OTp4eA", str(self.home)):
             self.assertNotIn(x, envoye)
 
     def test_mode_manuel_sans_choix_enregistre(self):
@@ -932,264 +732,6 @@ class IA(unittest.TestCase):
             self.assertNotIn("zzz", r)
         self.assertEqual(m.caviarder("client_secret=zz mon.app-token: zz"), "client_secret=[…] mon.app-token: […]")
 
-    def test_agir_organise_les_fenetres(self):
-        clients = [{"address": "0xa1", "class": "kitty", "title": "nvim", "mapped": True, "workspace": {"id": 2}, "floating": False, "size": [800, 600]},
-                   {"address": "0xb2", "class": "firefox", "title": "Docs", "mapped": True, "workspace": {"id": 2}, "floating": False, "size": [800, 600]},
-                   {"address": "0xc3", "class": "dropterm", "title": "t", "mapped": True, "workspace": {"id": -98}, "floating": True, "size": [1, 1]}]
-        self.programme("hyprctl", 'echo "hyprctl $*" >> "$JOURNAL"; case "$1" in clients) echo \'' + json.dumps(clients) + '\';; '
-                                  'workspaces) echo \'[{"id": 2, "name": "2", "windows": 2, "monitor": "eDP-1"}]\';; activeworkspace) echo \'{"id": 2}\';; esac')
-        for p in ("systemctl", "bluetoothctl", "nmcli", "wpctl", "busctl"):
-            self.programme(p, "exit 0")
-        Faux.texte_ant = json.dumps({"reponse": "Code sur le 1, navigateur sur le 2.", "actions": [
-            {"outil": "fenetre_bureau", "args": {"adresse": "0xa1", "bureau": 1}},
-            {"outil": "bureau_nommer", "args": {"bureau": 1, "nom": "Code"}},
-            {"outil": "fenetre_echanger", "args": {"adresse": "0xa1", "autre": "0xb2"}},
-            {"outil": "fenetre_bureau", "args": {"adresse": "0xc3", "bureau": 4}},
-            {"outil": "fenetre_bureau", "args": {"adresse": "0xb2", "bureau": 11}},
-            {"outil": "bureau_nommer", "args": {"bureau": 2, "nom": "x]]; os.exit()"}}]})
-        self.reglages("IA_ACTIONS=confirmer\n")
-        plan = json.loads(self.lancer("agir", "--json", "organise mes fenêtres").stdout)
-        self.assertEqual([x["libelle"] for x in plan["actions"]],
-                         ["kitty → bureau 1 (maintenant : bureau 2)", "Bureau 1 nommé « Code »", "Échanger kitty et firefox"])
-        self.assertEqual(len(plan["refus"]), 3, plan["refus"])     # terminal déroulant, bureau 11, nom piégé
-        envoye = json.dumps(Faux.requetes[-1]["corps"], ensure_ascii=False)
-        self.assertIn("0xa1 · kitty", envoye, "l'IA voit les fenêtres")
-        self.assertNotIn("dropterm", envoye)
-        self.assertNotIn("dispatch", self.appels(), "rien avant la confirmation")
-        self.lancer("executer", plan["id"], "--json")
-        j = self.appels()
-        self.assertIn("dispatch hl.dsp.window.move({ workspace = 1, follow = false, window = 'address:0xa1' })", j)
-        self.assertIn("dispatch hl.dsp.workspace.rename({ workspace = 1, name = [[Code]] })", j)
-        self.assertIn("dispatch hl.dsp.window.swap({ window = 'address:0xa1', target = 'address:0xb2' })", j)
-
-    def test_organiser_ce_bureau_seulement(self):
-        """Revue IA-06 : « Organiser ce bureau » ne touchait ce bureau que par la consigne ; maintenant la portée est dans
-        le plan : l'IA ne voit que ses fenêtres, et rien ne peut en sortir ni renommer un autre bureau."""
-        clients = [{"address": "0xa1", "class": "kitty", "title": "nvim", "mapped": True, "workspace": {"id": 2}, "floating": False, "size": [800, 600]},
-                   {"address": "0xb2", "class": "firefox", "title": "Docs", "mapped": True, "workspace": {"id": 2}, "floating": True, "size": [800, 600]},
-                   {"address": "0xd4", "class": "discord", "title": "Discord", "mapped": True, "workspace": {"id": 3}, "floating": False, "size": [800, 600]}]
-        self.programme("hyprctl", 'echo "hyprctl $*" >> "$JOURNAL"; case "$1" in clients) echo \'' + json.dumps(clients) + '\';; '
-                                  'workspaces) echo \'[{"id": 2, "name": "2", "windows": 2}, {"id": 3, "name": "3", "windows": 1}]\';; activeworkspace) echo \'{"id": 2}\';; esac')
-        for p in ("systemctl", "bluetoothctl", "nmcli", "wpctl", "busctl"):
-            self.programme(p, "exit 0")
-        Faux.texte_ant = json.dumps({"reponse": "ok", "actions": [
-            {"outil": "fenetre_echanger", "args": {"adresse": "0xa1", "autre": "0xb2"}},
-            {"outil": "fenetre_libre", "args": {"adresse": "0xb2", "etat": "on"}},
-            {"outil": "fenetre_bureau", "args": {"adresse": "0xa1", "bureau": 5}},
-            {"outil": "fenetre_bureau", "args": {"adresse": "0xd4", "bureau": 2}},
-            {"outil": "bureau_nommer", "args": {"bureau": 3, "nom": "Jeux"}}]})
-        self.reglages("IA_ACTIONS=confirmer\n")
-        r = self.lancer("agir", "--json", "--bureau", "2", "organise ce bureau")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        plan = json.loads(r.stdout)
-        self.assertEqual(plan["portee"], {"bureau": 2})
-        self.assertEqual([x["libelle"] for x in plan["actions"]], ["Échanger kitty et firefox", "firefox libre : on (déjà le cas)"])
-        self.assertEqual(len(plan["refus"]), 3, plan["refus"])   # vers le bureau 5, une fenêtre du bureau 3, renommer le 3
-        envoye = json.dumps(Faux.requetes[-1]["corps"], ensure_ascii=False)
-        self.assertNotIn("0xd4", envoye, "l'IA ne voit que les fenêtres de ce bureau")
-        self.assertNotIn("organise ce bureau 2", envoye)
-        # Poussée au bord de l'écran, une fenêtre passe sur l'écran voisin : remise sur ce bureau, et c'est dit
-        Faux.texte_ant = json.dumps({"reponse": "ok", "actions": [{"outil": "fenetre_direction", "args": {"adresse": "0xa1", "direction": "droite"}}]})
-        plan = json.loads(self.lancer("agir", "--json", "--bureau", "2", "kitty à droite").stdout)
-        apres = json.loads(json.dumps(clients)); apres[0]["workspace"]["id"] = 7       # après le déplacement : l'écran voisin
-        self.programme("hyprctl", 'echo "hyprctl $*" >> "$JOURNAL"; case "$1" in dispatch) : > "$HOME/bouge";; clients) '
-                                  'if [ -e "$HOME/bouge" ]; then echo \'' + json.dumps(apres) + '\'; else echo \'' + json.dumps(clients) + '\'; fi;; esac')
-        d = json.loads(self.lancer("executer", plan["id"], "--json").stdout)
-        self.assertEqual(d["actions"][0]["note"], "bord de l'écran : remise sur le bureau 2", "dit avec « Fait », pas caché")
-        self.assertIn("— bord de l'écran : remise sur le bureau 2", self.lancer("executer", plan["id"]).stdout)
-        self.assertIn("hl.dsp.window.move({ workspace = 2, follow = false, window = 'address:0xa1' })", self.appels())
-
-    def test_ranger_sans_rien_demander_puis_annuler(self):
-        """Super + Maj + O : l'IA range tout de suite (fenêtres et bureaux seulement), une notification de l'île le dit,
-        « Annuler » remet tout comme avant ; rien dans le Spotlight, même avec « L'IA peut agir » coupé."""
-        clients = [{"address": "0xa1", "class": "kitty", "title": "nvim", "mapped": True, "workspace": {"id": 2}, "floating": False, "fullscreen": 0, "at": [0, 0], "size": [800, 600]},
-                   {"address": "0xb2", "class": "firefox", "title": "Docs", "mapped": True, "workspace": {"id": 2}, "floating": True, "fullscreen": 0, "at": [100, 50], "size": [900, 700]}]
-        apres = json.loads(json.dumps(clients)); apres[0]["workspace"]["id"] = 1
-        self.programme("hyprctl", 'echo "hyprctl $*" >> "$JOURNAL"; case "$1" in dispatch|eval) case "$*" in *"workspace = 2"*) rm -f "$HOME/bouge";; *"workspace = 1"*) : > "$HOME/bouge";; esac;; '
-                                  'clients) if [ -e "$HOME/bouge" ]; then echo \'' + json.dumps(apres) + '\'; else echo \'' + json.dumps(clients) + '\'; fi;; '
-                                  'workspaces) echo \'[{"id": 1, "name": "1", "windows": 0}, {"id": 2, "name": "2", "windows": 2}]\';; activeworkspace) echo \'{"id": 2}\';; esac')
-        self.programme("notify-send", 'echo "notify $*" >> "$JOURNAL"; case "$*" in *annuler=*) echo annuler;; esac')
-        self.programme("qs", 'echo "qs $*" >> "$JOURNAL"')
-        Faux.texte_ant = json.dumps({"reponse": "ok", "actions": [
-            {"outil": "fenetre_bureau", "args": {"adresse": "0xa1", "bureau": 1}},
-            {"outil": "service_redemarrer", "args": {"nom": "nc-ile.service"}}]})
-        r = self.lancer("organiser")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        a = self.appels()
-        self.assertNotIn("qs ", a, "pas de Spotlight")
-        self.assertIn("hl.dsp.window.move({ workspace = 1, follow = false, window = 'address:0xa1' })", a)
-        self.assertNotIn("systemctl", a, "seulement les fenêtres et les bureaux")
-        self.assertIn("Fenêtres rangées", a)
-        self.assertIn("annuler=Annuler", a)
-        # « Annuler » : kitty revient sur le bureau 2
-        self.assertIn("hl.dsp.window.move({ workspace = 2, follow = false, window = 'address:0xa1' })", a)
-        self.assertFalse((self.home / "cache/nc/rangement-avant.json").exists())
-        # Tout d'un coup : un seul appel à Hyprland, dans la même image
-        self.assertEqual(a.count("hyprctl eval  hl.dispatch(hl.dsp.window.move({ workspace = 1"), 1)
-        # Rappuyer sans rien avoir changé : la disposition d'avant revient, sans IA
-        self.programme("notify-send", 'echo "notify $*" >> "$JOURNAL"')
-        self.journal.unlink()
-        self.lancer("organiser")                              # range (kitty → bureau 1)
-        self.assertTrue((self.home / "bouge").exists())
-        Faux.requetes.clear()
-        self.journal.unlink()
-        self.lancer("organiser")                              # rien n'a bougé depuis : remis comme avant
-        a = self.appels()
-        self.assertFalse(Faux.requetes, "pas d'IA pour remettre comme avant")
-        self.assertIn("hl.dsp.window.move({ workspace = 2, follow = false, window = 'address:0xa1' })", a)
-        self.assertIn("Disposition d'avant remise", a)
-        self.lancer("organiser")                              # et le suivant range à nouveau
-        self.assertTrue(Faux.requetes)
-        # Coupé : rien
-        self.reglages("IA_ORGANISER=non\n")
-        self.assertNotEqual(self.lancer("organiser").returncode, 0)
-        self.reglages("IA_MODE=non\n")
-        Faux.requetes.clear()
-        self.lancer("organiser")
-        self.assertFalse(Faux.requetes, "IA coupée : rien ne part")
-
-    def test_ranger_coupe_pendant_la_reponse(self):
-        """Revue B2-03 : les réglages étaient lus avant de demander à l'IA, le rangement fait après : l'IA coupée (ou le
-        rangement, ou les fenêtres) pendant qu'elle réfléchissait, les fenêtres bougeaient quand même."""
-        clients = [{"address": "0xa1", "class": "kitty", "title": "nvim", "mapped": True, "workspace": {"id": 2}, "floating": False, "fullscreen": 0, "at": [0, 0], "size": [800, 600]}]
-        self.programme("hyprctl", 'echo "hyprctl $*" >> "$JOURNAL"; case "$1" in clients) echo \'' + json.dumps(clients) + '\';; '
-                                  'workspaces) echo \'[{"id": 1, "name": "1", "windows": 0}, {"id": 2, "name": "2", "windows": 1}]\';; activeworkspace) echo \'{"id": 2}\';; esac')
-        self.programme("notify-send", 'echo "notify $*" >> "$JOURNAL"')
-        Faux.texte_ant = json.dumps({"reponse": "ok", "actions": [{"outil": "fenetre_bureau", "args": {"adresse": "0xa1", "bureau": 1}}]})
-        for coupure in ("IA_MODE=non", "IA_ORGANISER=non", "IA_GERER_FENETRES=non"):
-            with self.subTest(coupure=coupure):
-                if self.journal.exists():
-                    self.journal.unlink()
-                self.reglages("IA_PREFERENCE=rapide\n")
-                Faux.pendant = lambda c=coupure: self.reglages(f"IA_PREFERENCE=rapide\n{c}\n")
-                r = self.lancer("organiser")
-                self.assertEqual(r.returncode, 3, r.stderr)
-                a = self.appels()
-                self.assertTrue(Faux.requetes, "l'IA a bien été appelée avant la coupure")
-                self.assertNotIn("dispatch", a)
-                self.assertNotIn("hyprctl eval  hl.dispatch", a)
-                self.assertNotIn("Fenêtres rangées", a)
-                self.assertIn("notify", a.splitlines()[-1], "la coupure est dite")
-
-    def test_ce_bureau_inconnu_rien_n_est_range(self):
-        """Revue B2-12 : « ce bureau seulement » (Super + Ctrl + O) : si Hyprland ne dit pas quel bureau est affiché, la
-        portée était perdue et le rangement touchait tous les bureaux. Refusé à la place."""
-        clients = [{"address": "0xa1", "class": "kitty", "title": "nvim", "mapped": True, "workspace": {"id": 2}, "floating": False, "fullscreen": 0, "at": [0, 0], "size": [800, 600]},
-                   {"address": "0xd4", "class": "discord", "title": "Discord", "mapped": True, "workspace": {"id": 3}, "floating": False, "fullscreen": 0, "at": [0, 0], "size": [800, 600]}]
-        self.programme("hyprctl", 'echo "hyprctl $*" >> "$JOURNAL"; case "$1" in clients) echo \'' + json.dumps(clients) + '\';; '
-                                  'workspaces) echo \'[{"id": 2, "name": "2", "windows": 1}, {"id": 3, "name": "3", "windows": 1}]\';; '
-                                  'activeworkspace) echo "erreur de socket" >&2; exit 1;; esac')
-        self.programme("notify-send", 'echo "notify $*" >> "$JOURNAL"')
-        self.programme("qs", 'echo "qs $*" >> "$JOURNAL"')
-        Faux.texte_ant = json.dumps({"reponse": "ok", "actions": [{"outil": "fenetre_bureau", "args": {"adresse": "0xd4", "bureau": 2}}]})
-        for mode in ("auto", "confirmer"):
-            with self.subTest(mode=mode):
-                if self.journal.exists():
-                    self.journal.unlink()
-                Faux.requetes.clear()
-                self.reglages(f"IA_PREFERENCE=rapide\nIA_ORGANISER={mode}\n")
-                r = self.lancer("organiser", "--bureau")
-                self.assertNotEqual(r.returncode, 0)
-                a = self.appels()
-                self.assertFalse(Faux.requetes, "rien demandé à l'IA")
-                self.assertNotIn("dispatch", a)
-                self.assertNotIn("eval", a)
-                self.assertNotIn("qs ", a, "pas de plan sur tous les bureaux dans le Spotlight")
-                self.assertIn("quel bureau est affiché", a)
-
-    def test_ranger_ce_bureau_en_zones_libres(self):
-        """Super + Ctrl + O sur un Hyprland sans dispositions en Lua : chaque fenêtre dans sa zone (pourcentages de la
-        place sous la barre, marges de Hyprland déduites), devenue libre."""
-        clients = [{"address": "0xa1", "class": "code", "title": "projet", "mapped": True, "workspace": {"id": 2}, "monitor": 0, "floating": False, "fullscreen": 0, "at": [12, 54], "size": [780, 934]},
-                   {"address": "0xb2", "class": "firefox", "title": "Docs", "mapped": True, "workspace": {"id": 2}, "monitor": 0, "floating": False, "fullscreen": 0, "at": [800, 54], "size": [780, 934]}]
-        ecran = [{"id": 0, "x": 0, "y": 0, "width": 2560, "height": 1600, "scale": 1.6, "transform": 0, "reserved": [0, 42, 0, 0], "focused": True}]
-        self.programme("hyprctl", 'echo "hyprctl $*" >> "$JOURNAL"; case "$*" in *zones_dispo*) exit 7;; esac; case "$1" in clients) echo \'' + json.dumps(clients) + '\';; '
-                                  'monitors) echo \'' + json.dumps(ecran) + '\';; getoption) case "$2" in *gaps_out) echo \'{"css": "10 10 10 10"}\';; '
-                                  '*) echo \'{"css": "4 4 4 4"}\';; esac;; workspaces) echo \'[{"id": 2, "name": "2", "windows": 2}]\';; '
-                                  'activeworkspace) echo \'{"id": 2}\';; esac')
-        self.programme("notify-send", 'echo "notify $*" >> "$JOURNAL"')
-        Faux.texte_ant = json.dumps({"reponse": "ok", "actions": [
-            {"outil": "fenetre_zone", "args": {"adresse": "0xa1", "x": 0, "y": 0, "largeur": 60, "hauteur": 100}},
-            {"outil": "fenetre_zone", "args": {"adresse": "0xb2", "x": 60, "y": 0, "largeur": 40, "hauteur": 100}},
-            {"outil": "fenetre_zone", "args": {"adresse": "0xb2", "x": 70, "y": 0, "largeur": 40, "hauteur": 100}}]})
-        r = self.lancer("organiser", "--bureau")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        a = self.appels()
-        self.assertIn("1600 x 1000 points", json.dumps(Faux.requetes[-1]["corps"], ensure_ascii=False), "l'IA connaît l'écran")
-        self.assertIn("fenetre_zone", json.dumps(Faux.requetes[-1]["corps"], ensure_ascii=False))
-        # Place utile : x 10 → 1590, y 52 (barre 42 + marge 10) → 990 ; 8 points entre deux fenêtres
-        self.assertIn("hl.dsp.window.float({ action = 'set', window = 'address:0xa1' })", a)
-        self.assertIn("hl.dsp.window.resize({ x = 944, y = 938, window = 'address:0xa1' })", a)
-        self.assertIn("hl.dsp.window.move({ x = 10, y = 52, window = 'address:0xa1' })", a)
-        self.assertIn("hl.dsp.window.resize({ x = 628, y = 938, window = 'address:0xb2' })", a)
-        self.assertIn("hl.dsp.window.move({ x = 962, y = 52, window = 'address:0xb2' })", a)
-        self.assertEqual(a.count("window.move({ x ="), 2, "une zone qui sort de l'écran est refusée")
-
-    def test_ranger_ce_bureau_en_zones_en_tuiles(self):
-        """Super + Ctrl + O : les zones de l'IA deviennent la disposition nc-zones du bureau (arbre de découpes) ; les
-        fenêtres restent en tuiles, les raccourcis habituels marchent (avant : libres, hors du tuilage)."""
-        clients = [{"address": "0xa1", "class": "code", "title": "projet", "mapped": True, "workspace": {"id": 2}, "monitor": 0, "floating": True, "fullscreen": 0, "at": [12, 54], "size": [780, 934]},
-                   {"address": "0xb2", "class": "firefox", "title": "Docs", "mapped": True, "workspace": {"id": 2}, "monitor": 0, "floating": False, "fullscreen": 0, "at": [800, 54], "size": [780, 450]},
-                   {"address": "0xc3", "class": "discord", "title": "Discord", "mapped": True, "workspace": {"id": 2}, "monitor": 0, "floating": False, "fullscreen": 0, "at": [800, 510], "size": [780, 450]}]
-        self.programme("hyprctl", 'echo "hyprctl $*" >> "$JOURNAL"; case "$1" in clients) echo \'' + json.dumps(clients) + '\';; '
-                                  'monitors) echo \'[{"id": 0, "width": 2560, "height": 1600, "scale": 1.6, "focused": true}]\';; '
-                                  'workspaces) echo \'[{"id": 2, "name": "2", "windows": 3}]\';; activeworkspace) echo \'{"id": 2}\';; esac')
-        self.programme("notify-send", 'echo "notify $*" >> "$JOURNAL"; case "$*" in *annuler=*) echo annuler;; esac')
-        Faux.texte_ant = json.dumps({"reponse": "ok", "actions": [
-            {"outil": "fenetre_zone", "args": {"adresse": "0xa1", "x": 0, "y": 0, "largeur": 60, "hauteur": 100}},
-            {"outil": "fenetre_zone", "args": {"adresse": "0xb2", "x": 60, "y": 0, "largeur": 40, "hauteur": 50}},
-            {"outil": "fenetre_zone", "args": {"adresse": "0xc3", "x": 60, "y": 50, "largeur": 40, "hauteur": 50}}]})
-        r = self.lancer("organiser", "--bureau")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        tout = self.appels()
-        a = next(l for l in tout.splitlines() if "nc.zones_poser" in l)       # l'appel du rangement
-        self.assertIn('nc.zones_poser(2, { sens = "v", r = 0.6, a = { f = "0xa1" }, b = { sens = "h", r = 0.5, a = { f = "0xb2" }, '
-                      'b = { f = "0xc3" } } })', a)
-        self.assertIn("hl.dsp.window.float({ action = 'unset', window = 'address:0xa1' })", a, "remise en tuiles")
-        self.assertNotIn("action = 'set'", a, "plus jamais libre")
-        self.assertNotIn("window.move({ x =", a)
-        self.assertIn("Bureau 2 : 3 fenêtre(s) en zones", tout)
-        self.assertIn("nc.zones_retirer(2)", tout, "« Annuler » rend la disposition habituelle")
-
-    def test_tes_dispositions(self):
-        """IDÉE-1 : un rangement en zones gardé est mémorisé pour ses applis (classes) ; ces applis de nouveau réunies sur
-        un bureau : « Reprendre ta disposition ? » ; Oui la pose sans IA ; Non trois fois : plus proposé."""
-        clients = [{"address": "0xa1", "class": "code", "mapped": True, "workspace": {"id": 2}, "floating": False, "fullscreen": 0, "at": [10, 52], "size": [940, 938]},
-                   {"address": "0xb2", "class": "firefox", "mapped": True, "workspace": {"id": 2}, "floating": False, "fullscreen": 0, "at": [958, 52], "size": [632, 938]}]
-        (self.home / "clients.json").write_text(json.dumps(clients))
-        self.programme("hyprctl", 'echo "hyprctl $*" >> "$JOURNAL"; case "$*" in *"error(\'non\')"*) [ -e "$HOME/zones" ] || exit 7;; esac; '
-                                  'case "$1" in clients) cat "$HOME/clients.json";; workspaces) echo \'[{"id": 2, "name": "2"}]\';; esac')
-        self.programme("notify-send", 'echo "notify $*" >> "$JOURNAL"; cat "$HOME/reponse" 2>/dev/null')
-        etat = self.home / "cache/nc/rangement-avant.json"; etat.parent.mkdir(parents=True, exist_ok=True)
-        photo = {a["address"]: dict(bureau=2, libre=False, classe=a["class"], plein=0, at=a["at"], taille=a["size"]) for a in clients}
-        arbre = {"sens": "v", "r": 0.6, "a": {"f": "0xa1"}, "b": {"f": "0xb2"}}
-        etat.write_text(json.dumps({"portee": 2, "apres": {"fenetres": photo, "bureaux": {"2": "2"}}, "arbres": {"2": arbre}, "fenetres": {}, "bureaux": {}}))
-        (self.home / "zones").write_text("")                  # les zones sont toujours posées
-        self.assertEqual(self.lancer("disposition-garder", env_plus={"XDG_STATE_HOME": str(self.home / "state")}).returncode, 0)
-        memo = json.loads((self.home / "state/noctalia-config/dispositions.json").read_text())
-        self.assertEqual(memo["code+firefox"]["arbre"], {"sens": "v", "r": 0.6, "a": {"f": "code"}, "b": {"f": "firefox"}})
-        # Plus tard, d'autres fenêtres de ces applis sur le bureau 3 : proposé, et Oui pose la disposition
-        (self.home / "zones").unlink()
-        clients = [dict(c, address=c["address"] + "9", workspace={"id": 3}) for c in clients][::-1]
-        (self.home / "clients.json").write_text(json.dumps(clients))
-        (self.home / "reponse").write_text("oui")
-        env = {"XDG_STATE_HOME": str(self.home / "state")}
-        self.assertEqual(self.lancer("disposition-proposer", "3", env_plus=env).returncode, 0)
-        a = self.appels()
-        self.assertIn("Reprendre ta disposition ?", a)
-        self.assertIn('nc.zones_poser(3, { sens = "v", r = 0.6, a = { f = "0xa19" }, b = { f = "0xb29" } })', a)
-        self.assertFalse(Faux.requetes, "sans IA")
-        # Non trois fois : plus proposé
-        (self.home / "reponse").write_text("non")
-        for _ in range(3):
-            (self.home / "cache/nc/disposition-proposee").unlink(missing_ok=True)
-            self.lancer("disposition-proposer", "3", env_plus=env)
-        (self.home / "cache/nc/disposition-proposee").unlink(missing_ok=True)
-        self.journal.unlink()
-        self.lancer("disposition-proposer", "3", env_plus=env)
-        self.assertNotIn("Reprendre", self.appels())
-        self.assertEqual(json.loads((self.home / "state/noctalia-config/dispositions.json").read_text())["code+firefox"]["refus"], 3)
-
     def test_chargement_garde_le_path_des_tests(self):
         """B1R3-6 : nc-ia chargé ici mettait ~/.local/bin… devant les faux du garde-fou, pour tous les tests suivants
         (python3 -m unittest tests.test_ia tests.test_garde_fou échouait)."""
@@ -1197,93 +739,6 @@ class IA(unittest.TestCase):
         charger_nc_ia("ncia_path")
         self.assertEqual(os.environ["PATH"], avant)
         self.assertIn('os.environ["PATH"] = os.pathsep.join(', (BIN / "nc-ia").read_text(), "nc-ia inchangé pour l'utilisateur")
-
-    def test_zones_en_arbre_de_decoupes(self):
-        m = charger_nc_ia("ncia_zones")
-        self.assertEqual(m.arbre_zones({"a": (0, 0, 100, 100)}), {"f": "a"})
-        self.assertEqual(m.arbre_zones({"a": (0, 0, 50, 100), "b": (50, 0, 50, 60), "c": (50, 60, 50, 40)}),
-                         {"sens": "v", "r": 0.5, "a": {"f": "a"}, "b": {"sens": "h", "r": 0.6, "a": {"f": "b"}, "b": {"f": "c"}}})
-        # Des zones avec des marges ou des trous se découpent quand même
-        self.assertEqual(m.arbre_zones({"a": (0, 0, 48, 100), "b": (52, 0, 48, 100)})["sens"], "v")
-        # Revue ZON-02 : un arrondi de l'IA (61 % à côté de 60 %) reste une coupe, posée entre les deux bords
-        t = m.arbre_zones({"a": (0, 0, 61, 100), "b": (60, 0, 40, 50), "c": (60, 50, 40, 50)})
-        self.assertEqual((t["sens"], t["r"], t["b"]["sens"]), ("v", 0.605, "h"))
-        self.assertEqual(m.arbre_zones({"a": (0, 0, 33, 100), "b": (33, 0, 33, 100), "c": (66, 0, 34, 100)})["sens"], "v")
-        # Un moulinet (aucune coupe ne traverse sans couper une zone) : une découpe simple, jamais rien
-        moulinet = {"a": (0, 0, 60, 40), "b": (60, 0, 40, 60), "c": (40, 60, 60, 40), "d": (0, 40, 40, 60), "e": (40, 40, 20, 20)}
-        t = m.arbre_zones(moulinet)
-        feuilles = lambda n: [n["f"]] if "f" in n else feuilles(n["a"]) + feuilles(n["b"])
-        self.assertEqual(sorted(feuilles(t)), sorted(moulinet))
-
-    def test_agir_permissions_reverifiees(self):
-        self.preparer_agent()
-        self.reglages("IA_ACTIONS=confirmer\nIA_GERER_RESEAU=non\n")
-        plan = json.loads(self.lancer("agir", "--json", "x").stdout)
-        self.assertEqual([a["outil"] for a in plan["actions"]], ["service_redemarrer"])
-        self.assertNotIn("bluetooth(", json.dumps(Faux.requetes[-1]["corps"], ensure_ascii=False), "outil non proposé à l'IA")
-        # Permission retirée entre la proposition et la confirmation : refusée à l'exécution
-        self.reglages("IA_ACTIONS=confirmer\nIA_GERER_RESEAU=non\nIA_GERER_SERVICES=non\n")
-        d = json.loads(self.lancer("executer", plan["id"], "--json").stdout)
-        self.assertFalse(d["actions"][0]["ok"])
-        self.assertNotIn("restart", self.appels())
-        self.reglages("IA_MODE=non\nIA_ACTIONS=confirmer\n")
-        self.assertEqual(self.lancer("executer", plan["id"]).returncode, 3)
-
-    def test_reglages_relus_avant_chaque_action(self):
-        """Revue B2-02 : les réglages étaient lus une fois pour tout le plan : l'IA coupée pendant la première action
-        n'empêchait pas la deuxième."""
-        conf = self.home / ".config/nc/reglages.conf"
-        for coupure, code in (("IA_MODE=non", 3), ("IA_ACTIONS=non", 1), ("IA_GERER_RESEAU=non", 1)):
-            with self.subTest(coupure=coupure):
-                if self.journal.exists():
-                    self.journal.unlink()
-                self.preparer_agent()
-                self.reglages("IA_ACTIONS=confirmer\n")
-                plan = json.loads(self.lancer("agir", "--json", "x").stdout)
-                self.assertEqual([a["outil"] for a in plan["actions"]], ["service_redemarrer", "bluetooth"])
-                # La première action (redémarrer l'île) coupe ce réglage pendant qu'elle se fait
-                self.programme("systemctl", 'echo "systemctl $*" >> "$JOURNAL"; case "$*" in *restart*) '
-                                            f'printf "%s\\n" "{coupure}" >> "{conf}";; *is-active*) echo active;; '
-                                            '*list-units*) echo "nc-ile.service loaded active running Ile";; esac')
-                r = self.lancer("executer", plan["id"], "--json")
-                self.assertEqual(r.returncode, code, r.stdout + r.stderr)
-                # Même coupé en route, le plan gardé est écrit : le Spotlight montre la première comme faite
-                montre = json.loads(r.stdout)
-                self.assertTrue(montre["actions"][0]["ok"])
-                self.assertFalse(montre["actions"][1].get("ok"))
-                self.assertIn("systemctl --user restart nc-ile.service", self.appels())
-                self.assertNotIn("bluetoothctl power", self.appels(), "la deuxième action ne se fait pas")
-                d = json.loads((self.home / "run/nc-ia/plans" / f"{plan['id']}.json").read_text())
-                self.assertTrue(d["actions"][0]["fait"] and d["actions"][0]["ok"], "la première est gardée comme faite")
-
-    def test_agir_coupe_pendant_la_reponse(self):
-        """Contre-relecture de B2 : IA ou actions coupées pendant que l'IA proposait son plan, ses lectures de journaux
-        étaient quand même faites et renvoyées à l'IA dans une deuxième requête, et le plan gardé."""
-        plans = self.home / "run/nc-ia/plans"
-        for coupure, tour, code in (("IA_MODE=non", 1, 3), ("IA_ACTIONS=non", 1, 1), ("IA_GERER_SERVICES=non", 1, 1),
-                                    ("IA_MODE=non", 2, 3)):
-            with self.subTest(coupure=coupure, tour=tour):
-                if self.journal.exists():
-                    self.journal.unlink()
-                shutil.rmtree(plans, ignore_errors=True)
-                self.preparer_agent()
-                Faux.texte_ant = json.dumps({"reponse": "je lis", "actions": [{"outil": "service_journal", "args": {"nom": "nc-ile.service"}}]})
-                self.reglages("IA_ACTIONS=confirmer\n")
-                Faux.requetes.clear()
-                vus = []
-
-                def pendant(c=coupure, t=tour):
-                    vus.append(1)
-                    if len(vus) == t:
-                        self.reglages(f"IA_ACTIONS=confirmer\n{c}\n")
-                Faux.pendant = pendant
-                r = self.lancer("agir", "--json", "pourquoi l'île plante")
-                self.assertEqual(r.returncode, code, r.stdout + r.stderr)
-                self.assertEqual(len([q for q in Faux.requetes if q["chemin"] == "/ant/messages"]), tour,
-                                 "aucune requête de plus une fois coupé")
-                if tour == 1:
-                    self.assertNotIn("journalctl", self.appels(), "aucun journal lu une fois coupé")
-                self.assertFalse(list(plans.glob("*.json")) if plans.exists() else [], "aucun plan gardé")
 
     def test_relais_coupe_pendant_la_premiere_ia(self):
         """Contre-relecture de B2 : en automatique, l'IA coupée pendant que la première échouait, la question partait
@@ -1294,47 +749,6 @@ class IA(unittest.TestCase):
         r = self.lancer("demander", "question")
         self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
         self.assertFalse([q for q in Faux.requetes if q["chemin"] == "/oai/chat/completions"], "pas de relais une fois coupée")
-
-    def test_plan_jamais_a_moitie_ecrit(self):
-        """Contre-relecture de B2 : interrompu entre l'écriture et le renommage, garder_plan laissait son fichier
-        temporaire dans le dossier des plans."""
-        m = charger_nc_ia("nc_ia_garder_plan")
-        m.PLANS = self.home / "plans"
-        with self.assertRaises(TypeError):
-            m.garder_plan({"id": "0123456789abcdef", "actions": [object()]})     # échoue au milieu de l'écriture
-        self.assertEqual([f.name for f in m.PLANS.iterdir()], [], "aucun fichier temporaire laissé")
-
-    def test_agir_lance_les_outils_du_bureau(self):
-        # Revue Codex IA-01 : les programmes de ~/.local/bin (nc-brightness, nc-paquets) sont bien trouvés
-        b = self.home / ".local/bin"
-        for nom in ("nc-brightness", "nc-paquets"):
-            (b / nom).write_text(f'#!/bin/sh\necho "{nom} $*" >> "$JOURNAL"\n')
-            (b / nom).chmod(0o755)
-        Faux.texte_ant = json.dumps({"reponse": "ok", "actions": [{"outil": "luminosite", "args": {"pourcent": 40}},
-                                                                  {"outil": "maj_verifier", "args": {}}]})
-        self.reglages("IA_ACTIONS=confirmer\nIA_GERER_MAJ=oui\n")
-        plan = json.loads(self.lancer("agir", "--json", "baisse la luminosité").stdout)
-        self.assertEqual([a["outil"] for a in plan["actions"]], ["luminosite", "maj_verifier"], plan)
-        d = json.loads(self.lancer("executer", plan["id"], "--json").stdout)
-        self.assertTrue(all(a["ok"] for a in d["actions"]), d)
-        self.assertIn("nc-brightness set 40", self.appels())
-        self.assertIn("nc-paquets verifier", self.appels())
-
-    def test_executer_deux_fois_en_meme_temps(self):
-        # Revue Codex IA-02 : deux confirmations simultanées, l'action n'est faite qu'une fois
-        self.preparer_agent()
-        self.programme("bluetoothctl", 'echo "bluetoothctl $*" >> "$JOURNAL"; sleep 1')
-        self.reglages("IA_ACTIONS=confirmer\n")
-        plan = json.loads(self.lancer("agir", "--json", "x").stdout)
-        resultats = []
-        fils = [threading.Thread(target=lambda: resultats.append(self.lancer("executer", plan["id"], "1", "--json")))
-                for _ in range(2)]
-        for f in fils:
-            f.start()
-        for f in fils:
-            f.join()
-        self.assertEqual(self.appels().count("bluetoothctl power off"), 1, self.appels())
-        self.assertEqual(sorted(r.returncode for r in resultats), [0, 0])
 
     def env_test(self):
         return dict(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / ".config"), XDG_CACHE_HOME=str(self.home / "cache"),
@@ -1347,53 +761,6 @@ class IA(unittest.TestCase):
         while texte not in self.appels():
             self.assertLess(time.time(), fin, f"« {texte} » jamais vu : " + self.appels())
             time.sleep(0.05)
-
-    def test_plan_interrompu_jamais_rejoue(self):
-        """Revue B2-01 : le Spotlight fermé pendant une action arrêtait l'exécution (SIGTERM) avant que le plan soit
-        écrit ; la confirmation suivante refaisait l'action déjà faite. Une action commencée est notée avant d'être
-        lancée : interrompue, elle est montrée comme telle, jamais refaite toute seule."""
-        import signal
-        self.preparer_agent()
-        self.reglages("IA_ACTIONS=confirmer\n")
-        plan = json.loads(self.lancer("agir", "--json", "x").stdout)
-        self.programme("bluetoothctl", 'case "$*" in *power*) echo "bluetoothctl $*" >> "$JOURNAL"; exec sleep 30;; esac')
-        p = subprocess.Popen([str(self.home / ".local/bin/nc-ia"), "executer", plan["id"], "1", "--json"], env=self.env_test(),
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        self.addCleanup(lambda: p.poll() is None and p.kill())
-        self.attendre_journal("bluetoothctl power off")
-        p.send_signal(signal.SIGTERM)
-        p.communicate(timeout=10)
-        self.programme("bluetoothctl", 'echo "bluetoothctl $*" >> "$JOURNAL"')
-        r = self.lancer("executer", plan["id"], "--json")
-        self.assertEqual(self.appels().count("bluetoothctl power off"), 1, "une action commencée ne se refait pas")
-        d = json.loads(r.stdout)
-        bt = d["actions"][1]
-        self.assertTrue(bt["fait"])
-        self.assertFalse(bt["ok"])
-        self.assertIn("interrompue", bt["resultat"])
-        self.assertTrue(d["actions"][0]["ok"], "les autres actions, elles, se font")
-        self.assertIn("interrompue", self.lancer("executer", plan["id"]).stdout)
-
-    def test_ia_coupee_pendant_l_attente_du_verrou(self):
-        # Revue IA-05 : une confirmation qui attend le verrou relit les réglages ; l'IA coupée entre-temps, rien ne se fait
-        import fcntl, time
-        self.preparer_agent()
-        self.reglages("IA_ACTIONS=confirmer\n")
-        plan = json.loads(self.lancer("agir", "--json", "x").stdout)
-        verrou = open(self.home / "run/nc-ia/plans" / f"{plan['id']}.lock", "a")
-        fcntl.flock(verrou, fcntl.LOCK_EX)
-        env = dict(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / ".config"), XDG_CACHE_HOME=str(self.home / "cache"),
-                   XDG_RUNTIME_DIR=str(self.home / "run"), PATH=f"{self.faux}:/usr/bin:/bin", NC_LANGUE="fr",
-                   JOURNAL=str(self.journal), NC_POWER_SUPPLY="secteur", NC_PROFIL="balanced", NC_IA_EN_LIGNE="1")
-        p = subprocess.Popen([str(self.home / ".local/bin/nc-ia"), "executer", plan["id"], "1", "--json"], env=env,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        time.sleep(0.8)                                    # elle a vérifié les réglages et attend le verrou
-        self.reglages("IA_MODE=non\nIA_ACTIONS=confirmer\n")
-        fcntl.flock(verrou, fcntl.LOCK_UN)
-        verrou.close()
-        p.wait(20)
-        self.assertNotEqual(p.returncode, 0)
-        self.assertNotIn("bluetoothctl power", self.appels())
 
     def test_programme_qui_echoue_apres_un_debut(self):
         # Revue Codex IA-03 : un début de réponse puis un code d'erreur, c'est un échec, pas une réponse
@@ -1808,48 +1175,6 @@ echo "Unknown option: standalone"; exit 1''')
         self.assertEqual(vivants(), [], "ni le programme, ni son sous-processus")
         p.stdout.close()
 
-    def test_question_du_spotlight_abandonnee_arrete_le_programme(self):
-        """Revue B2-04 : nc-demander (« ? » du Spotlight) charge nc-ia comme un module : le gestionnaire de SIGTERM de
-        nc-ia n'était pas posé, Échap laissait le programme d'IA et son sous-processus aller au bout."""
-        import random, signal, time
-        # Des nombres propres à ce lancement : deux suites en même temps ne voient (ni ne tuent) pas les sleep de l'autre
-        m1, m2 = (str(random.randint(10**8, 10**9 - 1)) for _ in range(2))
-        self.programme("opencode", f'sleep {m1} & echo "début"; sleep {m2}')
-        self.reglages("IA_MODE=manuel\nIA_CHOIX=opencode\n")
-        self.lancer("etat")                                    # prépare les faux programmes
-
-        def vivants():
-            r = []
-            for d in Path("/proc").iterdir():
-                try:
-                    argv = (d / "cmdline").read_bytes().split(b"\0")[:2]
-                except OSError:
-                    continue
-                if d.name.isdigit() and argv in ([b"sleep", m1.encode()], [b"sleep", m2.encode()]):
-                    r.append(int(d.name))
-            return r
-
-        def nettoyer():
-            for pid in vivants():
-                os.kill(pid, signal.SIGKILL)
-        self.addCleanup(nettoyer)
-        p = subprocess.Popen([str(self.home / ".local/bin/nc-demander"), "--flux", "question"], env=self.env_test(),
-                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-        self.addCleanup(lambda: p.poll() is None and p.kill())
-        while "début" not in p.stdout.readline():
-            self.assertIsNone(p.poll())
-        limite = time.monotonic() + 10                          # le second sleep démarre juste après « début »
-        while len(vivants()) < 2 and time.monotonic() < limite:
-            time.sleep(0.05)
-        self.assertEqual(len(vivants()), 2)
-        p.send_signal(signal.SIGTERM)
-        self.assertEqual(p.wait(10), 143)
-        fin = time.monotonic() + 10                             # garde-fou : la fin du groupe suit de près
-        while vivants() and time.monotonic() < fin:
-            time.sleep(0.05)
-        self.assertEqual(vivants(), [], "ni le programme, ni son sous-processus")
-        p.stdout.close()
-
     def test_expliquer_une_panne(self):
         """nc-panne → « Expliquer » : l'état et la fin du journal du service, secrets masqués, jamais un service inconnu."""
         self.programme("systemctl", 'case "$*" in *nc-ile.service*) printf "Description=Île\\nLoadState=loaded\\nResult=core-dump\\n";; '
@@ -1976,7 +1301,7 @@ echo "Unknown option: standalone"; exit 1''')
         self.assertEqual(r.returncode, 3)
         self.assertIn("désactivée", r.stdout)
         self.assertEqual(self.lancer("actif").returncode, 1)
-        self.assertTrue(json.loads(self.lancer("--ia", "--json", prog="nc-demander").stdout)["coupee"])
+        self.assertTrue(json.loads(self.lancer("quelle", "--json").stdout)["coupee"])
         r = self.lancer("demander", "--flux", "q", prog="nc-assistant")
         self.assertIn("désactivée", r.stdout)
         r = self.lancer("start", prog="nc-dictee")
@@ -1988,35 +1313,9 @@ echo "Unknown option: standalone"; exit 1''')
                         prog="nc-claude")
         self.assertEqual(r.returncode, 0)
         self.assertFalse((self.home / "run/nc-claude/etat.json").exists())
-        # « Que se passe-t-il ? » : le résumé de nc-diag et ses réparations, sans IA, code 0
-        s = self.diag_json(self.bilan_diag())
-        self.assertEqual((s["source"], s["raison"], s["ia"]), ("sans_ia", "coupee", ""))
-        self.assertEqual(s["resume"], "1 problème : l'île est en panne.")
-        self.assertEqual(s["reparations"], ["redemarrer:nc-ile.service", "demarrer:nc-pouls.service"])
         r = self.lancer("diagnostic")
         self.assertEqual(r.returncode, 3)
         self.assertFalse(Faux.requetes, "rien n'est envoyé quand l'IA est coupée")
-
-    def test_spotlight_peut_imposer_ou_couper(self):
-        self.reglages("SPOTLIGHT_IA=non\n")
-        d = json.loads(self.lancer("--ia", "--json", prog="nc-demander").stdout)
-        self.assertTrue(d["coupee"])
-        self.reglages("SPOTLIGHT_IA=anthropic\n")
-        d = json.loads(self.lancer("--ia", "--json", prog="nc-demander").stdout)
-        self.assertEqual((d["nom"], d["agent"], d["coupee"]), ("Claude (API Anthropic)", "claude", False))
-        self.assertEqual(d["nom_texte"], "Claude (API Anthropic)")
-        self.reglages("SPOTLIGHT_IA=assistant\n")       # ancienne valeur : JARVIS, pas configuré ici
-        self.assertEqual(json.loads(self.lancer("--ia", "--json", prog="nc-demander").stdout)["nom"], "")
-        # JARVIS choisie : « ? » lui va, mais « ! » et « @ » (usage texte, sans outils) vont à la première IA sans outils ;
-        # l'île montre celle qui répondra vraiment
-        faux = self.home / ".local/bin/nc-assistant"
-        faux.unlink()
-        faux.write_text("print('{\"t\": \"JARVIS\"}')\n")
-        (self.home / ".config/nc/assistant.conf").write_text("URL=https://exemple.invalid\n")
-        (self.home / ".config/nc/assistant.conf").chmod(0o600)
-        self.reglages("IA_MODE=manuel\nIA_CHOIX=jarvis\n")
-        d = json.loads(self.lancer("--ia", "--json", prog="nc-demander").stdout)
-        self.assertEqual((d["nom"], d["nom_texte"]), ("JARVIS", "Claude (API Anthropic)"))
 
     # ── Raccourci décrit en mots (« + Ajouter » de la fiche Super + /) ──
     def preparer_raccourci(self):

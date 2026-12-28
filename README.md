@@ -139,7 +139,7 @@ Les principaux : **Super + R** recherche · **Super + W** fonds d'écran · **Su
 | Thèmes : un carrousel dans l'île, un mini bureau par thème (fond, pilule, fenêtres, couleurs ; `←` `→` ou molette, `Entrée` applique, `Échap` ferme sans rien changer) ; aussi dans la recherche (« Thèmes ») ; en terminal : `nc-reglages themes --json` (liste en lecture seule) | **Super + Alt + T** |
 | VPN : les tunnels VPN et WireGuard de NetworkManager dans un panneau de l'île (plusieurs tunnels à la fois, « Déconnecter » par tunnel, « Tout déconnecter », import d'un `.ovpn` ou `.conf` refusé s'il fait exécuter un script) ; un bouclier et « Fournisseur · pays » dans la pilule quand un tunnel est monté ; en terminal : `nc-vpn` | **Super + Alt + V** |
 | Revenir au bureau précédent | **Super + chiffre** du bureau où tu es déjà |
-| IA sur le texte sélectionné (résumer, traduire, corriger…) · expliquer une zone de l'écran | **Super + I** · **Super + Maj + I** |
+| L'IA explique une zone de l'écran | **Super + Maj + I** |
 | Le terminal écrit la commande décrite (relue avant Entrée) | **Alt + I** |
 | Terminal moderne : historique, fichiers et dossiers en liste filtrable (fzf) · sauter vers un dossier · git lisible, lazygit, yazi | **Ctrl + R** / **Ctrl + T** / **Alt + C** · `z` `zi` · `lg` `y` ; `nc-outils` liste ce qui est actif (réglage « Outils modernes ») |
 | Espace de code : le sélecteur de projets de l'île façon Raycast (recherche floue, aperçu : branche, derniers commits, README ; Tab choisit l'agent, Ctrl + G ouvre la page GitHub), puis Neovim + l'agent de l'IA (Claude Code, Codex…) + lazygit dans une fenêtre kitty ; sans l'île, le même sélecteur dans kitty | **Super + X** (`nc-code`) |
@@ -187,8 +187,8 @@ Horloges mondiales : le réglage `HORLOGES_VILLES` (8 villes au plus, sans rése
 Sans choix manuel, un calcul passe dans Actions si aucune appli ne commence par la saisie. Les autres recherches sans
 préfixe restent dans Applis : ouvre l’onglet Actions pour chercher un réglage, une commande ou une action.
 Actions : `> commande`, **`? question`** (et toute question comme « comment changer le fond d'écran » : réponses instantanées de la config, sans IA — réglages, raccourcis,
-commandes, documentation, `nc-aide-config` ; Entrée sur un réglage ouvre la fenêtre des réglages dessus, l'IA reste
-proposée en dernier ; la recherche de la fenêtre des réglages comprend aussi ces questions), et
+commandes, documentation, `nc-aide-config` ; Entrée sur un réglage ouvre la fenêtre des réglages dessus ;
+la recherche de la fenêtre des réglages comprend aussi ces questions), et
 **`+ nom` pour installer un logiciel** (dépôts de ta distribution, AUR avec paru ou yay, Flatpak ; `nc-logiciels`) :
 Entrée ouvre un terminal qui l’installe, après ton mot de passe (et la recette PKGBUILD pour l’AUR). Dans Actions, en tapant sans
 préfixe, deux logiciels à installer dont le nom commence par ta saisie s’ajoutent en bas (réglage « Logiciels à
@@ -241,13 +241,10 @@ est en français.
 **L'IA du bureau** ([détails](docs/ia.md)) : une clé d'API (Anthropic, OpenAI, Gemini, Mistral, Groq, DeepSeek,
 OpenRouter), Claude Code, Codex, Gemini CLI, OpenCode, Oh My Pi (`omp`), Ollama ou JARVIS — **automatique** (la meilleure disponible, la
 suivante si elle échoue), **choisie**, ou **aucune** (tout est coupé, sur toutes les distributions) dans
-**nc-reglages → Intelligence artificielle**. Elle répond au `? ` du Spotlight, travaille sur le texte sélectionné
-(**Super + I**, ou `! ` dans le Spotlight : résumer, traduire, corriger…), explique une zone de l'écran
+**nc-reglages → Intelligence artificielle**. Elle explique une zone de l'écran
 (**Super + Maj + I**), écrit une commande dans le terminal (**Alt + I**, à relire avant Entrée ; `ia question`).
 Aussi : pastille IA du centre de contrôle, presse-papiers et notifications de l'île, bouton des captures, clic droit
-dans les fichiers, Neovim (`Espace i`), `nc-diag ia`, et, si tu l'actives, `@ ` dans le Spotlight : l'IA propose de
-gérer les services de ta session, le Wi-Fi, le Bluetooth, l'énergie, le son, les réglages ou les mises à jour, et
-chaque action attend ta confirmation. Dans un dépôt, `gcia` valide ce qui est indexé avec un message écrit par l'IA dans le style de tes derniers commits (tu le relis dans ton éditeur ; un secret dans le diff : rien n'est envoyé). `nc-claude installer` donne aussi à Claude Code une ligne d'état aux couleurs du bureau (modèle, dossier, branche, contexte, coût), seulement si tu n'en as pas déjà une. Clés : `nc-ia configurer`, la fenêtre « Clés des IA » (privées, jamais affichées, essayées tout de suite).
+dans les fichiers, Neovim (`Espace i`) et `nc-diag ia`. Dans un dépôt, `gcia` valide ce qui est indexé avec un message écrit par l'IA dans le style de tes derniers commits (tu le relis dans ton éditeur ; un secret dans le diff : rien n'est envoyé). `nc-claude installer` donne aussi à Claude Code une ligne d'état aux couleurs du bureau (modèle, dossier, branche, contexte, coût), seulement si tu n'en as pas déjà une. Clés : `nc-ia configurer`, la fenêtre « Clés des IA » (privées, jamais affichées, essayées tout de suite).
 
 Casque Bluetooth (AirPods…) sans micro : `nc-micro-bluetooth` le passe en mode appel si besoin, réactive son micro
 (souvent resté coupé) et le choisit par défaut ; `nc-micro-bluetooth musique` remet le mode musique, sans micro.

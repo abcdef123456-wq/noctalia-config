@@ -457,7 +457,7 @@ _CHOIX_IA = []
 
 
 def choix_ia():
-    """Les IA de nc-ia, marquées si elles ne sont pas disponibles : pour IA_CHOIX et SPOTLIGHT_IA (lues une fois)."""
+    """Les IA de nc-ia, marquées si elles ne sont pas disponibles : pour IA_CHOIX (lues une fois)."""
     if not _CHOIX_IA:
         try:
             ia = charger("ncia", "nc-ia")
@@ -835,9 +835,9 @@ REGLAGES = [
       L("Le nombre de lignes sous la barre de recherche.", "The number of lines under the search bar."), mini=3, maxi=10, pas=1),
     R("SPOTLIGHT_AIDE", "Île", L("Réponses sur la config dans le Spotlight", "Config answers in Spotlight"), "ouinon", "oui",
       L("« ? ta question » ou une question (« comment changer le fond d'écran ») : réglages, raccourcis, commandes et "
-        "passages de la documentation, instantanément et sans IA (nc-aide-config). L'IA reste proposée en dernier.",
+        "passages de la documentation, instantanément et sans IA (nc-aide-config).",
         "“? your question” or a question (“how to change the wallpaper”): settings, shortcuts, commands and documentation "
-        "passages, instantly and without AI (nc-aide-config). The AI is still offered last.")),
+        "passages, instantly and without AI (nc-aide-config).")),
     R("SPOTLIGHT_EMOJI", "Île", L("Emoji dans le Spotlight (« : coeur »)", "Emoji in Spotlight (“: heart”)"), "ouinon", "oui",
       L("« : » puis un mot (« :coeur », « :rire », « :heart ») propose des emoji, en français comme en anglais ; Entrée "
         "copie l'emoji. Les derniers choisis (24) passent en premier, sauf pendant un partage d'écran. Hors ligne, sans IA.",
@@ -1691,10 +1691,10 @@ REGLAGES = [
         "without a sandbox, Codex can read your files, and these programs can read your keys and tokens.")),
     R("IA_ECONOMIE", "Intelligence artificielle", L("Arrière-plan en pause en Économie sur batterie", "Background paused in Power Saver on battery"), "ouinon", "oui",
       L("Profil Économie et PC sur batterie : l'IA qui tourne toute seule (alertes Telegram, automatismes) s'arrête et "
-        "revient sur secteur ou hors Économie ; ce que tu lances toi-même (Spotlight, Super + I, dictée, chat) marche "
+        "revient sur secteur ou hors Économie ; ce que tu lances toi-même (Super + Maj + I, dictée, chat) marche "
         "toujours. Sans connexion internet, l'IA disparaît partout, sauf une IA de ce PC (Ollama, whisper.cpp).",
         "Power Saver profile and PC on battery: AI that runs on its own (Telegram alerts, automations) stops and comes back "
-        "on AC power or outside Power Saver; what you start yourself (Spotlight, Super + I, dictation, chat) still works. "
+        "on AC power or outside Power Saver; what you start yourself (Super + Shift + I, dictation, chat) still works. "
         "Without an internet connection, AI disappears everywhere, except an AI on this PC (Ollama, whisper.cpp).")),
     R("IA_CHOIX", "Intelligence artificielle", L("IA choisie (mode manuel)", "Chosen AI (manual mode)"), "choix", "claude",
       L("Utilisée pour tout quand « IA du bureau » est sur « Celle que je choisis ». Une IA qui ne lit pas les images "
@@ -1709,26 +1709,20 @@ REGLAGES = [
        ("abonnements", L("Mes abonnements d'abord (Claude Code, Codex…)", "My subscriptions first (Claude Code, Codex…)")),
        ("local", L("Sur ce PC d'abord (Ollama)", "On this PC first (Ollama)")),
        ("jarvis", L("JARVIS d'abord", "JARVIS first"))]),
-    R("SPOTLIGHT_IA", "Intelligence artificielle", L("IA du Spotlight (« ? ta question »)", "Spotlight AI (“? your question”)"), "choix", "auto",
-      L("Réponse courte dans le Spotlight ; la commande qu'elle propose se lance avec Entrée.",
-        "A short answer in Spotlight; the command it suggests runs with Enter."),
-      lambda: [("auto", L("Comme l'IA du bureau", "Same as the desktop AI"))] + choix_ia() + [("non", L("Aucune", "None"))]),
     R("IA_REPONSES", "Intelligence artificielle", L("Où arrivent les réponses", "Where answers go"), "choix", "chat",
-      L("Pour ce que tu lances par un raccourci ou un clic droit (zone de l'écran, texte sélectionné, fichier, capture) : "
+      L("Pour ce que tu lances par un raccourci ou un clic droit (zone de l'écran, fichier, capture) : "
         "dans la conversation (la fenêtre de chat, celle de JARVIS si JARVIS répond), annoncée par une notification qui "
         "l'ouvre, et tu peux continuer à poser des questions ; ou dans une notification seule.",
-        "For what you start with a shortcut or a right click (screen area, selected text, file, screenshot): in the "
+        "For what you start with a shortcut or a right click (screen area, file, screenshot): in the "
         "conversation (the chat window, JARVIS's when JARVIS answers), announced by a notification that opens it, and you "
         "can keep asking; or in a notification only."),
       [("chat", L("Dans la conversation (notification, clic : le chat)", "In the conversation (notification, click: the chat)")),
        ("notification", L("Dans une notification seule", "In a notification only"))]),
     R("IA_COPIER", "Intelligence artificielle", L("Copier aussi les réponses", "Also copy answers"), "ouinon", "oui",
       L("Ces réponses sont aussi dans le presse-papiers (Ctrl + V).", "These answers are also in the clipboard (Ctrl + V).")),
-    R("IA_TEXTE", "Intelligence artificielle", L("IA sur le texte sélectionné", "AI on the selected text"), "ouinon", "oui",
-      L("Super + I, ou « ! » dans le Spotlight : résumer, traduire, corriger, reformuler, expliquer ou répondre au "
-        "texte sélectionné (sinon copié) ; le résultat est copié.",
-        "Super + I, or “!” in Spotlight: summarize, translate, fix, rephrase, explain or reply to the selected "
-        "(otherwise copied) text; the result is copied.")),
+    R("IA_TEXTE", "Intelligence artificielle", L("Résumer toutes les notifications", "Summarize all notifications"), "ouinon", "oui",
+      L("Page Notifications de l'île, à partir de deux : le bouton « Résumer » en haut de la page. Seulement quand tu cliques.",
+        "Island Notifications page, from two on: the “Summarize” button at the top of the page. Only when you click.")),
     R("IA_DICTEE", "Intelligence artificielle", L("Dictée partout (Super + D)", "Dictate anywhere (Super + D)"), "ouinon", "oui",
       L("Maintiens Super + D et parle, relâche : le texte est écrit dans la fenêtre active (Discord, navigateur, Neovim, "
         "terminal…). Un appui bref lance une dictée longue, le suivant l'écrit. Transcription : JARVIS, une clé Groq, "
@@ -1769,54 +1763,6 @@ REGLAGES = [
         "When system updates are waiting, an “Explain” button on the System page asks the AI what matters, whether a restart is "
         "needed and whether there is a known risk (it says “I don't know” rather than inventing). Only on click: the package list "
         "(names and versions, nothing else) goes to the chosen AI. Without AI, the button does not exist.")),
-    # Ranger les fenêtres (Super + Maj + O, Super + Ctrl + O) : le raccourci est la demande, fait tout de suite
-    R("DISPOSITIONS_PROPOSER", "Intelligence artificielle", L("Proposer de reprendre tes dispositions", "Offer to restore your layouts"),
-      "ouinon", "oui",
-      L("Un rangement en zones gardé deux minutes est retenu pour ces applis ; quand elles sont de nouveau réunies sur un "
-        "bureau, l'île propose de le reprendre (sans IA). « Non » trois fois : plus proposé pour elles.",
-        "A zone layout kept for two minutes is remembered for those apps; when they are together again on a desktop, the "
-        "island offers to restore it (no AI). “No” three times: no longer offered for them.")),
-    R("IA_ORGANISER", "Intelligence artificielle", L("Ranger les fenêtres (Super + Maj + O)", "Tidy windows (Super + Shift + O)"),
-      "choix", "auto",
-      L("Super + Maj + O range toutes les fenêtres sur des bureaux nommés, Super + Ctrl + O seulement le bureau affiché. "
-        "Tout de suite : seulement des fenêtres et des bureaux, puis une notification dit ce qui a bougé, avec « Annuler ».",
-        "Super + Shift + O tidies all windows onto named desktops, Super + Ctrl + O only the shown desktop. Right away: only "
-        "windows and desktops, then a notification says what moved, with “Undo”."),
-      [("auto", L("Tout de suite, avec Annuler", "Right away, with Undo")),
-       ("confirmer", L("Me montrer le plan d'abord (Spotlight)", "Show me the plan first (Spotlight)")),
-       ("non", L("Non", "No"))]),
-    # L'IA qui agit (nc-ia agir, « @ » dans le Spotlight) : coupée par défaut ; ce qu'elle peut proposer, jamais fait sans toi
-    R("IA_ACTIONS", "Intelligence artificielle", L("L'IA peut agir (avec ta confirmation)", "The AI can act (with your confirmation)"),
-      "choix", "non",
-      L("« @ coupe le Bluetooth », « @ redémarre l'île » dans le Spotlight : l'IA propose un plan fait seulement des "
-        "actions permises ci-dessous, chacune revérifiée, et rien n'est fait avant que tu confirmes. Ses propres "
-        "réglages lui sont interdits.",
-        "“@ turn Bluetooth off”, “@ restart the island” in Spotlight: the AI proposes a plan made only of the actions "
-        "allowed below, each one checked again, and nothing is done until you confirm. Its own settings are off-limits."),
-      [("non", L("Non : elle répond seulement", "No: it only answers")),
-       ("confirmer", L("Oui, après ma confirmation", "Yes, after my confirmation"))]),
-    *[R(cle_, "Intelligence artificielle", L(fr_, en_), "ouinon", "oui", L(aide_fr, aide_en))
-      for cle_, fr_, en_, aide_fr, aide_en in (
-        ("IA_GERER_FENETRES", "Elle peut proposer : fenêtres et bureaux", "It can propose: windows and desktops",
-         "Organiser les fenêtres (Super + Maj + O : tous les bureaux, Super + Ctrl + O : celui-ci) : les regrouper par "
-         "activité sur des bureaux nommés, les placer, les échanger, les rendre libres ou plein écran.",
-         "Organize windows (Super + Shift + O: all desktops, Super + Ctrl + O: this one): group them by activity on named "
-         "desktops, place them, swap them, make them floating or fullscreen."),
-        ("IA_GERER_SERVICES", "Elle peut proposer : services de la session", "It can propose: session services",
-         "Redémarrer, démarrer ou arrêter les services de ta session (l'île, la barre, le son…) et lire leur journal pour "
-         "comprendre un échec. Jamais ceux du système.",
-         "Restart, start or stop your session's services (the island, the bar, sound…) and read their log to understand "
-         "a failure. Never the system's ones."),
-        ("IA_GERER_RESEAU", "Elle peut proposer : Wi-Fi et Bluetooth", "It can propose: Wi-Fi and Bluetooth",
-         "Les allumer ou les couper.", "Turn them on or off."),
-        ("IA_GERER_ENERGIE", "Elle peut proposer : énergie", "It can propose: power",
-         "Le profil d'énergie et la luminosité.", "The power profile and the brightness."),
-        ("IA_GERER_SON", "Elle peut proposer : son", "It can propose: sound", "Le volume et le son coupé.", "The volume and mute."),
-        ("IA_GERER_REGLAGES", "Elle peut proposer : réglages du bureau", "It can propose: desktop settings",
-         "Ceux de nc-reglages (thème, île, fenêtres…), sauf ceux de l'IA.", "Those of nc-settings (theme, island, windows…), except the AI's."),
-        ("IA_GERER_MAJ", "Elle peut proposer : mises à jour", "It can propose: updates",
-         "Les chercher ; les installer ouvre un terminal qui demande ton mot de passe.",
-         "Check for them; installing opens a terminal that asks for your password."))],
     # JARVIS qui pilote ce PC (nc-noeud, issue #12) : coupé par défaut ; « oui » active le service, « non » l'arrête
     R("NOEUD_JARVIS", "Intelligence artificielle", L("Laisser JARVIS piloter ce PC", "Let JARVIS control this PC"),
       "ouinon", "non",
@@ -2155,7 +2101,7 @@ MATERIEL = {
                                                "reseau", "bluetooth", "systeme", "sante", "calendrier", "meteo", "presse", "fenetres", "appel", "terminal")},
     # Idem pour les réglages que seule la fenêtre de l'île lit (Spotlight, vue des fenêtres, Google, Ne pas déranger la
     # nuit, Pomodoro, ville de la météo, images en Économie) : vérifiés en comparant avec les clés lues par nc-ile
-    **{c: "ile" for c in ("SPOTLIGHT_ENTREE", "SPOTLIGHT_FICHIERS", "SPOTLIGHT_PAQUETS", "SPOTLIGHT_RESULTATS", "SPOTLIGHT_AIDE", "SPOTLIGHT_EMOJI",
+    **{c: "ile" for c in ("SPOTLIGHT_ENTREE", "SPOTLIGHT_FICHIERS", "SPOTLIGHT_PAQUETS", "SPOTLIGHT_RESULTATS", "SPOTLIGHT_AIDE", "SPOTLIGHT_EMOJI", "IA_TEXTE",
                           "SPOTLIGHT_MOTEUR", "SPOTLIGHT_CALCULS", "SPOTLIGHT_FENETRES", "VUE_BUREAUX", "VUE_RECUL", "VUE_VOISINS",
                           "VUE_DUREE", "GOOGLE_INTEGRATION", "GOOGLE_CALENDRIER", "NPD_NUIT", "NPD_DEBUT", "NPD_FIN",
                           "POMODORO_CONCENTRATION", "METEO_VILLE", "HORLOGES_VILLES", "ECO_IMAGES", "VPN_INDICATEUR", "VPN_IP_PUBLIQUE", "VPN_IP_SERVICE", "VPN_PILULE_BARRE")},
@@ -6043,12 +5989,12 @@ def fenetre_graphique(section=None):
     return 0
 
 
-# Réglages qu'un ordre venu de loin (JARVIS : Telegram, cockpit ; plan « agir » de l'IA) a le droit de changer :
+# Réglages qu'un ordre venu de loin (JARVIS : Telegram, cockpit) a le droit de changer :
 # `nc-reglages set --distant CLE VALEUR`. LISTE BLANCHE de réglages d'apparence ou de confort, tous à valeurs bornées
 # (oui/non, choix fixe, nombre) : jamais de texte libre, de chemin ni de commande, jamais ce qui touche la sécurité
-# (NOEUD_*, IA_*, ALERTES_*, MAJ_*, VEILLE_*, *VERROU*, SPOTLIGHT_IA, CLES_LOCALES de nc-sauvegarde…).
-# Vérifiée ICI, côté PC : une copie existe dans nc_noctalia.py et nc-ia (défense en profondeur), tests/test_reglage_distant.py
-# vérifie que les trois restent identiques et que rien de sensible n'y entre.
+# (NOEUD_*, IA_*, ALERTES_*, MAJ_*, VEILLE_*, *VERROU*, CLES_LOCALES de nc-sauvegarde…).
+# Vérifiée ICI, côté PC : une copie existe dans nc_noctalia.py (défense en profondeur), tests/test_reglage_distant.py
+# vérifie que les deux restent identiques et que rien de sensible n'y entre.
 DISTANT_PERMIS = frozenset((
     "THEME_MODE", "ILE_STYLE", "ILE_CONTOUR", "ILE_HEURE", "ILE_SURVOL", "ILE_DATE", "ILE_ANIM_BATTERIE", "ILE_BANNIERES",
     "ILE_BANNIERE_DUREE", "ILE_METEO", "COINS_ECRAN", "EFFETS", "FENETRES_ESPACE", "FENETRES_MARGE", "FENETRES_BORDURE",
