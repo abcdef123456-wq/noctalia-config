@@ -147,6 +147,9 @@ class Claude(Module):
 class Autorisation(Module):
     """Ce qu'on autorise depuis l'île est montré en entier ; sinon, l'accord ne compte pas."""
     FIN = "; rm -rf ~/Documents"
+    REGLES = [{"type": "addRules", "rules": [{"toolName": "Bash", "ruleContent": "npm test:*"}, {"toolName": "Read"}],
+               "behavior": "allow", "destination": "localSettings"}]
+    SUITE = "\n“Always”: Bash(npm test:*), Read"
 
     def demander(self, reponse, outil, **args):
         """La demande telle que l'île la lit, et la sortie du hook après cette réponse."""
@@ -157,7 +160,7 @@ class Autorisation(Module):
             return reponse
         self.m.attendre = attendre
         sortie = self.hook(hook_event_name="PermissionRequest", session_id="S", cwd="/p", tool_name=outil, tool_input=args,
-                           permission_suggestions=[{"type": "addRules"}])
+                           permission_suggestions=self.REGLES)
         return vues[0], sortie
 
     def test_commande_longue_montree_jusqu_a_la_fin(self):
@@ -175,7 +178,35 @@ class Autorisation(Module):
 
     def test_rien_d_invisible_ne_cache_la_fin(self):
         d, _ = self.demander("non", "Bash", command="ls" + " " * 30 + "\n\n\tvrai\u00a0\u202e\u200b\x1b[8m\r" + self.FIN)
-        self.assertEqual(d["detail"], "ls" + "·" * 30 + "↵\n↵\n⇥vrai\\xa0\\u202e\\u200b\\x1b[8m\\r" + self.FIN)
+        self.assertEqual(d["detail"], "ls" + "·" * 30 + "↵\n↵\n⇥vrai\\xa0\\u202e\\u200b\\x1b[8m\\r" + self.FIN + self.SUITE)
+        self.assertIn("a\\u3164b", self.demander("non", "Bash", command="a\u3164b")[0]["detail"])
+
+    def test_portee_de_l_accord_montree(self):
+        """Hors du bac à sable, et ce que « Toujours » enregistre (une règle, ou un mode entier)."""
+        d, _ = self.demander("non", "Bash", command="ls", dangerouslyDisableSandbox=True)
+        self.assertIn("outside the sandbox", d["titre"])
+        d, _ = self.demander("non", "Bash", command="ls")
+        self.assertEqual((d["titre"], d["detail"]), ("Wants to run a command", "ls" + self.SUITE))
+        self.REGLES = [{"type": "setMode", "mode": "acceptEdits", "destination": "session"}]
+        self.assertIn("acceptEdits", self.demander("non", "Bash", command="ls")[0]["detail"])
+
+    def test_deux_demandes_celle_du_terminal_n_est_pas_oubliee(self):
+        """Outils en parallèle : la première passe au terminal, la seconde est autorisée ici ; écrire reste refusé."""
+        def demande(commande, reponse, pendant=lambda: None):
+            def attendre(ident, pid):
+                pendant()
+                return reponse
+            self.m.attendre = attendre
+            self.hook(hook_event_name="PermissionRequest", session_id="S", cwd="/p", tool_name="Bash", tool_input={"command": commande})
+        for nom, jouer in (("l'une pendant l'autre", lambda: demande("b", "oui", lambda: demande("a", "terminal"))),
+                           ("l'une après l'autre", lambda: (demande("a", "terminal"), demande("b", "oui")))):
+            with self.subTest(nom):
+                self.hook(hook_event_name="SessionStart", session_id="S", cwd="/p")
+                jouer()
+                self.assertEqual(self.session("S")["etat"], "terminal")
+        self.hook(hook_event_name="PreToolUse", session_id="S", cwd="/p", tool_name="Bash", tool_input={"command": "c"})
+        demande("c", "oui")
+        self.assertEqual(self.session("S")["etat"], "travail", "réglée au terminal : on peut réécrire")
 
     def test_sans_la_commande_tous_les_arguments(self):
         d, _ = self.demander("non", "Bash", cmd=["rm", "-rf", "build"])

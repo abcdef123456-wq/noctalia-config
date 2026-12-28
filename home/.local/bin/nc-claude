@@ -382,11 +382,14 @@ def diff(outil, e):
 DETAIL_MAX = 4000       # signes d'une demande montrés dans l'île ; au-delà, elle ne propose plus d'autoriser
 
 
+BLANCS_IMPRIMABLES = "\u115f\u1160\u3164\uffa0"      # remplissages coréens : « imprimables », mais rien à l'écran
+
+
 def lisible(t):
     """Un texte à autoriser, jamais coupé : ce qui ne se voit pas (sauts de ligne, tabulations, suites d'espaces, caractères de
     contrôle ou invisibles, sens d'écriture inversé) est marqué, pour ne pas cacher la fin d'une commande."""
     t = re.sub(r" {2,}", lambda m: "·" * len(m[0]), str(t or "").strip())
-    return "".join(c if c.isprintable() else {"\n": "↵\n", "\t": "⇥"}.get(c) or ascii(c)[1:-1] for c in t)
+    return "".join(c if c.isprintable() and c not in BLANCS_IMPRIMABLES else {"\n": "↵\n", "\t": "⇥"}.get(c) or ascii(c)[1:-1] for c in t)
 
 
 def demande_texte(outil, e):
@@ -394,7 +397,10 @@ def demande_texte(outil, e):
     e = e or {}
     tout = json.dumps(e, ensure_ascii=False)
     if outil == "Bash":
-        return T("Veut lancer une commande", "Wants to run a command"), lisible(e.get("command") or tout)
+        titre = T("Veut lancer une commande", "Wants to run a command")
+        if e.get("dangerouslyDisableSandbox"):
+            titre = T("Veut lancer une commande hors du bac à sable", "Wants to run a command outside the sandbox")
+        return titre, lisible(e.get("command") or tout)
     if outil in ("Edit", "MultiEdit", "NotebookEdit"):
         return (T("Veut modifier un fichier", "Wants to edit a file"),
                 lisible(str(e.get("file_path") or e.get("notebook_path") or tout).replace(HOME, "~")))
@@ -406,6 +412,18 @@ def demande_texte(outil, e):
         serveur, _, action = outil[5:].partition("__")
         return T("Veut utiliser ", "Wants to use ") + serveur.replace("_", " "), lisible(action + " " + tout)
     return T("Veut utiliser ", "Wants to use ") + outil, lisible(tout)
+
+
+def regles_toujours(suggestions):
+    """Ce que « Toujours » enregistre (permission_suggestions de Claude) : Bash(npm test:*)… ; le reste tel quel."""
+    dits = []
+    for x in suggestions:
+        regles = x.get("rules") if isinstance(x, dict) and x.get("type") == "addRules" and x.get("behavior") == "allow" else None
+        if regles and all(isinstance(y, dict) and y.get("toolName") for y in regles):
+            dits += [y["toolName"] + (f"({y['ruleContent']})" if y.get("ruleContent") else "") for y in regles]
+        else:
+            dits.append(json.dumps(x, ensure_ascii=False))
+    return lisible(", ".join(dits))
 
 
 # ── Le terminal de la session ────────────────────────────────────────────────────────────────────────────────────
@@ -701,6 +719,9 @@ def demande(ev, genre, ia="claude"):
                 _noter_attente_outil(s, outil, e, call_id)
             return
         alerte_telegram(s, s.get("etat"))
+        # Une autre autorisation attend déjà dans le terminal (outils en parallèle) : répondre à celle-ci ne l'oublie pas
+        if s.get("etat") != "demande":
+            s["au_terminal"] = s.get("etat") == "terminal"
         s["etat"] = "demande"
         if genre == "question":
             q = e["questions"][0]
@@ -710,11 +731,14 @@ def demande(ev, genre, ia="claude"):
                                     "t": time.time(), "hook": hook}
         else:
             titre, detail = demande_texte(outil, e)
+            toujours = ia == "claude" and bool(ev.get("permission_suggestions"))
+            if toujours:
+                detail += "\n" + T("« Toujours » : ", "“Always”: ") + regles_toujours(ev["permission_suggestions"])
             coupe = len(detail) > DETAIL_MAX
             d["demandes"][ident] = {"id": ident, "session": s["id"], "projet": s["projet"], "terminal": pid,
                                     "genre": "permission", "titre": titre, "agent": ia, "coupe": coupe,
                                     "detail": detail[:DETAIL_MAX] + "…" if coupe else detail,
-                                    "toujours": ia == "claude" and bool(ev.get("permission_suggestions")), "t": time.time(), "hook": hook}
+                                    "toujours": toujours, "t": time.time(), "hook": hook}
     try:
         r = attendre(ident, pid)
         if coupe and r in ("oui", "toujours"):
@@ -723,11 +747,11 @@ def demande(ev, genre, ia="claude"):
         with Etat() as d:
             d["demandes"].pop(ident, None)
             s = d["sessions"].get(cle_session(ev, ia))
-            if s and s.get("etat") == "demande" and not any(x["session"] == s["id"] for x in d["demandes"].values()):
+            if s and s.get("etat") == "demande":
                 # Pas de réponse dans l'île : la question passe dans le terminal, et reste visible dans l'île (pilule,
                 # page de l'agent) jusqu'à ce que l'agent reparte
                 if not r or r == "terminal":
-                    s["etat"] = "terminal"
+                    s["au_terminal"] = True
                     _noter_attente_outil(s, outil, e, call_id)
                     if genre == "question":
                         q = e["questions"][0]
@@ -737,8 +761,8 @@ def demande(ev, genre, ia="claude"):
                     else:
                         titre, detail = demande_texte(outil, e)
                         poser_question(s, titre, titre + ("\n" + detail if detail else ""))
-                else:
-                    s["etat"] = "travail"
+                if not any(x["session"] == s["id"] for x in d["demandes"].values()):
+                    s["etat"] = "terminal" if s.pop("au_terminal", False) else "travail"
     if not r or r == "terminal":
         return
     if genre == "question":
