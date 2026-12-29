@@ -1362,18 +1362,13 @@ Item {
                     color: r.atlas ? r.paletteAtlas.accent : Couleurs.texteSec
                     font.family: r.atlas ? PetalePanneaux.titre : Couleurs.police; font.pixelSize: 15 }
         }
-        Item {
-            id: placeChamp
-            anchors.left: loupe.right; anchors.leftMargin: r.atlas ? 5 : 18
-            anchors.right: r.ongletsEnLigne ? parent.right : echapTouche.left
-            anchors.rightMargin: r.ongletsEnLigne ? onglets.width + r.marge : r.atlas ? 8 : 12
-            anchors.top: parent.top; anchors.bottom: parent.bottom
-        }
         TextInput {
             id: champ
             objectName: "nc-spotlight-champ"
-            parent: r.presentation?.placeChamp ?? placeChamp
-            width: parent.width
+            parent: r.presentation?.placeChamp ?? barre
+            // pas d'ancres sur la loupe et Échap : elles ne sont plus ses voisines dans une présentation
+            x: r.presentation ? 0 : loupe.x + loupe.width + (r.atlas ? 5 : 18)
+            width: (r.presentation ? parent.width : r.ongletsEnLigne ? barre.width - onglets.width - r.marge : echapTouche.x - (r.atlas ? 8 : 12)) - x
             anchors.verticalCenter: parent.verticalCenter
             color: r.atlas ? r.paletteAtlas.encre : Couleurs.texte
             selectionColor: r.atlas ? r.paletteAtlas.rose : Couleurs.accent

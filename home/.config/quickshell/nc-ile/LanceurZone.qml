@@ -2,14 +2,14 @@
 import QtQuick
 
 MouseArea {
-    id: z
+    id: zone
     required property var lanceur        // Recherche.qml
     required property int rang           // place dans lanceur.resultats
     objectName: "nc-spotlight-zone"
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     // pas onEntered : la souris immobile sous une liste qui bouge ne vole pas la sélection
-    onPositionChanged: e => lanceur.survol(rang, z.mapToItem(null, e.x, e.y))
+    onPositionChanged: e => lanceur.survol(rang, zone.mapToItem(null, e.x, e.y))
     onClicked: e => {
         if (e.button === Qt.RightButton) lanceur.actionDock(rang)
         else lanceur.valider(rang, (e.modifiers & Qt.ControlModifier) !== 0)

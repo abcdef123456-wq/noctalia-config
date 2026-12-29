@@ -122,7 +122,7 @@ Item {
                     anchors.right: parent.right; anchors.rightMargin: 52
                     y: 22; width: Math.max(82, chiffre.implicitWidth + 32); height: 88
                     color: "transparent"; border.width: 6; border.color: p.encre
-                    Text { id: chiffre; objectName: "nc-lanceur-compteur"; anchors.centerIn: parent; text: p.nombre
+                    Text { textFormat: Text.PlainText; id: chiffre; objectName: "nc-lanceur-compteur"; anchors.centerIn: parent; text: p.nombre
                            font.family: p.titre; font.weight: Font.Bold; font.pixelSize: 84; color: p.encre }
                 }
                 Mono {
@@ -196,6 +196,7 @@ Item {
                 visible: p.rien
                 x: 32; y: 30; width: 500; spacing: 16
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     text: Reglages.t("Aucun\nrésultat", "No\nresult"); lineHeight: .8
                     font.family: p.titre; font.weight: Font.Bold; font.pixelSize: 66; font.capitalization: Font.AllUppercase; color: p.encre
@@ -249,44 +250,44 @@ Item {
                     Repeater {
                         model: p.lanceur.resultats
                         Item {
-                            id: rang
+                            id: rangee
                             required property var modelData
                             required property int index
                             readonly property bool choisi: index === p.lanceur.sel
                             readonly property bool confirme: index === p.lanceur.confirmer
                             readonly property color petit: choisi ? PetalePanneaux.surAccent : p.sec
                             x: 12; y: index * p.pas; width: 548; height: 46
-                            Mono { x: 20; width: 34; height: parent.height; visible: !rang.confirme; color: rang.petit
-                                   text: rang.modelData.emoji || String(rang.index + 1).padStart(2, "0"); font.pixelSize: rang.modelData.emoji ? 22 : 16 }
+                            Mono { x: 20; width: 34; height: parent.height; visible: !rangee.confirme; color: rangee.petit
+                                   text: rangee.modelData.emoji || String(rangee.index + 1).padStart(2, "0"); font.pixelSize: rangee.modelData.emoji ? 22 : 16 }
                             Text {
                                 id: nom
-                                x: 60; width: Math.max(0, sous.x - x - 14); height: parent.height; visible: !rang.confirme
+                                x: 60; width: Math.max(0, sous.x - x - 14); height: parent.height; visible: !rangee.confirme
                                 textFormat: Text.PlainText; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
-                                text: rang.modelData.titre; color: rang.choisi ? PetalePanneaux.surAccent : p.encre
+                                text: rangee.modelData.titre; color: rangee.choisi ? PetalePanneaux.surAccent : p.encre
                                 font.family: p.titre; font.weight: Font.Bold; font.pixelSize: 29; font.capitalization: p.casse
                             }
                             Mono {
                                 id: sous
                                 anchors.right: parent.right; anchors.rightMargin: moins.visible ? 62 : 28
                                 // le titre d'abord : le sous-titre se coupe en premier, sans disparaître
-                                width: Math.min(implicitWidth, Math.max(110, parent.width - anchors.rightMargin - nom.x - nom.implicitWidth - 14)); height: parent.height; visible: !rang.confirme
-                                text: rang.modelData.sous || ""; color: rang.petit; font.capitalization: p.casse
+                                width: Math.min(implicitWidth, Math.max(110, parent.width - anchors.rightMargin - nom.x - nom.implicitWidth - 14)); height: parent.height; visible: !rangee.confirme
+                                text: rangee.modelData.sous || ""; color: rangee.petit; font.capitalization: p.casse
                             }
                             Mono {
                                 objectName: "nc-spotlight-confirmation"
-                                x: 20; width: 500; height: parent.height; visible: rang.confirme; color: PetalePanneaux.danger
-                                text: rang.confirme ? rang.modelData.suppr.libelle : ""; font.capitalization: Font.MixedCase
+                                x: 20; width: 500; height: parent.height; visible: rangee.confirme; color: PetalePanneaux.danger
+                                text: rangee.confirme ? rangee.modelData.suppr.libelle : ""; font.capitalization: Font.MixedCase
                             }
-                            LanceurZone { id: zone; anchors.fill: parent; lanceur: p.lanceur; rang: rang.index }
+                            LanceurZone { id: zone; anchors.fill: parent; lanceur: p.lanceur; rang: rangee.index }
                             // La suppression à la souris, sur les résultats qui en ont une
                             PlaqueCyberjaune {
                                 id: moins
                                 objectName: "nc-spotlight-moins"
-                                visible: !!rang.modelData.suppr && !rang.confirme && (rang.choisi || zone.containsMouse || zoneMoins.containsMouse)
+                                visible: !!rangee.modelData.suppr && !rangee.confirme && (rangee.choisi || zone.containsMouse || zoneMoins.containsMouse)
                                 anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter
-                                width: 28; height: 28; hd: 7; bg: 7; fond: "transparent"; trait: rang.petit
-                                Rectangle { anchors.centerIn: parent; width: 12; height: 2; color: rang.petit }
-                                MouseArea { id: zoneMoins; anchors.fill: parent; hoverEnabled: true; onClicked: p.lanceur.demanderSuppr(rang.index) }
+                                width: 28; height: 28; hd: 7; bg: 7; fond: "transparent"; trait: rangee.petit
+                                Rectangle { anchors.centerIn: parent; width: 12; height: 2; color: rangee.petit }
+                                MouseArea { id: zoneMoins; anchors.fill: parent; hoverEnabled: true; onClicked: p.lanceur.demanderSuppr(rangee.index) }
                             }
                         }
                     }
@@ -309,7 +310,7 @@ Item {
                     sourceSize: Qt.size(92, 92); visible: status === Image.Ready
                 }
                 Ico { anchors.centerIn: parent; visible: !icone.visible && !p.choix?.emoji; nom: p.choix?.glyphe || "search"; taille: 46; color: p.accent }
-                Text { anchors.centerIn: parent; visible: !!p.choix?.emoji; text: p.choix?.emoji || ""; font.pixelSize: 42 }
+                Text { textFormat: Text.PlainText; anchors.centerIn: parent; visible: !!p.choix?.emoji; text: p.choix?.emoji || ""; font.pixelSize: 42 }
             }
             Column {
                 x: 24; y: 116; width: 230; spacing: 9

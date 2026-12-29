@@ -378,7 +378,7 @@ PanelWindow {
     // Seule la hauteur change (56 pour la pilule, 700 ouverte, en bannière ou en demande) : le bord haut reste fixe.
     // À l'ouverture, la surface grandit dans le même tour ; à la fermeture, elle ne rapetisse qu'une fois les ressorts au
     // repos (taille voulue à 0,5 près pendant 120 ms, 900 ms au plus), sinon l'île serait coupée pendant son rebond
-    readonly property bool grandeVoulue: ouverte || annonce || coucheBanniere.visible || enCarte || hauteurSurvol > 0
+    readonly property bool grandeVoulue: ouverte || banniere || enCarte || hauteurSurvol > 0 || annoncePropre || coucheBanniere.visible
     readonly property bool grande: grandeVoulue || retour.running
     onGrandeVoulueChanged: if (grandeVoulue) retour.stop(); else { retour.restart(); repos.restart() }
     Timer { id: retour; interval: 900 }
