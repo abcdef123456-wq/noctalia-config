@@ -309,6 +309,18 @@ Singleton {
     property bool pomodoro: false
     property bool pomoPause: false
     property int pomoSeance: 1
+    // Gardé d'une session à l'autre : l'île redémarre à chaque mise à jour, le décompte continue
+    property bool minuteurLu: false
+    readonly property var minuteurGarde: ({ fin: minuteurFin, duree: minuteurDuree, pomodoro: pomodoro, pause: pomoPause, seance: pomoSeance, dndAvant: dndAvantPomo })
+    onMinuteurGardeChanged: if (minuteurLu) Memo.ecrire("minuteur", minuteurGarde)
+    function reprendreMinuteur(v) {
+        if (v && typeof v.fin === "number" && v.fin > Date.now() && minuteurFin === 0) {     // fini pendant l'arrêt : rien à reprendre
+            minuteurDuree = Number(v.duree) || 0; pomodoro = v.pomodoro === true; pomoPause = v.pause === true; pomoSeance = v.seance > 0 ? v.seance : 1
+            minuteurFin = v.fin
+            if (pomodoro && !pomoPause) { concentrationPomodoro(true); dndAvantPomo = v.dndAvant === true }
+        }
+        minuteurLu = true
+    }
     property bool dndAvantPomo: false
     function concentrationPomodoro(actif) {
         if (Reglages.val("POMODORO_CONCENTRATION", "oui") === "non") return
@@ -381,7 +393,7 @@ Singleton {
     // Toutes les 10 min ; toutes les 30 min sur batterie (moins de réveils et de réseau, la météo change peu)
     Timer { interval: (UPower.onBattery ? 30 : 10) * 60000; repeat: true; running: etat.ecranVu && Reglages.val("ILE_METEO", "oui") !== "non"     // écran éteint : suspendu, un rafraîchissement dès le réveil
             triggeredOnStart: true; onTriggered: if (!lireMeteo.running) lireMeteo.running = true }
-    Connections { target: Reglages; function onValeursChanged() { if (!lireMeteo.running) lireMeteo.running = true } }
+    Connections { target: Reglages; function onValeursChanged() { if (Reglages.val("ILE_METEO", "oui") !== "non" && !lireMeteo.running) lireMeteo.running = true } }
 
     // ── Presse-papiers : voir PressePapiers.qml (gardé d'une session à l'autre, épinglés, limites) ──
     readonly property var presse: PressePapiers.liste
@@ -594,7 +606,7 @@ Singleton {
         // Heure du dernier départ / arrêt de lecture : l'écran de verrouillage (nc-verrou-media) montre une pause récente
         Quickshell.execDetached(["sh", "-c", "d=\"${XDG_CACHE_HOME:-$HOME/.cache}/nc\"; mkdir -p \"$d\" && date +%s > \"$d/derniere-lecture\""])
     }
-    Component.onCompleted: if (joue) dernierLecteur = lecteur
+    Component.onCompleted: { if (joue) dernierLecteur = lecteur; Memo.lire("minuteur", reprendreMinuteur) }
 
     // Navigateurs : sans métadonnées du site, MPRIS donne le titre de l'onglet (« Épisode 3 – Série – Crunchyroll ») ;
     // on le découpe : le site devient la source, le reste le titre. Préfixe « (3) » des notifications retiré.
@@ -693,10 +705,11 @@ Singleton {
         delegate: FileView { required property string modelData; path: modelData; blockLoading: true; printErrors: false }
     }
     Timer {
-        interval: 5000; repeat: true; running: etat.ecranVu; triggeredOnStart: true     // écran éteint : suspendu, et un contrôle dès le réveil
+        interval: etat.fichiersCamera.length ? 5000 : 60000     // sans webcam : juste de quoi en voir une branchée plus tard
+        repeat: true; running: etat.ecranVu; triggeredOnStart: true     // écran éteint : suspendu, et un contrôle dès le réveil
         property int tours: 0
         onTriggered: {
-            if (++tours % 12 === 0 && !trouverCameras.running) trouverCameras.running = true
+            if ((++tours % 12 === 0 || !etat.fichiersCamera.length) && !trouverCameras.running) trouverCameras.running = true
             var allumee = false
             for (let i = 0; i < etatsCamera.count; i++) {
                 let f = etatsCamera.objectAt(i)
@@ -949,14 +962,18 @@ Singleton {
         finActivite.restart()
     }
 
+    // hyprctl a répondu que le plugin nc-gestes n'est pas chargé (Ile.qml) : plus d'appel avant que nc-plugin-sync le demande
+    property bool gestesAbsents: false
+
     // ── Onde sonore (page Musique) : basses lues par cava pendant la lecture ; si cava n'entend rien (son
     //    coupé, cava absent), une onde douce tourne quand même, pour ne pas laisser des barres à plat ──
     property var bandes: [0, 0, 0, 0, 0]
     // Économie ou sans effets : l'onde se pose sur une forme calme au lieu de rester figée au milieu d'un mouvement
     Connections { target: Reglages; function onSobreChanged() { if (Reglages.sobre) etat.bandes = [0.3, 0.45, 0.55, 0.45, 0.3] } }
-    // Barres réellement affichées : île ouverte sur la page Musique, hors Spotlight (la pilule n'a plus d'onde).
+    // Barres réellement affichées : île ouverte sur la page Musique d'un thème personnel (Musique.qml ; la carte des autres
+    // thèmes n'a pas d'onde), hors Spotlight.
     // Écran éteint ou session verrouillée : jamais.
-    readonly property bool barresAffichees: joue && ecranVu && ecranOuvert !== "" && !recherche && vueActive === "musique"
+    readonly property bool barresAffichees: joue && ecranVu && ecranOuvert !== "" && !recherche && vueActive === "musique" && !PetalePanneaux.actif
     property real dernierSon: 0
     // 30 images/s, sans animation entre deux pas (une animation de 70 ms à chaque pas faisait redessiner l'île à 165 Hz)
     Timer {

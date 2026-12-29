@@ -51,7 +51,7 @@ class Source(unittest.TestCase):
         self.assertNotIn("running: etat.joue && etat.ecranVu && !Reglages.sobre", self.etat)
 
     def test_webcams_et_agents(self):
-        self.assertRegex(self.etat, r"interval: 5000; repeat: true; running: etat\.ecranVu;")
+        self.assertRegex(self.etat, r"interval: etat\.fichiersCamera\.length \? 5000 : 60000 [^\n]*\n\s*repeat: true; running: etat\.ecranVu;")
         self.assertIn("a.demande !== null ? 1200 : 10000; repeat: true; running: Etat.ecranVu;", self.agents)
 
     def test_releve_des_telechargements_suspendu(self):

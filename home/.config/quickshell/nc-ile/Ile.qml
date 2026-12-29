@@ -6,6 +6,7 @@
 // Seule la forme de l'île capte la souris ; un clic ailleurs, Échap, Super + C ou un clic sur la pilule la referment.
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
@@ -304,7 +305,7 @@ PanelWindow {
     // faite de son émail (surface de la pilule, accent pour le filet).
     // Envoyée hors ressort et seulement quand elle change ; nc-plugin-sync la redemande (forcer) après un chargement.
     // Toujours la taille au repos, jamais l'île agrandie au survol.
-    // Plugin absent : hyprctl répond une erreur, ignorée.
+    // Plugin absent : hyprctl répond « unknown request », et l'île n'insiste pas.
     property string _ancreGestes: ""
     function hexGestes(c) { return "#" + [c.r, c.g, c.b].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("") }
     readonly property string couleursGestes: hexGestes(capsule.item?.papier ?? Couleurs.fond)
@@ -315,9 +316,13 @@ PanelWindow {
         const h = Couleurs.forme === "point" ? 10 : hauteurPilule
         const a = [modelData.name, Math.round(gaucheIle(l)),
                    Math.round(hautRepos(h)), Math.round(l), h].map(String).concat(couleursGestes.split(" "))
-        if (!forcer && a.join(" ") === _ancreGestes) return
+        if (!forcer && (Etat.gestesAbsents || a.join(" ") === _ancreGestes)) return
         _ancreGestes = a.join(" ")
-        Quickshell.execDetached(["hyprctl", "nc-gestes", "anchor"].concat(a))
+        lanceurGestes.exec(["hyprctl", "nc-gestes", "anchor"].concat(a))
+    }
+    Process {
+        id: lanceurGestes
+        stdout: StdioCollector { onStreamFinished: Etat.gestesAbsents = text.trim() === "unknown request" }
     }
     Component.onCompleted: synchroniserEmpriseStable()
     onEmpriseEnMouvementChanged: if (!empriseEnMouvement) synchroniserEmpriseStable()

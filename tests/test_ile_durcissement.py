@@ -21,11 +21,14 @@ class Bluetooth(unittest.TestCase):
 
 
 class TextePlat(unittest.TestCase):
-    def test_banniere(self):
-        src = lire("Banniere.qml")
+    def test_corps_des_notifications(self):
+        """Un seul décodage (Notifs.corps), pour la bannière, la carte des thèmes et la page Notifications."""
+        src = lire("Notifs.qml")
         for entite in ("&lt;", "&gt;", "&quot;", "&#39;", "&amp;"):
             self.assertIn(entite, src)
         self.assertLess(src.index("/&lt;/g"), src.index("/&amp;/g"), "&amp; se décode en dernier")
+        for nom in ("Banniere.qml", "ContenuIleContextuel.qml", "PageNotifs.qml"):
+            self.assertIn("Notifs.corps(", lire(nom))
 
     def test_claude(self):
         src = lire("VueAgents.qml")

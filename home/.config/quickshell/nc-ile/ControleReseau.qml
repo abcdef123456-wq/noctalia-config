@@ -33,6 +33,7 @@ Item {
     property var service: null
     property var cibleMdp: null
     property var cibleConnexion: null
+    property var essaiLent: null       // annoncé en échec au bout de 35 s, encore suivi : une connexion lente efface le message
     property string message: ""
     readonly property bool scanEnCours: procScan.running
 
@@ -120,18 +121,22 @@ Item {
         message = Reglages.t("Connexion impossible : vérifiez la clé et le signal.", "Couldn't connect: check the password and signal.")
     }
     Connections {
-        target: vue.cibleConnexion
+        id: suivi
+        target: vue.cibleConnexion || vue.essaiLent
         function onConnectedChanged() {
-            if (vue.cibleConnexion && vue.cibleConnexion.connected) {
+            if (suivi.target && suivi.target.connected) {
                 finConnexion.stop()
+                vue.message = ""
                 vue.cibleConnexion = null
+                vue.essaiLent = null
                 Etat.lire()
             }
         }
         function onConnectionFailed(raison) {
-            const n = vue.cibleConnexion
+            const n = suivi.target
             finConnexion.stop()
             vue.cibleConnexion = null
+            vue.essaiLent = null
             vue.echecConnexion()
             if (n && !vue.masque && vue.service.redemanderSecret(raison) && vue.service.psk(n)) vue.demanderMdp(n)
         }
@@ -139,6 +144,7 @@ Item {
     Timer {
         id: finConnexion; interval: 35000
         onTriggered: {
+            vue.essaiLent = vue.cibleConnexion
             vue.cibleConnexion = null
             vue.echecConnexion()
         }

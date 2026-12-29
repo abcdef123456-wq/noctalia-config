@@ -86,10 +86,19 @@ def journal(root):
     return p.read_text() if p.exists() else ""
 
 
+TIROIR = """ControleOutils { id: vue; anchors.fill: parent; section: Etat.controleSection; onFermerPanneau: Etat.fermerControle()
+        Component.onCompleted: Etat.ouvrirControle("T", "%s") }"""
+
+
 def tiroir(root, section, scenario, reglages="", programmes=None):
-    """Un tiroir du Centre (ControleOutils.qml) dans une copie de toute l'île, avec ses vrais singletons. « scenario » : du
-    JavaScript rejoué toutes les 100 ms (test.etape, test.attente, vue), qui finit par Qt.quit(). programmes : {nom: corps}
-    de faux programmes de ~/.local/bin, qui notent leurs appels. Rend (code, journal)."""
+    """rejouer() avec un tiroir du Centre (ControleOutils.qml)."""
+    return rejouer(root, TIROIR % section, scenario, reglages, programmes)
+
+
+def rejouer(root, contenu, scenario, reglages="", programmes=None):
+    """« contenu » (QML, id: vue) dans une copie de toute l'île, avec ses vrais singletons. « scenario » : du JavaScript rejoué
+    toutes les 100 ms (test.etape, test.attente, vue), qui finit par Qt.quit(). programmes : {nom: corps} de faux programmes
+    de ~/.local/bin, qui notent leurs appels. Rend (code, journal)."""
     for sous in ("run", "bin", "home", "cache", "state", "data", "tmp"):
         (root / sous).mkdir(mode=0o700, exist_ok=True)
     shutil.copytree(QML, root / "q", ignore=shutil.ignore_patterns("assets"))
@@ -107,14 +116,13 @@ def tiroir(root, section, scenario, reglages="", programmes=None):
     function verifier(ok, message) { if (!ok) { console.error("ECHEC: " + message); Qt.exit(2); throw new Error(message) } }
     function trouver(item, nom) { if (item.objectName === nom) return item; for (var i = 0; i < item.children.length; i++) { var r = trouver(item.children[i], nom); if (r) return r } return null }
     function textes(item) { var l = []; (function f(x) { if (!x.visible) return; if (typeof x.text === "string" && x.children.length === 0) l.push(x.text); for (var i = 0; i < x.children.length; i++) f(x.children[i]) })(item); return l.join(" | ") }
-    Window { visible: true; width: 480; height: 1000; ControleOutils { id: vue; anchors.fill: parent; section: Etat.controleSection; onFermerPanneau: Etat.fermerControle() } }
-    Component.onCompleted: Etat.ouvrirControle("T", "%s")
+    Window { visible: true; width: 480; height: 1000; %s }
     Timer { interval: 100; running: true; repeat: true; onTriggered: {
         %s
     } }
     Timer { interval: 15000; running: true; onTriggered: { console.error("ECHEC: délai, étape " + test.etape); Qt.exit(9) } }
 }
-""" % (section, scenario))
+""" % (contenu, scenario))
     # Chemin entier : un test peut poser un faux « qs » pour noter les appels IPC de l'île
     r = subprocess.run([shutil.which("qs"), "--no-color", "-p", str(root / "q/shell.qml")],
                        env=dict(environnement(root), XDG_CONFIG_HOME=str(root / "home/.config"), NC_LANGUE="fr",

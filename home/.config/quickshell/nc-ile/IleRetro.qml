@@ -174,6 +174,7 @@ CapsuleIle {
                     color: PetalePanneaux.secondaire; font.pixelSize: 11
                 }
             }
+            TemoinsIle { anchors.verticalCenter: parent.verticalCenter; visible: presents && !retro.etroite }
             Bouton {
                 objectName: "nc-retro-vpn"
                 anchors.verticalCenter: parent.verticalCenter

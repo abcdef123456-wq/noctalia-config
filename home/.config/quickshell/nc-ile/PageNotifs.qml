@@ -451,7 +451,7 @@ Item {
                                 Texte { width: parent.width; text: carte.modelData.summary; font.pixelSize: 14; font.weight: carte.lue ? Font.Normal : Font.DemiBold }
                                 Texte {
                                     width: parent.width
-                                    text: (carte.modelData.body || "").replace(/<[^>]*>/g, "")
+                                    text: Notifs.corps(carte.modelData)
                                     visible: text !== ""
                                     font.pixelSize: 13; color: Couleurs.texteDoux
                                     wrapMode: Text.Wrap; maximumLineCount: 3
