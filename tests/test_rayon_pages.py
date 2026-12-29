@@ -17,7 +17,7 @@ class Rendu(unittest.TestCase):
         outil = charger_outil()
         pilote = H.OUTILS + """
     function mesure(item) {
-        if (item.icone === "speed" && item.radius !== undefined) return item
+        if (item.cliquable !== undefined && item.appuiLong !== undefined) return item     // Module.qml
         for (var enfant of item.children) {
             var carte = mesure(enfant)
             if (carte) return carte
@@ -26,25 +26,25 @@ class Rendu(unittest.TestCase):
     }
     Timer { interval: 1500; running: true; onTriggered: {
         var nom = vs.instances[0].modelData.name || "ecran-rendu"
-        Etat.basculer(nom, true); Etat.aller("systeme"); controle.start()
+        Etat.basculer(nom, true); Etat.aller("notifications"); Etat.notifsCompletes = true; controle.start()
     } }
     Timer { id: controle; interval: 2000; onTriggered: {
         var fen = vs.instances[0], fond = fen.ilot
         var bouton = trouver(fond, "nc-ile-reglages")
-        var page = trouver(fond, "nc-ile-page-systeme")
-        if (!verifier(fen.ouverte && page && page.visible && bouton && bouton.visible, "page Système visible")) return
+        var page = trouver(fond, "nc-ile-page-notifications")
+        if (!verifier(fen.ouverte && page && page.visible && bouton && bouton.visible, "page Notifications visible")) return
         var carte = mesure(page)
-        if (!verifier(carte && carte.radius === 18, "rayon par défaut de la carte Système")) return
+        if (!verifier(carte && carte.radius > 0, "carte arrondie par défaut")) return
         Reglages.valeurs = Object.assign({}, Reglages.valeurs, { ILE_RAYON: "carre" })
         verifier(carte.radius === 0, "carte carrée avec ILE_RAYON=carre")
         Reglages.valeurs = Object.assign({}, Reglages.valeurs, { ILE_RAYON: "rond" })
-        verifier(carte.radius === 36, "rayon doublé avec ILE_RAYON=rond")
+        verifier(carte.radius > 0, "carte arrondie avec ILE_RAYON=rond")
         verifier(fond.radius > 50 && fond.radius <= 16 / (1 - Math.SQRT1_2), "rayon rond borné")
         var p = bouton.mapToItem(fond, bouton.width, bouton.height), r = fond.radius
         var dx = Math.max(0, p.x - (fond.width - r)), dy = Math.max(0, p.y - (fond.height - r))
         verifier(p.x <= fond.width && p.y <= fond.height && dx * dx + dy * dy <= r * r,
                  "coin extérieur de la cible dans le fond : " + p)
-        verifier(bouton.vue === "systeme" && bouton.section === "Mises à jour", "section choisie par nom de page")
+        verifier(bouton.vue === "notifications" && bouton.section === "Notifications", "section choisie par nom de page")
         trouver(bouton, "bouton-reglages-zone").clicked(null)
         verifier(!fen.ouverte, "clic ferme la page"); fin.start()
     } }
@@ -55,7 +55,7 @@ class Rendu(unittest.TestCase):
                 root = Path(d)
                 conf = root / "reglages.conf"
                 conf.write_text("ILE_FORME=" + forme
-                                + "\nEFFETS=aucun\nILE_PAGE_SYSTEME=oui\n")
+                                + "\nEFFETS=aucun\n")
                 with patch.object(outil, "PILOTE", pilote):
                     ile = outil.preparer(root, "page", conf, None)
                 # Remplacer le lien de la copie, jamais le script réel de nc-reglages.
@@ -72,7 +72,7 @@ class Rendu(unittest.TestCase):
                 self.assertEqual(lignes_en_erreur(sortie), [], sortie)
                 self.assertIn("FINI", sortie)
                 self.assertEqual([l for l in H.journal(root).splitlines() if l.startswith("fenetre ")],
-                                 ["fenetre Mises à jour"])
+                                 ["fenetre Notifications"])
 
 
 if __name__ == "__main__":

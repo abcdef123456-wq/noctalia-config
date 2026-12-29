@@ -2,8 +2,8 @@ pragma Singleton
 // Batterie des casques et écouteurs Bluetooth, lue dans UPower (Quickshell.Services.UPower) : aucun processus, aucun
 // sondage, UPower prévient quand le niveau change. Seuls les appareils de type Headset ou Headphones qui donnent un
 // niveau (plus de 0 %) comptent : un casque sans batterie lisible ne montre rien. Réglage ILE_CASQUE_BATTERIE (nc-reglages).
-// Même source pour souris, claviers, manettes et pavés tactiles sans fil (niveauAppareil, page Bluetooth de l'île).
-// Servi à la réaction « AirPods 80 % » de la pilule (Etat.casqueBatterie) et à la page Son.
+// Même source pour souris, claviers, manettes et pavés tactiles sans fil (niveauAppareil, tiroir Bluetooth du Centre).
+// Servi à la réaction « AirPods 80 % » de la pilule (Etat.casqueBatterie) et au tiroir Son du Centre.
 import QtQuick
 import Quickshell
 import Quickshell.Services.UPower

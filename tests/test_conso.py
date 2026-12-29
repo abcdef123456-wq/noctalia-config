@@ -1,10 +1,9 @@
-"""Page Charge de l'île : « Qu'est-ce qui vide ma batterie ? » et santé de la batterie.
+"""Tiroir Batterie du Centre : « Qu'est-ce qui vide ma batterie ? » et santé de la batterie.
 
 nc-conso est testé avec un faux /sys (NC_SYSFS) et un faux /proc (NC_PROC) : lissage de la puissance sur 5 s, temps
 restant, programmes regroupés par exécutable (lien exe, sinon ligne de commande ; le script d'un interprète) et
 nommés d'après le .desktop de l'appli (faux dossiers XDG), sans le noyau, part estimée en watts, carte NVIDIA absente ou non, champs de
-santé absents. La page Charge réelle est chargée hors écran avec un faux nc-conso : les lignes s'affichent, les champs
-absents sont masqués, et rien n'est lu tant que la page n'est pas affichée. HOME isolé, jamais le vrai.
+santé absents. L'affichage est vérifié par test_centre_tiroirs. HOME isolé, jamais le vrai.
 """
 import contextlib
 from importlib.machinery import SourceFileLoader
@@ -13,11 +12,9 @@ import io
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
-import textwrap
 import unittest
 from unittest.mock import patch
 
@@ -364,129 +361,6 @@ class Conso(unittest.TestCase):
         self.assertEqual(lignes[-1]["batterie"], {"statut": "Discharging", "pct": 60, "watts": 10.0, "restant": 10800})
 
 
-# Faux nc-conso : note son lancement puis chaque ligne écrite (« tick »), et répète ~/mesure.json toutes les 0,1 s
-FAUX_CONSO = """#!/bin/sh
-echo start >> "$HOME/appels"
-while :; do echo tick >> "$HOME/appels"; tr -d '\\n' < "$HOME/mesure.json"; echo; sleep 0.1; done
-"""
-COMPLETE = {
-    "batterie": {"statut": "Discharging", "pct": 63, "watts": 12.3, "restant": 4680},
-    "top": [{"nom": "Firefox", "pct": 8.2, "watts": 4.1}, {"nom": "Code", "pct": 4.0, "watts": 2.0},
-            {"nom": "Discord", "pct": 2.1, "watts": 1.0}, {"nom": "Kitty", "pct": 0.4, "watts": 0.2},
-            {"nom": "Hyprland", "pct": 0.3, "watts": 0.1}],
-    "rtx": {"etat": "allumee", "cause": "Firefox"},
-    "sante": {"garde": 92, "cycles": 143, "limite": {"active": True, "seuil": 80}},
-}
-VIDE = {"batterie": None, "top": [], "rtx": None, "sante": {"garde": None, "cycles": None, "limite": None}}
-
-
-@unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
-class PageCharge(unittest.TestCase):
-    def test_lignes_affichees_masquees_et_rien_lu_page_cachee(self):
-        with tempfile.TemporaryDirectory(prefix="nc-conso-qml-") as d:
-            root = Path(d)
-            (root / "run").mkdir(mode=0o700)
-            (root / "bin").mkdir()
-            (root / "bin/nc-conso").write_text(FAUX_CONSO)
-            (root / "bin/nc-conso").chmod(0o755)
-            (root / "mesure.json").write_text(json.dumps(COMPLETE, ensure_ascii=False))
-            (root / "mesure2.json").write_text(json.dumps(VIDE))
-            noms = ("Charge", "Pourquoi", "Texte", "Ico", "Module", "Couleurs")
-            for nom in noms:
-                shutil.copy2(QML / (nom + ".qml"), root)
-            (root / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {readonly property bool en: false; readonly property bool sobre: false; function t(fr,en){return fr} function val(k,d){return d}}')
-            (root / "Etat.qml").write_text(textwrap.dedent('''\
-                pragma Singleton
-                import QtQuick
-                QtObject {
-                    readonly property string bin: "%s/bin/"
-                    property var batterie: ({ timeToFull: 0, timeToEmpty: 4680 })
-                    property bool branche: false
-                    property bool enCharge: false
-                    property int pourcent: 63
-                    property var hauteurs: ({})
-                    function annoncerHauteur(nom, h) { var t = Object.assign({}, hauteurs); t[nom] = Math.round(h); hauteurs = t }
-                }''' % d))
-            (root / "qmldir").write_text("\n".join(
-                ("singleton " if n in ("Couleurs", "Reglages", "Etat") else "") + n + " 1.0 " + n + ".qml"
-                for n in noms + ("Reglages", "Etat")))
-            (root / "shell.qml").write_text(textwrap.dedent('''\
-                import QtQuick
-                import QtQuick.Window
-                import Quickshell
-                import Quickshell.Io
-                ShellRoot {
-                    property int etape: 0
-                    property int attente: 0
-                    property var page: null
-                    function verifier(ok, message) { if (!ok) { console.error(message); Qt.exit(2) } return ok }
-                    function trouver(item, nom) { if (item.objectName === nom) return item; for (var i = 0; i < item.children.length; i++) { var r = trouver(item.children[i], nom); if (r) return r } return null }
-                    function tous(item, nom, l) { l = l || []; if (item.objectName === nom) l.push(item); for (var i = 0; i < item.children.length; i++) tous(item.children[i], nom, l); return l }
-                    function texte(item) { var l = []; (function f(x) { if (x.text !== undefined && x.visible) l.push(x.text); for (var i = 0; i < x.children.length; i++) f(x.children[i]) })(item); return l.join(" | ") }
-                    function marquer(m) { var p = marqueur.createObject(null, { command: ["sh", "-c", "echo " + m + " >> \\"$HOME/appels\\""] }); p.running = true }
-                    Component { id: marqueur; Process {} }
-                    Process { id: vider; command: ["sh", "-c", "cp \\"$HOME/mesure2.json\\" \\"$HOME/mesure.json\\""] }
-                    Window {
-                        id: w; visible: true; width: 432; height: 600; color: Couleurs.fond
-                        Rectangle { anchors.fill: parent; color: Couleurs.fond }
-                        // Comme une page de l'île (Ile.qml) : préparée en avance par un Loader asynchrone quand elle est
-                        // voisine de la page affichée, mais transparente donc invisible tant qu'on n'y est pas
-                        Item {
-                            id: pageIle
-                            x: 16; y: 16; width: 378; height: 560
-                            opacity: 0
-                            visible: opacity > 0.01
-                            Loader { id: chargeur; anchors.fill: parent; asynchronous: true; active: true; source: "Charge.qml" }
-                        }
-                    }
-                    Timer { interval: 100; running: true; repeat: true; onTriggered: {
-                        if (etape === 0) { verifier(chargeur.status !== Loader.Error, "Charge.qml ne se charge pas"); if (chargeur.status !== Loader.Ready) return
-                            page = chargeur.item; verifier(!page.visible, "page voisine visible"); etape++ }
-                        // Page préparée en avance comme voisine (ou île fermée) : nc-conso n'est pas lancé
-                        else if (etape === 1) { if (++attente < 6) return; marquer("montre"); pageIle.opacity = 1; etape++ }
-                        else if (etape === 2) {
-                            if (tous(page, "programme").length < 5) return
-                            var t = texte(page)
-                            verifier(trouver(page, "conso").visible, "ligne de consommation masquée")
-                            verifier(t.indexOf("Consommation | 12,3 W · encore 1 h 18") >= 0, "consommation : " + t)
-                            verifier(t.indexOf("Firefox | environ 4,1 W") >= 0, "part estimée : " + t)
-                            verifier(t.indexOf("Carte NVIDIA : allumée — Firefox") >= 0, "carte NVIDIA : " + t)
-                            verifier(t.indexOf("Ta batterie garde 92 % de sa capacité d'origine") >= 0, "usure : " + t)
-                            verifier(t.indexOf("143 cycles de charge") >= 0, "cycles : " + t)
-                            verifier(t.indexOf("Charge limitée à 80 % pour la ménager") >= 0, "limite : " + t)
-                            verifier(Etat.hauteurs.charge > 300 && Etat.hauteurs.charge + 32 <= 580, "hauteur annoncée : " + Etat.hauteurs.charge)
-                            verifier(page.childrenRect.height <= 560, "la page déborde")
-                            var capture = Quickshell.env("NC_TEST_CAPTURE")
-                            if (capture) w.contentItem.grabToImage(r => r.saveToFile(capture))
-                            vider.running = true; etape++ }
-                        // Champs absents : les lignes et les blocs disparaissent, la page se resserre
-                        else if (etape === 3) {
-                            if (trouver(page, "blocConso").visible) return
-                            verifier(!trouver(page, "rtx").visible, "carte NVIDIA absente affichée")
-                            verifier(!trouver(page, "blocSante").visible, "santé sans champ affichée")
-                            verifier(Etat.hauteurs.charge < 100, "page non resserrée : " + Etat.hauteurs.charge)
-                            verifier(texte(page).indexOf("undefined") < 0 && texte(page).indexOf("null") < 0, "valeur absente écrite : " + texte(page))
-                            pageIle.opacity = 0; attente = 0; etape++ }
-                        // Page cachée : nc-conso est arrêté, plus aucune lecture
-                        else if (etape === 4) { if (++attente < 4) return; marquer("fige"); attente = 0; etape++ }
-                        else if (etape === 5) { if (++attente < 6) return; Qt.quit() } } }
-                    Timer { interval: 9000; running: true; onTriggered: Qt.exit(9) }
-                }'''))
-            env = dict(os.environ, HOME=d, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
-                       XDG_RUNTIME_DIR=str(root / "run"), XDG_CACHE_HOME=str(root / ".cache"))
-            env.pop("WAYLAND_DISPLAY", None)
-            r = subprocess.run(["qs", "--no-color", "-p", str(root / "shell.qml")], env=env, capture_output=True, text=True, timeout=15)
-            sortie = r.stdout + r.stderr
-            self.assertEqual(r.returncode, 0, sortie)
-            for erreur in ("ReferenceError", "TypeError", "Cannot assign", "Binding loop", "is not a type"):
-                self.assertNotIn(erreur, sortie)
-            appels = (root / "appels").read_text().split()
-            self.assertEqual(appels[0], "montre", "nc-conso lancé alors que la page était cachée : " + " ".join(appels[:5]))
-            self.assertEqual(appels.count("start"), 1)
-            self.assertGreater(appels.count("tick"), 0)
-            self.assertNotIn("tick", appels[appels.index("fige"):], "nc-conso tourne encore, page cachée")
-
-
 # Faux qs, noctalia et systemctl : notent leurs arguments ; NC_TEST_ILE=0 : l'île n'est pas installée
 FAUX_SYSTEMCTL = '#!/bin/sh\ncase "$2" in is-enabled) [ "${NC_TEST_ILE:-1}" = 1 ] ;; *) exit 0 ;; esac\n'
 FAUX_QS = '#!/bin/sh\necho "qs $*" >> "$HOME/appels"\nexit "${NC_TEST_QS:-0}"\n'
@@ -548,7 +422,7 @@ class Arguments(unittest.TestCase):
                 self.assertNotIn("Traceback", r.stderr)
 
     def test_arrondi_d_affichage(self):
-        # 12,5 donne 13 (round() donnerait 12) : le pourcentage de la page Charge
+        # 12,5 donne 13 (round() donnerait 12) : le pourcentage du tiroir Batterie
         with tempfile.TemporaryDirectory(prefix="nc-conso-arrondi-") as d:
             f = FauxSysteme(Path(d))
             f.batterie("BAT0", CAPACITY=12.5, STATUS="Discharging")

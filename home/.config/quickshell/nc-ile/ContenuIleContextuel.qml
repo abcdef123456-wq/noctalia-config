@@ -202,7 +202,7 @@ Item {
                 }
 
                 function ouvrirCourante(event) {
-                    if (!event.isAutoRepeat && !Partage.silence && currentItem) Notifs.ouvrir(currentItem.modelData)
+                    if (!event.isAutoRepeat && !Partage.silence && currentItem) { Notifs.ouvrir(currentItem.modelData); Etat.fermer() }
                 }
 
                 ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded; width: 6 }
@@ -218,7 +218,7 @@ Item {
                         return instant ? Qt.formatTime(new Date(instant), "hh:mm") : ""
                     }
                     readonly property string text: modelData.summary || appli
-                    readonly property string message: racine.paletteEtendue ? (modelData.body || "").replace(/<[^>]*>/g, "") : ""
+                    readonly property string message: racine.paletteEtendue ? Notifs.corps(modelData) : ""
                     readonly property bool surlignee: ouvrir.contientPointeur || retirer.contientPointeur
                         || (liste.activeFocus && ListView.isCurrentItem)
 
@@ -395,7 +395,7 @@ Item {
                         Accessible.description: carte.appli + (carte.quand ? ", " + carte.quand : "")
                             + (carte.message ? ", " + carte.message : "")
                             + (carte.nonLue ? Reglages.t(", non lue", ", unread") : "")
-                        onClicked: if (!Partage.silence) Notifs.ouvrir(carte.modelData)
+                        onClicked: if (!Partage.silence) { Notifs.ouvrir(carte.modelData); Etat.fermer() }
                     }
                 }
             }

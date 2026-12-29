@@ -14,7 +14,6 @@ from tests import _ile_hors_ecran as H
 COMPOSANTS = {
     "Module.qml": (24, 300, 120),
     "JarvisBouton.qml": (16, 90, 32),
-    "Ligne.qml": (12, 300, 42),
     "PastilleChoix.qml": (14, 80, 28),
     "BoutonEnergie.qml": (16, 120, 32),
     "VpnPastille.qml": (16, 120, 32),

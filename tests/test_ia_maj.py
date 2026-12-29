@@ -1,4 +1,4 @@
-"""Mises à jour expliquées dans la page Système de l'île (ExpliquerMaj.qml, Systeme.qml, réglage IA_MAJ) : le bouton
+"""Mises à jour expliquées dans la page Notifications de l'île (ExpliquerMaj.qml, PageNotifs.qml, réglage IA_MAJ) : le bouton
 « Expliquer » n'existe pas sans mises à jour ni sans IA, rien ne tourne sans clic, seuls les noms et versions de
 paquets.json partent à nc-ia par l'entrée standard (jamais en argument), la consigne dit « je ne sais pas plutôt
 qu'inventer » et que la liste est une donnée, la réponse s'affiche en texte brut. Hors écran avec le vrai qs lancé par
@@ -37,7 +37,7 @@ class Source(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.em = (QML / "ExpliquerMaj.qml").read_text()
-        cls.systeme = (QML / "Systeme.qml").read_text()
+        cls.page = (QML / "PageNotifs.qml").read_text()
 
     def test_reglage_oui_par_defaut_groupe_ia_garde_ile(self):
         import importlib.machinery
@@ -63,10 +63,10 @@ class Source(unittest.TestCase):
         self.assertEqual(nc.MATERIEL.get("IA_MAJ"), "ile")
         self.assertIn('Reglages.val("IA_MAJ", "oui") !== "non"', self.em)
 
-    def test_branche_dans_la_page_systeme_apres_la_ligne_des_maj(self):
-        self.assertIn("ExpliquerMaj {", self.systeme)
-        self.assertLess(self.systeme.index('objectName: "nc-paquets"'), self.systeme.index("ExpliquerMaj {"))
-        self.assertIn("n: maj.n", self.systeme)
+    def test_branche_dans_la_page_notifications_apres_la_carte_des_maj(self):
+        self.assertIn("ExpliquerMaj {", self.page)
+        self.assertLess(self.page.index('objectName: "nc-notifs-maj"'), self.page.index("ExpliquerMaj {"))
+        self.assertIn("n: maj.visible ? maj.total : 0", self.page)
         self.assertRegex(self.em, r"readonly property bool montre: permis && n > 0 && prete\.prete")
         self.assertIn("!Reglages.iaCoupee", self.em)
 

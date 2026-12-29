@@ -178,7 +178,7 @@ QtObject {
  readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
  property int fermetures: 0
  signal validerRecherche()
- function faire(c) {} function fermer() { fermetures++ } function aller(p) {} function basculer(e, c) {}
+ function faire(c) {} function fermer() { fermetures++ } function aller(p) {} function basculer(e, c) {} function estPageControle(n) { return false }
  function basculerCafe() {} function lancerPomodoro() {}
 }''')
             (q / "AssistantEtat.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {function formater(t){return t} function sansReseau(t){return t}}')
