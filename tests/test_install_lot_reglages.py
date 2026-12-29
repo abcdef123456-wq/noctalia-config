@@ -158,7 +158,7 @@ class ArchFacultatifs(unittest.TestCase):
 
 class Silencieux(Isole):
     def test_resume_des_modifications_silencieuses(self):
-        fin = entre("# Ce qui a été changé sans question", "\nnoter_version\nsay")
+        fin = entre("# Ce qui a été changé sans question", "\ndire_laisses\nsay")
         r = self.bash(PREAMBULE + 'BK="$HOME/bk"; mkdir -p "$BK"\nSILENCIEUX=()\n'
                       + SOURCE[SOURCE.index("noter_silencieux() {"):SOURCE.index("# ── 1. Paquets")].split("\n# Fedora")[0]
                       + 'noter_silencieux "gsettings" "valeurs d\'avant : x"\nnoter_silencieux ".bashrc" "ancienne version : y"\n' + fin)
@@ -172,12 +172,12 @@ class Silencieux(Isole):
 
     def test_chaque_modification_silencieuse_est_notee_avec_sa_sauvegarde(self):
         for motif in ("gsettings-avant.sh", "backup .config/user-dirs.dirs", "backup .config/gtk-3.0/bookmarks",
-                      'noter_silencieux "~/.bashrc', 'mask', "nc-maj-verif.timer", "nc-wifi-sans-veille.conf"):
+                      'noter_silencieux "$(t "~/.bashrc', 'mask', "nc-maj-verif.timer", "nc-wifi-sans-veille.conf"):
             self.assertIn(motif, SOURCE, motif)
         for unite in ("$b.service masqué", "$d.service masqué"):
             self.assertIn(unite, SOURCE)
-        self.assertIn("noter_silencieux \"services et minuteries systemd", SOURCE)
-        self.assertIn("noter_silencieux \"NetworkManager", SOURCE)
+        self.assertIn('noter_silencieux "$(t "services et minuteries systemd', SOURCE)
+        self.assertIn('noter_silencieux "$(t "NetworkManager', SOURCE)
 
     def test_restore_ne_recopie_pas_le_resume(self):
         self.assertIn("-path ./silencieux -prune", SOURCE)
