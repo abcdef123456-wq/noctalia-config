@@ -17,6 +17,7 @@ Debian et Ubuntu : index gardé dans ~/.cache/nc/logiciels-icones.json, refait q
 de Flatpak ; sinon des noms à chercher dans le thème d'icônes (champ « noms_icone », pour le Spotlight).
 Les noms sont vérifiés (lettres, chiffres, @ . _ + -) et passés en arguments, jamais à un shell.
 """
+import contextlib
 import gzip
 import importlib.machinery
 import importlib.util
@@ -34,7 +35,7 @@ import urllib.request
 
 HOME = Path.home()
 BIN = HOME / ".local/bin"
-REGLAGES = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "nc/reglages.conf"
+REGLAGES = HOME / ".config/nc/reglages.conf"          # comme nc-reglages, même avec XDG_CONFIG_HOME
 AUR_RPC = os.environ.get("NC_AUR_RPC") or "https://aur.archlinux.org/rpc/v5/search/"
 NOM = re.compile(r"[A-Za-z0-9@._+-]{1,120}")
 ENV_C = dict(os.environ, LC_ALL="C", LANG="C")          # sorties des gestionnaires de paquets en anglais (analysables)
@@ -197,7 +198,10 @@ def construire_index():
 
 def index_icones():
     """L'index, depuis le cache s'il correspond encore aux catalogues (chemins et dates), sinon refait."""
-    signature = [[str(f), f.stat().st_mtime_ns] for f in fichiers_catalogue()]
+    signature = []
+    for f in fichiers_catalogue():
+        with contextlib.suppress(OSError):               # remplacé à l'instant par une mise à jour : les autres suffisent
+            signature.append([str(f), f.stat().st_mtime_ns])
     if not signature:
         return {}
     try:
@@ -209,7 +213,7 @@ def index_icones():
     index = construire_index()
     try:
         CACHE_ICONES.parent.mkdir(parents=True, exist_ok=True)
-        tmp = CACHE_ICONES.with_suffix(".tmp")
+        tmp = CACHE_ICONES.with_suffix(f".{os.getpid()}.tmp")
         tmp.write_text(json.dumps({"signature": signature, "index": index}), encoding="utf-8")
         tmp.replace(CACHE_ICONES)
     except OSError:

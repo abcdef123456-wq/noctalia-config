@@ -28,11 +28,17 @@ arreter() {
   [ -s "$etat" ] || return 1
   local pid debut fichier demarre duree
   lire_etat
+  duree=$(( $(date +%s) - ${debut:-0} ))
   if nc_pid_notre "$pid" "$demarre" wf-recorder; then kill -INT "$pid" 2>/dev/null; fi   # jamais un autre processus au même pid
   for _ in $(seq 50); do nc_pid_notre "$pid" "$demarre" wf-recorder || break; sleep 0.1; done   # la vidéo est finalisée
+  if nc_pid_notre "$pid" "$demarre" wf-recorder; then
+    dire "$(t "Vidéo en cours de finalisation" "Finishing the recording")" "$(t "Encore un instant, elle n'est pas prête." "One moment, it isn't ready yet.")"
+    for _ in $(seq 600); do nc_pid_notre "$pid" "$demarre" wf-recorder || break; sleep 0.5; done
+    # Toujours là après 5 minutes : l'état reste, le raccourci pourra l'arrêter de nouveau
+    nc_pid_notre "$pid" "$demarre" wf-recorder && return 1
+  fi
   rm -f "$etat"
   [ -s "$fichier" ] || { dire "$(t "Enregistrement vide" "Empty recording")" "$(t "Rien n'a été enregistré." "Nothing was recorded.")"; return 0; }
-  duree=$(( $(date +%s) - debut ))
   (
     choix="$(timeout 600 notify-send -a "$(t "Enregistrement d'écran" "Screen Recording")" -i video-x-generic -A ouvrir="$(t "Ouvrir" "Open")" -A dossier="$(t "Ouvrir le dossier" "Show in Folder")" \
       -A supprimer="$(t "Supprimer" "Delete")" "$(t "Vidéo enregistrée" "Recording saved")" "$(printf '%d:%02d' $((duree / 60)) $((duree % 60))) · ${fichier##*/}" 2>/dev/null)"
@@ -41,16 +47,18 @@ arreter() {
       dossier) xdg-open "${fichier%/*}" ;;
       supprimer) gio trash "$fichier" 2>/dev/null || rm -f "$fichier" ;;
     esac
-  ) >/dev/null 2>&1 &
+  ) >/dev/null 2>&1 9>&- &      # sans le verrou : la notification attend jusqu'à 10 minutes
   disown 2>/dev/null || true
   return 0
 }
 
-case "${1:-}" in arreter|stop) arreter; exit 0 ;; esac
-# Un seul démarrage à la fois : verrou tenu pendant le choix de la zone et le lancement. Sans lui, deux appuis rapides
-# (le 2e pendant que slurp attend) lançaient deux enregistrements, le 1er ne pouvant plus être arrêté (l'état n'est
-# écrit qu'à la fin). Le 2e appui ne fait rien ; wf-recorder, lui, ne garde pas le verrou (9>&-). flock : util-linux.
-command -v flock >/dev/null 2>&1 && { exec 9>"$etat.lock"; } 2>/dev/null && { flock -n 9 || exit 0; }
+# Un seul démarrage ou arrêt à la fois : verrou tenu pendant le choix de la zone et le lancement. Sans lui, deux appuis
+# rapides (le 2e pendant que slurp attend) lançaient deux enregistrements, le 1er ne pouvant plus être arrêté (l'état
+# n'est écrit qu'à la fin). Le 2e appui ne fait rien ; wf-recorder, lui, ne garde pas le verrou (9>&-). flock : util-linux.
+verrou() { command -v flock >/dev/null 2>&1 && { exec 9>"$etat.lock"; } 2>/dev/null && { flock "$@" 9 || exit 0; }; }
+# L'arrêt demandé juste après le départ attend que celui-ci ait fini
+case "${1:-}" in arreter|stop) verrou -w 2; arreter; exit 0 ;; esac
+verrou -n
 # Déjà en cours : le même raccourci arrête
 if en_cours; then arreter; exit 0; fi
 rm -f "$etat"
@@ -168,6 +176,9 @@ lancer() {
 }
 
 choisir_encodeur
+# Coupé ou sans fichier d'état, l'enregistreur tournerait sans que le raccourci puisse l'arrêter : il est arrêté ici
+# (TERM : une commande lancée en arrière-plan ignore INT tant qu'elle n'a pas posé son propre traitement)
+pid=""; trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null; exit 1' INT TERM HUP
 if ! lancer "${enc[@]}" && [ "${enc[1]}" != libx264 ]; then
   rm -f "$fichier"   # sinon wf-recorder demanderait s'il faut l'écraser
   lancer "${PROCESSEUR[@]}"
@@ -176,7 +187,12 @@ if ! nc_pid_notre "$pid"; then
   dire "$(t "L'enregistrement n'a pas démarré" "Recording didn't start")" "$(tail -1 "$etat.log" 2>/dev/null)"
   exit 1
 fi
-printf '%s\n%s\n%s\n%s\n' "$pid" "$(date +%s)" "$fichier" "$(nc_pid_debut "$pid" 2>/dev/null)" > "$etat"
+if ! printf '%s\n%s\n%s\n%s\n' "$pid" "$(date +%s)" "$fichier" "$(nc_pid_debut "$pid" 2>/dev/null)" 2>/dev/null > "$etat"; then
+  kill "$pid" 2>/dev/null; rm -f "$etat"
+  dire "$(t "L'enregistrement n'a pas démarré" "Recording didn't start")" "$(t "Impossible d'écrire dans $base." "Cannot write to $base.")"
+  exit 1
+fi
+trap - INT TERM HUP
 # Le micro enregistre ce qui se dit autour de toi : la notification de départ le dit
 [ "$(reglage VIDEO_SON)" = micro ] && dire "$(t "Enregistrement démarré" "Recording started")" "$(t "Micro actif" "Microphone on")"
 # Un encodeur qui meurt un peu plus tard (carte qui refuse après l'ouverture, pilote) : revérifié vers 2 s, en arrière-plan

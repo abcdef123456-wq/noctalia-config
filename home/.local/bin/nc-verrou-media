@@ -51,7 +51,9 @@ esac
 [ -n "$pochette" ] && [ ! -f "$pochette" ] && pochette=""
 
 # Icône de l'appli (cache : nom du lecteur → fichier)
-nom="${joueur%%.*}"; nom="${nom:-${n%%.*}}"
+# Un identifiant entier (org.mozilla.firefox) est gardé : « org » ne dit rien ; firefox.instance_1_23 donne firefox
+nom="${n%%.instance*}"
+case "$nom" in *.*.*) ;; *) nom="${joueur%%.*}"; nom="${nom:-${n%%.*}}" ;; esac
 icones="$cache/icones-lecteurs"
 # Le nom est comparé tel quel (awk, ENVIRON : ni regex ni « \ » interprété), en un seul processus
 icone="$(NOM="$nom" awk -F'\t' '$1 == ENVIRON["NOM"] { print $2; exit }' "$icones" 2>/dev/null)"
@@ -59,7 +61,7 @@ if [ -z "$icone" ] || [ ! -f "$icone" ]; then
   icone="$("$HOME/.local/bin/nc-apps" icon "$nom" 2>/dev/null)"
   if [ -n "$icone" ]; then
     mkdir -p "$cache"
-    { NOM="$nom" awk -F'\t' '$1 != ENVIRON["NOM"]' "$icones" 2>/dev/null; printf '%s\t%s\n' "$nom" "$icone"; } > "$icones.tmp" && mv "$icones.tmp" "$icones"
+    { NOM="$nom" awk -F'\t' '$1 != ENVIRON["NOM"]' "$icones" 2>/dev/null; printf '%s\t%s\n' "$nom" "$icone"; } > "$icones.$$.tmp" && mv "$icones.$$.tmp" "$icones"
   fi
 fi
 

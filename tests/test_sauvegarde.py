@@ -484,6 +484,23 @@ class CodeEtLimites(Base):
         self.assertEqual((home / ".config/noctalia/palettes/x").read_text(), "un fichier\n")
         self.assertIn("2 élément(s)", r.stdout)
 
+    def test_echec_d_ecriture_dit_et_en_code_de_sortie(self):
+        """Audit : un fichier que le disque refuse passait pour « ignoré », et « Sauvegarde remise (0 fichiers) » en code 0."""
+        home, env = self.maison("c7")
+        (home / ".config/nc/raccourcis.conf").mkdir(parents=True)          # un dossier à sa place : os.replace échoue
+        seul = (".config/nc/raccourcis.conf", tarfile.REGTYPE, b"ajout\tSUPER + K\tappli\tkitty\tX\n", 0o644)
+        r = self.lancer(env, "restaurer", str(self.piegee([seul])))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("Sauvegarde remise", r.stdout)
+        self.assertNotIn("ignoré", r.stdout)
+        self.assertIn("rien n'a été remis", r.stderr)
+        self.assertIn("raccourcis.conf", r.stderr)
+        r = self.lancer(env, "restaurer", str(self.piegee([seul, (".face", tarfile.REGTYPE, b"x", 0o644)])))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("Sauvegarde remise (1 fichiers)", r.stdout)
+        self.assertIn("1 fichier(s) NON remis", r.stderr.strip().splitlines()[-1])
+        self.assertEqual((home / ".face").read_text(), "x")
+
     def test_aucun_dossier_des_fonds_sur(self):
         home, env = self.maison("s1")
         (home / "Pictures/Wallpapers").mkdir(parents=True)

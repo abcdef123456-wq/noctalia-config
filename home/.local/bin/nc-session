@@ -20,7 +20,9 @@ Rangées dans ~/.config/nc/sessions/NOM.json, leurs aperçus dans ~/.local/state
 actif sous la barre, pris par grim à la taille exacte de la carte du carrousel (sans ImageMagick). Le navigateur rouvre
 lui-même ses onglets (sa session à lui).
 """
+import contextlib
 import datetime
+import fcntl
 import json
 import math
 import os
@@ -30,6 +32,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 
@@ -154,6 +157,15 @@ def completer(d):
     return s
 
 
+@contextlib.contextmanager
+def verrou():
+    """Une seule modification à la fois, de la lecture à l'écriture : sinon la dernière annule l'autre."""
+    DOSSIER.parent.mkdir(parents=True, exist_ok=True)
+    with open(DOSSIER.with_name("sessions.lock"), "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
 def lire(nom):
     f = fichier(nom)
     try:
@@ -174,11 +186,14 @@ def ecrire(f, d):
     s = {**{k: s[k] for k in ordre if k in s}, **{k: v for k, v in s.items() if k not in ordre}}
     DOSSIER.mkdir(parents=True, exist_ok=True, mode=0o700)
     DOSSIER.chmod(0o700)
-    tmp = f.with_suffix(".tmp")
-    tmp.unlink(missing_ok=True)
-    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as sortie:
-        sortie.write(json.dumps(s, ensure_ascii=False, indent=1))
-    tmp.replace(f)
+    fd, tmp = tempfile.mkstemp(prefix="." + f.stem[:20], suffix=".tmp", dir=DOSSIER)         # 0600
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as sortie:
+            sortie.write(json.dumps(s, ensure_ascii=False, indent=1))
+        os.replace(tmp, f)
+    except BaseException:
+        os.unlink(tmp)
+        raise
     return s
 
 
@@ -597,15 +612,16 @@ def enregistrer(nom):
         fenetres.append(e)
     if not fenetres:
         raise Erreur(T("Aucune fenêtre à enregistrer.", "No window to save."))
-    # Réenregistrée : sa personnalisation est gardée
-    try:
-        d = {k: v for k, v in completer(lire(nom)[1]).items() if k in defauts()}
-    except Erreur:
-        d = {}
     utilises = {e["ecran"] for e in fenetres}
-    d.update(nom=nom.strip(), fenetres=fenetres,
-             ecrans={n: {k: m[k] for k in ("x", "y", "largeur", "hauteur")} for n, m in mon.items() if n in utilises})
-    ecrire(f, d)
+    with verrou():
+        # Réenregistrée : sa personnalisation est gardée
+        try:
+            d = {k: v for k, v in completer(lire(nom)[1]).items() if k in defauts()}
+        except Erreur:
+            d = {}
+        d.update(nom=nom.strip(), fenetres=fenetres,
+                 ecrans={n: {k: m[k] for k in ("x", "y", "largeur", "hauteur")} for n, m in mon.items() if n in utilises})
+        ecrire(f, d)
     png = capturer(nom)                                 # avant toute notification : sa bannière serait dans l'aperçu
     return len(fenetres), png
 
@@ -616,14 +632,14 @@ OPTION_TERMINAL = {"gnome-terminal": ["--"], "wezterm": ["start", "--"]}        
 
 
 def lancer(e):
-    """Lance une fenêtre de la session. Renvoie un texte si elle n'est pas rouverte pour une raison à dire, sinon None."""
+    """Lance une fenêtre de la session : None si elle est lancée ; sinon la raison à dire (vide : rien à dire)."""
     if "terminal" in e:
         t = e["terminal"]
         prog = t.get("programme") or "kitty"
         if not shutil.which(prog):                      # son terminal n'est plus là : le premier installé, comme nc-ia
             prog = next((x for x in ORDRE_TERMINAUX if shutil.which(x)), None)
             if not prog:
-                return None
+                return ""
         dossier = t.get("dossier") if t.get("dossier") and Path(t["dossier"]).is_dir() else str(HOME)
         cmd = [prog, "--directory", dossier] if prog == "kitty" else [prog]
         if t.get("commande"):
@@ -653,9 +669,11 @@ def lancer(e):
             if "/" not in cmd0:                          # simplement pas installé (ou plus dans le PATH)
                 return T(f"{e.get('classe') or cmd0} non rouverte : {cmd0} introuvable",
                          f"{e.get('classe') or cmd0} not reopened: {cmd0} not found")
-            return None
+            return ""
         subprocess.Popen([exe] + e["commande"][1:], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, cwd=cwd)
+    else:
+        return ""
     return None
 
 
@@ -790,7 +808,6 @@ def noter_regles(regles):
         if not regles:
             POSEES.unlink(missing_ok=True)
             return
-        import tempfile
         fd, nom = tempfile.mkstemp(prefix="nc-session-regles-", suffix=".tmp", dir=RUNTIME)
         tmp = Path(nom)
         try:
@@ -813,7 +830,6 @@ def pas_retirees(restantes):
 
 def ouvrir(nom, delai=None):
     """Une ouverture à la fois : deux à la fois se disputeraient les mêmes fenêtres (revue SESSION-01)."""
-    import fcntl
     import signal
     if RUNTIME is None or not RUNTIME.is_dir():
         raise Erreur(T("XDG_RUNTIME_DIR absent : impossible d'ouvrir une session en sûreté (verrou et règles temporaires).",
@@ -1004,9 +1020,12 @@ def _ouvrir(nom, delai, anciennes=()):
 
 
 def attendre(fenetres, lances, avant, delai):
+    attendues = []                                      # une appli qui n'a pas pu être lancée n'est pas attendue
     for e in lances:
         raison = lancer(e)
-        if raison:
+        if raison is None:
+            attendues.append(e)
+        elif raison:
             avertir(raison)
     # Jusqu'à la fin du délai, chaque nouvelle fenêtre d'une appli lancée est placée (pas seulement la première :
     # Discord, Steam ou JetBrains ouvrent d'abord une fenêtre de mise à jour, puis la vraie)
@@ -1015,12 +1034,12 @@ def attendre(fenetres, lances, avant, delai):
     fin = time.time() + delai
     calme = float(os.environ.get("NC_SESSION_CALME", 12))    # sans nouvelle fenêtre depuis ce temps : fini
     derniere = time.time()
-    while lances and time.time() < fin:
+    while attendues and time.time() < fin:
         time.sleep(0.4)
         for c in clients():
             if c["address"] in connues:
                 continue
-            candidates = [x for x in lances if x["classe"] == c.get("class")]
+            candidates = [x for x in attendues if x["classe"] == c.get("class")]
             if not candidates:
                 continue
             e = min(candidates, key=lambda x: places[id(x)])        # deux fenêtres d'une même appli : une chacune
@@ -1028,7 +1047,7 @@ def attendre(fenetres, lances, avant, delai):
             places[id(e)] += 1
             derniere = time.time()
             placer(c["address"], e)
-        if all(places.values()) and time.time() - derniere > calme:
+        if all(places[id(e)] for e in attendues) and time.time() - derniere > calme:
             break                                       # tout est là, et plus rien ne s'ouvre : inutile d'attendre
     manquantes = sum(1 for e in lances if not places[id(e)])
     return len(fenetres) - manquantes, manquantes
@@ -1123,9 +1142,9 @@ def raccourci_valide(v):
     return "+".join(mods + [k])
 
 
-def lier_raccourci(ancien, nouveau, nom):
+def lier_raccourci(ancien, nouveau, nom, nom_avant=None):
     """Le raccourci de la session parmi tes raccourcis (nc-raccourci, fiche Super + /), s'il est installé. Une
-    combinaison déjà prise est refusée et l'ancien raccourci remis."""
+    combinaison déjà prise est refusée et l'ancien raccourci remis (vers nom_avant, si elle change de nom)."""
     outil = BIN / "nc-raccourci"
     if not os.access(outil, os.X_OK):
         return
@@ -1141,7 +1160,8 @@ def lier_raccourci(ancien, nouveau, nom):
         r = appel("ajoute", nouveau, cible(nom), T(f"Session « {nom} »", f"Session “{nom}”"))
         if r.returncode != 0:
             if ancien:
-                appel("ajoute", ancien, cible(nom), T(f"Session « {nom} »", f"Session “{nom}”"))
+                n = nom_avant or nom
+                appel("ajoute", ancien, cible(n), T(f"Session « {n} »", f"Session “{n}”"))
             raise Erreur((r.stderr or r.stdout).strip() or T("Raccourci refusé.", "Shortcut refused."))
 
 
@@ -1152,6 +1172,7 @@ def regler_demarrage(valeur):
         executer([str(outil), "set", "SESSION_DEMARRAGE", valeur], 30)
 
 
+@verrou()
 def modifier(nom, cle, v):
     """Une clé de la session, validée strictement (refus : Erreur, rien n'est écrit) ; VALEUR vide : son défaut."""
     f, d = lire(nom)
@@ -1257,6 +1278,7 @@ def copier_apercu(a, b, deplacer):
         shutil.copyfileobj(src, dst)
 
 
+@verrou()
 def renommer(a, b):
     fa, d = lire(a)
     fb = fichier(b)
@@ -1266,18 +1288,21 @@ def renommer(a, b):
         raise Erreur(T(f"Une session « {b.strip()} » existe déjà.", f"A session “{b.strip()}” already exists."))
     s = completer(d)
     ecrire(fb, s)
-    fa.unlink()
-    copier_apercu(fa.stem, fb.stem, True)
     if s["raccourci"]:
         try:
-            lier_raccourci(s["raccourci"], s["raccourci"], fb.stem)           # il ouvre la session sous son nouveau nom
-        except Erreur:
-            pass
+            lier_raccourci(s["raccourci"], s["raccourci"], fb.stem, fa.stem)  # il ouvre la session sous son nouveau nom
+        except Erreur as e:                 # il ouvrirait un nom disparu : elle garde l'ancien
+            fb.unlink()
+            raise Erreur(T(f"Pas renommée, son raccourci {s['raccourci']} n'a pas suivi : {e}",
+                           f"Not renamed, its shortcut {s['raccourci']} did not follow: {e}")) from None
+    fa.unlink()
+    copier_apercu(fa.stem, fb.stem, True)
     if reglage("SESSION_DEMARRAGE", "aucune") == fa.stem:
         regler_demarrage(fb.stem)
     return T(f"Session « {fa.stem} » renommée « {fb.stem} ».", f"Session “{fa.stem}” renamed “{fb.stem}”.")
 
 
+@verrou()
 def dupliquer(a, b):
     fa, d = lire(a)
     fb = fichier(b)
@@ -1377,21 +1402,19 @@ def main(a):
         if c == "supprimer" and reste:
             # Le message est la dernière ligne lue par la fenêtre des réglages (bouton « Supprimer » d'une session)
             f = fichier(reste)
-            if not f.exists():
-                print(T(f"Aucune session « {reste} ».", f"No session “{reste}”."), file=sys.stderr)
-                return 1
-            try:
-                racc = completer(lire(reste)[1])["raccourci"]
-            except Erreur:
-                racc = None
-            f.unlink()
-            apercu_fichier(reste).unlink(missing_ok=True)
-            effacer_anciennes(reste)
-            if racc:
+            with verrou():
+                if not f.exists():
+                    print(T(f"Aucune session « {reste} ».", f"No session “{reste}”."), file=sys.stderr)
+                    return 1
                 try:
-                    lier_raccourci(racc, None, f.stem)          # son raccourci n'ouvrirait plus rien
+                    racc = completer(lire(reste)[1])["raccourci"]
                 except Erreur:
-                    pass
+                    racc = None
+                f.unlink()
+                apercu_fichier(reste).unlink(missing_ok=True)
+                effacer_anciennes(reste)
+                if racc:
+                    lier_raccourci(racc, None, f.stem)          # son raccourci n'ouvrirait plus rien
             print(T(f"Session « {reste} » supprimée.", f"Session “{reste}” deleted."))
             return 0
         if c == "menu":

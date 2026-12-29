@@ -489,12 +489,12 @@ class PageCharge(unittest.TestCase):
 
 # Faux qs, noctalia et systemctl : notent leurs arguments ; NC_TEST_ILE=0 : l'île n'est pas installée
 FAUX_SYSTEMCTL = '#!/bin/sh\ncase "$2" in is-enabled) [ "${NC_TEST_ILE:-1}" = 1 ] ;; *) exit 0 ;; esac\n'
-FAUX_QS = '#!/bin/sh\necho "qs $*" >> "$HOME/appels"\n'
+FAUX_QS = '#!/bin/sh\necho "qs $*" >> "$HOME/appels"\nexit "${NC_TEST_QS:-0}"\n'
 FAUX_NOCTALIA = '#!/bin/sh\necho "noctalia $*" >> "$HOME/appels"\n'
 
 
 class ClicBatterie(unittest.TestCase):
-    def lancer(self, *args, ile=True, pointeur=None):
+    def lancer(self, *args, ile=True, pointeur=None, qs="0"):
         with tempfile.TemporaryDirectory(prefix="nc-clic-batterie-") as d:
             b = Path(d) / "bin"
             b.mkdir()
@@ -503,7 +503,7 @@ class ClicBatterie(unittest.TestCase):
                               ("hyprctl", hyprctl), ("pgrep", "#!/bin/sh\nexit 0\n")):
                 (b / nom).write_text(code)
                 (b / nom).chmod(0o755)
-            env = dict(HOME=d, PATH=str(b) + os.pathsep + "/usr/bin:/bin", NC_LANGUE="fr", NC_TEST_ILE="1" if ile else "0")
+            env = dict(HOME=d, PATH=str(b) + os.pathsep + "/usr/bin:/bin", NC_LANGUE="fr", NC_TEST_ILE="1" if ile else "0", NC_TEST_QS=qs)
             r = subprocess.run([str(REPO / "home/.local/bin/nc-shell-msg"), *args], env=env, capture_output=True, text=True, timeout=10)
             self.assertEqual(r.returncode, 0, r.stderr)
             return (Path(d) / "appels").read_text().splitlines()
@@ -515,6 +515,14 @@ class ClicBatterie(unittest.TestCase):
         self.assertEqual(self.lancer("ile", "charge", "systeme", ile=False), ["noctalia msg panel-toggle control-center system"])
         # Les autres icônes ne changent pas
         self.assertEqual(self.lancer("ile", "systeme"), ["qs -c nc-ile ipc call ile page systeme"])
+
+    def test_ile_lancee_mais_pas_prete_ouvre_le_repli(self):
+        """Audit : service actif mais île muette (juste après l'ouverture de session), le raccourci ne faisait rien."""
+        for args, attendu in ((("menu",), "noctalia msg panel-toggle nc/launcher:main"),
+                              (("control-center",), "noctalia msg panel-toggle nc/ile:centre"),
+                              (("ile", "charge", "systeme"), "noctalia msg panel-toggle control-center system")):
+            self.assertEqual(self.lancer(*args, qs="1")[-1], attendu)
+            self.assertNotIn(attendu, self.lancer(*args))
 
     def test_clic_natif_transmet_la_position_avec_le_repli(self):
         position = '{"x":-420,"y":850}'

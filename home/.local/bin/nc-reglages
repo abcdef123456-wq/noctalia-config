@@ -4337,13 +4337,20 @@ def appliquer_groupe(g, vals):
     elif g == "curseur":
         appliquer_curseur(vals)
     elif g == "firefox":
-        ff = os.path.join(HOME, ".local/bin/nc-firefox")
+        def firefox(*args):
+            r = subprocess.run([os.path.join(HOME, ".local/bin/nc-firefox"), *args], capture_output=True, text=True)
+            if r.returncode == 4:
+                raise OSError(T("ce Firefox refuse les extensions non signées : le style est posé, pas les couleurs en direct",
+                                "this Firefox refuses unsigned extensions: the style is in place, not the live colors"))
+            dit = (r.stderr or "").strip().splitlines()
+            if r.returncode and (dit or args[0] != "desinstaller"):      # rien à retirer (pas de profil) : pas un échec
+                raise OSError(dit[-1] if dit else T("aucun profil Firefox trouvé (ouvre Firefox une première fois)",
+                                                    "no Firefox profile found (open Firefox once first)"))
         if vals.get("FIREFOX_STYLE") == "oui":
-            subprocess.run([ff, "installer"], capture_output=True)
-            quoi = "installer" if vals.get("FIREFOX_COULEURS") == "oui" else "desinstaller"
-            subprocess.run([ff, "extension", quoi], capture_output=True)
+            firefox("installer")
+            firefox("extension", "installer" if vals.get("FIREFOX_COULEURS") == "oui" else "desinstaller")
         else:
-            subprocess.run([ff, "desinstaller"], capture_output=True)      # retire aussi l'extension
+            firefox("desinstaller")      # retire aussi l'extension
     elif g == "navigateurs":
         # Copies des lanceurs Chromium (XWayland) posées ou retirées selon le réglage ; le navigateur est à relancer
         subprocess.run([os.path.join(HOME, ".local/bin/nc-navigateurs"), "appliquer"], capture_output=True)
@@ -5547,9 +5554,15 @@ def composants(vals):
     else:
         res.append(("claude", "Claude Code dans l'île", "Claude Code in the island", "desactive" if hooks else "absent",
                     "installer", ["nc-claude", "installer"]))
-    ff = vals.get("FIREFOX_STYLE") == "oui"
+    # L'état du profil, pas du réglage : l'installation a pu être refusée, ou faite par install.sh
+    try:
+        nf = charger("ncfirefox", "nc-firefox")
+        p = nf.profil()
+        ff = bool(p) and all(nf.pose_par_nc(p / f) for f in nf.FICHIERS)
+    except Exception:                          # absent ou illisible : jamais une raison de fermer les réglages
+        ff = False
     res.append(("firefox", "Firefox au style de l'île", "Firefox in the island style", "installe" if ff else "absent",
-                None if ff else "installer", None if ff else ["nc-firefox", "installer"]))
+                None if ff else "installer", None if ff else ["nc-reglages", "set", "FIREFOX_STYLE", "oui"]))
     return res
 
 

@@ -1540,6 +1540,140 @@ with mock.patch.object(module.time, "time", return_value=float(horloge)):
         self.assertEqual(dest.read_bytes(), donnees)             # rien n'est remplacé
         self.assertEqual([x.name for x in self.d.glob(".nc-cloud-*")], [])
 
+    def en_module(self, *args, avant=lambda mod: None):
+        """nc-cloud chargé dans ce processus avec l'environnement factice : `avant(mod)` y pose une panne."""
+        ancien = dict(os.environ)
+        signaux = signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGTERM)
+        os.environ.clear()
+        os.environ.update(self.env())
+        sortie = io.StringIO()
+        try:
+            spec = importlib.util.spec_from_loader("ncc_panne", importlib.machinery.SourceFileLoader("ncc_panne", str(NC_CLOUD)))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            avant(mod)
+            with contextlib.redirect_stdout(sortie):
+                code = mod.main(["--json", *args])
+        finally:
+            os.environ.clear()
+            os.environ.update(ancien)
+            signal.signal(signal.SIGINT, signaux[0])
+            signal.signal(signal.SIGTERM, signaux[1])
+        self.sorties.append(sortie.getvalue())
+        return code, sortie.getvalue()
+
+    def test_publication_ratee_ne_laisse_pas_de_fichier_vide(self):
+        """Audit : le nom final était créé vide avant le déplacement ; un échec entre les deux bloquait la reprise."""
+        eid, donnees = self.deposer_gros()
+        dest = self.d / "g.bin"
+        vrai_link, vrai_replace = os.link, os.replace
+        self.addCleanup(setattr, os, "link", vrai_link)
+        self.addCleanup(setattr, os, "replace", vrai_replace)
+
+        def sans_liens(*a, **k):
+            raise PermissionError(1, "pas de liens durs (FAT)")
+
+        def pas_dest(src, but, **k):
+            if str(but) == str(dest):
+                raise OSError(5, "panne")
+            return vrai_replace(src, but, **k)
+        for link in (vrai_link, sans_liens):
+            os.link, os.replace = link, pas_dest
+            code, sortie = self.en_module("telecharger", eid, str(dest))
+            os.link, os.replace = vrai_link, vrai_replace
+            if link is sans_liens:
+                self.assertEqual(code, 1, sortie)
+                self.assertFalse(dest.exists(), "rien sous le nom final")
+                self.assertTrue((self.d / partiel_de("g.bin")).exists(), "le partiel reste")
+                self.nc("telecharger", eid, str(dest), code=0)
+            else:
+                self.assertEqual(code, 0, sortie)
+            self.assertEqual(dest.read_bytes(), donnees)
+            self.assertEqual(dest.stat().st_nlink, 1)
+            self.assertEqual(list(self.d.glob(".nc-cloud-*")), [])
+            dest.unlink()
+        # Sans liens durs mais sans panne ; et un nom pris entre-temps n'est jamais écrasé, avec ou sans liens durs
+        os.link = sans_liens
+        self.assertEqual(self.en_module("telecharger", eid, str(dest))[0], 0)
+        self.assertEqual(dest.read_bytes(), donnees)
+        dest.unlink()
+        for link in (vrai_link, sans_liens):
+            os.link = link
+
+            def pris(mod):
+                vrai = mod.publier
+                mod.publier = lambda partiel, but: (but.write_bytes(b"un autre"), vrai(partiel, but))
+            self.assertEqual(self.en_module("telecharger", eid, str(dest), avant=pris)[0], 6)
+            self.assertEqual(dest.read_bytes(), b"un autre")
+            dest.unlink()
+
+    def test_bureau_reprise_et_menage_apres_une_panne(self):
+        """Audit : un ménage impossible faisait croire à un envoi raté ; un téléchargement coupé repartait de zéro ; une
+        remise ratée obligeait à retélécharger."""
+        self.associer()
+        cfg = self.home / ".config/nc"
+        (cfg / "reglages.conf").write_text("LANGUE=fr\nDOCK=non\n")
+        (cfg / "raccourcis.conf").write_text("ajout\tSUPER + K\tappli\tkitty\tX\n")
+        bureau = self.home / ".local/state/nc-cloud/bureau"
+
+        def coupe_apres_l_envoi(mod):
+            vrai = mod.deposer_un
+
+            def deposer(*a, **k):
+                code = vrai(*a, **k)
+
+                def pages(*_):
+                    raise mod.Echec("réseau coupé", mod.HORS_LIGNE)
+                mod.Session.pages = pages
+                return code
+            mod.deposer_un = deposer
+        self.nc("bureau", "preparer", code=0)
+        code, sortie = self.en_module("bureau", "envoyer", avant=coupe_apres_l_envoi)
+        self.assertEqual(code, 0, sortie)
+        fin = json.loads(sortie.splitlines()[-1])
+        self.assertEqual(fin["etat"], "envoye")
+        self.assertIn("réseau coupé", fin["message"])
+        self.assertFalse(bureau.exists())
+
+        self.faux.pannes.add("couper_telechargement")
+        self.nc("bureau", "telecharger", code=3)
+        self.assertFalse((bureau / "pret.json").exists())
+        self.nc("bureau", "telecharger", code=0)
+        plages = [c[2].get("Range") for c in self.faux.journal if c[1].endswith("/content")]
+        self.assertTrue(plages[1] and plages[1].startswith("bytes="), plages)
+        self.assertEqual(len(list(bureau.iterdir())), 2, "l'archive et pret.json")
+
+        (cfg / "raccourcis.conf").unlink()
+        (cfg / "raccourcis.conf").mkdir()                              # un dossier à sa place : écriture impossible
+        r = self.nc("bureau", "restaurer", code=1)
+        self.assertIn("1 fichier(s) NON remis", r.lignes[-1]["message"])
+        self.assertTrue((bureau / "pret.json").exists(), "l'archive reste pour réessayer")
+        (cfg / "raccourcis.conf").rmdir()
+        self.nc("bureau", "restaurer", code=0)
+        self.assertIn("SUPER + K", (cfg / "raccourcis.conf").read_text())
+        self.assertFalse(bureau.exists())
+
+    def test_deux_envois_a_la_fois_gardent_leurs_deux_recents(self):
+        """Audit : la liste relue puis réécrite sans verrou perdait un des deux fichiers."""
+        self.associer()
+
+        def en_meme_temps(mod):
+            vrai = mod.recents_lire
+
+            def lire():
+                l = vrai()
+                time.sleep(0.4)
+                return l
+            mod.recents_lire = lire
+            fils = [threading.Thread(target=mod.recent_noter, args=(i, i, "root")) for i in ("f91", "f92")]
+            for f in fils:
+                f.start()
+            for f in fils:
+                f.join()
+            mod.recents_lire = vrai
+        code, sortie = self.en_module("recents", avant=en_meme_temps)
+        self.assertEqual(sorted(x["id"] for x in json.loads(sortie.splitlines()[-1])["recents"]), ["f91", "f92"])
+
     def test_deux_telechargements_vers_la_meme_destination(self):
         eid, _ = self.deposer_gros()
         partiel = self.d / partiel_de("g.bin")
