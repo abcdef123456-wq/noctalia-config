@@ -1,5 +1,7 @@
 """nc-firefox : trouve le profil par défaut (profiles.ini), installe et retire seulement ses fichiers, garde un user.js
 à l'utilisateur, écrit les couleurs de l'île ; user.js du dépôt bien formé. HOME isolé, jamais le vrai profil."""
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -8,6 +10,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 REPO = Path(__file__).resolve().parents[1]
@@ -470,6 +473,46 @@ class Firefox(unittest.TestCase):
                 m.ecrire_atomique(cible, "à moitié")
         self.assertEqual(cible.read_text(), avant)
         self.assertEqual([f.name for f in p.iterdir() if ".nc-tmp" in f.name], [])
+
+    def module(self):
+        import importlib.machinery
+        import importlib.util
+        ch = importlib.machinery.SourceFileLoader("nc_firefox_coupe", str(SCRIPT))
+        m = importlib.util.module_from_spec(importlib.util.spec_from_loader(ch.name, ch))
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            ch.exec_module(m)
+        return m
+
+    def test_copie_coupee_jamais_prise_pour_la_sauvegarde(self):
+        """Audit : une première copie coupée laissait un .avant-nc partiel ; sa présence suffisait ensuite à ne plus
+        rien sauvegarder, et la désinstallation remettait la moitié du fichier. Pareil pour les .css et l'extension."""
+        self.profils("[Profile0]\nName=x\nIsRelative=1\nPath=x.p\nDefault=1\n", "x.p")
+        p, m = self.base / "x.p", self.module()
+        (p / "user.js").write_text("personnel complet")
+
+        def coupe(src, but, **k):
+            Path(but).write_text(Path(src).read_text()[:7])
+            raise KeyboardInterrupt
+        with mock.patch.object(m.shutil, "copy2", coupe), self.assertRaises(KeyboardInterrupt):
+            m.garder_avant(p, "user.js", {})
+        with contextlib.redirect_stdout(io.StringIO()):
+            m.garder_avant(p, "user.js", {})
+        self.assertEqual((p / "user.js.avant-nc").read_text(), "personnel complet")
+        self.assertEqual(self.lancer("installer").returncode, 0)
+        self.assertEqual(self.lancer("extension", "installer").returncode, 0)
+        xpi = p / "extensions" / (m.EXTENSION_ID + ".xpi")
+        avant = xpi.read_bytes()
+        with mock.patch.object(m.zipfile.ZipFile, "write", side_effect=OSError("disque plein")), self.assertRaises(OSError):
+            m.extension_installer(p)
+        self.assertEqual(xpi.read_bytes(), avant)
+        self.assertEqual([f.name for f in p.rglob("*") if ".nc-tmp" in f.name], [])
+
+    def test_reglages_lus_la_ou_nc_reglages_les_ecrit(self):
+        """Audit : avec XDG_CONFIG_HOME ailleurs, Firefox lisait un autre reglages.conf que celui de nc-reglages."""
+        (self.home / ".config/nc").mkdir(parents=True)
+        (self.home / ".config/nc/reglages.conf").write_text("FIREFOX_SESSION=non\n")
+        self.env["XDG_CONFIG_HOME"] = str(self.home / "ailleurs")
+        self.assertEqual(self.module().reglage("FIREFOX_SESSION", "oui"), "non")
 
     def test_profil_flatpak_plus_recent_que_le_vieux_mozilla(self):
         vieux = self.home / ".mozilla/firefox"
