@@ -50,7 +50,6 @@ RANGEMENT="$HOME/.config/nc/fonds-rangement"      # oui / non : la question « r
 # Liste écrite ici : la copie de CREDITS.tsv dans ~ n'est jamais remplacée, elle peut dater
 LIVRES_BASE="astronaute-libre.jpg
 crepuscule-sauvage.jpg
-dunes-de-mars.jpg
 dunes-voie-lactee.jpg
 etoiles-station.jpg
 falaises-cosmiques.jpg
