@@ -128,7 +128,7 @@ end
 -- absent : hyprctl répond une erreur, jetée, rien n'attend. Un plugin plus ancien encore chargé (nc-plugin-sync n'a pas
 -- pu le remplacer) refuse un geste qu'il ne connaît pas et rejette toute la commande, « enabled » compris : il garderait
 -- son geste et court-circuiterait le repli natif. Toute réponse autre que « ok » renvoie donc la même configuration en
--- « natif ». La transition part dans un dernier appel : un plugin d'avant les transitions la refuse sans perdre le geste.
+-- « natif ». La transition part à part, avec le même repli : refusée, elle ne fait pas perdre le geste.
 function nc.gestes_sync()
     local g = nc.geste_ouverture or {}
     local batterie = nc.profil.batterie and nc.reglage("ILE_ANIM_BATTERIE", "douces")
@@ -136,7 +136,8 @@ function nc.gestes_sync()
         and nc.reglage("FENETRES_CARACTERE", "auto") ~= "aucun" and batterie ~= "aucune"
     local vitesse = math.max(0.1, math.min(10, (batterie == "douces" and 1.25 or 1) / (g.duree or 1)))
     hl.exec_cmd(string.format("r=$(hyprctl nc-gestes set enabled %d mode %s speed %.2f 2>/dev/null); test \"$r\" = ok || "
-        .. "hyprctl nc-gestes set enabled %d mode natif speed %.2f >/dev/null 2>&1; hyprctl nc-gestes set bureau %s >/dev/null 2>&1",
+        .. "hyprctl nc-gestes set enabled %d mode natif speed %.2f >/dev/null 2>&1; "
+        .. "r=$(hyprctl nc-gestes set bureau %s 2>/dev/null); test \"$r\" = ok || hyprctl nc-gestes set bureau natif >/dev/null 2>&1",
         actif and 1 or 0, g.plugin or "natif", vitesse, actif and 1 or 0, vitesse, g.bureau or "natif"))
 end
 nc.gestes_sync()

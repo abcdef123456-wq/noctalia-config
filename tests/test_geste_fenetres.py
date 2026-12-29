@@ -44,10 +44,11 @@ def commande_synchro(reg, profil=None, batterie=False, jeu=False):
 
 
 # Le geste d'abord, renvoyé en « natif » avec le même enabled si le plugin chargé le refuse (plugin plus ancien), puis la
-# transition de bureau dans un dernier appel (un plugin d'avant les transitions refuse « bureau »)
+# transition de bureau à part, avec le même repli (un plugin d'avant les transitions refuse « bureau »)
 SYNCHRO = re.compile(r'r=\$\(hyprctl nc-gestes set enabled ([01]) mode ([a-z]+) speed (\d+\.\d\d) 2>/dev/null\); '
                      r'test "\$r" = ok \|\| hyprctl nc-gestes set enabled \1 mode natif speed \3 >/dev/null 2>&1; '
-                     r"hyprctl nc-gestes set bureau ([a-z]+) >/dev/null 2>&1")
+                     r'r=\$\(hyprctl nc-gestes set bureau ([a-z]+) 2>/dev/null\); '
+                     r'test "\$r" = ok \|\| hyprctl nc-gestes set bureau natif >/dev/null 2>&1')
 
 # Faux hyprctl : le « set » de plugins/nc-gestes/src/main.cpp (paires cumulables, une valeur refusée rejette toute la
 # commande), avec les gestes et transitions connus du plugin simulé ; état et appels dans NC_FAUX_ETAT.
@@ -83,15 +84,15 @@ with open(chemin, "w") as f:
 '''
 
 
-def plugin_simule(reg, gestes, bureaux=(), **cas):
-    """Lance la commande de nc.gestes_sync contre un faux plugin chargé (goutte actif, comme sous Rose Aube) qui ne
-    connaît que ces gestes et transitions : (config finale, appels « set » reçus)."""
+def plugin_simule(reg, gestes, bureaux=(), bureau="natif", **cas):
+    """Lance la commande de nc.gestes_sync contre un faux plugin chargé (goutte actif, comme sous Rose Aube, et cette
+    transition de bureau) qui ne connaît que ces gestes et transitions : (config finale, appels « set » reçus)."""
     commande = commande_synchro(reg, **cas)
     with tempfile.TemporaryDirectory() as d:
         Path(d, "hyprctl").write_text(FAUX_HYPRCTL, encoding="utf-8")
         Path(d, "hyprctl").chmod(0o755)
         etat = Path(d, "etat.json")
-        etat.write_text(json.dumps({"config": {"enabled": True, "mode": "goutte", "bureau": "natif", "speed": 1.0},
+        etat.write_text(json.dumps({"config": {"enabled": True, "mode": "goutte", "bureau": bureau, "speed": 1.0},
                                     "appels": []}), encoding="utf-8")
         env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", NC_FAUX_ETAT=str(etat),
                    NC_FAUX_GESTES=" ".join(gestes), NC_FAUX_BUREAUX=" ".join(bureaux))
@@ -201,6 +202,13 @@ class Synchro(unittest.TestCase):
                 with self.subTest(geste=geste, reg=reg):
                     config, _ = plugin_simule({"FENETRES_GESTE": geste, **reg}, ancien)
                     self.assertEqual((config["mode"], config["enabled"]), ("natif", enabled))
+
+    def test_plugin_ancien_refuse_la_transition_repli_natif(self):
+        # Un plugin qui connaît page mais pas encore noren garderait la page de Papier sous Sakura
+        for bureau, attendu in (("noren", "natif"), ("pluie", "pluie")):
+            with self.subTest(bureau=bureau):
+                config, _ = plugin_simule({"BUREAUX_TRANSITION": bureau}, gestes_du_plugin(), ("page", "pluie", "paravent"), "page")
+                self.assertEqual(config["bureau"], attendu)
 
     def test_plugin_a_jour_un_seul_appel(self):
         for geste in ("rail", "feuille", "goutte"):
