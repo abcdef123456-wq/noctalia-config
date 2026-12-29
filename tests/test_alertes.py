@@ -111,6 +111,32 @@ class Alertes(unittest.TestCase):
         self.lancer("verifier")
         self.assertEqual(self.textes(), ["🔋 Batterie à 15 % (seuil 20 %) : branche le PC."])
 
+    def test_deux_batteries_leur_total(self):
+        """La petite batterie est vide, la grande presque pleine : rien à dire ; l'inverse, au repos ou non : alerte."""
+        self.batterie(8, "Discharging")
+        bat = self.home / "sys/BAT1"; bat.mkdir()
+        for nom, v in (("type", "Battery"), ("capacity", "90"), ("status", "Not charging"), ("energy_full", "60000000")):
+            (bat / nom).write_text(v + "\n")
+        (self.home / "sys/BAT0/energy_full").write_text("20000000\n")
+        self.lancer("verifier")
+        self.assertEqual(self.textes(), [])
+        self.batterie(30, "Not charging")
+        (bat / "capacity").write_text("10\n"); (bat / "status").write_text("Discharging\n")
+        self.lancer("verifier")
+        self.assertEqual(self.textes(), ["🔋 Batterie à 15 % (seuil 20 %) : branche le PC."])
+
+    def test_releve_des_services_rate_n_oublie_rien(self):
+        self.batterie(80, "Charging")
+        en_panne = "nc-pouls.service loaded failed failed Halo\n"
+        self.lancer("verifier", echecs=en_panne)
+        systemctl = self.home / "bin/systemctl"
+        bon = systemctl.read_text()
+        systemctl.write_text("#!/bin/sh\nexit 1\n")           # bus de session muet : on ne sait rien, rien n'est réparé
+        self.lancer("verifier")
+        systemctl.write_text(bon)
+        self.lancer("verifier", echecs=en_panne)
+        self.assertEqual(len(self.textes()), 1, "même panne : un seul message")
+
     def test_services_en_echec_une_fois(self):
         self.batterie(80, "Charging")
         self.lancer("verifier", echecs="nc-pouls.service loaded failed failed Halo\nfoo.service loaded failed failed x\n")
