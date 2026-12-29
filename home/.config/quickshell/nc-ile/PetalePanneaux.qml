@@ -28,6 +28,20 @@ Singleton {
     readonly property bool tokyo: Couleurs.themeActif === "tokyo"
     readonly property bool synthwave: Couleurs.themeActif === "synthwave"
     readonly property bool soleil: Couleurs.themeActif === "solarized-clair"
+    // Présentations propres à un thème, une ligne par thème : le dessin du lanceur (Recherche.qml) et de la notification
+    // (Banniere.qml) dans un fichier à part, chargé seulement pour lui. Fichier absent ou en erreur : le dessin commun
+    readonly property var presentations: ({
+        "cyberjaune": { lanceur: "LanceurCyberjaune.qml", banniere: "BanniereCyberjaune.qml" },
+        "sakura": { lanceur: "LanceurSakura.qml", banniere: "BanniereSakura.qml" },
+        "vaporwave": { lanceur: "LanceurVaporwave.qml", banniere: "BanniereVaporwave.qml" },
+        "papier": { lanceur: "LanceurPapier.qml", banniere: "BannierePapier.qml" }
+    })
+    readonly property string lanceurPropre: presentation("lanceur")
+    readonly property string bannierePropre: presentation("banniere")
+    function presentation(genre) {
+        const fichier = presentations[Couleurs.themeActif]?.[genre] ?? ""
+        return fichier !== "" && Qt.createComponent(fichier).status === Component.Ready ? fichier : ""
+    }
     readonly property bool angulaire: retro || pluieVerte || matrice || cyberJaune || brut || gruvbox
     readonly property bool paletteEtendue: roseAube || angulaire || penombre || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord || oled || apple || noctalia || vapeur || synthwave || tokyo || soleil
     readonly property bool actif: paletteEtendue || Couleurs.themeActif === "sakura"

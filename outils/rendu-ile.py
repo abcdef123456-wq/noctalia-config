@@ -201,7 +201,7 @@ def preparer(root, etat, reglages, palette):
             if f.name == "Ile.qml":    # tout le dessin dans un Item de la scène : seul un Item se capture (la fenêtre, non)
                 # « cible » : le contenu de la fenêtre (contour et lueur y sont dessinés derrière l'île), « ilot » : l'île.
                 # Seulement ici : les autres fenêtres (tiroir JARVIS, barres) n'ont ni « racine » Item ni « ile ».
-                t = t.replace("id: fen\n", "id: fen\n    readonly property Item cible: racine\n    readonly property Item ilot: ile\n", 1)
+                t = t.replace("id: fen\n", "id: fen\n    readonly property Item cible: racine\n    readonly property Item ilot: couche || ile\n", 1)
                 t = t.replace("    Item {\n        id: fondClic", '    Item {\n    id: racine\n    anchors.fill: parent\n    Rectangle { width: 1; height: 1; color: "#80000080" }\n    Item {\n        id: fondClic', 1)
                 t = t.replace("rayonTheme: Couleurs.rayon(fen.ouverte", "rayonTheme: 0.01 + Couleurs.rayon(fen.ouverte", 1)    # un rayon nul fait sortir Qt software en RGB, sans alpha
                 t = t.replace(": fen.fondAtlas || (fen.brut && fen.surfaceThematique) ? 0", ": fen.fondAtlas || (fen.brut && fen.surfaceThematique) ? 0.01", 1)

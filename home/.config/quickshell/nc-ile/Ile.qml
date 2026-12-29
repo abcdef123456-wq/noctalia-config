@@ -63,6 +63,11 @@ PanelWindow {
         }
     }
     readonly property bool lanceurAtlas: atlas || formatLanceurAtlas.width > 0
+    // Le thème dessine lui-même son lanceur ou sa notification (PetalePanneaux.presentations), sur une couche à part : la
+    // pilule garde sa taille. Le lanceur la remplace, la notification s'accroche sous elle
+    readonly property bool lanceurPropre: PetalePanneaux.lanceurPropre !== ""
+    readonly property bool ilePropre: lanceurPropre && Etat.recherche      // lu à la source, comme cibleLargeur
+    readonly property Item couche: coucheSpot.visible ? coucheSpot : coucheBanniere.visible ? coucheBanniere : null
     // Béton franc : centré dans la barre du haut comme les autres thèmes.
     property real limiteBarreGauche: 0
     property real limiteBarreDroite: 0
@@ -187,13 +192,13 @@ PanelWindow {
     readonly property bool ilotsSepares: variante === "bourgeons" || variante === "medaillon" || variante === "colonnes" || variante === "sceau" || variante === "archipel" || variante === "noeuds" || variante === "velours" || variante === "confettis" || variante === "banquise"
         || variante === "pixels-jumeaux" || variante === "verre-double" || variante === "satellites" || variante === "arcade-flottante" || variante === "panneau-de-ligne" || variante === "echo-rose" || variante === "heliographe" || variante === "socle"
     // Garder la même capsule lorsqu'on ouvre ou replie sa carte.
-    readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte
+    readonly property bool capsuleActive: PetalePanneaux.actif && (ouverte && !ilePropre
         ? !Etat.recherche && ((Etat.vueActive === "notifications" && !Etat.notifsCompletes) || Etat.vueActive === "musique")
         : capsuleAuRepos)
     // La pilule fermée est-elle une capsule du thème ? Lu aussi île ouverte (Spotlight : quelle pilule revient)
     readonly property bool capsuleAuRepos: PetalePanneaux.actif && !banniere && !enCarte && Couleurs.forme !== "point"
         && (compact.mode === "repos" || compact.mode === "musique" || (compact.mode === "appel" && largeurCapsuleMax >= 220) || (compact.mode === "terminal" && !brut && !noctalia))
-    readonly property bool capsuleOuverte: ouverte && capsuleActive
+    readonly property bool capsuleOuverte: ouverte && !ilePropre && capsuleActive
     readonly property bool carteDetachee: capsuleActive && (ilotsSepares || (neutre && variante === "galerie") || (kanagawa && variante === "ecume"))
     readonly property bool volumeThematique: !ouverte && !banniere && !enCarte && compact.volumePetale
     readonly property bool piluleThematique: !ouverte && !banniere && !enCarte && !capsuleActive && compact.thematique
@@ -228,7 +233,7 @@ PanelWindow {
     // Réserver la taille cible dès le début du ressort, et la taille courante jusqu'à la fin du repli.
     readonly property rect obstaclePanneaux: {
         if (pilCachee && ile.opacity <= 0) return Qt.rect(0, 0, 0, 0)
-        const largeur = Math.max(ile.width, ile.cibleLargeur)
+        const largeur = Math.max(ile.width, ile.cibleLargeur, couche ? couche.width : 0)
         let gauche = gaucheIle(largeur)
         const annexe = pointPrive.montre || pointPrive.visible ? (bulle.montre || bulle.visible ? 52 : 17)
                         : bulle.montre || bulle.visible ? 37 : 0
@@ -241,7 +246,7 @@ PanelWindow {
         if (bulle.visible) droite = Math.max(droite, origineX + bulle.x + bulle.width)
         if (pointPrive.visible) droite = Math.max(droite, origineX + pointPrive.x + pointPrive.width)
         const x = Math.floor(gauche - contour)
-        const hauteur = Math.max(ile.height, ile.cibleHauteur)
+        const hauteur = Math.max(ile.height, ile.cibleHauteur, couche ? couche.y + couche.height - ile.y : 0)
         const haut = basAtlas ? ile.yEcran + ile.height - hauteur : ile.yEcran
         const y = Math.max(0, Math.floor(haut - contour))
         return Qt.rect(x, y, Math.ceil(droite + contour) - x,
@@ -253,12 +258,13 @@ PanelWindow {
         const ext = Etat.emprisesExternes[modelData.name]
         const aExt = !!ext && ext.width > 0 && ext.height > 0
         const pilVisible = !(pilCachee && ile.opacity <= 0) && ile.width > 0 && ile.height > 0
+        const enPlus = couche ? Math.max(0, (couche.width - ile.width) / 2) : 0
         let aIle = false
         let ix = 0, iy = 0, ir = 0, ib = 0
         if (pilVisible) {
             const contour = 5
-            let gauche = ile.xEcran
-            let droite = gauche + ile.width
+            let gauche = ile.xEcran - enPlus
+            let droite = ile.xEcran + ile.width + enPlus
             if (pastilleAgentsSatellite.visible) {
                 gauche = Math.min(gauche, origineX + pastilleAgentsSatellite.x)
                 droite = Math.max(droite, origineX + pastilleAgentsSatellite.x + pastilleAgentsSatellite.width)
@@ -268,7 +274,7 @@ PanelWindow {
             ix = gauche - contour
             iy = Math.max(0, ile.yEcran - contour)
             ir = droite + contour
-            ib = ile.yEcran + ile.height + contour
+            ib = Math.max(ile.yEcran + ile.height, couche ? origineY + couche.y + couche.height : 0) + contour
             aIle = ir > ix && ib > iy
         }
         if (aExt && aIle) {
@@ -345,17 +351,20 @@ PanelWindow {
     // (InOutQuad : 0,5 vers 85 ms, la page est déjà partie, même pour une page de 560 px ou plus).
     // Depuis la pilule : 1 tout de suite, le fondu suit seulement la largeur (déjà validé). Sans animation en pause.
     property real fonduSpot: 1
-    NumberAnimation { id: entreeSpot; target: fen; property: "fonduSpot"; from: 0; to: 1; duration: fen.mouv.dureeSpot; easing.type: Easing.InOutQuad }
+    NumberAnimation { id: entreeSpot; target: fen; property: "fonduSpot"; from: 0; to: 1; duration: fen.lanceurPropre ? 400 : fen.mouv.dureeSpot; easing.type: fen.lanceurPropre ? Easing.Linear : Easing.InOutQuad }
+    // Lanceur du thème : refermé, il rejoue son entrée à rebours, puis rend la place à la pilule
+    NumberAnimation { id: sortieSpot; target: fen; property: "fonduSpot"; to: 0; duration: 200; onFinished: repos.restart() }
     onRechercheChanged: {
         if (recherche && Agents.panneauOuvert) Agents.fermerPanneau(false)
-        entreeSpot.stop(); fonduSpot = 1
+        entreeSpot.stop(); sortieSpot.stop()
+        if (!recherche && lanceurPropre && !ouverte && !Notifs.enPause && fen.mouv.actif) sortieSpot.start(); else fonduSpot = 1
         if (recherche) {
             pageMontree = false
             retourRecherche.stop()
             spotDepuisPilule = atlas ? ile.height <= hauteurPilule + survolIle.hauteurEnPlus + 1
                 : ile.width <= compact.largeur + survolIle.largeurEnPlus + 1
             ouverteParSurvol = false
-            if ((kanagawa || gruvbox || dracula || catppuccin || nord || oled || lanceurTailleFixe || !spotDepuisPilule) && !Notifs.enPause && fen.mouv.actif) { fonduSpot = 0; entreeSpot.start() }
+            if ((kanagawa || gruvbox || dracula || catppuccin || nord || oled || lanceurTailleFixe || lanceurPropre || !spotDepuisPilule) && !Notifs.enPause && fen.mouv.actif) { fonduSpot = 0; entreeSpot.start() }
         } else { retourRecherche.restart(); repos.restart() }
     }
     Timer { id: retourRecherche; interval: 900 }
@@ -369,7 +378,7 @@ PanelWindow {
     // Seule la hauteur change (56 pour la pilule, 700 ouverte, en bannière ou en demande) : le bord haut reste fixe.
     // À l'ouverture, la surface grandit dans le même tour ; à la fermeture, elle ne rapetisse qu'une fois les ressorts au
     // repos (taille voulue à 0,5 près pendant 120 ms, 900 ms au plus), sinon l'île serait coupée pendant son rebond
-    readonly property bool grandeVoulue: ouverte || banniere || enCarte || hauteurSurvol > 0
+    readonly property bool grandeVoulue: ouverte || annonce || coucheBanniere.visible || enCarte || hauteurSurvol > 0
     readonly property bool grande: grandeVoulue || retour.running
     onGrandeVoulueChanged: if (grandeVoulue) retour.stop(); else { retour.restart(); repos.restart() }
     Timer { id: retour; interval: 900 }
@@ -379,7 +388,7 @@ PanelWindow {
     Timer {
         id: repos
         interval: 120
-        onTriggered: if (Math.abs(ile.width - ile.cibleLargeur) <= 0.5 && Math.abs(ile.height - ile.cibleHauteur) <= 0.5) {
+        onTriggered: if (!sortieSpot.running && Math.abs(ile.width - ile.cibleLargeur) <= 0.5 && Math.abs(ile.height - ile.cibleHauteur) <= 0.5) {
             retour.stop(); retourRecherche.stop()
         }
     }
@@ -409,7 +418,7 @@ PanelWindow {
     readonly property int delaiOuvertureSurvol: 250
     readonly property int delaiRepliSurvol: 400
     readonly property bool peutOuvrirAuSurvol: Reglages.val("ILE_SURVOL", "oui") === "ouvrir"
-        && Etat.ecranOuvert === "" && !Etat.recherche && !pilCachee && !banniere && !enCarte
+        && Etat.ecranOuvert === "" && !Etat.recherche && !pilCachee && !annonce && !enCarte
         && !lanceurOuvert && Etat.lanceurFondu === ""
     onPeutOuvrirAuSurvolChanged: if (!peutOuvrirAuSurvol && !ouverte) attenteSurvol.stop()
     property bool survolTenu: false
@@ -441,6 +450,7 @@ PanelWindow {
     Region {
         id: masqueIle
         item: fen.recherche ? fondClic : (capsule.item?.zonePrincipale ?? ile)
+        Region { item: fen.annoncePropre ? coucheBanniere : null }
         Region { item: bulle }
         Region { item: pastilleAgentsSatellite.montre ? pastilleAgentsSatellite : null }
         Region { item: capsule.item?.zoneContexte ?? null }
@@ -541,7 +551,7 @@ PanelWindow {
         appel: adaptee("appel", 150), terminal: adaptee("terminal", 150), resume: adaptee("resume", 170), concentration: adaptee("concentration", 260)
     })
     // À part de « taille » : la cible de l'île la lit directement à l'ouverture du Spotlight (voir cibleLargeur)
-    readonly property size tailleRecherche: Qt.size(largeurRecherche,
+    readonly property size tailleRecherche: lanceurPropre ? Qt.size(spot.item?.largeurVoulue ?? 0, spot.hauteurVoulue) : Qt.size(largeurRecherche,
         Math.min(spot.hauteurVoulue, Math.max(1, modelData.height - margeIle - (synthwave || soleil ? margeIle : 5))))
     readonly property size taille: recherche ? tailleRecherche
         : capsule.item ? Qt.size(capsule.item.implicitWidth, capsule.item.implicitHeight)
@@ -570,8 +580,10 @@ PanelWindow {
     readonly property int hauteurSession: chargeurSession.item ? Math.ceil(chargeurSession.item.implicitHeight) : 72
     // L'île fermée étirée en carte à boutons (demande de Claude Code, de JARVIS ou confirmation du mode graphique)
     readonly property bool enCarte: demandeClaude || confirmGpu || confirmNoeud || sessionNoeud
-    readonly property bool banniere: !ouverte && !enCarte && Notifs.banniere !== null
+    readonly property bool annonce: !ouverte && !enCarte && Notifs.banniere !== null
         && (!Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === modelData.name)
+    readonly property bool annoncePropre: annonce && PetalePanneaux.bannierePropre !== ""      // dessinée par le thème (coucheBanniere)
+    readonly property bool banniere: annonce && !annoncePropre
     // Taille de la bannière ; son contenu (plus bas) se pose à cette taille dès son arrivée et la garde en partant
     readonly property int hauteurBanniere: hauteurBanniereDe(Notifs.banniere)
     function hauteurBanniereDe(n) { return (n && n.body !== "" ? 92 : 74) + (Notifs.boutons(n).length > 0 ? 36 : 0) }
@@ -725,6 +737,37 @@ PanelWindow {
         }
     }
 
+    // Notification dessinée par le thème, accrochée au bas de la pilule et derrière elle : elle peut en sortir et y rentrer
+    Loader {
+        id: coucheBanniere
+        property real entree: 1
+        property real sortie: 0
+        property bool garde: false       // le temps du départ ; posée dès l'arrivée, comme celle de chargeurBanniere
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: ile.y + ile.height
+        active: fen.annoncePropre || (garde && !fen.ouverte && !fen.enCarte && !Notifs.enPause && !Partage.silence)
+        visible: status === Loader.Ready
+        enabled: fen.annoncePropre       // partie, elle ne reçoit plus ni clic ni survol
+        sourceComponent: Banniere {
+            propre: true
+            width: presentation?.largeurVoulue ?? 0; height: presentation?.hauteurVoulue ?? 0
+            entree: coucheBanniere.entree; sortie: coucheBanniere.sortie
+            largeurPilule: ile.width
+        }
+        function suivre() {
+            arriveeBanniere.stop(); departBanniere.stop()
+            const anime = !Notifs.enPause && fen.mouv.actif
+            if (fen.annoncePropre) {
+                garde = true; sortie = 0; entree = 1
+                if (anime) arriveeBanniere.start()
+            } else if (anime) departBanniere.start(); else garde = false
+        }
+        Component.onCompleted: if (fen.annoncePropre) suivre()
+        Connections { target: fen; function onAnnoncePropreChanged() { coucheBanniere.suivre() } }
+        NumberAnimation { id: arriveeBanniere; target: coucheBanniere; property: "entree"; from: 0; to: 1; duration: 430 }
+        NumberAnimation { id: departBanniere; target: coucheBanniere; property: "sortie"; from: 0; to: 1; duration: 360; onFinished: coucheBanniere.garde = false }
+    }
+
     Rectangle {
         id: ile
         objectName: "nc-ile-fond-compact"
@@ -742,10 +785,10 @@ PanelWindow {
         // Spotlight : la taille est lue à la source (Etat.recherche, posé avant l'ouverture), pas dans fen.taille. Au tour où
         // l'île s'ouvre, fen.taille vaut encore la page (432 x 330 pour Météo) : l'île sautait à cette taille, vide, puis
         // rétrécissait jusqu'au Spotlight
-        readonly property real cibleLargeur: fen.ouverte ? (Etat.recherche ? fen.tailleRecherche.width : fen.taille.width)
+        readonly property real cibleLargeur: fen.ouverte && !fen.ilePropre ? (Etat.recherche ? fen.tailleRecherche.width : fen.taille.width)
             : fen.enCarte ? 460 : fen.banniere ? fen.largeurBanniere : pointFerme ? 10
             : fen.largeurRepos + (fen.survolee ? survolIle.largeurEnPlus : 0)
-        readonly property real cibleHauteur: fen.ouverte ? (Etat.recherche ? fen.tailleRecherche.height : fen.taille.height) : fen.confirmGpu ? fen.hauteurGpu
+        readonly property real cibleHauteur: fen.ouverte && !fen.ilePropre ? (Etat.recherche ? fen.tailleRecherche.height : fen.taille.height) : fen.confirmGpu ? fen.hauteurGpu
             : fen.confirmNoeud ? fen.hauteurNoeud : fen.demandeClaude ? fen.hauteurDemande : fen.sessionNoeud ? fen.hauteurSession
             : fen.banniere ? fen.hauteurBanniere : pointFerme ? 10 : fen.hauteurPilule + fen.hauteurSurvol
         property real largeurCapsule: cibleLargeur
@@ -753,7 +796,7 @@ PanelWindow {
         readonly property bool dimensionAnimee: fen.capsuleActive || (fen.atlas && fen.pleinEcran)
         readonly property bool spotOled: fen.oled && (fen.recherche || retourSpot)
         // Ces lanceurs révèlent une surface déjà à sa taille finale.
-        readonly property bool spotFixe: fen.lanceurTailleFixe && fen.recherche
+        readonly property bool spotFixe: fen.lanceurTailleFixe && fen.recherche && !fen.lanceurPropre
         width: spotFixe ? cibleLargeur : dimensionAnimee ? Math.min(fen.largeurDisponible, spotOled ? Math.round(largeurCapsule) : largeurCapsule)
             : cibleLargeur
         height: spotFixe ? cibleHauteur : dimensionAnimee ? (spotOled ? Math.round(hauteurCapsule) : hauteurCapsule) : cibleHauteur
@@ -804,7 +847,7 @@ PanelWindow {
             : fen.fondAtlas ? (fen.kanagawa || fen.recherche || retourSpot ? 1 : 0)
             : fen.surfaceThematique || (!fen.capsuleActive && Couleurs.forme === "cadre") ? 1 : 0
         border.color: fen.oled || fen.lanceurTailleFixe || fen.fondAtlas || fen.surfaceThematique ? PetalePanneaux.filet : Couleurs.accent
-        opacity: fen.pilCachee ? 0 : 1
+        opacity: fen.pilCachee || coucheSpot.visible ? 0 : 1
         // Pilule au repos, fermée et à sa taille : le lanceur peut partir d'elle (LanceurFondu.qml)
         readonly property bool auRepos: !fen.ouverte && !fen.banniere && !fen.enCarte && Math.abs(width - cibleLargeur) < 1
                                         && Math.abs(height - cibleHauteur) < 1 && cibleHauteur === fen.hauteurPilule
@@ -911,7 +954,7 @@ PanelWindow {
         // mesure : l'île n'est jamais une forme vide pendant qu'elle s'étire (un « carré noir » quand la pilule partait en
         // 90 ms et le lanceur n'apparaissait qu'au-delà de sa taille). Suit le ressort image par image : rien de plus lent.
         // Géométrie pure, aussi à la fermeture : la pilule et le lanceur suivent la largeur dans les deux sens
-        readonly property real etirementRecherche: (fen.lanceurAtlas || fen.largeurRecherche < 400)
+        readonly property real etirementRecherche: fen.lanceurPropre ? 0 : (fen.lanceurAtlas || fen.largeurRecherche < 400)
             ? Math.max(0, Math.min(1, (width - debutEtirement) / Math.max(1, fen.largeurRecherche - debutEtirement)))
             : Math.max(0, Math.min(1, (width - 260) / 140))
         // Retour vers la pilule (atlas) : le lanceur finit de s'effacer à l'arrivée, même quand la pilule est plus large que
@@ -1234,7 +1277,7 @@ PanelWindow {
             objectName: "nc-spotlight-balayage-video"
             width: ile.width
             height: visible ? Math.max(2, Math.round(ile.height * fen.fonduSpot)) : 0
-            visible: fen.vapeur && fen.recherche
+            visible: fen.vapeur && fen.recherche && !fen.lanceurPropre
             clip: true
             Rectangle {
                 height: 2; gradient: PetalePanneaux.filetVideo
@@ -1253,14 +1296,17 @@ PanelWindow {
             // Travail en cours après la fermeture (appli lancée suivie…) : reste chargé. Recopié par un signal, pas lu
             // directement sur item (active dépendrait de item, qui dépend de active : boucle de liaisons)
             property bool occupe: false
-            parent: fen.vapeur ? reveleSpot : ile
-            width: ile.width; height: ile.height
+            parent: fen.lanceurPropre ? coucheSpot : fen.vapeur ? reveleSpot : ile
+            width: parent === coucheSpot ? parent.width : ile.width; height: parent === coucheSpot ? parent.height : ile.height
             active: fen.recherche || fen.pleinEcran || occupe     // pleinEcran : tant que l'île est encore large
             sourceComponent: Recherche {
                 actif: fen.recherche
                 enabled: fen.recherche
                 atlas: fen.lanceurAtlas
                 ongletsEnLigne: (fen.catppuccin || fen.nord || fen.oled || fen.apple || fen.soleil) && fen.largeurRecherche >= 320
+                avancement: fen.fonduSpot; anime: ile.animer
+                largeurPilule: ile.width; hauteurPilule: ile.height
+                place: Qt.size(fen.modelData.width, fen.modelData.height - fen.margeIle - 5)
                 scale: fen.synthwave && fen.recherche ? .48 + .52 * fen.fonduSpot
                     : fen.apple && fen.recherche ? .78 + .22 * fen.fonduSpot : 1
                 transform: Translate {
@@ -1271,7 +1317,7 @@ PanelWindow {
                         ? (1 - (fen.recherche ? fen.fonduSpot : ile.etirementRecherche)) * 24
                         : fen.gruvbox && fen.recherche ? (fen.fonduSpot - 1) * 18 : 0
                 }
-                opacity: fen.vapeur || fen.tokyo || fen.synthwave ? (fen.recherche ? 1 : 0)
+                opacity: fen.lanceurPropre ? 1 : fen.vapeur || fen.tokyo || fen.synthwave ? (fen.recherche ? 1 : 0)
                     : fen.soleil ? (fen.recherche ? Math.max(0, (fen.fonduSpot - .60) / .40) : 0)
                     : fen.apple || fen.noctalia ? (fen.recherche ? fen.fonduSpot : 0)
                     : !(fen.recherche || ile.retourSpot) ? 0 : fen.oled ? ile.contenuSpotOled
@@ -1583,5 +1629,13 @@ PanelWindow {
         Keys.onDownPressed: e => { if (fen.capsuleActive) e.accepted = false; else Etat.changerVue(1) }
         Keys.onLeftPressed: e => { if (fen.capsuleActive) e.accepted = false; else Etat.changerVue(-1) }
         Keys.onRightPressed: e => { if (fen.capsuleActive) e.accepted = false; else Etat.changerVue(1) }
+    }
+    // Lanceur dessiné par le thème : il part de la pilule, qu'il cache, et prend la place qu'il demande
+    Item {
+        id: coucheSpot
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: ile.y
+        width: fen.tailleRecherche.width; height: fen.tailleRecherche.height
+        visible: fen.lanceurPropre && (fen.recherche || sortieSpot.running)
     }
 }
