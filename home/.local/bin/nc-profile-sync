@@ -113,6 +113,7 @@ last_bat=""
 last_eth=""                                     # veille de la carte Ethernet demandée au dernier passage : on, off
 last_jeu=""                                     # réglages jeu demandés au dernier passage (voir apply)
 last_kbd=""                                     # état du clavier lumineux au dernier passage : normal, bas, eteint
+last_gpu=""                                     # carte des applis vraiment reçue par Hyprland : nvidia, integree
 ECO_AUTO_FLAG="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nc-eco-auto"   # profil d'avant l'Économie automatique
 BT_OFF_FLAG="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nc-bt-off"       # Bluetooth coupé par ce service
 
@@ -137,10 +138,17 @@ set_profile() {
   return 1
 }
 
+# Plusieurs batteries (certains portables) : leur total, chacune pesée par sa taille, comme nc-conso et l'île
 batterie_pct() {
-  local b
-  for b in "$ALIM"/BAT*; do [ -r "$b/capacity" ] && { cat "$b/capacity"; return; }; done
-  echo 100
+  local b pct taille somme=0 poids=0
+  for b in "$ALIM"/BAT*; do
+    pct=$(cat "$b/capacity" 2>/dev/null)
+    case $pct in ''|*[!0-9]*) continue ;; esac
+    taille=$(cat "$b/energy_full" 2>/dev/null || cat "$b/charge_full" 2>/dev/null)
+    case $taille in ''|0|*[!0-9]*) taille=1 ;; esac
+    somme=$((somme + pct * taille)); poids=$((poids + taille))
+  done
+  [ "$poids" -gt 0 ] && echo $(((somme + poids / 2) / poids)) || echo 100
 }
 
 # Profil choisi en branchant / débranchant le chargeur, et Économie automatique sous ECO_AUTO % (nc-reglages → Énergie).
@@ -207,8 +215,9 @@ set_gpu_default() {
   [ -n "${AQ_DRM_DEVICES:-}" ] || return 0
   en_dediee && return 0                         # écran interne sur la NVIDIA : tout y est déjà
   rtx_voulue "$1" "$2" && want=nvidia
-  [ "$(cat "$GPU_STATE" 2>/dev/null)" = "$want" ] && return 0
-  local egl vk off layer glx
+  local egl vk off layer glx avant
+  avant=$(cat "$GPU_STATE" 2>/dev/null)
+  [ "$avant" = "$want" ] && [ "$last_gpu" = "$want" ] && return 0
   if [ "$want" = nvidia ]; then
     egl=$EGL_DIR/10_nvidia.json:$EGL_DIR/50_mesa.json
     # nvidia_icd.json, ou nvidia_icd.x86_64.json (Fedora, RPM Fusion)
@@ -220,7 +229,9 @@ set_gpu_default() {
     vk=$IGPU_VK
     off=0; layer=non_NVIDIA_only; glx=mesa
   fi
-  hyprctl eval "hl.env('__EGL_VENDOR_LIBRARY_FILENAMES', '$egl') hl.env('VK_DRIVER_FILES', '$vk') hl.env('__NV_PRIME_RENDER_OFFLOAD', '$off') hl.env('__VK_LAYER_NV_optimus', '$layer') hl.env('__GLX_VENDOR_LIBRARY_NAME', '$glx')" >/dev/null
+  hyprctl eval "hl.env('__EGL_VENDOR_LIBRARY_FILENAMES', '$egl') hl.env('VK_DRIVER_FILES', '$vk') hl.env('__NV_PRIME_RENDER_OFFLOAD', '$off') hl.env('__VK_LAYER_NV_optimus', '$layer') hl.env('__GLX_VENDOR_LIBRARY_NAME', '$glx')" >/dev/null &&
+    last_gpu=$want                              # refusé : redemandé au prochain passage
+  [ "$avant" = "$want" ] && return 0
   echo "$want" > "$GPU_STATE"
   log "$(t "GPU par défaut des nouvelles applis : $want" "default GPU for new apps: $want")"
 }
@@ -562,7 +573,7 @@ return { profil = \"${profile:-balanced}\", batterie = $batterie, hz = \"$hz\" }
   # Rétroéclairage du clavier : éteint en Économie (ECO_CLAVIER), ramené au niveau 1 sur batterie hors Performance
   # (BAT_CLAVIER, s'il était plus haut) ; le niveau d'avant revient en sortant. Seulement aux changements : un niveau
   # choisi à la main entre-temps reste.
-  local kbd kbd_mode=normal ref kbd_saved="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nc-kbd-saved"
+  local kbd kbd_mode=normal kbd_fait=1 ref kbd_saved="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nc-kbd-saved"
   kbd=$(ls "$LEDS" 2>/dev/null | grep -m1 'kbd_backlight')
   if [ "$profile" = power-saver ] && [ "$ECO_CLAVIER" = oui ]; then kbd_mode=eteint
   elif [ "$bat" = 1 ] && [ "$profile" != performance ] && [ "$BAT_CLAVIER" = oui ]; then kbd_mode=bas
@@ -572,24 +583,22 @@ return { profil = \"${profile:-balanced}\", batterie = $batterie, hz = \"$hz\" }
       eteint)
         # Ne pas écraser le niveau d'origine si le service redémarre alors qu'on est déjà en Économie.
         [ -e "$kbd_saved" ] || cat "$LEDS/$kbd/brightness" > "$kbd_saved"
-        brightnessctl -q -d "$kbd" set 0 && log "$(t "rétroéclairage clavier éteint" "keyboard backlight off")" ;;
+        brightnessctl -q -d "$kbd" set 0 && log "$(t "rétroéclairage clavier éteint" "keyboard backlight off")" || kbd_fait=0 ;;
       bas)
         ref=$(cat "$kbd_saved" 2>/dev/null || cat "$LEDS/$kbd/brightness")
         if [ "${ref:-0}" -gt 1 ]; then
           [ -e "$kbd_saved" ] || echo "$ref" > "$kbd_saved"
-          brightnessctl -q -d "$kbd" set 1 && log "$(t "rétroéclairage clavier au niveau 1 (batterie)" "keyboard backlight at level 1 (battery)")"
+          brightnessctl -q -d "$kbd" set 1 && log "$(t "rétroéclairage clavier au niveau 1 (batterie)" "keyboard backlight at level 1 (battery)")" || kbd_fait=0
         elif [ -e "$kbd_saved" ]; then           # sortie d'Économie : le niveau d'avant, déjà 1 ou moins
-          brightnessctl -q -d "$kbd" set "$ref" && log "$(t "rétroéclairage clavier restauré" "keyboard backlight restored")"
-          rm -f "$kbd_saved"
+          brightnessctl -q -d "$kbd" set "$ref" && rm -f "$kbd_saved" && log "$(t "rétroéclairage clavier restauré" "keyboard backlight restored")" || kbd_fait=0
         fi ;;
       *)
         if [ -r "$kbd_saved" ]; then
-          brightnessctl -q -d "$kbd" set "$(cat "$kbd_saved")" && log "$(t "rétroéclairage clavier restauré" "keyboard backlight restored")"
-          rm -f "$kbd_saved"
+          brightnessctl -q -d "$kbd" set "$(cat "$kbd_saved")" && rm -f "$kbd_saved" && log "$(t "rétroéclairage clavier restauré" "keyboard backlight restored")" || kbd_fait=0
         fi ;;
     esac
   fi
-  last_kbd=$kbd_mode
+  [ "$kbd_fait" = 1 ] && last_kbd=$kbd_mode      # raté : le niveau d'avant reste gardé, réessayé au prochain passage
 
   if [ -n "$BACKLIGHT" ] && [ "$profile" = power-saver ] && [ "$last_profile" != power-saver ] && [ "$ECO_BRIGHTNESS_MAX" -gt 0 ]; then
     local cur max

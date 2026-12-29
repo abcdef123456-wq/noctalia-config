@@ -1,6 +1,8 @@
 """nc-anim : seules les vraies animations perso comptent, et pas de plantage hors terminal."""
+import contextlib
 from importlib.machinery import SourceFileLoader
 import importlib.util
+import io
 import os
 from pathlib import Path
 import subprocess
@@ -33,6 +35,31 @@ class TestPerso(unittest.TestCase):
             sh.chmod(0o755)
             m = charge(home)
             self.assertEqual(m.perso(), {"demo": str(d / "demo.py"), "lueur": str(sh)})
+
+
+class TestNouvelle(unittest.TestCase):
+    def nouvelle(self, m):
+        with mock.patch.object(sys, "argv", ["nc-anim", "nouvelle", "essai"]), contextlib.redirect_stdout(io.StringIO()):
+            m.main()
+
+    def test_publiee_entiere_jamais_ecrasee(self):
+        with tempfile.TemporaryDirectory() as home:
+            m = charge(home)
+            d = Path(home) / ".config/nc/animations"
+            modele = m.MODELE
+            m.MODELE = mock.Mock(format=mock.Mock(side_effect=KeyboardInterrupt))      # arrêt pendant l'écriture
+            with self.assertRaises(KeyboardInterrupt):
+                self.nouvelle(m)
+            self.assertEqual(list(d.iterdir()), [], "ni animation vide, ni reste")
+            m.MODELE = modele
+            self.nouvelle(m)
+            f = d / "essai.py"
+            self.assertEqual((f.read_text(), f.stat().st_mode & 0o777), (modele.format(nom="essai"), 0o755))
+            f.write_text("à moi")
+            with self.assertRaises(SystemExit) as e:
+                self.nouvelle(m)
+            self.assertIn("existe déjà", str(e.exception))
+            self.assertEqual((f.read_text(), [x.name for x in d.iterdir()]), ("à moi", ["essai.py"]))
 
 
 class TestHorsTerminal(unittest.TestCase):

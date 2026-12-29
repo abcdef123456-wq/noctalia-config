@@ -108,9 +108,11 @@ def ecrire_etat(d):
 
 
 def batterie():
-    """(pourcentage, en décharge) de la batterie du PC, ou None sans batterie. Les piles des souris, claviers et
+    """(pourcentage, en décharge) de la batterie du PC, ou None sans batterie ; plusieurs batteries (certains portables) :
+    leur total, chacune pesée par sa taille, comme nc-conso et l'île. Les piles des souris, claviers et
     manettes sans fil (scope = Device) ne comptent pas : sur un PC fixe, « branche le PC » pour une souris à 12 %
     (revue ALERT-01)."""
+    lues = []
     try:
         for d in sorted(SYSFS.iterdir()):
             try:
@@ -125,18 +127,30 @@ def batterie():
                 statut = (d / "status").read_text().strip().lower()
             except (OSError, ValueError):
                 continue
-            return pct, statut == "discharging"
+            taille = 1
+            for nom in ("charge_full", "energy_full"):
+                try:
+                    taille = int((d / nom).read_text().strip()) or taille
+                except (OSError, ValueError):
+                    pass
+            lues.append((pct, taille, statut))
     except OSError:
         pass
-    return None
+    if not lues:
+        return None
+    statuts = [s for _, _, s in lues]
+    return round(sum(p * t for p, t, _ in lues) / sum(t for _, t, _ in lues)), "discharging" in statuts and "charging" not in statuts
 
 
 def services_en_echec():
+    """Les services du dépôt en échec, ou None si systemd n'a pas répondu (à ne pas prendre pour « tout est réparé »)."""
     try:
         r = subprocess.run(["systemctl", "--user", "list-units", "--state=failed", "--plain", "--no-legend"],
                            capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError):
-        return []
+        return None
+    if r.returncode != 0:
+        return None
     unites = [ligne.split()[0] for ligne in r.stdout.splitlines() if ligne.split()]
     return sorted(u for u in unites if SERVICES.match(u))
 
@@ -237,6 +251,8 @@ def verifier():
         elif not decharge or pct > seuil + 5:
             etat["batterie_sous"] = False      # rebranché ou remonté : le prochain passage sous le seuil alerte de nouveau
     echecs = services_en_echec()
+    if echecs is None:
+        echecs = etat.get("echecs", [])
     nouveaux = [u for u in echecs if u not in etat.get("echecs", [])] if reglages().get("ALERTES_SERVICES", "oui") != "non" else []
     if nouveaux:
         texte = T("⚠️ Service en échec sur le PC : ", "⚠️ Failed service on the PC: ") + ", ".join(nouveaux) + \

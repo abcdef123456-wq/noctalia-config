@@ -27,11 +27,12 @@ externe=0; [ -n "$internes" ] && [ -n "$autres" ] && externe=1
 couvercle_ferme() { grep -qs closed /proc/acpi/button/lid/*/state; }
 
 # Verrou de nc-ecran (le même fichier) : un retrait d'écran ou un rechargement de la config ne se fait pas en même
-# temps qu'un allumage ou une extinction DPMS (hypridle, coin de l'île). Dépassé au bout de 10 s : on agit quand même.
-# Jamais autour de nc-ecran lui-même (il prend ce verrou : blocage).
+# temps qu'un allumage ou une extinction DPMS (hypridle, coin de l'île). nc-ecran le garde 15 s au pire (trois hyprctl de
+# 5 s) : on l'attend plus longtemps que ça, et on n'agit jamais sans lui. Jamais autour de nc-ecran lui-même (il prend ce
+# verrou : blocage).
 sous_verrou() {
   if command -v flock >/dev/null 2>&1; then
-    ( flock -w 10 9 2>/dev/null; "$@" ) 9>"$RUN/nc-ecran.verrou"
+    ( flock -w 20 9 2>/dev/null && "$@" ) 9>"$RUN/nc-ecran.verrou"
   else
     "$@"
   fi

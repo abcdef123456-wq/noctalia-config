@@ -30,12 +30,15 @@ FONDS_DEFAUT="$HOME/Pictures/Wallpapers"
 
 # Dossier des fonds : clé « directory » de la section [wallpaper], lue comme Noctalia (v5) : tous les .toml de son
 # dossier par ordre alphabétique (config.toml, puis zy-reglages.toml de nc-reglages…), puis ses réglages d'interface ;
-# le dernier gagne. UNE SEULE source : le service, nc-reglages et install.sh passent tous par ici.
+# le dernier gagne. Ligne en retrait, guillemets doubles ou simples (\047) : tout est valable. UNE SEULE source : le
+# service, nc-reglages et install.sh passent tous par ici.
 fichiers=()
 while IFS= read -r f; do [ -f "$f" ] && fichiers+=("$f"); done < <(printf '%s\n' "$NDIR"/*.toml | LC_ALL=C sort)
 [ -f "${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml" ] && fichiers+=("${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/settings.toml")
 src=""
-[ ${#fichiers[@]} -gt 0 ] && src=$(awk 'FNR==1{sec=""} /^\[/{sec=$0} sec=="[wallpaper]" && /^directory *=/{v=$0; sub(/^[^=]*= *"/,"",v); sub(/".*$/,"",v); r=v} END{if (r != "") print r}' \
+[ ${#fichiers[@]} -gt 0 ] && src=$(awk 'FNR==1{sec=""} /^[ \t]*\[/{sec=$0; sub(/#.*$/,"",sec); gsub(/[ \t\r]/,"",sec)}
+  sec=="[wallpaper]" && /^[ \t]*directory[ \t]*=/{v=$0; sub(/^[^=]*=[ \t]*/,"",v); q=substr(v,1,1)
+    if (q=="\"" || q=="\047") {v=substr(v,2); sub(q ".*$","",v); r=v}} END{if (r != "") print r}' \
   "${fichiers[@]}" 2>/dev/null)
 [ -n "$src" ] || src="$FONDS_DEFAUT"
 src="${src/#\~/$HOME}"
@@ -140,6 +143,13 @@ bake() {
     "${stroke[@]}" -define webp:alpha-quality=100 -quality 95 "$out.tmp.${out##*.}" && mv "$out.tmp.${out##*.}" "$out"
 }
 
+# Sans ImageMagick : rien à découper, et surtout aucune image notée « en échec »
+command -v "$IM" >/dev/null 2>&1 || {
+  { t "nc-carousel-thumbs : ImageMagick manque, pas de miniatures (installe le paquet imagemagick)." \
+      "nc-carousel-thumbs: ImageMagick is missing, no thumbnails (install the imagemagick package)."; echo; } >&2
+  exit 0
+}
+
 # Ancien cache à plat (avant le cache par dossier) : effacé, il ne sert plus
 rm -f "$ROOT"/*.webp "$ROOT"/*.jpg "$ROOT"/*.echec "$ROOT/.size"
 # Dossiers absents : rien à faire pour eux, sans erreur
@@ -170,9 +180,11 @@ for f in "$src"/*.{jpg,jpeg,png,webp,bmp,avif,jxl}; do
   n="$(basename "$f")"
   tw="$OUT/$n.W.webp"; tn="$OUT/$n.N.webp"; tb="$OUT/$n.B.webp"
   [ "$tw" -nt "$f" ] && [ "$tn" -nt "$f" ] && [ "$tb" -nt "$f" ] && continue
-  # Image illisible déjà essayée : pas de nouvel essai tant qu'elle n'a pas changé (date de modification)
+  # Image illisible déjà essayée : pas de nouvel essai avant un jour tant qu'elle n'a pas changé (date de modification) ; un
+  # jour, parce que l'échec venait peut-être d'ailleurs (disque plein, mémoire)
   mt=$(stat -c %Y -- "$f" 2>/dev/null)
-  [ -n "$mt" ] && [ "$(cat "$OUT/$n.echec" 2>/dev/null)" = "$mt" ] && continue
+  [ -n "$mt" ] && [ "$(cat "$OUT/$n.echec" 2>/dev/null)" = "$mt" ] &&
+    [ -n "$(find "$OUT/$n.echec" -mmin -1440 2>/dev/null)" ] && continue
   # fond flouté (petit, agrandi à l'affichage : le flou masque l'agrandissement) : remplace le flou en direct, trop coûteux
   if "$IM" "${f}[0]" -resize 800x500^ -gravity center -extent 800x500 -blur 0x12 -modulate 75,110 -quality 88 "$tb.tmp.webp" && mv "$tb.tmp.webp" "$tb" &&
      bake "$f" "$tw" "$CW" "$CH" 1 && bake "$f" "$tn" "$NW" "$NH" 0; then

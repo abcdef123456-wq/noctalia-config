@@ -440,6 +440,20 @@ class ProfileSync(Base):
         self.assertIn("nouvelles applis : nvidia", sortie)
         self.assertIn("nouvelles applis : integree", sortie)
 
+    def test_hyprland_refuse_puis_accepte(self):
+        """Un refus de Hyprland est redemandé au passage suivant ; nc-launch, lui, connaît déjà la bonne carte."""
+        self.faux_programme("hyprctl", 'echo "hyprctl $*" >> "$JOURNAL"\n'
+                                       'case "$1" in eval) [ -e "$JOURNAL.refus" ] || { : > "$JOURNAL.refus"; exit 1; } ;; esac')
+        # Un événement UPower sans changement d'alimentation : un second passage avec la même carte voulue
+        self.faux_programme("gdbus", 'case "$*" in\n'
+                                     "  *Properties.Get*) echo \"(<'$NC_TEST_PROFIL'>,)\" ;;\n"
+                                     '  *monitor*UPower*) echo un; sleep 1.5; echo deux; sleep 1.5 ;;\nesac\nexit 0')
+        self.lancer("performance")
+        self.assertEqual(self.etat(), "nvidia")
+        e = self.evals()
+        self.assertEqual(len(e), 2, e)                          # refusé, accepté, puis plus rien au troisième passage
+        self.assertEqual(e[0], e[1])
+
     def test_table_au_demarrage(self):
         for (profil, bat), voulu in TABLE.items():
             with self.subTest(profil=profil, batterie=bat):

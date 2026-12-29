@@ -6,13 +6,16 @@ nommés d'après le .desktop de l'appli (faux dossiers XDG), sans le noyau, part
 santé absents. La page Charge réelle est chargée hors écran avec un faux nc-conso : les lignes s'affichent, les champs
 absents sont masqués, et rien n'est lu tant que la page n'est pas affichée. HOME isolé, jamais le vrai.
 """
+import contextlib
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
+import io
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -290,6 +293,22 @@ class Conso(unittest.TestCase):
                 faux.chmod(0o755)
                 with patch.dict(os.environ, NC_RTX_VEILLE=str(faux)):
                     self.assertEqual(self.m.Mesureur().mesurer(0)["rtx"], attendu)
+
+    def test_rtx_lue_une_seule_fois_au_demarrage(self):
+        """Le premier relevé est muet : nc-rtx-veille n'est lancé que pour la première ligne affichée."""
+        self.f.nvidia()
+        appels = self.racine / "appels-rtx"
+        faux = self.racine / "faux-rtx"
+        faux.write_text(f"#!/bin/sh\necho x >> {appels}\necho '{{\"hybride\": true, \"runtime_status\": \"suspended\"}}'\n")
+        faux.chmod(0o755)
+        for args in ([], ["suivre", "--fois", "1"]):
+            with self.subTest(args=args):
+                appels.write_text("")
+                with patch.dict(os.environ, NC_RTX_VEILLE=str(faux), NC_CONSO_PAS="0.04"), \
+                        patch.object(sys, "argv", ["nc-conso", *args]), contextlib.redirect_stdout(io.StringIO()) as sortie:
+                    self.m.main()
+                self.assertEqual(json.loads(sortie.getvalue())["rtx"], {"etat": "endormie", "cause": None})
+                self.assertEqual(len(appels.read_text().split()), 1)
 
     def test_rtx_relue_une_mesure_sur_cinq(self):
         self.f.nvidia()

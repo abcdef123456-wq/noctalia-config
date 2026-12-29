@@ -351,16 +351,19 @@ class R:
                 return v
             raise ValueError(T("max, low ou une fréquence en Hz (ex. 60)", "max, low or a refresh rate in Hz (e.g. 60)"))
         if self.genre == "dossier":
-            if v == "auto":
+            auto = self.cle != "FONDS_DOSSIER"      # Noctalia et les scripts des fonds le lisent tel quel : un vrai dossier
+            if v == "auto" and auto:
                 return v
             v = os.path.expanduser(v)
             if not v.startswith("/"):
-                raise ValueError(T("un chemin complet (ex. ~/Images/Captures), ou auto",
-                                   "a full path (e.g. ~/Pictures/Screenshots), or auto"))
+                raise ValueError(T("un chemin complet (ex. ~/Images/Captures)", "a full path (e.g. ~/Pictures/Screenshots)")
+                                 + (T(", ou auto", ", or auto") if auto else ""))
             if v == HOME or v.startswith(HOME + "/"):
                 v = "~" + v[len(HOME):]
             return v
         if self.genre == "texte":
+            if not v and not self.defaut:
+                return v                             # vide est la valeur de la config : on peut toujours y revenir
             # Mots anglais acceptés pour les valeurs gardées en français
             if self.cle in ("CLAVIER_DISPOSITION", "CLAVIER_VARIANTE") and v.lower() == "system":
                 v = "systeme"
@@ -3402,7 +3405,11 @@ def relancer_hypridle():
     except OSError:
         pass
     subprocess.run(["systemctl", "--user", "daemon-reload"])
-    subprocess.run(["systemctl", "--user", "restart", "hypridle.service"], capture_output=True)
+    # try-restart : une veille coupée exprès (service arrêté) le reste, même quand une mise à jour repasse par ici ; en
+    # panne, elle n'a pas été coupée : relancée. Hors session Hyprland (installation, restauration) : pas un échec
+    verbe = "restart" if sortie(["systemctl", "--user", "is-active", "hypridle.service"]).strip() == "failed" else "try-restart"
+    subprocess.run(["systemctl", "--user", verbe, "hypridle.service"], capture_output=True,
+                   check=bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")))
 
 
 def appliquer_bt_musique(vals):
@@ -3432,13 +3439,10 @@ def appliquer_bt_musique(vals):
         except OSError:
             pass
         return
-    try:
-        os.makedirs(os.path.dirname(conf), exist_ok=True)
-        with ouvrir_atomique(conf) as f:
-            f.write("# noctalia-config (nc-reglages) : pas de bascule automatique du casque Bluetooth en mode appel\n"
-                    "wireplumber.settings = {\n  bluetooth.autoswitch-to-headset-profile = false\n}\n")
-    except OSError:
-        pass
+    os.makedirs(os.path.dirname(conf), exist_ok=True)
+    with ouvrir_atomique(conf) as f:
+        f.write("# noctalia-config (nc-reglages) : pas de bascule automatique du casque Bluetooth en mode appel\n"
+                "wireplumber.settings = {\n  bluetooth.autoswitch-to-headset-profile = false\n}\n")
 
 
 def appliquer_veille(vals):
@@ -4119,7 +4123,7 @@ def appliquer_curseur(vals):
     if choisi != "systeme":
         subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", theme], capture_output=True)
     subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", taille], capture_output=True)
-    subprocess.run(["hyprctl", "reload"], capture_output=True)      # variables XCURSOR_SIZE des applis lancées ensuite
+    recharger_hyprland()                                            # variables XCURSOR_SIZE des applis lancées ensuite
 
 
 _style_choisi = [""]       # thème que la personne vient de choisir (regler STYLE), pas une simple réapplication
@@ -4298,10 +4302,10 @@ def appliquer_groupe(g, vals):
             appliquer_noctalia(vals)
     elif g == "couvercle":
         subprocess.run(["systemctl", "--user", "enable", "nc-couvercle.service"], capture_output=True)
-        subprocess.run(["systemctl", "--user", "restart", "nc-couvercle.service"], capture_output=True)
+        subprocess.run(["systemctl", "--user", "restart", "nc-couvercle.service"], capture_output=True, check=True)
     elif g == "bt-appel":
         subprocess.run(["systemctl", "--user", "enable", "nc-bt-appel.service"], capture_output=True)
-        subprocess.run(["systemctl", "--user", "restart", "nc-bt-appel.service"], capture_output=True)
+        subprocess.run(["systemctl", "--user", "restart", "nc-bt-appel.service"], capture_output=True, check=True)
     elif g == "bt-musique":
         appliquer_bt_musique(vals)
     elif g == "claude":
@@ -5212,10 +5216,11 @@ class Ecran:
             return self.poser(r, None if ch[i][0] == origine else ch[i][0])
         sep = "" if EN and r.unite in ("%", "/s") else " "
         aide = {"entier": T("De ", "From ") + f"{r.mini}{T(' à ', ' to ')}{r.maxi}{sep + r.unite if r.unite else ''}",
-                "dossier": T("Un chemin (ex. ~/Images/Captures), ou auto", "A path (e.g. ~/Pictures/Screenshots), or auto"),
+                "dossier": T("Un chemin (ex. ~/Images/Captures)", "A path (e.g. ~/Pictures/Screenshots)")
+                + (T(", ou auto", ", or auto") if r.cle != "FONDS_DOSSIER" else ""),
                 "texte": T("Ex. us, fr, us,fr — ou systeme", "E.g. us, fr, us,fr — or system")}.get(r.genre, "")
         t = self.saisir(r.nom, valeur(self.vals, r.cle), aide)
-        if t:
+        if t is not None:                    # None : Échap ; vide : poser dit si ce réglage l'accepte
             self.poser(r, t)
 
     def action_raccourci(self, it):
@@ -5422,8 +5427,7 @@ class Ecran:
                     self.action_raccourci(cur)
                 elif c == curses.KEY_LEFT:
                     self.focus = "sections"
-        if self.attente:
-            appliquer(self.attente, self.vals)
+        return appliquer(self.attente, self.vals) if self.attente else []
 
 
 def tui(section=0):
@@ -5438,11 +5442,13 @@ def tui(section=0):
     for sig in (signal.SIGHUP, signal.SIGTERM):
         signal.signal(sig, lambda *_: sys.exit(1))
     try:
-        curses.wrapper(lambda e: Ecran(e, section).boucle())
+        echecs = curses.wrapper(lambda e: Ecran(e, section).boucle())
     finally:
         # Jamais bloqué dans le mode « capture » de Hyprland, même après une erreur
         if sortie(["hyprctl", "submap"]).strip() == "nc-capture":
             subprocess.run(["hyprctl", "eval", "hl.dispatch(hl.dsp.submap('reset'))"], capture_output=True)
+    if echecs:                               # dernier changement appliqué en quittant : l'écran n'est plus là pour le dire
+        sys.exit(message_non_applique(echecs))
 
 
 # ── Ligne de commande ───────────────────────────────────────────────────────────────────────────────────────────

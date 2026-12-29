@@ -116,6 +116,28 @@ class TexteVeille(unittest.TestCase):
 
 
 class AppliquerVeille(unittest.TestCase):
+    def test_veille_coupee_expres_reste_coupee(self):
+        """Mise à jour, réglage changé ou remis : hypridle est relancé s'il tourne ou s'il est en panne, jamais s'il est arrêté."""
+        for etat, tourne in (("active", True), ("failed", True), ("inactive", False)):
+            for personnalise in (True, False):          # délais à toi, puis retour aux délais de la config
+                with self.subTest(etat=etat, personnalise=personnalise), tempfile.TemporaryDirectory(prefix="nc-veille-") as d:
+                    home = Path(d)
+                    (home / ".config/hypr").mkdir(parents=True)
+                    (home / ".config/hypr/hypridle.conf").write_text(SRC, encoding="utf-8")
+                    # Faux systemd : restart lance toujours, try-restart seulement ce qui n'est ni arrêté ni en panne
+                    (home / "systemctl").write_text(
+                        f'#!/bin/sh\ncase "$2" in\n  is-active) echo {etat} ;;\n  restart) echo x >> {d}/lances ;;\n'
+                        f'  try-restart) case {etat} in inactive|failed) ;; *) echo x >> {d}/lances ;; esac ;;\nesac\n')
+                    (home / "systemctl").chmod(0o755)
+                    with patch.dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", HYPRLAND_INSTANCE_SIGNATURE="essai"):
+                        nc = charger(home)
+                        if not personnalise:
+                            Path(nc.VEILLE_UNITE).parent.mkdir(parents=True)
+                            Path(nc.VEILLE_UNITE).write_text("")
+                        nc.appliquer_veille({"VEILLE_VERROU": "9"} if personnalise else {})
+                    self.assertEqual(Path(nc.VEILLE_OUT).exists(), personnalise, "le choix est écrit dans tous les cas")
+                    self.assertEqual((home / "lances").exists(), tourne)
+
     def test_fichier_genere_ou_retire(self):
         with tempfile.TemporaryDirectory(prefix="nc-veille-") as d:
             home = Path(d)
@@ -133,7 +155,7 @@ class AppliquerVeille(unittest.TestCase):
                 self.assertTrue(Path(nc.VEILLE_UNITE).exists())
                 # hypridle relancé : la marque « écran verrouillé » ne peut pas rester
                 self.assertFalse(marque.exists())
-                self.assertIn(["systemctl", "--user", "restart", "hypridle.service"], [c.args[0] for c in run.call_args_list])
+                self.assertIn(["systemctl", "--user", "try-restart", "hypridle.service"], [c.args[0] for c in run.call_args_list])
                 # Tout remis comme dans la config : hypridle relit ~/.config/hypr/hypridle.conf
                 nc.appliquer_veille({})
                 self.assertFalse(Path(nc.VEILLE_OUT).exists())
