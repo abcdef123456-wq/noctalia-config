@@ -1559,6 +1559,9 @@ Item {
     Loader {
         id: chargeurPresentation
         anchors.fill: parent
-        Component.onCompleted: if (PetalePanneaux.lanceurPropre) setSource(PetalePanneaux.lanceurPropre, { lanceur: r })
+        function charger() { setSource(PetalePanneaux.lanceurPropre, { lanceur: r }) }
+        Component.onCompleted: if (PetalePanneaux.lanceurPropre) charger()
+        // Thème changé pendant que le lanceur est encore chargé (il vient de se fermer, ou une appli démarre)
+        Connections { target: PetalePanneaux; function onLanceurPropreChanged() { chargeurPresentation.charger() } }
     }
 }
