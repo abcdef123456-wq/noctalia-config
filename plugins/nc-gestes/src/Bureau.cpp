@@ -88,11 +88,32 @@ namespace {
     std::map<std::string, SBureauCourant> g_courant; // bureau actif de chaque écran, par nom d'écran
     std::vector<SP<STransition>>          g_transitions;
 
+    bool glisse() {
+        return g_pUnifiedWorkspaceSwipe && g_pUnifiedWorkspaceSwipe->isGestureInProgress();
+    }
+
+    // Un glissé parti avant la bascule a mémorisé l'ancien bureau tel que le plugin le garde (opaque, rendu forcé) :
+    // Hyprland le lui remettrait à la fin, et ce bureau resterait affiché avec le nouveau. Annulé, et la transition
+    // continue. Un glissé qui a bougé force le rendu du bureau d'où il part, ici le nouveau.
+    bool annulerGlisse(const STransition& t) {
+        const auto N = t.nouveau.lock();
+        if (t.basculee || t.mode < SUIT_LE_DOIGT || !N || !N->m_forceRendering || !glisse())
+            return false;
+        g_pUnifiedWorkspaceSwipe->cancel();
+        return true;
+    }
+
+    // Sous le doigt, une image manque encore. Pas sans fin : session verrouillée, Hyprland ne dessine plus les bureaux.
+    bool attendImage(const STransition& t) {
+        return !t.vif && clock::now() - t.creee <= ATTENTE_CAPTURE;
+    }
+
     // Rend les bureaux à Hyprland. L'ancien bureau ne retrouve son opacité que s'il est encore sur l'écran de la
     // transition : parti sur un autre écran entre-temps, il y garde celle qu'Hyprland lui a donnée.
     void basculer(STransition& t) {
         if (t.basculee)
             return;
+        annulerGlisse(t);
         t.basculee     = true;
         const auto MON = t.ecran.lock();
         if (const auto A = t.ancien.lock()) {
@@ -128,10 +149,6 @@ namespace {
         const auto A = t.ancien.lock();
         // setDPMS(false) ne touche que m_dpmsStatus, pas m_enabled
         return mon && mon->m_enabled && mon->m_dpmsStatus && N && N->m_monitor == mon && mon->m_activeWorkspace == N && (!A || A->m_monitor == mon);
-    }
-
-    bool glisse() {
-        return g_pUnifiedWorkspaceSwipe && g_pUnifiedWorkspaceSwipe->isGestureInProgress();
     }
 
     // Écran allumé et droit, moteur GL, programme compilé (ici plutôt qu'au premier rendu : s'il échoue, la transition
@@ -334,10 +351,11 @@ void NcGestes::bureauDoigt(PHLMONITOR mon, int mode, std::chrono::milliseconds d
     const auto      IT    = std::ranges::find_if(g_transitions, [&](const SP<STransition>& t) { return t->ecran.lock() == mon; });
     SP<STransition> t     = IT != g_transitions.end() ? *IT : nullptr;
 
-    // Un nouveau glissé reprend la main sur une transition qui finissait.
-    if (t && !t->doigt) {
-        if (PLACE <= 0.F || mode < SUIT_LE_DOIGT)
-            return;
+    if (t && !t->doigt && (annulerGlisse(*t) || PLACE <= 0.F || mode < SUIT_LE_DOIGT))
+        return;
+    // Un nouveau glissé reprend la main sur une transition qui finissait, ou sur celle du glissé qu'il enchaîne sans
+    // lever le doigt (workspace_swipe_forever) : le décalage lu est déjà le sien.
+    if (t && (!t->doigt || (PLACE > 0.F && t->ancien != ACTIF))) {
         finir(*t);
         std::erase(g_transitions, t);
         t.reset();
@@ -428,7 +446,7 @@ bool NcGestes::bureauTick() {
         // Sous le doigt, c'est Hyprland qui demande les images, et bureauDoigt qui termine. Seule la deuxième est demandée
         // ici : la première garde l'ancien bureau, elle resterait à l'écran si le doigt s'arrêtait là.
         if (t->doigt && MON && MON->m_enabled && MON->m_dpmsStatus) {
-            if (!t->vif) {
+            if (attendImage(*t)) {
                 g_pHyprRenderer->damageMonitor(MON);
                 MON->scheduleFrame(Aquamarine::IOutput::AQ_SCHEDULE_ANIMATION);
             }
@@ -456,7 +474,7 @@ bool NcGestes::bureauTick() {
         MON->scheduleFrame(Aquamarine::IOutput::AQ_SCHEDULE_ANIMATION);
         return false;
     });
-    return std::ranges::any_of(g_transitions, [](const SP<STransition>& t) { return !t->doigt || !t->vif; });
+    return std::ranges::any_of(g_transitions, [](const SP<STransition>& t) { return !t->doigt || attendImage(*t); });
 }
 
 void NcGestes::bureauTerminer() {

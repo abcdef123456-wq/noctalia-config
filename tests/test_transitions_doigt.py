@@ -124,6 +124,33 @@ class Doigt(unittest.TestCase):
         change = self.bureau[self.bureau.index("void NcGestes::bureauChange("):]
         self.assertIn("(t->doigt && glisse())", change[:change.index("\n}\n")])
 
+    def corps(self, debut):
+        code = self.bureau[self.bureau.index(debut):]
+        return code[:code.index("\n}\n" if "NcGestes::" in debut else "\n    }\n")]
+
+    def test_glisse_parti_avant_la_bascule_annule_avant_de_rendre_l_ancien_bureau(self):
+        # Hyprland a mémorisé les valeurs provisoires : annulé après, il les remettrait par-dessus les bonnes.
+        bascule = self.corps("void basculer(")
+        self.assertLess(bascule.index("annulerGlisse(t);"), bascule.index("m_forceRendering = t.forceAvant"))
+        annule = self.corps("bool annulerGlisse(")
+        self.assertIn("t.mode < SUIT_LE_DOIGT", annule)  # page, pluie et paravent : comme avant
+        self.assertIn("!N->m_forceRendering", annule)    # un glissé sur un autre écran continue
+        # avant de copier l'ancien bureau, même si le doigt n'a pas encore de place
+        self.assertIn("(annulerGlisse(*t) || PLACE <= 0.F", self.corps("void NcGestes::bureauDoigt("))
+
+    def test_glisse_enchaine_garde_son_decalage(self):
+        # workspace_swipe_forever : finir la transition d'avant remettrait à zéro le décalage du nouveau glissé.
+        doigt = self.corps("void NcGestes::bureauDoigt(")
+        self.assertLess(doigt.index("(PLACE > 0.F && t->ancien != ACTIF)"), doigt.index("ACTIF->m_renderOffset->setValueAndWarp"))
+
+    def test_image_attendue_sous_le_doigt_jamais_sans_fin(self):
+        # Session verrouillée : Hyprland ne dessine plus les bureaux, l'image attendue ne vient pas.
+        self.assertIn("ATTENTE_CAPTURE", self.corps("bool attendImage("))
+        tick = self.corps("bool NcGestes::bureauTick(")
+        self.assertIn("if (attendImage(*t)) {", tick)
+        self.assertIn("return !t->doigt || attendImage(*t);", tick)
+        self.assertNotIn("t->vif", tick)
+
 
 if __name__ == "__main__":
     unittest.main()
