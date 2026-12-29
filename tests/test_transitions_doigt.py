@@ -133,8 +133,7 @@ class Doigt(unittest.TestCase):
         bascule = self.corps("void basculer(")
         self.assertLess(bascule.index("annulerGlisse(t);"), bascule.index("m_forceRendering = t.forceAvant"))
         annule = self.corps("bool annulerGlisse(")
-        self.assertIn("t.mode < SUIT_LE_DOIGT", annule)  # page, pluie et paravent : comme avant
-        self.assertIn("!N->m_forceRendering", annule)    # un glissé sur un autre écran continue
+        self.assertIn("!N->m_forceRendering", annule)  # un glissé sur un autre écran continue
         # avant de copier l'ancien bureau, même si le doigt n'a pas encore de place
         self.assertIn("(annulerGlisse(*t) || PLACE <= 0.F", self.corps("void NcGestes::bureauDoigt("))
 

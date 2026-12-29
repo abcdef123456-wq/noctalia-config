@@ -69,9 +69,9 @@ l'animation native : bureaux spéciaux, écrans en veille ou tournés, bureau d�
 `docs/superpowers/specs/2026-11-30-transitions-bureau.md`.
 
 Au pavé tactile, `noren`, `rail` et `vhs` suivent le doigt : la place de la transition est le décalage qu'Hyprland donne
-au bureau quitté. Lâchée, elle va au bout ou revient, depuis l'endroit où elle était. Un glissé commencé
-dans les deux images qui suivent un changement au clavier est annulé, la transition continue. `page`, `pluie` et
-`paravent` laissent le glissé à Hyprland.
+au bureau quitté. Lâchée, elle va au bout ou revient, depuis l'endroit où elle était. `page`, `pluie` et `paravent`
+laissent le glissé à Hyprland. Avec les six, un glissé commencé dans les deux images qui suivent un changement au clavier
+est annulé, et la transition continue.
 
 ## Dans la session
 

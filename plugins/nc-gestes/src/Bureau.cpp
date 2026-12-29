@@ -97,7 +97,7 @@ namespace {
     // continue. Un glissé qui a bougé force le rendu du bureau d'où il part, ici le nouveau.
     bool annulerGlisse(const STransition& t) {
         const auto N = t.nouveau.lock();
-        if (t.basculee || t.mode < SUIT_LE_DOIGT || !N || !N->m_forceRendering || !glisse())
+        if (t.basculee || !N || !N->m_forceRendering || !glisse())
             return false;
         g_pUnifiedWorkspaceSwipe->cancel();
         return true;
