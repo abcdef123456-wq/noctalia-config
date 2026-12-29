@@ -1,5 +1,8 @@
-"""Sakura. Lanceur « Tanzaku » : cinq bandes à la fois, ← → en plus de ↑ ↓ sans gêner la saisie, clic entre deux bandes."""
+"""Sakura. Lanceur « Tanzaku » : cinq bandes à la fois, ← → en plus de ↑ ↓ sans gêner la saisie, clic entre deux bandes.
+Verrou « Kakejiku » : un message long tient en deux lignes, sans couper une lettre échappée."""
+import re
 import shutil
+import subprocess
 import unittest
 
 from tests import test_presentations_themes as P
@@ -54,6 +57,26 @@ class LanceurSakura(unittest.TestCase):
         self.assertEqual(r["bout"], [6, 3])
         self.assertEqual((r["premier"], r["zones"], r["espace"]), (2, 5, "fichiers"))
         self.assertEqual((r["ouvert"], r["pilule"], r["dehors"]), (True, True, False))
+
+
+@unittest.skipUnless(P.LUA, "lua absent")
+class VerrouSakura(unittest.TestCase):
+    def lignes(self, message):
+        code = """local m = dofile(arg[1])
+io.write(m.svg({ couleurs = {}, reglages = {}, message = arg[2], heure = "12", minute = "53", jour = "lundi", mois = "mai", t = { day = 1 },
+  tr = function(fr) return fr end }))"""
+        r = subprocess.run([P.LUA, "-", str(P.VERROU / "verrou-sakura.luau"), message], check=False, input=code, capture_output=True,
+                           text=True, timeout=20)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        P.xml.dom.minidom.parseString(r.stdout)
+        return re.findall(r'<text [^>]*font-size="14"[^>]*>([^<]*)</text>', r.stdout)
+
+    def test_message(self):
+        self.assertEqual(self.lignes(""), [])
+        self.assertEqual(self.lignes("Si trouvé : 06 12 34 56 78"), ["Si trouvé : 06 12 34 56 78"])
+        self.assertEqual(self.lignes("&amp;" * 60), ["&amp;" * 33 + "…"])
+        deux = self.lignes("é" * 20 + " " + "é" * 20 + " " + "é" * 20)
+        self.assertEqual(deux, ["é" * 20, "é" * 20 + " " + "é" * 12 + "…"])
 
 
 if __name__ == "__main__":

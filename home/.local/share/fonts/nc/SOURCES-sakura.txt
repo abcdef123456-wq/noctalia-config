@@ -1,3 +1,4 @@
-nc-serif-jp.ttf (« NC Serif JP ») : d'après Noto Serif JP 2.003 SemiBold, de Google Fonts
-(https://fonts.google.com/noto/specimen/Noto+Serif+JP), réduite aux lettres latines et au caractère 桜, sans le nom d'origine.
+nc-serif-jp.ttf (« NC Serif JP ») et nc-serif-jp-fin.ttf (« NC Serif JP Fin ») : d'après Noto Serif JP 2.003, SemiBold et Light,
+de Google Fonts (https://fonts.google.com/noto/specimen/Noto+Serif+JP). La première est réduite aux lettres latines et au
+caractère 桜, la seconde aux chiffres ; sans le nom d'origine.
 (c) 2017-2024 Adobe (http://www.adobe.com/). Licence : OFL.txt, dans ce dossier.
