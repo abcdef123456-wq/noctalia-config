@@ -2,7 +2,7 @@ pragma Singleton
 // Mode graphique d'un portable à MUX (nc-gpu-mode) : Hybride (l'écran sur la carte intégrée) ou Dédiée (l'écran sur la
 // carte NVIDIA). L'état est lu à la demande (ouverture du tiroir Système, demande de bascule), jamais en boucle : la
 // carte NVIDIA n'est pas réveillée. Changer de mode redémarre le PC : la question est posée par une carte de l'île
-// (ConfirmationGpu.qml), jamais par un bouton de notification, que tous les démons n'affichent pas. Elle s'ouvre par la
+// (ConfirmationGpu.qml), jamais par un bouton de notification, que tous les démons n'affichent pas. Elle s'ouvre par le
 // tiroir Système du Centre, par nc-reglages (Énergie → Changer de mode graphique…) ou par « qs -c nc-ile ipc call ile gpuMode ».
 // Sur [Redémarrer…] seulement : nc-gpu-mode basculer --sans-question CIBLE.
 import QtQuick

@@ -6,7 +6,7 @@
 --   Survol : lecture tout de suite, puis chaque seconde tant que la souris est dessus ; l'infobulle donne la puissance
 --   lissée sur 5 s et le temps restant (« 40,0 W · 1 h 18 restantes », « +65 W · pleine dans 42 min »). Le widget de
 --   Noctalia suivait UPower, qui relit la puissance à son rythme (31 W affichés pour 40 W consommés).
---   Clic : île, page Système (actions dans config.toml).  Sans batterie (PC fixe) : caché.
+--   Clic : Centre de contrôle, Batterie (actions dans config.toml).  Sans batterie (PC fixe) : caché.
 -- Écrit en Lua simple (sans « += » ni types) : tests/test_batterie_barre.py le charge aussi avec lua.
 local calc = require("./calcul.luau")
 

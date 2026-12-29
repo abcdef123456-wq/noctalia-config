@@ -254,7 +254,7 @@ sante() {
   [ -n "$t" ] && echo "profil_firmware=$t"
 }
 
-# Charge du processeur (%) entre deux lectures de /proc/stat. La page Système relit toutes les 2 s : la lecture
+# Charge du processeur (%) entre deux lectures de /proc/stat. Le tiroir Système relit toutes les 2 s : la lecture
 # précédente est gardée dans la session ($XDG_RUNTIME_DIR/nc-ile-etat-cpu : instant en µs, total, repos) et sert de
 # point de départ, sans attendre ; la charge est alors celle des ~2 s écoulées (comme la sonde de la barre, sur 1,5 s)
 # au lieu des 0,4 s d'avant. Repli, deux lectures à 0,4 s d'écart comme avant : pas de lecture de 0,4 à 10 s d'âge (page
