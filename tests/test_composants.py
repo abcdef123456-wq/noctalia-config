@@ -1,8 +1,11 @@
 """Section « Composants » de nc-reglages : état de chaque composant optionnel, boutons à argv fixe, plugins nc-* manquants.
 Tout est isolé (faux HOME, faux outils, faux noctalia) ; rien ne touche au vrai ~ ni à la vraie config."""
+import contextlib
+import io
 import os
 import re
 import runpy
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -109,10 +112,35 @@ class Etats(Base):
     def test_claude_firefox_jarvis(self):
         e = self.etats()
         self.assertEqual(e["claude"][5], ["nc-claude", "installer"])
-        self.assertEqual(e["firefox"][5], ["nc-firefox", "installer"])
+        self.assertEqual(e["firefox"][5], ["nc-reglages", "set", "FIREFOX_STYLE", "oui"])
         self.assertEqual(e["jarvis"][5], ["nc-reglages", "set", "NOEUD_JARVIS", "oui"])
+        # Firefox : l'état du profil, pas celui du réglage (audit : installation refusée, mais « Installé » affiché)
         e = self.etats({"FIREFOX_STYLE": "oui", "NOEUD_JARVIS": "oui"})
-        self.assertEqual((e["firefox"][3], e["jarvis"][3]), ("installe", "installe"))
+        self.assertEqual((e["firefox"][3], e["jarvis"][3]), ("absent", "installe"))
+        profil = self.home / "profil"
+        (profil / "chrome").mkdir(parents=True)
+        for f in ("user.js", "chrome/userChrome.css", "chrome/userContent.css"):
+            (profil / f).write_text("/* posé par nc-firefox */\n")
+        self.env["NC_FIREFOX_PROFIL"] = str(profil)
+        (self.home / ".local/bin").mkdir(parents=True)
+        shutil.copy2(NC_REGLAGES.with_name("nc-firefox"), self.home / ".local/bin/nc-firefox")
+        self.assertEqual(self.etats()["firefox"][3:], ("installe", None, None))
+
+    def test_firefox_refus_remonte(self):
+        """Audit : l'extension refusée par Firefox (code 4) ou un profil absent passaient pour appliqués."""
+        g = self.nc["appliquer"].__globals__
+        for vals, reponses, attendu, dit in (
+                ({"FIREFOX_STYLE": "oui", "FIREFOX_COULEURS": "oui"}, {"extension": (4, "refus")}, ["firefox"], "non signées"),
+                ({"FIREFOX_STYLE": "oui"}, {"installer": (1, "")}, ["firefox"], "aucun profil"),
+                ({"FIREFOX_STYLE": "non"}, {"desinstaller": (1, "")}, [], ""),
+                ({"FIREFOX_STYLE": "non"}, {"desinstaller": (1, "PermissionError: x")}, ["firefox"], "PermissionError"),
+                ({"FIREFOX_STYLE": "oui", "FIREFOX_COULEURS": "oui"}, {}, [], "")):
+            g["subprocess"].run = staticmethod(lambda cmd, **k: subprocess.CompletedProcess(
+                cmd, *(lambda c, e: (c, "", e))(*reponses.get(cmd[1], (0, "")))))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(self.appel("appliquer", ["firefox"], vals), attendu, vals)
+            self.assertIn(dit, err.getvalue())
 
     def test_assistant(self):
         self.assertEqual(self.etats()["assistant"][3], "absent")
