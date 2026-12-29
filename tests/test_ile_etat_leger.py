@@ -11,6 +11,7 @@ Chaque faux programme note son nom dans un journal ; les vrais outils (texte, ti
 par un relais qui fait de même."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
 from collections import Counter
+import json
 import os
 from pathlib import Path
 import shutil
@@ -286,8 +287,8 @@ class Processus(unittest.TestCase):
         texte = {k: v for k, v in lances.items() if k in OUTILS_TEXTE}
         self.assertEqual(texte, {}, f"outils de texte lancés à chaque relevé : {dict(lances)}")
         # Ce qui reste : PipeWire ×2, nc-brightness → brightnessctl, Noctalia ×3, nmcli, gdbus, systemctl, et un
-        # timeout autour de chaque wpctl et de nmcli
-        self.assertEqual(lances, Counter({"timeout": 3, "wpctl": 2, "brightnessctl": 1, "noctalia": 3, "nmcli": 1,
+        # timeout autour de chacun sauf brightnessctl (qui n'attend personne)
+        self.assertEqual(lances, Counter({"timeout": 8, "wpctl": 2, "brightnessctl": 1, "noctalia": 3, "nmcli": 1,
                                           "gdbus": 1, "systemctl": 1}))
 
     def test_page_systeme_sans_attente_quand_la_lecture_precedente_est_fraiche(self):
@@ -305,6 +306,51 @@ class Processus(unittest.TestCase):
         q, t, i = (d.run / "nc-ile-etat-cpu").read_text().split()
         self.assertEqual((t, i), ("1400", "1000"))
         self.assertLess(abs(int(q) - time.time() * 1_000_000), 5_000_000)
+
+
+class Attentes(unittest.TestCase):
+    """Un service lent ou muet : relevé borné, et rien de faux écrit."""
+
+    def test_noctalia_et_dbus_muets_bornes(self):
+        d = decor_portable(self)
+        for f in ("noctalia", "gdbus", "systemctl"):
+            d.faux(f, f'exec "{shutil.which("sleep")}" 30\n')
+        debut = time.monotonic()
+        sortie = d.lancer("sans-media")[0].decode()
+        self.assertLess(time.monotonic() - debut, 15)
+        self.assertIn("volume=45\n", sortie)
+        self.assertIn("batterie=80\n", sortie)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq requis")
+    def test_bluetooth_un_seul_appel(self):
+        d = decor_portable(self)
+        d.faux("bluetoothctl", "exit 1\n")
+        v = lambda t, x: {"type": t, "data": x}
+        def appareil(adresse, nom, connecte, associe, **plus):
+            return {"org.bluez.Device1": {"Address": v("s", adresse), "Alias": v("s", nom), "Connected": v("b", connecte),
+                                          "Paired": v("b", associe), **plus}, "org.freedesktop.DBus.Properties": {}}
+        objets = {"/org/bluez": {"org.bluez.AgentManager1": {}}, "/org/bluez/hci0": {"org.bluez.Adapter1": {}},
+                  "/org/bluez/hci0/dev_1": appareil("00:11:22:33:44:01", "Casque\tde test", True, True, Icon=v("s", "audio-headphones")),
+                  "/org/bluez/hci0/dev_2": appareil("00:11:22:33:44:02", "Souris", False, False),
+                  "/org/bluez/hci1/dev_1": appareil("00:11:22:33:44:01", "Casque\tde test", False, False)}
+        reponse = d.t / "bluez.json"
+        reponse.write_text(json.dumps({"type": "a{oa{sa{sv}}}", "data": [objets]}))
+        d.faux("busctl", f'case "$*" in *GetManagedObjects*) cat "{reponse}" ;; *) exit 1 ;; esac\n')
+        sortie, lances = d.lancer("bt")
+        self.assertEqual(sortie.decode(), "bt=00:11:22:33:44:01\tCasque de test\t1\taudio-headphones\t1\n"
+                                          "bt=00:11:22:33:44:02\tSouris\t0\t\t0\n")
+        self.assertEqual((lances["busctl"], lances["bluetoothctl"]), (1, 0), dict(lances))
+        d.faux("busctl", "exit 1\n")
+        self.assertEqual(d.lancer("bt")[0], b"")          # BlueZ arrêté ou muet : aucune ligne fausse
+
+    def test_plusieurs_batteries(self):
+        d = decor_portable(self)
+        poser(d.sys, {"class/power_supply/BAT1/capacity": "10\n", "class/power_supply/BAT1/status": "Discharging\n",
+                      "class/power_supply/BAT0/energy_full": "20000000\n", "class/power_supply/BAT1/energy_full": "60000000\n"})
+        for etat0, attendu in (("Not charging", "Discharging"), ("Charging", "Charging")):
+            (d.sys / "class/power_supply/BAT0/status").write_text(etat0 + "\n")
+            # (80 × 20 + 10 × 60) / 80 = 27,5
+            self.assertIn(f"batterie=28\nbatterie_etat={attendu}\n", d.lancer("sans-media")[0].decode())
 
 
 class ChargeProcesseur(unittest.TestCase):
