@@ -213,7 +213,7 @@ class EspacesHorsEcran(unittest.TestCase):
             (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {\n property string saisie: ""\n'
                                         ' property bool recherche: true\n property bool nuit: false\n readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"\n'
                                         ' property var faits: []\n property int fermetures: 0\n signal validerRecherche()\n'
-                                        ' function faire(c) { faits = faits.concat([c.join(" ")]) } function fermer() { fermetures++ } function aller(p) {} function basculer(e, c) {}\n}')
+                                        ' function faire(c) { faits = faits.concat([c.join(" ")]) } function fermer() { fermetures++ } function aller(p) {} function basculer(e, c) {} function estPageControle(n) { return false }\n}')
             (q / "Partage.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property bool silence: false }')
             (q / "AssistantEtat.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {function formater(t){return t} function sansReseau(t){return t}}')
             (q / "Etincelle.qml").write_text('import QtQuick\nItem {property real taille: 10; property bool tourne: false; property string agent: ""}')

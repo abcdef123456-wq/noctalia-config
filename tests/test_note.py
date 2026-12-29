@@ -108,7 +108,7 @@ class Spotlight(unittest.TestCase):
             (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nQtObject {property string saisie: ""\n'
                                         ' property bool recherche: true; property bool nuit: false; readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"\n'
                                         ' property int fermetures: 0; signal validerRecherche()\n'
-                                        ' function faire(c) {} function fermer() { fermetures++ } function aller(p) {} function basculer(e, c) {}}')
+                                        ' function faire(c) {} function fermer() { fermetures++ } function aller(p) {} function basculer(e, c) {} function estPageControle(n) { return false }}')
             (q / "AssistantEtat.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {function formater(t){return t} function sansReseau(t){return t}}')
             (q / "Etincelle.qml").write_text('import QtQuick\nItem {property real taille: 10; property bool tourne: false; property string agent: ""}')
             (q / "Partage.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property bool silence: false }')

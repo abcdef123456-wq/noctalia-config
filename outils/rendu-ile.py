@@ -73,7 +73,7 @@ ACTIONS = {
     "volume": 'Etat.pret = true; Etat.activite("volume", 60000)',
     "notifications": 'ouvrirPage(nom, "notifications")',
     "lecteur": 'ouvrirPage(nom, "musique")',
-    "page": 'ouvrirPage(nom, "presse")',
+    "page": 'PressePapiers.ajouter({ genre: "texte", texte: "Un texte copié" }); PressePapiers.ajouter({ genre: "texte", texte: "Un autre" }); ouvrirPage(nom, "presse")',
     "recherche": 'Etat.saisie = "fir"; Etat.chercher(nom)',
     "themes": "racine.themesOuvert = true",
     "epinglee": 'racine.epingler(racine.epingleDossier + "/EssaiEpi10.png")',

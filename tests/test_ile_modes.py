@@ -25,6 +25,7 @@ ETAT = """
   property string ecranOuvert: ""
   property var appels: []
   function aller(n) { appels = appels.concat(["aller:" + n]) }
+  function ouvrirContexte(e, n) { appels = appels.concat(["contexte:" + n]) }
 """
 SHELL = """
     property int i: 0

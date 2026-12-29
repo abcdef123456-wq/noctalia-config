@@ -89,7 +89,7 @@ ShellRoot {
   visible: true; width: 500; height: 700
   NavigationIle {
    id: nav; x: 450; y: 32; width: 18; height: 76
-   pages: ["musique","claude","minuteur","charge","centre","assistant","notifications","son","reseau","bluetooth","systeme","sante","calendrier","meteo","presse","concentration"]
+   pages: ["musique","claude","assistant","notifications","sante","presse","appel","terminal","resume","concentration"]
    courant: 6
    onChoisir: nom => courant = pages.indexOf(nom)
   }
@@ -116,8 +116,8 @@ ShellRoot {
 if(etape===0){etape++;return}
 function controler(){
  var ps=points(), visibles=ps.filter(p=>p.visible)
- verifier(ps.length===16,"pages perdues")
- verifier(visibles.length>1&&visibles.length<16,"fenêtre de points non bornée")
+ verifier(ps.length===10,"pages perdues")
+ verifier(visibles.length>1&&visibles.length<10,"fenêtre de points non bornée")
  var actif=ps.find(p=>p.index===nav.courant)
  verifier(actif.visible&&actif.opacity===1,"page active masquée")
  visibles.forEach(p=>verifier(p.y>=0&&p.y+p.height<=nav.height,"point hors du padding"))
@@ -125,7 +125,7 @@ function controler(){
  for(var i=1;i<autres.length;i++)verifier(autres[i].opacity<autres[i-1].opacity,"opacité non décroissante")
 }
 if(etape===1){controler();var cible=points().find(p=>p.index===8);clavier.mouseClick(cible,cible.width/2,cible.height/2);verifier(nav.courant===8,"clic perdu");nav.courant=0;etape++}
-else if(etape===2){controler();nav.courant=15;etape++}
+else if(etape===2){controler();nav.courant=9;etape++}
 else if(etape===3){controler();nav.height=0;etape++}
 else if(etape===4){verifier(points().every(p=>!p.visible),"points pendant la fermeture");Qt.quit()}
 ''', scale=scale)
@@ -159,7 +159,7 @@ if(etape===0){
         self.executer('''
 if(etape===0){etape++;return}
 var noms=nav.pages.map(n=>nav.libelle(n))
-verifier(noms.every((l,i)=>l!==nav.pages[i]||l==="Claude"||l==="Bluetooth"||l==="Notifications"||l==="Assistant"),"identifiant brut lu : "+noms.join())
+verifier(noms.every((l,i)=>l!==nav.pages[i]||l==="Claude"||l==="Notifications"||l==="Assistant"||l==="Terminal"),"identifiant brut lu : "+noms.join())
 verifier(nav.libelle("concentration")===Reglages.t("Concentration","Focus")&&nav.libelle("presse")===Reglages.t("Presse-papiers","Clipboard"),"libellé traduit")
 verifier(nav.libelle("inconnue")==="inconnue","page inconnue : repli sur l'identifiant")
 Qt.quit()
