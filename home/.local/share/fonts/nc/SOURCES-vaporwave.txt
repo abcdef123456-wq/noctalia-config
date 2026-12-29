@@ -1,0 +1,3 @@
+Polices du thème Vaporwave : versions réduites et renommées de polices libres (licence OFL.txt, copyright dans chaque fichier).
+nc-vt323.ttf : d'après VT323 Regular (lettres latines, sans ligatures).
+nc-inter-italique.ttf : d'après Inter Variable Italic, figée à la graisse 850 (lettres latines).
