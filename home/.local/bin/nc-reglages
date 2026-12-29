@@ -5553,7 +5553,7 @@ def composants(vals):
         nf = charger("ncfirefox", "nc-firefox")
         p = nf.profil()
         ff = bool(p) and all(nf.pose_par_nc(p / f) for f in nf.FICHIERS)
-    except OSError:
+    except Exception:                          # absent ou illisible : jamais une raison de fermer les réglages
         ff = False
     res.append(("firefox", "Firefox au style de l'île", "Firefox in the island style", "installe" if ff else "absent",
                 None if ff else "installer", None if ff else ["nc-reglages", "set", "FIREFOX_STYLE", "oui"]))
