@@ -28,6 +28,8 @@ case "$*" in
                case "$l" in sleep*) sleep "${l#sleep }" ;; *) echo "$l" ;; esac; done
              sleep "$(cat "$FAKE/duree" 2>/dev/null || echo 3)" ;;
   "-f json list cards") cat "$FAKE/cartes.json" ;;
+  "set-card-profile "*) [ -e "$FAKE/profil_refuse" ] && exit 1
+      [ -e "$FAKE/profil_sans_effet" ] || sed -i "s/\"active_profile\": \"[^\"]*\"/\"active_profile\": \"$3\"/" "$FAKE/cartes.json" ;;
   "-f json list sources") cat "$FAKE/sources.json" 2>/dev/null || echo '[]' ;;
   "-f json list source-outputs") cat "$FAKE/sorties.json" 2>/dev/null || echo '[]' ;;
 esac
@@ -135,6 +137,19 @@ class Service(Base):
         a = self.appels()
         self.assertIn(f"pactl set-card-profile {CARTE} headset-head-unit", a)
         self.assertLess(a.index("bluetoothctl connect " + MAC), a.index(f"pactl set-card-profile {CARTE} headset-head-unit"))
+
+    def test_reparer_ne_dit_fait_que_si_le_profil_d_appel_est_revenu(self):
+        """Audit : profil refusé par PipeWire, « reparer » répondait quand même « fait »."""
+        self.appel(True)
+        for obstacle, attendu in ((None, ("fait", 0)), ("profil_refuse", ("echec", 1)), ("profil_sans_effet", ("echec", 1))):
+            self.cartes([carte()])
+            self.evenements(1)
+            if obstacle:
+                (self.fake / obstacle).touch()
+            r = subprocess.run([sys.executable, str(BT), "reparer", CARTE], env=self.env(), capture_output=True, text=True, timeout=30)
+            self.assertEqual((r.stdout.strip(), r.returncode), attendu, obstacle)
+            if obstacle:
+                (self.fake / obstacle).unlink()
 
     def test_un_vumetre_n_est_pas_un_appel(self):
         (self.fake / "sources.json").write_text(json.dumps([{"index": 7, "name": "bluez_input.00_11_22_33_44_55.0"}]))

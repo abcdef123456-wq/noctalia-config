@@ -51,6 +51,16 @@ class MicroBluetooth(unittest.TestCase):
         self.assertIn("wpctl set-default 64", appels)
         self.assertFalse([a for a in appels if a.startswith("pactl")])      # déjà en mode appel : rien à changer
 
+    def test_wpctl_qui_refuse_n_annonce_pas_le_micro_repare(self):
+        """Audit : wpctl refusé, l'outil disait quand même le micro réactivé et choisi par défaut."""
+        for refus in ("set-mute 64 0", "set-default 64"):
+            f = self.bin / "wpctl"
+            f.write_text(f'#!/bin/sh\n[ "$*" = "{refus}" ] && exit 3\nexit 0\n')
+            r, _ = self.lancer(etat=[CASQUE] + MICROS)
+            self.assertEqual(r.returncode, 1, refus)
+            self.assertIn("n'a pas pu", r.stdout)
+            self.assertNotIn("Micro du casque réactivé", r.stdout)
+
     def test_mode_musique_passe_en_mode_appel(self):
         r, appels = self.lancer(etat=[CASQUE, MICROS[2]], apres=[CASQUE] + MICROS)
         self.assertEqual(r.returncode, 0, r.stderr)
