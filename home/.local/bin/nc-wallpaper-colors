@@ -4,9 +4,12 @@
 Appelé par le hook Noctalia v5 « wallpaper_changed » (chemin dans NOCTALIA_WALLPAPER_PATH) ou avec l'image en argument.
   - image colorée       -> « vibrant » : reprend la couleur marquante (orange du tigre, rouge d'une voiture…)
   - image quasi neutre  -> « muted »   : palette sobre, sans couleur inventée (photo noir et blanc…)
+Un thème qui a sa palette la garde quel que soit le fond, sauf avec ILE_COULEURS=fond (la règle est dans nc-theme-sync).
 Mesure : 98e centile de la chroma OKLCH (capte aussi une petite zone vive, ex. un feu arrière) sur une miniature 64x64, en ignorant les pixels très sombres et très clairs.
 Usage : nc-wallpaper-colors [IMAGE] [--dry-run]
 """
+import importlib.machinery
+import importlib.util
 import json
 import math
 import os
@@ -70,6 +73,7 @@ USAGE_EN = """nc-wallpaper-colors: picks the Noctalia color method that best sui
 Called by the Noctalia v5 "wallpaper_changed" hook (path in NOCTALIA_WALLPAPER_PATH) or with the image as argument.
   - colorful image      -> "vibrant": takes the striking color (orange of the tiger, red of a car…)
   - near-neutral image  -> "muted"  : understated palette, no invented color (black and white photo…)
+A theme with its own palette keeps it whatever the wallpaper, except with ILE_COULEURS=fond (the rule is in nc-theme-sync).
 Measure: 98th percentile of the OKLCH chroma (also catches a small vivid area, e.g. a tail light) on a 64x64 thumbnail, ignoring very dark and very bright pixels.
 Usage: nc-wallpaper-colors [IMAGE] [--dry-run]
 """
@@ -99,6 +103,15 @@ def colorfulness(path):
     if not chromas:
         return 0.0
     return chromas[min(len(chromas) - 1, int(len(chromas) * 0.98))]
+
+
+def theme_garde_sa_palette():
+    """La règle des couleurs, écrite une seule fois : palette_fixe de nc-theme-sync, à côté de ce script."""
+    sys.dont_write_bytecode = True
+    ch = importlib.machinery.SourceFileLoader("nc_theme_sync", str(Path(__file__).resolve().with_name("nc-theme-sync")))
+    m = importlib.util.module_from_spec(importlib.util.spec_from_loader(ch.name, ch))
+    ch.exec_module(m)
+    return m.palette_fixe() is not None
 
 
 def boot_size():
@@ -167,6 +180,8 @@ def main():
     method = "vibrant" if c >= THRESHOLD else "muted"
     print(f"{img.name}: chroma={c:.3f} -> {method}")
     if "--dry-run" in sys.argv:
+        return
+    if theme_garde_sa_palette():
         return
     cur = subprocess.run(["noctalia", "msg", "color-scheme-get"], capture_output=True, text=True).stdout.split()
     if cur != ["wallpaper", method]:

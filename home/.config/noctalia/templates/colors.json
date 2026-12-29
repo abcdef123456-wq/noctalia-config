@@ -15,5 +15,29 @@
   "mOutline": "{{ colors.outline.default.hex }}",
   "mShadow": "{{ colors.shadow.default.hex }}",
   "mHover": "{{ colors.hover.default.hex }}",
-  "mOnHover": "{{ colors.on_hover.default.hex }}"
+  "mOnHover": "{{ colors.on_hover.default.hex }}",
+  "terminal": {
+    "normal": {
+      "black": "{{ colors.terminal_normal_black.default.hex }}",
+      "red": "{{ colors.terminal_normal_red.default.hex }}",
+      "green": "{{ colors.terminal_normal_green.default.hex }}",
+      "yellow": "{{ colors.terminal_normal_yellow.default.hex }}",
+      "blue": "{{ colors.terminal_normal_blue.default.hex }}",
+      "magenta": "{{ colors.terminal_normal_magenta.default.hex }}",
+      "cyan": "{{ colors.terminal_normal_cyan.default.hex }}",
+      "white": "{{ colors.terminal_normal_white.default.hex }}"
+    },
+    "bright": {
+      "black": "{{ colors.terminal_bright_black.default.hex }}",
+      "red": "{{ colors.terminal_bright_red.default.hex }}",
+      "green": "{{ colors.terminal_bright_green.default.hex }}",
+      "yellow": "{{ colors.terminal_bright_yellow.default.hex }}",
+      "blue": "{{ colors.terminal_bright_blue.default.hex }}",
+      "magenta": "{{ colors.terminal_bright_magenta.default.hex }}",
+      "cyan": "{{ colors.terminal_bright_cyan.default.hex }}",
+      "white": "{{ colors.terminal_bright_white.default.hex }}"
+    },
+    "selectionFg": "{{ colors.terminal_selection_fg.default.hex }}",
+    "selectionBg": "{{ colors.terminal_selection_bg.default.hex }}"
+  }
 }

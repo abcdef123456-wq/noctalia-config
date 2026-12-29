@@ -56,7 +56,7 @@ ILE_OUT = Path.home() / ".config/nc/palette-ile.json"
 KCS = Path.home() / ".local/share/color-schemes/noctalia.colors"
 KDEGLOBALS = Path.home() / ".config/kdeglobals"
 STYLE = Path.home() / ".config/nc/style.conf"                 # style du bureau choisi dans nc-reglages
-PALETTE_APPLE = Path.home() / ".config/noctalia/palettes/Apple.json"
+PALETTES = Path.home() / ".config/noctalia/palettes"
 
 
 def style_apple():
@@ -80,18 +80,39 @@ def theme_sync():
         return defaut
 
 
-def palette_exacte():
-    """Le fichier de la palette « custom » du thème actif (Apple, Retro, Synthwave…), dont le terminal garde les
-    couleurs exactes ; sans thème lisible : celle d'Apple pour le style apple, sinon None (couleurs recalculées)."""
+def palette_fixe():
+    """La palette {source, nom} que TOUT le bureau garde, ou None quand il suit le fond d'écran : ILE_COULEURS=fond (dans
+    tous les thèmes) ou thème sans palette à lui. La seule règle des couleurs, suivie aussi par nc-wallpaper-colors."""
+    v = {}
+    for f in (STYLE, STYLE.with_name("reglages.conf")):       # le thème, puis tes choix, qui l'emportent
+        try:
+            v.update(re.findall(r"^\s*(\w+)\s*=\s*(.*?)\s*$", f.read_text(encoding="utf-8", errors="replace"), re.M))
+        except OSError:
+            pass
+    if v.get("ILE_COULEURS") == "fond":
+        return None
     try:
-        nom = [m[6:] for m in STYLE.read_text().split() if m.startswith("STYLE=")][0]
         dossier = os.environ.get("NC_THEMES_DIR") or str(Path.home() / ".local/share/nc/themes")
-        pal = json.loads((Path(dossier) / (nom + ".json")).read_text(encoding="utf-8"))["palette"]
-        if pal.get("source") != "custom" or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(pal.get("nom", ""))):
-            return None
-        return PALETTE_APPLE.parent / (pal["nom"] + ".json")
-    except (OSError, IndexError, ValueError, KeyError, AttributeError, TypeError):
-        return PALETTE_APPLE if style_apple() else None
+        pal = json.loads((Path(dossier) / (v["STYLE"] + ".json")).read_text(encoding="utf-8"))["palette"]
+        return pal if pal["source"] in ("builtin", "custom") else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"source": "custom", "nom": "Apple"} if style_apple() else None
+
+
+def terminal_du_theme(c, dark):
+    """Les couleurs de terminal de la palette fixe (« normal », « bright », sélection), ou None. Palette « custom » : son
+    fichier ; palette livrée avec Noctalia : dans son programme, donc lue dans colors.json."""
+    pal = palette_fixe()
+    if not pal:
+        return None
+    if pal["source"] == "builtin":
+        return c.get("terminal")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(pal.get("nom", ""))):
+        return None
+    try:
+        return json.loads((PALETTES / (pal["nom"] + ".json")).read_text(encoding="utf-8"))["dark" if dark else "light"]["terminal"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def couleur_hex(v):
@@ -223,7 +244,8 @@ def tone(L, C, H, bg_rgb, min_ratio, dark_bg):
     step = 0.01 if dark_bg else -0.01
     for _ in range(100):
         rgb = oklch_to_rgb(L, C, H)
-        if contrast(rgb, bg_rgb) >= min_ratio or not 0.05 < L < 0.98:
+        # Mesurée arrondie à l'octet, comme elle sera écrite : sinon 4,5 visé peut donner 4,49
+        if contrast(hex_to_rgb(rgb_to_hex(rgb)), bg_rgb) >= min_ratio or not 0.05 < L < 0.98:
             return rgb
         L += step
     return rgb
@@ -236,15 +258,11 @@ def accent_lisible(primary, sur, bg_hex, fg_hex, dark):
     sinon le fond ou le texte de la palette, sinon blanc ou noir (l'un des deux y arrive toujours)."""
     bg, p = hex_to_rgb(bg_hex), hex_to_rgb(primary)
     if contrast(p, bg) < 3.0:
-        # Visé un peu au-dessus si l'arrondi à l'octet retombe juste sous 3:1
         # tone() s'arrête aux bornes de luminosité : un accent qui part déjà d'un extrême (presque blanc sur fond
         # clair, presque noir sur fond sombre) est d'abord ramené entre elles, sinon il resterait tel quel
         L, C, H = rgb_to_oklch(p)
         L = min(0.97, max(0.06, L))
-        for cible in (3.0, 3.02, 3.05):
-            primary = rgb_to_hex(tone(L, C, H, bg, cible, dark))
-            if contrast(hex_to_rgb(primary), bg) >= 3.0:
-                break
+        primary = rgb_to_hex(tone(L, C, H, bg, 3.0, dark))
     a = hex_to_rgb(primary)
     if contrast(hex_to_rgb(sur), a) < 4.5:
         sur = next((x for x in (bg_hex, fg_hex) if contrast(hex_to_rgb(x), a) >= 4.5),
@@ -320,23 +338,28 @@ def main():
     normal["white"] = oklch_to_rgb(fL - (0.10 if dark else -0.10), fC, fH)
     bright["white"] = fg
 
-    # Palette « custom » du thème (Apple : le Terminal de macOS ; Retro, Synthwave…) : ses couleurs exactes, sans recalcul
-    exacte = palette_exacte()
-    if exacte:
-        try:
-            t = json.loads(exacte.read_text())["dark" if dark else "light"]["terminal"]
-            for n in t["normal"]:
-                normal[n], bright[n] = hex_to_rgb(t["normal"][n]), hex_to_rgb(t["bright"][n])
-            sel_bg = hex_to_rgb(t["selectionBg"])
-        except (OSError, KeyError, ValueError):
-            pass
+    sel_fg = fg
+    # Palette du thème (Apple : le Terminal de macOS ; Retro, Dracula…) : ses couleurs exactes, dont seule la luminosité
+    # bouge quand elles seraient illisibles sur le fond (thèmes clairs surtout) ; mêmes seuils que les couleurs calculées
+    try:
+        t = terminal_du_theme(c, dark)
+        exact = {(g, n): hex_to_rgb(couleur_hex(t[g][n])) for g in ("normal", "bright") for n in normal}
+        sel_bg = hex_to_rgb(couleur_hex(t["selectionBg"]))
+        sel_fg = hex_to_rgb(couleur_hex(t.get("selectionFg")) or fg_hex)
+        for (g, n), rgb in exact.items():
+            if (g, n) != ("normal", "black"):                   # le noir normal est un fond, pas un texte
+                rgb = lisible(rgb, bg, dark, 3.0 if n == "black" else 4.5)
+            (normal if g == "normal" else bright)[n] = rgb
+    except (KeyError, TypeError, AttributeError):               # suit le fond, ou palette incomplète : couleurs calculées
+        pass
+    sel_fg = lisible(sel_fg, sel_bg, luminance(sel_bg) < 0.18)
 
     order = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
     accent = tone(*rgb_to_oklch(hex_to_rgb(primary)), bg, 4.5, dark)
     lines = [
         "# Généré par nc-theme-sync depuis ~/.config/noctalia/colors.json. Ne pas éditer.",
         f"foreground {fg_hex}", f"background {bg_hex}",
-        f"selection_foreground {fg_hex}", f"selection_background {rgb_to_hex(sel_bg)}",
+        f"selection_foreground {rgb_to_hex(sel_fg)}", f"selection_background {rgb_to_hex(sel_bg)}",
         f"cursor {rgb_to_hex(accent)}", f"cursor_text_color {bg_hex}",
         f"url_color {rgb_to_hex(accent)}",
         f"active_border_color {primary}", f"inactive_border_color {c.get('mOutline', bg_hex)}",
