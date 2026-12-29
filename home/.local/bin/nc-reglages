@@ -923,8 +923,10 @@ REGLAGES = [
       L("Une ou plusieurs polices installées, séparées par des virgules (la première installée est prise). Vide : la police de Noctalia.",
         "One or more installed fonts, separated by commas (the first installed one is used). Empty: Noctalia's font.")),
     R("VERROU_COULEUR", "Apparence", L("Couleur du texte du verrouillage", "Lock screen text color"), "choix", "blanc",
-      L("L'heure, la date, le pourcentage de la batterie et le titre de la musique du verrouillage.",
-        "The lock screen time, date, battery percentage and music title."),
+      L("L'heure, la date, le pourcentage de la batterie et le titre de la musique du verrouillage. Si l'heure ne se lit pas "
+        "sur le fond d'écran, elle passe en blanc ou en foncé.",
+        "The lock screen time, date, battery percentage and music title. If the time is hard to read on the wallpaper, it "
+        "turns white or dark."),
       [("blanc", L("Blanc", "White")), ("accent", L("Couleur d'accent du bureau", "Desktop accent color"))]),
     R("VERROU_PHOTO", "Apparence", L("Ta photo sur le verrouillage", "Your photo on the lock screen"), "ouinon", "non",
       L("Ta photo de profil (~/.face) à la place du cadenas.", "Your profile picture (~/.face) instead of the padlock.")),

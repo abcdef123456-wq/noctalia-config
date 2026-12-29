@@ -5,6 +5,7 @@ Appelé par le hook Noctalia v5 « wallpaper_changed » (chemin dans NOCTALIA_WA
   - image colorée       -> « vibrant » : reprend la couleur marquante (orange du tigre, rouge d'une voiture…)
   - image quasi neutre  -> « muted »   : palette sobre, sans couleur inventée (photo noir et blanc…)
 Un thème qui a sa palette la garde quel que soit le fond, sauf avec ILE_COULEURS=fond (la règle est dans nc-theme-sync).
+Note aussi la couleur du fond derrière l'heure du verrou (~/.cache/nc/verrou-fond) : nc-verrou y choisit une heure lisible.
 Mesure : 98e centile de la chroma OKLCH (capte aussi une petite zone vive, ex. un feu arrière) sur une miniature 64x64, en ignorant les pixels très sombres et très clairs.
 Usage : nc-wallpaper-colors [IMAGE] [--dry-run]
 """
@@ -74,6 +75,7 @@ Called by the Noctalia v5 "wallpaper_changed" hook (path in NOCTALIA_WALLPAPER_P
   - colorful image      -> "vibrant": takes the striking color (orange of the tiger, red of a car…)
   - near-neutral image  -> "muted"  : understated palette, no invented color (black and white photo…)
 A theme with its own palette keeps it whatever the wallpaper, except with ILE_COULEURS=fond (the rule is in nc-theme-sync).
+Also saves the wallpaper color behind the lock screen clock (~/.cache/nc/verrou-fond): nc-verrou picks a readable clock color.
 Measure: 98th percentile of the OKLCH chroma (also catches a small vivid area, e.g. a tail light) on a 64x64 thumbnail, ignoring very dark and very bright pixels.
 Usage: nc-wallpaper-colors [IMAGE] [--dry-run]
 """
@@ -96,13 +98,26 @@ def oklch(r, g, b):
     return L, math.hypot(A, B)
 
 
+def pixels(path, *avant):
+    """L'image en miniature 64x64, octets R, V, B à la suite."""
+    return subprocess.run([MAGICK, str(path) + "[0]", *avant, "-resize", "64x64!", "-colorspace", "sRGB", "-depth", "8", "rgb:-"],
+                          capture_output=True, check=True, timeout=DELAI).stdout
+
+
 def colorfulness(path):
-    raw = subprocess.run([MAGICK, str(path) + "[0]", "-resize", "64x64!", "-colorspace", "sRGB", "-depth", "8", "rgb:-"],
-                         capture_output=True, check=True, timeout=DELAI).stdout
+    raw = pixels(path)
     chromas = sorted(c for L, c in (oklch(*raw[i:i + 3]) for i in range(0, len(raw) - 2, 3)) if 0.08 < L < 0.95)
     if not chromas:
         return 0.0
     return chromas[min(len(chromas) - 1, int(len(chromas) * 0.98))]
+
+
+def fond_du_verrou(ecran, haut):
+    """Couleur moyenne derrière l'heure du verrou (config.toml et install.sh : centrée, à 30 % du haut), lue dans la copie
+    déjà recadrée à l'écran. shortcut: une moyenne, et le dernier fond posé pour tous les écrans ; à revoir si un fond coupe
+    l'heure en deux, moitié claire moitié sombre, ou si le verrou montre un fond par écran."""
+    raw = pixels(ecran, "-gravity", "north", "-crop", f"40%x28%+0+{haut * 16 // 100}", "+repage")
+    return "#" + "".join(f"{sum(raw[i::3]) * 3 // len(raw):02x}" for i in range(3))
 
 
 def theme_garde_sa_palette():
@@ -142,6 +157,7 @@ def main():
     # Copie réduite du fond, affichée dès l'ouverture de session avant Noctalia (nc-boot-wallpaper). Écrite dans un
     # temporaire du même dossier puis posée d'un coup : une image illisible ou une coupure ne laisse jamais un JPEG cassé.
     boot = tmp = None
+    ok = False
     if "--dry-run" not in sys.argv:
         boot = Path.home() / ".cache/nc/wallpaper-boot.jpg"
         boot.parent.mkdir(parents=True, exist_ok=True)
@@ -161,7 +177,6 @@ def main():
         sys.exit(T(f"nc-wallpaper-colors : image illisible : {img}", f"nc-wallpaper-colors: unreadable image: {img}"))
     finally:
         if tmp is not None:
-            ok = False
             if copie is not None:
                 try:
                     ok = copie.wait(timeout=DELAI) == 0
@@ -181,6 +196,16 @@ def main():
     print(f"{img.name}: chroma={c:.3f} -> {method}")
     if "--dry-run" in sys.argv:
         return
+    derriere = ""                                 # couleur inconnue : le verrou garde sa couleur réglée
+    try:
+        if ok:
+            derriere = fond_du_verrou(boot, int(size.split("x")[1])) + "\n"
+    except (OSError, ZeroDivisionError, subprocess.SubprocessError):
+        pass
+    try:
+        boot.with_name("verrou-fond").write_text(derriere)
+    except OSError:
+        pass
     if theme_garde_sa_palette():
         return
     cur = subprocess.run(["noctalia", "msg", "color-scheme-get"], capture_output=True, text=True).stdout.split()

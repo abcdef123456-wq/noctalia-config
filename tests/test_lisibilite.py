@@ -1,5 +1,5 @@
 """Une seule règle de couleurs pour tout le bureau, et des textes lisibles : les 23 thèmes, avec leur palette et avec
-celles des fonds d'écran livrés. Seuils : 4,5 pour un texte, 3 pour le logo et les pilules de bureaux.
+celles des fonds d'écran livrés. Seuils : 4,5 pour un texte, 3 pour l'heure du verrou, le logo et les pilules de bureaux.
 Palettes des fonds : calculées par le vrai « noctalia theme » s'il est installé (tous les fonds, les deux modes) ; sinon
 les plus difficiles, figées dans donnees/palettes-noctalia.json. HOME neuf, rien n'est lancé dans la session."""
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +11,7 @@ from pathlib import Path
 import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
@@ -24,6 +25,8 @@ from tests.test_themes import Base
 REPO = Path(__file__).resolve().parents[1]
 BIN = REPO / "home/.local/bin"
 FONDS = REPO / "home/Pictures/Wallpapers"
+HEURE = REPO / "home/.local/share/noctalia/plugins/nc-verrou/heure.luau"
+LUA = shutil.which("lua") or shutil.which("lua5.4")
 DONNEES = json.loads((REPO / "tests/donnees/palettes-noctalia.json").read_text(encoding="utf-8"))
 NOMS = sorted(p.stem for p in THEMES.glob("*.json"))
 TEXTE, ICONE = 4.5, 3.0
@@ -187,6 +190,42 @@ class Terminal(Mesures):
                     k, _ = ecrire({**p[mode], "terminal": bloc})
                     self.verifier(mesures_terminal(k), f"{image} {mode}")
                     self.assertNotEqual(k["color1"], bloc["normal"]["red"])
+
+
+class Verrou(unittest.TestCase):
+    @unittest.skipUnless(LUA, "lua absent")
+    def test_heure_lisible_sur_tous_les_fonds(self):
+        src = HEURE.read_text(encoding="utf-8")
+        bloc = 'local BLANC = "#ffffff"\n' + src.split("-- DEBUT encre", 1)[1].split("\n", 1)[1].split("-- FIN encre", 1)[0]
+        pas = ("00", "33", "66", "99", "cc", "ff")
+        fonds = ["#" + r + v + b for r in pas for v in pas for b in pas]
+        palettes = [p for p in map(palette_du_theme, map(lire_theme, NOMS)) if p] + [f[m] for f in DONNEES["fonds"] for m in f]
+        cas = [(c, f, p["mSurface"]) for p in palettes for c in ("#ffffff", p["mPrimary"]) for f in fonds]
+        lua = bloc + "for l in io.lines() do local c, f, s = l:match('(%S+) (%S+) (%S+)') " \
+                     "print(lisibleSur(c, f .. '\\n', '{\"mSurface\": \"' .. s .. '\"}')) end\n" \
+                     "assert(lisibleSur('#ff00aa', nil, nil) == '#ff00aa' and lisibleSur('#ff00aa', 'x', '{}') == '#ff00aa')"
+        r = subprocess.run([LUA, "-e", lua], input="\n".join(" ".join(c) for c in cas), capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        sorties = r.stdout.split()
+        self.assertEqual(len(sorties), len(cas))
+        for (voulue, fond, surface), rendue in zip(cas, sorties):
+            voile = "#" + "".join(f"{round(int(fond[i:i + 2], 16) * 0.7 + int(surface[i:i + 2], 16) * 0.3):02x}" for i in (1, 3, 5))
+            self.assertGreater(contraste(rendue, voile), 2.98, (voulue, fond, surface, rendue))     # 3, à l'arrondi du voile près
+            if contraste(voulue, voile) > 3.02:
+                self.assertEqual(rendue, voulue, "couleur réglée lisible : gardée")
+
+    def test_cadenas_et_message_suivent(self):
+        src = HEURE.read_text(encoding="utf-8").split("function rendre()", 1)[1]
+        self.assertNotIn("#ffffff", src)
+
+    @unittest.skipUnless(shutil.which("magick") or shutil.which("convert"), "ImageMagick absent")
+    def test_couleur_mesuree_derriere_l_heure(self):
+        with tempfile.TemporaryDirectory(prefix="nc-verrou-") as d, patch.object(sys, "argv", ["nc-wallpaper-colors"]):
+            m = runpy.run_path(str(BIN / "nc-wallpaper-colors"))
+            image = Path(d) / "fond.png"                        # rouge partout, bleu seulement derrière l'heure
+            subprocess.run([m["MAGICK"], "-size", "1000x600", "xc:#ff0000", "-fill", "#0000ff", "-draw",
+                            "rectangle 280,90 720,270", str(image)], check=True, timeout=60)
+            self.assertEqual(m["fond_du_verrou"](image, 600), "#0000ff")
 
 
 NOCTALIA_A_ETAT = """#!/bin/sh
