@@ -14,7 +14,7 @@ namespace NcGestes {
     SGesteShader* gesteShader();
     bool          gesteShaderFailed();
 
-    // Programme des transitions de bureau (u_mode : 1 page, 2 pluie, 3 paravent).
+    // Programme des transitions de bureau (u_mode : 1 page, 2 pluie, 3 paravent, 14 noren, 15 rail, 16 roulement).
     struct SBureauShader {
         SP<CShader> shader;
         GLint haut = -1, bas = -1, taille = -1, c = -1, echelle = -1, sens = -1, mode = -1, papier = -1, encre = -1;

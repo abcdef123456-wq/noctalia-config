@@ -50,13 +50,16 @@ de la pile et de son ombre, le rail sa course (45 % de la largeur, à gauche).
 
 ## Transitions de bureau
 
-Trois thèmes changent aussi de bureau à leur façon, dessinée par le plugin (réglage `BUREAUX_TRANSITION`) :
+Cinq thèmes changent aussi de bureau à leur façon, dessinée par le plugin (réglage `BUREAUX_TRANSITION`) :
 
 | Transition | Thème | Durée | Ce qu'on voit |
 |---|---|---:|---|
 | `page` | papier | 760 ms | le coin bas-droit se soulève, la feuille s'enroule et passe à gauche en montrant son dos ; en arrière, la page revient se poser |
 | `pluie` | matrice | 560 ms | l'ancien bureau tombe par colonnes décalées, une traîne de l'accent s'éteint derrière chacune |
-| `paravent` | sakura | 520 ms | l'ancien bureau se replie en accordéon de quatre panneaux, en perspective, puis s'efface |
+| `paravent` | au choix | 520 ms | l'ancien bureau se replie en accordéon de quatre panneaux, en perspective, puis s'efface |
+| `noren` | sakura | 380 ms | l'ancien bureau est un rideau fendu en cinq pans, qui se lèvent l'un après l'autre ; en arrière, le rideau retombe |
+| `rail` | cyberjaune | 590 ms | le bureau devient une plaque à coins coupés, file entre deux glissières balisées, et quatre butées verrouillent la suivante |
+| `vhs` | vaporwave | 380 ms | l'écran se bombe et l'image défile en hauteur, la barre noire passe avec ses lignes décalées |
 
 Au changement de bureau (`workspace.active`), l'ancien bureau reste rendu une image, le nouveau caché ; un élément de
 la passe de rendu (`RENDER_POST_WINDOWS`, après les fenêtres, avant la barre et l'île) en copie l'image. Ensuite le
@@ -64,6 +67,10 @@ nouveau bureau est rendu en direct et l'élément dessine la transition entre le
 rendue en 250 ms, à la fin, à la mise en veille de l'écran ou au déchargement, tout est rendu à Hyprland. Laissés à
 l'animation native : bureaux spéciaux, écrans en veille ou tournés, bureau déplacé d'un écran à l'autre. Détails et risques :
 `docs/superpowers/specs/2026-11-30-transitions-bureau.md`.
+
+Au pavé tactile, `noren`, `rail` et `vhs` suivent le doigt : la place de la transition est le décalage qu'Hyprland donne
+au bureau quitté. Lâchée, elle va au bout ou revient, depuis l'endroit où elle était. `page`, `pluie` et `paravent`
+laissent le glissé à Hyprland.
 
 ## Dans la session
 
@@ -112,7 +119,7 @@ hyprctl nc-gestes anchor <écran> <x> <y> <l> <h> [<#surface> <#accent>]  # pilu
                                                # locale à l'écran) et ses couleurs, dont la goutte est faite
 hyprctl nc-gestes set enabled 0                # ou 1
 hyprctl nc-gestes set mode natif               # un geste du tableau, ou « natif » (aucun)
-hyprctl nc-gestes set bureau page              # une transition de bureau (page, pluie, paravent), ou « natif »
+hyprctl nc-gestes set bureau page              # une transition de bureau du tableau, ou « natif »
 hyprctl nc-gestes set speed 1.25               # 0.1 à 10 ; divise la durée de base
 ```
 

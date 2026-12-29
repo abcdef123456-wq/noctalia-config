@@ -623,10 +623,10 @@ uniform sampler2D u_bas;
 uniform vec2  u_taille;   // taille du tampon, en pixels
 uniform float u_c;        // progression de la forme
 uniform float u_echelle;  // échelle du moniteur
-uniform float u_sens;     // paravent : -1 se replie à gauche, 1 à droite
-uniform int   u_mode;     // 1 page, 2 pluie, 3 paravent
-uniform vec3  u_papier;   // surface de l'île : le dos de la page
-uniform vec3  u_encre;    // accent de l'île : traîne de la pluie, charnières du paravent
+uniform float u_sens;     // paravent : -1 se replie à gauche, 1 à droite ; rail, roulement : -1 en avant, 1 en arrière
+uniform int   u_mode;     // 1 page, 2 pluie, 3 paravent, 14 noren, 15 rail, 16 roulement
+uniform vec3  u_papier;   // surface de l'île : le dos de la page, l'atelier du rail, la nuit du roulement
+uniform vec3  u_encre;    // accent de l'île : traîne de la pluie, charnières du paravent, rail, neige
 
 out vec4 fragColor;
 
@@ -728,10 +728,139 @@ vec3 paravent(vec2 p, float c) {
     return mix(col, h, cov * fin);
 }
 
+// Noren (sakura) : l'ancien bureau est un rideau de boutique fendu en cinq pans, pendu en haut de l'écran. Les pans se
+// lèvent vers nous autour de la tringle, l'un après l'autre, et l'on passe dessous. En arrière, le rideau du nouveau
+// bureau retombe : la même forme à l'envers (Bureau.cpp échange les images, comme pour la page).
+vec3 noren(vec2 p, float c) {
+    const float N = 5.0;
+    float H = u_taille.y, D = 1.9 * H, w = u_taille.x / N;     // D : distance de l'œil à l'écran
+    vec2  m = 0.5 * u_taille;
+    float v = (p.x - m.x) / w, marge = 70.0 * u_echelle / w;
+    vec3  tissu = vec3(0.0);
+    float couvert = 0.0, ombre = 0.0;
+    // Du fond vers l'avant : le pan de gauche, parti le premier, est toujours le plus proche.
+    for (float i = N - 1.0; i >= 0.0; --i) {
+        float t = clamp((c - 0.085 * i) / 0.66, 0.0, 1.0);
+        if (t >= 1.0)
+            break;                                             // sorti par le haut, comme tous ceux d'avant
+        float th = t * t * (3.0 - 2.0 * t) * 1.3145;           // à 1,3145 rad, l'ourlet vient juste de quitter l'écran
+        // Levé, il grossit depuis le milieu, au plus de 1,9 / (1,9 - sin th) : trop loin de ce pixel, il est sauté.
+        vec2 q = v * vec2(1.0, 1.0 - min(th, 0.98) / 1.9) + 0.5 * N - i;
+        if (max(q.x, q.y) < -marge || min(q.x, q.y) > 1.0 + marge)
+            continue;
+        float co = cos(th), si = sin(th), s = p.y / co, sa = 0.0;   // s : hauteur sur le tissu, sa : sinus de sa pente
+        for (int k = 0; k < 2 && th > 0.0; ++k) {              // le bas du tissu traîne d'un petit angle da
+            float da  = 0.20 * th * clamp(s / H, 0.0, 1.0) * (1.0 - t);
+            sa        = si - da * (co + 0.5 * da * si);
+            float den = D * (co + da * (si - 0.5 * da * co)) + (p.y - m.y) * sa;
+            s         = den > 1.0 ? p.y * D / den : 1e6;
+        }
+        if (s > 1.2 * H)
+            continue;
+        float f     = D / max(D - s * sa, 1.0);
+        float x     = m.x + (p.x - m.x) / f - i * w;
+        float bord  = min(x, w - x);
+        // À plat, les pans se touchent au pixel près ; levés, ils se recouvrent d'un demi-pixel, sans jour entre eux.
+        float cov   = (th > 0.0 ? clamp(bord * f + 1.0, 0.0, 1.0) : step(0.0, bord)) * clamp(H - s + 0.5, 0.0, 1.0);
+        if (cov > 0.0) {
+            vec3  h      = haut(vec2(i * w + clamp(x, 0.5, w - 0.5), clamp(s, 0.5, H - 0.5)));
+            float plis   = sin(x / w * PI * 5.0 + s / H * 2.5) * 0.10 * sa * smoothstep(0.0, 0.5, s / H);
+            float ourlet = 1.0 - smoothstep(5.0, 7.0, min(bord, H - s) / u_echelle);
+            h *= (1.0 - 0.26 * sa + plis) * (1.0 - 0.28 * ourlet * smoothstep(0.0, 0.15, th));
+            tissu   = mix(tissu, h * (1.0 - ombre * smoothstep(0.0, 0.25, th)), cov);   // aucun trait tant qu'il est à plat
+            couvert = mix(couvert, 1.0, cov);
+        }
+        ombre = max(ombre, 0.20 * (1.0 - t) * (1.0 - smoothstep(0.95, 1.2, s / H)) * smoothstep(-70.0 * u_echelle, 0.0, bord * f));
+    }
+    if (couvert < 1.0)
+        tissu += (1.0 - couvert) * (1.0 - ombre) * bas(m + (p - m) * mix(0.955, 1.0, smoothstep(0.0, 1.0, c)));
+    return tissu;
+}
+
+// Rectangle centré, coins haut-droit et bas-gauche coupés : distance signée au bord
+float plaque(vec2 q, vec2 b, float coin) {
+    vec2 d = abs(q) - b;
+    return max(max(d.x, d.y), (abs(q.x - q.y) - (b.x + b.y - coin)) * 0.70710678);
+}
+
+// Rail verrouillé (cyberjaune) : le bureau recule d'un cran et devient une plaque à coins coupés, prise entre deux
+// glissières balisées ; elle file avec la suivante, qui avance, cogne, et que quatre butées verrouillent.
+vec3 rail(vec2 p, float c) {
+    float s = u_sens < 0.0 ? 1.0 : -1.0, S = u_echelle;
+    vec2  m = 0.5 * u_taille, q = p - m;
+    float r = smoothstep(0.0, 0.26, c) * (1.0 - smoothstep(0.70, 0.93, c));
+    float v = clamp((c - 0.08) / 0.74, 0.0, 1.0);
+    float x = v * v * (3.0 - 2.0 * v), tc = max(c - 0.82, 0.0);
+    float choc = 9.0 * S * exp(-tc / 0.035) * sin(tc * PI / 0.045) * (1.0 - smoothstep(0.93, 1.0, c));
+    float k = (1.0 - 0.15 * r) * (1.0 + 0.11 * r * s * q.x / u_taille.x);   // recul, et le côté d'arrivée plus près
+    vec2  g = q / k;
+
+    vec3  col = u_papier * 0.42 * (1.0 - 0.35 * abs(q.y) / m.y);            // l'atelier derrière
+    float gl  = clamp(10.0 * S - abs(abs(g.y) - (m.y + 13.0 * S)) + 0.5, 0.0, 1.0);
+    float per = 52.0 * S;                                                   // glissières : bandes à 45°
+    float bande = clamp((abs(fract((g.x + g.y) / per) - 0.5) - 0.25) * per * 0.70710678 + 0.5, 0.0, 1.0);
+    col = mix(col, mix(u_papier * 0.36, u_encre, bande), gl);
+
+    float pas = 1.05 * u_taille.x;
+    for (int i = 0; i < 2; ++i) {
+        vec2  o   = g - vec2(s * (i == 0 ? -x * pas : (1.0 - x) * pas + choc), 0.0);
+        float d   = plaque(o, m, 74.0 * S * r);
+        float cov = clamp(0.5 - d * k, 0.0, 1.0);
+        if (cov < 1.0)
+            col *= 1.0 - 0.5 * exp(-max(d, 0.0) / (26.0 * S)) * r * (1.0 - cov);
+        if (cov > 0.0) {
+            vec2 tx = clamp(o + m, vec2(0.5), u_taille - 0.5);
+            vec3 h  = (i == 0 ? haut(tx) : bas(tx)) * (1.0 - 0.16 * r);
+            col = mix(col, mix(h, u_encre, (1.0 - smoothstep(2.0 * S, 3.0 * S, -d)) * r), cov);
+        }
+    }
+
+    float f = smoothstep(0.74, 0.84, c) * (1.0 - smoothstep(0.92, 1.0, c)); // quatre butées en équerre
+    vec2  a = m - abs(q) - mix(-30.0, 14.0, smoothstep(0.74, 0.86, c)) * S;
+    float L = min(max(abs(a.x), max(a.y - 74.0 * S, -a.y)), max(abs(a.y), max(a.x - 74.0 * S, -a.x)));
+    return mix(col, u_encre, clamp(4.5 * S - L + 0.5, 0.0, 1.0) * f);
+}
+
+// Roulement vertical (vaporwave, clé « vhs ») : l'image perd sa synchro comme sur un magnétoscope. L'écran se bombe,
+// l'ancien bureau défile, la barre noire passe avec ses lignes décalées, le nouveau se cale.
+vec3 roulement(vec2 p, float c) {
+    const float G = 0.13;                                      // hauteur de la barre noire
+    vec2  s = (p / u_taille - 0.5) * 2.0;
+    float b = smoothstep(0.0, 0.32, c) * (1.0 - smoothstep(0.68, 1.0, c));
+    float A = 1.18 * b + 0.001;
+    vec2  q = s / (1.0 - 0.10 * b);
+    float sa = q.y * sin(A);
+    vec3  nuit = u_papier * 0.45;
+    if (abs(sa) >= 1.0)
+        return nuit;
+    float a = asin(sa), co = cos(a);
+    float X = q.x * (1.0 + 0.17 * b * (1.0 - co) / (1.0 - cos(A)));
+    float sens = u_sens < 0.0 ? 1.0 : -1.0;
+    float e = c * c * (3.0 - 2.0 * c);
+    e = mix(e, e * e * (3.0 - 2.0 * e), 0.35);
+    float F = 0.5 + 0.5 * a / A + sens * e * (1.0 + G);
+    float t = sens > 0.0 ? F : 1.0 - F;                        // 0..1 ancien, 1..1+G barre, au-delà nouveau
+    float d = t < 1.0 ? 1.0 - t : max(t - 1.0 - G, 0.0);
+    float ligne = floor(F * 74.0), hl = hash(ligne);
+    float x = X + (hl - 0.25) * 0.16 * exp(-d * 11.0) * b + 0.018 * b * sin(F * 9.0) * exp(-d * 3.0);
+    vec3 col;
+    if (t < 0.0 || (t >= 1.0 && t < 1.0 + G) || t >= 2.0 + G) {
+        float j = abs((t - 1.0) / G - 0.5);
+        float neige = step(0.62, hash(ligne * 7.0 + floor((x + 3.0) * 26.0 + hl * 9.0)));
+        col = mix(u_papier * 0.30, u_encre, 0.55 * neige * (1.0 - smoothstep(0.0, 0.30, j)));
+    } else {
+        vec2 o = vec2(x * 0.5 + 0.5, t < 1.0 ? F : F - sens * (1.0 + G)) * u_taille;
+        col = t < 1.0 ? haut(o) : bas(o);
+    }
+    float cote = clamp((1.0 - abs(X)) * 0.5 * u_taille.x + 0.5, 0.0, 1.0);
+    return mix(nuit, col * mix(1.0, 0.30 + 0.70 * co, b), cote);
+}
+
 void main() {
     vec2  p = gl_FragCoord.xy;
     float c = clamp(u_c, 0.0, 1.0);
-    vec3 col = u_mode == 1 ? page(p, c) : u_mode == 2 ? pluie(p, c) : paravent(p, c);
+    vec3 col = u_mode == 1 ? page(p, c) : u_mode == 2 ? pluie(p, c) : u_mode == 3 ? paravent(p, c)
+             : c <= 0.0 ? haut(p) : c >= 1.0 ? bas(p) : u_mode == 14 ? noren(p, c) : u_mode == 15 ? rail(p, c) : roulement(p, c);
     fragColor = vec4(col, 1.0);
 }
 )GLSL";

@@ -2,15 +2,18 @@
 #include "Shaders.hpp"
 
 #include <hyprland/src/SharedDefs.hpp>
+#include <hyprland/src/animation/AnimationManager.hpp>
 #include <hyprland/src/managers/input/UnifiedWorkspaceSwipeGesture.hpp>
 #include <hyprland/src/output/Monitor.hpp>
 #include <hyprland/src/render/OpenGL.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/render/pass/PassElement.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
+#include <hyprland/src/state/WorkspaceState.hpp>
 #include <hyprland/src/workspace/HLWorkspace.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <optional>
 #include <vector>
@@ -19,6 +22,9 @@ using namespace NcGestes;
 
 namespace {
     using clock = std::chrono::steady_clock;
+
+    // Premier u_mode qui suit le doigt au pavé tactile ; page, pluie et paravent le laissent à Hyprland, comme avant.
+    constexpr int SUIT_LE_DOIGT = 14;
 
     // Sans aucune image rendue (écran éteint, plein écran envoyé directement à l'écran) : on rend la main à Hyprland.
     constexpr auto ATTENTE_CAPTURE = std::chrono::milliseconds(250);
@@ -36,6 +42,9 @@ namespace {
         bool                             basculee = false; // le nouveau bureau est rendu, l'ancien ne l'est plus
         clock::time_point                creee    = clock::now();
         std::optional<clock::time_point> debut;
+        // Glissé au pavé tactile : « place » suit le doigt (0..1), puis va de « depart » à « but » une fois lâché.
+        bool                             doigt = false, lache = false;
+        float                            place = 0.F, depart = 0.F, but = 1.F;
 
         float progression() const {
             if (!debut)
@@ -48,6 +57,33 @@ namespace {
         PHLWORKSPACEREF          ws;
         std::optional<uint32_t> numero;
     };
+
+    // Pendant le glissé, Hyprland décale lui-même les deux bureaux : ses valeurs, remplacées le temps d'ajouter les
+    // fenêtres à l'image, puis remises telles quelles. Écrites sans passer par l'animation : rien d'autre ne les voit.
+    struct SPose {
+        PHLWORKSPACEREF ws;
+        Vector2D        decalage;
+        float           opacite;
+    };
+    std::vector<SPose> g_poses;
+
+    void poser(const PHLWORKSPACE& ws, float opacite) {
+        if (!ws)
+            return;
+        g_poses.push_back({ws, ws->m_renderOffset->value(), ws->m_alpha->value()});
+        ws->m_renderOffset->value() = Vector2D{};
+        ws->m_alpha->value()        = opacite;
+    }
+
+    void deposer() {
+        for (const auto& p : g_poses) {
+            if (const auto WS = p.ws.lock()) {
+                WS->m_renderOffset->value() = p.decalage;
+                WS->m_alpha->value()        = p.opacite;
+            }
+        }
+        g_poses.clear();
+    }
 
     std::map<std::string, SBureauCourant> g_courant; // bureau actif de chaque écran, par nom d'écran
     std::vector<SP<STransition>>          g_transitions;
@@ -94,6 +130,20 @@ namespace {
         return mon && mon->m_enabled && mon->m_dpmsStatus && N && N->m_monitor == mon && mon->m_activeWorkspace == N && (!A || A->m_monitor == mon);
     }
 
+    bool glisse() {
+        return g_pUnifiedWorkspaceSwipe && g_pUnifiedWorkspaceSwipe->isGestureInProgress();
+    }
+
+    // Écran allumé et droit, moteur GL, programme compilé (ici plutôt qu'au premier rendu : s'il échoue, la transition
+    // native reste intacte). Rend le contexte EGL courant.
+    bool dessinable(const PHLMONITOR& mon) {
+        if (!mon->m_dpmsStatus || mon->m_transform != WL_OUTPUT_TRANSFORM_NORMAL || !g_pHyprRenderer || g_pHyprRenderer->type() != Render::IHyprRenderer::RT_GL ||
+            !Render::GL::g_pHyprOpenGL)
+            return false;
+        Render::GL::g_pHyprOpenGL->makeEGLCurrent();
+        return bureauShader();
+    }
+
     // Copie l'image en cours du tampon cible dans « dans » (créé ou recréé à la bonne taille).
     bool copier(Render::CRenderContext& ctx, const SP<Render::IFramebuffer>& cible, SP<Render::IFramebuffer>& dans) {
         const int W = sc<int>(cible->m_size.x), H = sc<int>(cible->m_size.y);
@@ -135,13 +185,17 @@ namespace {
             return;
         }
         // Tant qu'Hyprland n'a pas encore basculé, l'image est encore l'ancien bureau : rien à recouvrir.
-        if (!t.basculee || !copier(ctx, CIBLE, t.vif))
+        // Glissé abandonné : l'ancien bureau est déjà rendu dessous, le voisin garde sa dernière image.
+        if (!t.basculee || (t.but > 0.F && !copier(ctx, CIBLE, t.vif)))
             return;
 
-        const float P = t.progression();
-        const float E = P * P * (3.F - 2.F * P);
-        // Page en arrière : la feuille du nouveau bureau revient se poser sur l'ancien.
-        const bool  RETOUR = t.mode == 1 && t.arriere;
+        const float P    = t.progression();
+        const float DOUX = P * P * (3.F - 2.F * P);
+        // Noren, rail et roulement partent tout de suite et se posent en douceur ; lâchés par le doigt, ils finissent
+        // de même, depuis l'endroit où il les a laissés.
+        const float E = t.doigt ? t.place : t.lache ? std::lerp(t.depart, t.but, 1.F - (1.F - P) * (1.F - P)) : t.mode >= SUIT_LE_DOIGT ? P * (1.F - P + DOUX) : DOUX;
+        // Page et noren en arrière : la feuille (le rideau) du nouveau bureau revient sur l'ancien.
+        const bool  RETOUR = (t.mode == 1 || t.mode == 14) && t.arriere;
         const auto& HAUT   = RETOUR ? t.vif : t.fige;
         const auto& BAS    = RETOUR ? t.fige : t.vif;
         const float C      = t.mode == 2 ? P : (RETOUR ? 1.F - E : E);
@@ -231,9 +285,10 @@ void NcGestes::bureauChange(PHLWORKSPACE ws, int mode, std::chrono::milliseconds
     const auto AVANT   = CONNU ? IT->second : SBureauCourant{};
     g_courant[MON->m_name] = {ws, ws->numberedID()};
 
-    // Une transition encore en cours sur cet écran s'arrête net : la nouvelle part de ce qui est à l'écran.
+    // Une transition encore en cours sur cet écran s'arrête net : la nouvelle part de ce qui est à l'écran. Sauf si
+    // c'est le doigt qui vient d'amener ce bureau : bureauDoigt la termine.
     std::erase_if(g_transitions, [&](const SP<STransition>& t) {
-        if (t->ecran.lock() != MON)
+        if (t->ecran.lock() != MON || (t->doigt && glisse()))
             return false;
         finir(*t);
         return true;
@@ -242,14 +297,7 @@ void NcGestes::bureauChange(PHLWORKSPACE ws, int mode, std::chrono::milliseconds
     const auto ANCIEN = AVANT.ws.lock();
     // Écran qui n'avait pas encore de bureau, même bureau, écran en veille ou tourné, ou fin d'un glissé à plusieurs
     // doigts (le doigt a déjà amené le bureau) : transition native.
-    if (mode <= 0 || !CONNU || ANCIEN == ws || MON->m_activeWorkspace != ws || !MON->m_dpmsStatus || MON->m_transform != WL_OUTPUT_TRANSFORM_NORMAL ||
-        (ANCIEN && ANCIEN->m_monitor != MON) || (g_pUnifiedWorkspaceSwipe && g_pUnifiedWorkspaceSwipe->isGestureInProgress()) || !g_pHyprRenderer ||
-        g_pHyprRenderer->type() != Render::IHyprRenderer::RT_GL || !Render::GL::g_pHyprOpenGL)
-        return;
-
-    // Compilé ici plutôt qu'au premier rendu : s'il échoue, la transition native reste intacte.
-    Render::GL::g_pHyprOpenGL->makeEGLCurrent();
-    if (!bureauShader())
+    if (mode <= 0 || !CONNU || ANCIEN == ws || MON->m_activeWorkspace != ws || (ANCIEN && ANCIEN->m_monitor != MON) || glisse() || !dessinable(MON))
         return;
 
     const auto T  = makeShared<STransition>();
@@ -276,13 +324,98 @@ void NcGestes::bureauChange(PHLWORKSPACE ws, int mode, std::chrono::milliseconds
     MON->scheduleFrame(Aquamarine::IOutput::AQ_SCHEDULE_ANIMATION);
 }
 
+void NcGestes::bureauDoigt(PHLMONITOR mon, int mode, std::chrono::milliseconds duree, const Couleurs& couleurs) {
+    if (!mon || !mon->m_activeWorkspace || (g_transitions.empty() && (mode < SUIT_LE_DOIGT || !glisse())))
+        return;
+    const auto ACTIF = mon->m_activeWorkspace;
+    // Le décalage du bureau quitté dit où en est le doigt : vers la gauche ou le haut, on avance.
+    const auto      POS   = ACTIF->m_renderOffset->value();
+    const float     PLACE = glisse() ? std::clamp(std::max(std::abs(POS.x) / mon->m_size.x, std::abs(POS.y) / mon->m_size.y), 0.0, 1.0) : 0.0;
+    const auto      IT    = std::ranges::find_if(g_transitions, [&](const SP<STransition>& t) { return t->ecran.lock() == mon; });
+    SP<STransition> t     = IT != g_transitions.end() ? *IT : nullptr;
+
+    // Un nouveau glissé reprend la main sur une transition qui finissait.
+    if (t && !t->doigt) {
+        if (PLACE <= 0.F || mode < SUIT_LE_DOIGT)
+            return;
+        finir(*t);
+        std::erase(g_transitions, t);
+        t.reset();
+    }
+    if (!t) {
+        if (PLACE <= 0.F || mode < SUIT_LE_DOIGT || ACTIF->m_renderOffset->isBeingAnimated() || ACTIF->m_alpha->isBeingAnimated() || !dessinable(mon))
+            return;
+        t           = makeShared<STransition>();
+        t->ecran    = mon;
+        t->ancien   = ACTIF;
+        t->mode     = mode;
+        t->duree    = duree;
+        t->couleurs = couleurs;
+        t->doigt = t->basculee = true; // l'ancien bureau reste l'actif : rien à rendre à Hyprland à la fin
+        g_transitions.emplace_back(t);
+        Animation::mgr()->requestTick();
+    }
+
+    if (glisse() && t->ancien == ACTIF) {
+        t->place   = PLACE;
+        t->arriere = POS.x + POS.y > 0.0;
+        t->nouveau.reset(); // aucun voisin : un bureau vide, créé si le doigt va au bout
+        for (const auto& ref : State::Workspace::state()->workspaces()) {
+            const auto WS = ref.lock();
+            if (WS && WS != ACTIF && WS->m_monitor == mon && WS->type() != Workspace::eWorkspaceType::SPECIAL && WS->m_forceRendering)
+                t->nouveau = WS;
+        }
+        if (PLACE > 0.F)
+            return;
+    }
+
+    // Revenu au départ, ou lâché avant deux images : Hyprland termine seul.
+    if (t->place <= 0.F || !t->capture || !t->vif) {
+        finir(*t);
+        std::erase(g_transitions, t);
+        return;
+    }
+    // Lâché : au bout si Hyprland a changé de bureau, sinon retour, depuis la place du doigt. Son animation est
+    // remplacée ; le bureau actif est rendu à sa place, l'autre ne l'est plus.
+    const bool ABANDON = t->ancien == ACTIF;
+    const auto CACHE   = ABANDON ? t->nouveau.lock() : t->ancien.lock();
+    t->doigt           = false;
+    t->lache           = true;
+    t->depart          = t->place;
+    t->but             = ABANDON ? 0.F : 1.F;
+    t->duree           = std::chrono::milliseconds(sc<int>(t->duree.count() * std::max(0.4F, std::abs(t->but - t->depart))));
+    t->nouveau         = ACTIF;
+    t->ancien          = CACHE;
+    t->debut           = clock::now();
+    ACTIF->m_renderOffset->setValueAndWarp(Vector2D{});
+    ACTIF->m_alpha->setValueAndWarp(1.F);
+    if (CACHE && CACHE->m_monitor == mon) {
+        CACHE->m_renderOffset->setValueAndWarp(Vector2D{});
+        CACHE->m_alpha->setValueAndWarp(0.F);
+    }
+    g_pHyprRenderer->damageMonitor(mon);
+    Animation::mgr()->requestTick();
+}
+
 void NcGestes::bureauRendu(const Event::SRenderStageEvent& ev) {
-    if (ev.stage != RENDER_POST_WINDOWS || !ev.context || !ev.monitor || g_transitions.empty())
+    if (!ev.context || !ev.monitor || g_transitions.empty())
         return;
     auto& ctx = ev.context->get();
     // Captures d'un bureau ou d'une fenêtre (partage d'écran, instantanés) : jamais de transition dedans.
     if (ctx.m_renderingSnapshot || ctx.m_renderingCapture)
         return;
+    // Sous le doigt : un seul des deux bureaux par image, à sa place (l'ancien pour la copie, puis le voisin).
+    if (ev.stage == RENDER_PRE_WINDOWS && g_poses.empty()) {
+        for (const auto& t : g_transitions) {
+            if (t->ecran.lock() == ev.monitor && t->doigt) {
+                poser(t->ancien.lock(), t->capture ? 0.F : 1.F);
+                poser(t->nouveau.lock(), t->capture ? 1.F : 0.F);
+            }
+        }
+    }
+    if (ev.stage != RENDER_POST_WINDOWS)
+        return;
+    deposer();
     for (const auto& t : g_transitions) {
         if (t->ecran.lock() == ev.monitor)
             Render::IHyprRenderer::addPassElement(ctx, makeUnique<CBureauElement>(t));
@@ -292,6 +425,15 @@ void NcGestes::bureauRendu(const Event::SRenderStageEvent& ev) {
 bool NcGestes::bureauTick() {
     std::erase_if(g_transitions, [](const SP<STransition>& t) {
         const auto MON = t->ecran.lock();
+        // Sous le doigt, c'est Hyprland qui demande les images, et bureauDoigt qui termine. Seule la deuxième est demandée
+        // ici : la première garde l'ancien bureau, elle resterait à l'écran si le doigt s'arrêtait là.
+        if (t->doigt && MON && MON->m_enabled && MON->m_dpmsStatus) {
+            if (!t->vif) {
+                g_pHyprRenderer->damageMonitor(MON);
+                MON->scheduleFrame(Aquamarine::IOutput::AQ_SCHEDULE_ANIMATION);
+            }
+            return false;
+        }
         // Écran disparu ou éteint, bureau parti sur un autre écran : la transition s'arrête net.
         if (!valide(*t, MON)) {
             finir(*t);
@@ -314,7 +456,7 @@ bool NcGestes::bureauTick() {
         MON->scheduleFrame(Aquamarine::IOutput::AQ_SCHEDULE_ANIMATION);
         return false;
     });
-    return !g_transitions.empty();
+    return std::ranges::any_of(g_transitions, [](const SP<STransition>& t) { return !t->doigt || !t->vif; });
 }
 
 void NcGestes::bureauTerminer() {

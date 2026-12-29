@@ -1,5 +1,5 @@
 """BUREAUX_TRANSITION : un passage de bureau par thème. nc/apparence.lua en tire les styles de workspacesIn et
-workspacesOut (et leur courbe) ; pour les transitions du plugin nc-gestes (page, pluie, paravent), ce style est le repli
+workspacesOut (et leur courbe) ; pour les transitions du plugin nc-gestes, ce style est le repli
 quand le plugin n'est pas chargé. « auto », absent ou inconnu rendent exactement les appels d'avant (ANIM_BUREAUX).
 nc.gestes_sync (nc/energie.lua) donne au plugin la transition, coupée avec les animations. Faux hl / nc
 (test_caractere_animations) ; le rendu réel est vérifié à la main dans un Hyprland imbriqué (planche)."""
@@ -43,7 +43,7 @@ def bureau_synchro(reg, **cas):
 class Choix(unittest.TestCase):
     def test_plugin_et_reglages_d_accord(self):
         plugin = transitions_du_plugin()
-        self.assertEqual(plugin, ["page", "pluie", "paravent"])
+        self.assertEqual(plugin, ["page", "pluie", "paravent", "noren", "rail", "vhs"])
         self.assertEqual(valeurs()[0], "auto")
         self.assertTrue(set(plugin) <= set(valeurs()))
 
@@ -53,10 +53,13 @@ class Choix(unittest.TestCase):
         # noctalia garde « auto » : son style.conf reste celui de main à l'octet (test_themes)
         self.assertIsNone(par_theme.pop("noctalia"))
         self.assertEqual(len(set(par_theme.values())), 22, par_theme)
-        self.assertEqual(set(par_theme.values()), set(valeurs()) - {"auto"})
+        # paravent : au choix, aucun thème ne l'a plus
+        self.assertEqual(set(par_theme.values()), set(valeurs()) - {"auto", "paravent"})
         self.assertEqual(par_theme["papier"], "page")
         self.assertEqual(par_theme["matrice"], "pluie")
-        self.assertEqual(par_theme["sakura"], "paravent")
+        self.assertEqual(par_theme["sakura"], "noren")
+        self.assertEqual(par_theme["cyberjaune"], "rail")
+        self.assertEqual(par_theme["vaporwave"], "vhs")
 
     def test_le_plugin_accepte_bureau(self):
         src = PLUGIN_MAIN.read_text(encoding="utf-8")
@@ -87,7 +90,8 @@ class Plugin(unittest.TestCase):
     def test_veille_dpms_comme_ecran_eteint(self):
         # setDPMS(false) ne touche que m_dpmsStatus : vérifié à chaque tick et au lancement
         self.assertIn("m_dpmsStatus", fonction(self.src, "bool valide("))
-        self.assertIn("m_dpmsStatus", fonction(self.src, "void NcGestes::bureauChange("))
+        self.assertIn("m_dpmsStatus", fonction(self.src, "bool dessinable("))
+        self.assertIn("!dessinable(MON)", fonction(self.src, "void NcGestes::bureauChange("))
 
     def test_bureau_permute_retrouve_son_opacite(self):
         # swapActiveWorkspaces ne relance pas l'animation : le nouveau bureau, actif sur l'autre écran, est rendu

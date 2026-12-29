@@ -1029,7 +1029,7 @@ REGLAGES = [
         "Automatic: follows \"Switching workspaces\"."),
       [("auto", L("Automatique", "Automatic")), ("espaces", L("Glisse et se pose", "Slides and settles")),
        ("coupure", L("File et s'arrête net", "Runs and stops dead")), ("voile", L("Voile qui glisse", "Sliding veil")),
-       ("fondu", L("Fondu court", "Short fade")), ("rail", L("S'enclenche sur un rail", "Snaps on a rail")),
+       ("fondu", L("Fondu court", "Short fade")),
        ("crepuscule", L("Descend, en fondu", "Comes down, with a fade")), ("feuillage", L("Feuillage, en fondu", "Foliage, with a fade")),
        ("volet", L("Volet qui tombe d'en haut", "Shutter from the top")), ("courant", L("Dans le courant, lent", "With the current, slow")),
        ("horizon", L("Monte de l'horizon", "Rises from the horizon")), ("houle", L("Lente houle", "Slow swell")),
@@ -1037,9 +1037,11 @@ REGLAGES = [
        ("ruissellement", L("Ruisselle vers le bas", "Runs down")), ("saccade", L("Vitesse constante", "Constant speed")),
        ("rosee", L("Goutte qui se pose", "Settling drop")), ("planche", L("Planche verticale", "Vertical plate")),
        ("vitesse", L("Élan, léger dépassement", "Momentum, slight overshoot")), ("neon", L("Sort d'en bas", "Comes up from below")),
-       ("vhs", L("Bande qui défile", "Rolling tape")),
        ("page", L("Page qui tourne (plugin)", "Page turn (plugin)")), ("pluie", L("Pluie de colonnes (plugin)", "Column rain (plugin)")),
-       ("paravent", L("Paravent qui se replie (plugin)", "Folding screen (plugin)"))], groupe="hypr"),
+       ("paravent", L("Paravent qui se replie (plugin)", "Folding screen (plugin)")),
+       ("noren", L("Rideau noren qui se lève (plugin)", "Lifting noren curtain (plugin)")),
+       ("rail", L("S'enclenche sur un rail (plugin)", "Snaps on a rail (plugin)")),
+       ("vhs", L("Roulement vertical (plugin)", "Vertical roll (plugin)"))], groupe="hypr"),
     # Lu aussi par nc-plugin-sync et install.sh (ligne « PLUGIN_GESTES=non » de reglages.conf) ; la fenêtre de
     # mise à jour le propose une fois. Sources toujours installées : « oui » suffit pour le recompiler et le charger
     R("PLUGIN_GESTES", "Animations", L("Plugin Hyprland des gestes du thème", "Hyprland plugin for the theme's gestures"),
