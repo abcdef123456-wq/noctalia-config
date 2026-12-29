@@ -7,6 +7,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -130,6 +131,19 @@ class Miniatures(unittest.TestCase):
         self.lance("--surveillance")
         self.assertIn(f"PathChanged={b}\n", self.dropin.read_text())
 
+    def test_dossier_ecrit_comme_noctalia_le_permet(self):
+        c = self.home / ".config/noctalia"
+        c.mkdir(parents=True)
+        for texte, attendu in (('[wallpaper]\n  directory = "/mes fonds"  # à moi\n', "/mes fonds"),
+                               ("[wallpaper]\ndirectory = '/mes fonds'\n", "/mes fonds"),
+                               ("  [ wallpaper ] # fonds\n\tdirectory='/l\"été'\n", '/l"été'),
+                               ('[wallpaper]\ndirectory = "/a"\n[wallpaper.automation]\ndirectory = "/b"\n', "/a"),
+                               ('[autre]\ndirectory = "/b"\n', str(self.fonds)),
+                               ('[wallpaper]\ndirectory_x = "/b"\n', str(self.fonds))):
+            with self.subTest(texte=texte):
+                (c / "zy-reglages.toml").write_text(texte)
+                self.assertEqual(self.lance("--dossier").stdout, attendu + "\n")
+
     # miniatures
 
     def image(self, nom, mtime=None):
@@ -154,6 +168,33 @@ class Miniatures(unittest.TestCase):
         self.lance()
         self.assertIn("casse.png", self.journal.read_text())
         self.assertEqual((self.sortie / "casse.png.echec").read_text().strip(), "2000")
+
+    def test_echec_reessaye_apres_un_jour(self):
+        self.image("casse.png", 1000)
+        self.lance()
+        hier = time.time() - 25 * 3600
+        os.utime(self.sortie / "casse.png.echec", (hier, hier))
+        self.journal.write_text("")
+        for _ in range(2):                         # le nouvel échec compte de nouveau pour un jour
+            self.lance()
+        self.assertEqual(self.journal.read_text().count("casse.png"), 1)
+
+    def test_sans_imagemagick_aucun_echec_note(self):
+        outils = self.r / "outils"
+        outils.mkdir()
+        for nom in ("bash", "cat", "sed", "awk", "find", "stat", "sort", "ls", "tail", "rm", "mkdir", "mv", "touch", "basename", "jq", "env"):
+            if shutil.which(nom):
+                (outils / nom).symlink_to(shutil.which(nom))
+        self.image("bon.png", 1000)
+        complet = self.env["PATH"]
+        self.env["PATH"] = str(outils)
+        r = self.lance()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("ImageMagick", r.stderr)
+        self.assertEqual(list(self.racine.rglob("*.echec")), [])
+        self.env["PATH"] = complet
+        self.lance()
+        self.assertTrue((self.sortie / "bon.png.W.webp").exists(), "installé ensuite : faite au passage suivant")
 
     def test_echec_efface_si_l_image_disparait(self):
         f = self.image("casse.png", 1000)
