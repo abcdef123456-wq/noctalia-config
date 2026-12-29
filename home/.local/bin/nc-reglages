@@ -3405,8 +3405,10 @@ def relancer_hypridle():
     except OSError:
         pass
     subprocess.run(["systemctl", "--user", "daemon-reload"])
-    # Hors session Hyprland (installation, restauration) : rien à relancer, ce n'est pas un échec
-    subprocess.run(["systemctl", "--user", "restart", "hypridle.service"], capture_output=True,
+    # try-restart : une veille coupée exprès (service arrêté) le reste, même quand une mise à jour repasse par ici ; en
+    # panne, elle n'a pas été coupée : relancée. Hors session Hyprland (installation, restauration) : pas un échec
+    verbe = "restart" if sortie(["systemctl", "--user", "is-active", "hypridle.service"]).strip() == "failed" else "try-restart"
+    subprocess.run(["systemctl", "--user", verbe, "hypridle.service"], capture_output=True,
                    check=bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")))
 
 
