@@ -1,3 +1,5 @@
 Polices du thème Vaporwave : versions réduites et renommées de polices libres (licence OFL.txt, copyright dans chaque fichier).
 nc-vt323.ttf : d'après VT323 Regular (lettres latines, sans ligatures).
 nc-inter-italique.ttf : d'après Inter Variable Italic, figée à la graisse 850 (lettres latines).
+nc-viseur-gras.ttf, nc-viseur-fin.ttf : d'après Noto Sans JP, graisses 700 et 300 : seulement ses chiffres pleine largeur et leur
+deux-points, posés sur 0 à 9 et « : » (si la police manque, une autre écrit la même heure).
