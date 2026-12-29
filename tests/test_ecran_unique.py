@@ -199,7 +199,8 @@ class NcEcran(unittest.TestCase):
         h = self.b.faux / "hyprctl"
         ok = h.read_text()
         h.write_text(f'#!/bin/sh\ncase "$1" in dispatch) echo "$2" >> "{self.b.faux}/journal"; exit 1 ;; esac\nexit 0\n')
-        self.assertNotEqual(self.b.lancer("~/.local/bin/nc-ecran off").wait(timeout=30), 0, "un refus n'est pas un succès")
+        r = subprocess.run(["sh", str(NC_ECRAN), "off"], env=self.b.env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.returncode, 1, "audit : le refus de Hyprland sortait à 0")
         self.assertFalse((self.b.run / "nc-ecran.etat").exists())
         self.assertEqual(len(self.b.journal()), 1)
         self.assertFalse((self.b.run / "nc-ecran-eteint").exists())
