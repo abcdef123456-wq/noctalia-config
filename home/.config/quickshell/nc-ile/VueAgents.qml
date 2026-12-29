@@ -11,7 +11,13 @@ Item {
     property string sessionSaisieId: ""
     property bool _syncBrouillon: false
     readonly property bool brouillonOrphelin: msg.text !== "" && sessionSaisieId !== "" && !Agents.sessionActiveOuVisible(sessionSaisieId)
-    readonly property bool cibleSaisieValide: sessionSaisieId !== "" && detailCarte.s !== null && String(detailCarte.s.id) === sessionSaisieId && vue.sessions.some(x => x.id === sessionSaisieId && x.ecrire === true)
+    // Une autorisation attend : un texte suivi d'Entrée la validerait, rien ne part (nc-claude refuse aussi)
+    readonly property bool autorisationAttend: detailCarte.s !== null && (detailCarte.s.etatBrut === "demande" || detailCarte.s.etatBrut === "terminal")
+    property var refus: ({ id: "", raison: "" })             // dernier envoi : sa session, et la raison s'il est refusé
+    readonly property string avisSaisie: autorisationAttend && msg.text !== ""
+        ? Reglages.t("Une autorisation attend : réponds-y d'abord", "A permission is waiting: answer it first")
+        : refus.id === sessionSaisieId ? refus.raison : ""
+    readonly property bool cibleSaisieValide: !autorisationAttend && !Agents.ecritureEnCours && sessionSaisieId !== "" && detailCarte.s !== null && String(detailCarte.s.id) === sessionSaisieId && vue.sessions.some(x => x.id === sessionSaisieId && x.ecrire === true)
     signal fermerDemande()
     signal ouvrirTerminalDemande()
 
@@ -62,7 +68,27 @@ Item {
         msg.text = ""
         vue._syncBrouillon = false
         vue.sessionSaisieId = detailCarte.s ? String(detailCarte.s.id) : ""
+        vue.refus = { id: cible, raison: "" }
         Agents.ecrire(cible, texte)
+    }
+    // Envoi refusé : le texte revient (sans effacer ce qui a été tapé depuis), avec la raison
+    Connections {
+        target: Agents
+        ignoreUnknownSignals: true
+        function onEcritureRefusee(id, texte, raison) {
+            if (vue.refus.id !== id) return
+            vue.refus = { id: id, raison: raison }
+            if (!vue.brouillons[id]) {
+                var copie = Object.assign({}, vue.brouillons)
+                copie[id] = texte
+                vue.brouillons = copie
+            }
+            if (vue.sessionSaisieId === id) {
+                vue._syncBrouillon = true
+                msg.text = vue.brouillons[id]
+                vue._syncBrouillon = false
+            }
+        }
     }
 
     onSessionsChanged: {
@@ -646,9 +672,11 @@ Item {
             // Envoi direct uniquement dans la page complète de l'île (jamais dans la pastille/panneau d'activité)
             Text {
                 objectName: "nc-agents-brouillon-orphelin"
-                visible: !vue.dansPanneau && vue.brouillonOrphelin
+                visible: !vue.dansPanneau && (vue.brouillonOrphelin || vue.avisSaisie !== "")
                 width: parent.width
-                text: Reglages.t("Session terminée — brouillon conservé", "Session ended — draft kept")
+                text: vue.brouillonOrphelin ? Reglages.t("Session terminée — brouillon conservé", "Session ended — draft kept") : vue.avisSaisie
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
                 textFormat: Text.PlainText
                 font.family: vue.police
                 font.pixelSize: 10
@@ -680,6 +708,7 @@ Item {
                     clip: true
                     onTextChanged: {
                         if (vue._syncBrouillon) return
+                        vue.refus = { id: vue.refus.id, raison: "" }
                         if (vue.sessionSaisieId === "" && detailCarte.s)
                             vue.sessionSaisieId = String(detailCarte.s.id)
                         if (vue.sessionSaisieId !== "") {

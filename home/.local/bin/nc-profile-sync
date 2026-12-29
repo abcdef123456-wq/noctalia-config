@@ -114,6 +114,14 @@ last_eth=""                                     # veille de la carte Ethernet de
 last_jeu=""                                     # réglages jeu demandés au dernier passage (voir apply)
 last_kbd=""                                     # état du clavier lumineux au dernier passage : normal, bas, eteint
 ECO_AUTO_FLAG="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nc-eco-auto"   # profil d'avant l'Économie automatique
+BT_OFF_FLAG="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nc-bt-off"       # Bluetooth coupé par ce service
+
+bluetooth_allume() {
+  local etat
+  # Service Bluetooth arrêté : sans limite de temps et sans fermer l'entrée, bluetoothctl attend indéfiniment.
+  etat=$(timeout 3 bluetoothctl show </dev/null 2>/dev/null) &&
+    [[ "$etat" == *"Powered: yes"* ]]
+}
 
 set_profile() {
   local actuel essai
@@ -138,18 +146,27 @@ batterie_pct() {
 # Profil choisi en branchant / débranchant le chargeur, et Économie automatique sous ECO_AUTO % (nc-reglages → Énergie).
 # Change « profile » de apply() après confirmation du service ; last_bat survit d'un appel à l'autre.
 profil_auto() {
-  local voulu="" avant_eco=""
+  local voulu="" avant_eco="" reprise=0
   if [ -n "$last_bat" ] && [ "$bat" != "$last_bat" ]; then
     if [ "$bat" = 1 ]; then
       voulu=$PROFIL_BATTERIE
     else
       voulu=$PROFIL_SECTEUR
-      # Chargeur branché après une Économie automatique : le profil d'avant revient (sauf profil choisi au branchement)
-      [ "$voulu" = garder ] && [ -s "$ECO_AUTO_FLAG" ] && voulu=$(cat "$ECO_AUTO_FLAG")
-      rm -f "$ECO_AUTO_FLAG"
     fi
   fi
-  if [ "$bat" = 1 ] && [ "$ECO_AUTO" -gt 0 ] && [ ! -e "$ECO_AUTO_FLAG" ] && [ "$profile" != power-saver ] &&
+  # Dès le démarrage sur secteur, reprendre le profil d'avant, sauf si un profil secteur est choisi.
+  # Refusé au branchement : redemandé tant que l'Économie est là ; un autre profil choisi entre-temps est gardé, même
+  # après un redémarrage du service. Profil illisible (vide) : rien n'est décidé, la marque reste.
+  if [ "$bat" = 0 ] && [ -s "$ECO_AUTO_FLAG" ] && [ -n "$profile" ]; then
+    if [ "$last_bat" != 1 ] && [ "$profile" != power-saver ]; then
+      rm -f "$ECO_AUTO_FLAG"
+    else
+      reprise=1
+      voulu=$PROFIL_SECTEUR
+      [ "$voulu" = garder ] && voulu=$(cat "$ECO_AUTO_FLAG")
+    fi
+  fi
+  if [ "$bat" = 1 ] && [ "$ECO_AUTO" -gt 0 ] && [ ! -s "$ECO_AUTO_FLAG" ] && [ "$profile" != power-saver ] &&
      [ "$(batterie_pct)" -le "$ECO_AUTO" ]; then
     avant_eco=$profile                       # attendre le succès avant de mémoriser et annoncer l'Économie
     voulu=power-saver
@@ -163,6 +180,9 @@ profil_auto() {
       notify-send -a "$(t "Énergie" "Power")" -i battery-caution "$(t "Économie activée" "Power Saver on")" \
         "$(t "Batterie à $(batterie_pct) % : le profil d'avant reviendra quand tu brancheras le chargeur." "Battery at $(batterie_pct)%: your previous profile will come back when you plug in the charger.")" 2>/dev/null &
     fi
+  fi
+  if [ "$reprise" = 1 ] && [ -n "$voulu" ] && [ "$profile" = "$voulu" ]; then
+    rm -f "$ECO_AUTO_FLAG"
   fi
 }
 
@@ -472,17 +492,17 @@ return { profil = \"${profile:-balanced}\", batterie = $batterie, hz = \"$hz\" }
   [ -n "$avant" ] && [ "$bat" != "$avant" ] && mux_alimentation "$bat"
   noctalia_config "$profile" "$bat"
 
-  # Bluetooth (si aucun appareil connecté) : coupé en Économie, rallumé en sortant
-  # (timeout 3 et </dev/null : bluetooth.service arrêté, bluetoothctl attend sans fin et plus aucun profil n'était appliqué)
-  # seulement si c'est ce script qui l'avait coupé.
-  local rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  # Bluetooth : coupé seulement si la liste des appareils connectés a été lue et est vide.
+  local appareils_bt
   if [ "$profile" = power-saver ] && [ "$last_profile" != power-saver ] && [ "$ECO_BLUETOOTH" = oui ]; then
-    if timeout 3 bluetoothctl show </dev/null 2>/dev/null | grep "Powered: yes" >/dev/null && [ -z "$(timeout 3 bluetoothctl devices Connected </dev/null 2>/dev/null)" ]; then
-      timeout 3 bluetoothctl power off </dev/null >/dev/null 2>&1 && touch "$rt/nc-bt-off" && log "$(t "Bluetooth coupé (aucun appareil connecté)" "Bluetooth off (no device connected)")"
+    if bluetooth_allume && appareils_bt=$(timeout 3 bluetoothctl devices Connected </dev/null 2>/dev/null) &&
+       [ -z "$appareils_bt" ]; then
+      timeout 3 bluetoothctl power off </dev/null >/dev/null 2>&1 && touch "$BT_OFF_FLAG" && log "$(t "Bluetooth coupé (aucun appareil connecté)" "Bluetooth off (no device connected)")"
     fi
-  elif [ "$profile" != power-saver ] && [ "$last_profile" = power-saver ]; then
-    [ -e "$rt/nc-bt-off" ] && timeout 3 bluetoothctl power on </dev/null >/dev/null 2>&1 && log "$(t "Bluetooth rallumé" "Bluetooth back on")"
-    rm -f "$rt/nc-bt-off"
+  elif [ "$profile" != power-saver ] && [ -e "$BT_OFF_FLAG" ]; then
+    if bluetooth_allume || { timeout 3 bluetoothctl power on </dev/null >/dev/null 2>&1 && bluetooth_allume; }; then
+      rm -f "$BT_OFF_FLAG" && log "$(t "Bluetooth rallumé" "Bluetooth back on")"
+    fi
   fi
 
   # Carte Ethernet PCI : veille permise seulement en Économie, jamais ailleurs (sinon le câble branché n'est pas vu ;
@@ -589,17 +609,20 @@ apply
 # Événements : changement de profil (tlp-pd) et de source d'alimentation (UPower). Plus de réveil toutes les 60 s
 # (une dizaine de processus par minute pour rien) :
 #   - par défaut, une vérification de secours toutes les 15 min (événement manqué, reprise de veille), qui ne lance
-#     apply que si le profil ou l'alimentation ont changé ;
-#   - 60 s seulement quand l'Économie automatique guette la batterie (ECO_AUTO) : UPower n'annonce pas chaque
-#     pourcent, et apply ne sert alors que si le niveau a atteint le seuil.
+#     apply que si le profil ou l'alimentation ont changé, ou si le Bluetooth reste à rallumer ;
+#   - 60 s quand le profil d'avant reste à reprendre sur secteur ou quand l'Économie automatique guette la batterie (ECO_AUTO) :
+#     UPower n'annonce pas chaque pourcent, et apply ne sert alors que si le niveau a atteint le seuil.
 # NC_SYNC_SECOURS / NC_SYNC_VEILLE : ces délais, en secondes (tests).
 SECOURS="${NC_SYNC_SECOURS:-900}"
 VEILLE="${NC_SYNC_VEILLE:-60}"
 
 # L'Économie automatique guette-t-elle la batterie ? (sur batterie, pas encore déclenchée, hors Économie)
 guet_batterie() {
-  [ "$ECO_AUTO" -gt 0 ] && [ "$last_bat" = 1 ] && [ ! -e "$ECO_AUTO_FLAG" ] && [ "$last_profile" != power-saver ]
+  [ "$ECO_AUTO" -gt 0 ] && [ "$last_bat" = 1 ] && [ ! -s "$ECO_AUTO_FLAG" ] && [ "$last_profile" != power-saver ]
 }
+
+# Profil d'avant l'Économie automatique pas encore repris sur secteur ?
+reprise_en_attente() { [ "$last_bat" = 0 ] && [ -s "$ECO_AUTO_FLAG" ]; }
 
 # Réveil de secours : y a-t-il quelque chose à appliquer ?
 changement_utile() {
@@ -607,6 +630,8 @@ changement_utile() {
   p=$(get_profile); on_battery && b=1
   [ "$p" != "$last_profile" ] && return 0
   [ "$b" != "$last_bat" ] && return 0
+  reprise_en_attente && return 0
+  [ "$p" != power-saver ] && [ -e "$BT_OFF_FLAG" ] && return 0
   guet_batterie && [ "$(batterie_pct)" -le "$ECO_AUTO" ] && return 0
   return 1
 }
@@ -616,7 +641,8 @@ changement_utile() {
   gdbus monitor --system --dest org.freedesktop.UPower --object-path /org/freedesktop/UPower &
   wait
 } 2>/dev/null | while true; do
-  delai=$SECOURS; guet_batterie && delai=$VEILLE
+  delai=$SECOURS
+  if guet_batterie || reprise_en_attente; then delai=$VEILLE; fi
   read -r -t "$delai" _line
   rc=$?
   if [ $rc -gt 128 ]; then                   # délai écoulé, aucun événement : apply seulement si quelque chose a changé

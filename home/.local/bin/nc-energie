@@ -887,10 +887,12 @@ def appliquer(nom, oui=False, oui_hz=False, interactif=False):
         precedent = lire_json(FICHIER_AVANT)
         etapes = [(c["cle"], c["_avant"]) for c in ap["changements"]]
         fusion = {cle: av for cle, av in etapes}
-        if precedent and isinstance(precedent.get("avant"), dict):
-            fusion.update({k: v for k, v in precedent["avant"].items() if k in L.CLES})     # l'état d'origine d'abord
-        ecrire_json(FICHIER_AVANT, {"version": 1, "profil": p["id"], "nom": p["nom"], "date": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                                    "avant": fusion})
+        ancien = (precedent or {}).get("avant")
+        if isinstance(ancien, dict):
+            fusion.update({k: v for k, v in ancien.items() if k in L.CLES})     # l'état d'origine d'abord
+        sauvegarde = {"version": 1, "profil": p["id"], "nom": p["nom"], "date": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                      "avant": fusion}
+        ecrire_json(FICHIER_AVANT, sauvegarde)
         faites, sautees = [], []
         for c in ap["changements"]:
             ok, raison = appliquer_cle(c["cle"], c["_apres"])
@@ -900,7 +902,11 @@ def appliquer(nom, oui=False, oui_hz=False, interactif=False):
             faites.append((c["cle"], c["_avant"]))
             if not ok:
                 rates = defaire(faites)
-                if precedent:
+                if rates:
+                    a_garder = dict(ancien) if isinstance(ancien, dict) else {}
+                    a_garder.update({k: fusion[k] for k in rates})
+                    ecrire_json(FICHIER_AVANT, dict(precedent or sauvegarde, avant=a_garder))
+                elif precedent:
                     ecrire_json(FICHIER_AVANT, precedent)
                 else:
                     try:
@@ -923,10 +929,10 @@ def appliquer(nom, oui=False, oui_hz=False, interactif=False):
 
 
 def revenir():
-    d = lire_json(FICHIER_AVANT)
-    if not d or not isinstance(d.get("avant"), dict) or not d["avant"]:
-        return {"ok": True, "revenu": False, "message": "Rien à remettre : aucun profil n'a été appliqué."}
     with Verrou():
+        d = lire_json(FICHIER_AVANT)
+        if not d or not isinstance(d.get("avant"), dict) or not d["avant"]:
+            return {"ok": True, "revenu": False, "message": "Rien à remettre : aucun profil n'a été appliqué."}
         avant = [(k, v) for k, v in d["avant"].items() if k in L.CLES and (v is None or isinstance(v, str))]
         # jamais un écran noir au retour : une luminosité d'avant sous 5 % est remise à 5 %
         avant = [(k, "5" if k == "luminosite" and entier(v) is not None and entier(v) < 5 else v) for k, v in avant]

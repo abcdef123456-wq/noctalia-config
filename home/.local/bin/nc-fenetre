@@ -229,7 +229,8 @@ def etat():
     for m in ecrans:
         ws = (m.get("activeWorkspace") or {}).get("id")
         moniteurs[m["name"]] = {"bureau": ws, "fenetres": [f(c) for c in sorted(
-            (c for c in visibles if c["workspace"]["id"] == ws), key=lambda c: (c["at"][0], c["at"][1]))]}
+            (c for c in visibles if ws is not None and (c.get("workspace") or {}).get("id") == ws),
+            key=lambda c: (c["at"][0], c["at"][1]))]}
     focus = next((m["name"] for m in ecrans if m.get("focused")), ecrans[0]["name"] if ecrans else "")
     return {"focus": focus, "actif": actif, "moniteurs": moniteurs,
             "masquees": [f(c) for c in visibles if c["workspace"]["name"] == cache]}
@@ -291,13 +292,15 @@ PY
   meme-appli)
     # Un seul ordre, stable et indépendant du focus : par bureau puis par adresse. On finit donc les fenêtres du bureau
     # courant avant de passer au suivant, en boucle (un ordre « celui-ci d'abord » recalculé à chaque appel en oublierait).
-    # Sautées : les masquées et les bureaux spéciaux (terminal déroulant…). Plein écran : on n'en sort pas
+    # Sautées : les masquées et les autres bureaux spéciaux. Plein écran : on n'en sort pas
     act="$(hyprctl activewindow -j 2>/dev/null)"
     # « .mapped != false » et non « .mapped // true » : en jq, false // true vaut true. Classe vide ou absente : rien
     a="$(clients | jq -r --argjson act "${act:-null}" --arg c "$CACHE" '
       if ($act.address // "") == "" or (($act.class // "") == "") or (($act.fullscreen // 0) != 0) then empty else
       [.[] | select(.class == $act.class and .workspace.name != $c and .mapped != false
-                    and (.workspace.id == $act.workspace.id or .workspace.id >= 0))]
+                    and (.workspace.id >= 0
+                         or (.workspace.id != null and .workspace.id == $act.workspace.id)
+                         or (($act.workspace.name // "" | startswith("special:")) and .workspace.name == $act.workspace.name)))]
       | sort_by(.workspace.id, .address) | map(.address) as $l
       | if ($l | length) < 2 then empty else $l[(($l | index($act.address)) // -1) + 1] // $l[0] end end' 2>/dev/null)"
     [[ "$a" =~ ^0x[0-9a-fA-F]+$ ]] || exit 0

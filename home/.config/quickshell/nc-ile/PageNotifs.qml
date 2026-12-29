@@ -76,8 +76,11 @@ Item {
     Item {
         id: tete
         width: parent.width; height: 34
-        Texte { anchors.verticalCenter: parent.verticalCenter; leftPadding: 4; text: "Notifications" + (Notifs.nonLues ? "  ·  " + Notifs.nonLues : ""); font.pixelSize: 20; font.weight: Font.Bold }
+        // Police large ou majuscules (matrice, brutaliste…) : le titre rétrécit au lieu de passer sous les boutons
+        Texte { objectName: "nc-notifs-titre"; width: parent.width - actionsTete.width - 8; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 12
+                anchors.verticalCenter: parent.verticalCenter; leftPadding: 4; text: "Notifications" + (Notifs.nonLues ? "  ·  " + Notifs.nonLues : ""); font.pixelSize: 20; font.weight: Font.Bold }
         Row {
+            id: actionsTete
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 12
             Texte {
                 objectName: "nc-notifs-resumer"

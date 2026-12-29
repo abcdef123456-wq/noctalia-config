@@ -187,6 +187,36 @@ class Audit(Base):
         self.assertEqual(self.lancer("enregistrer", "Dev").returncode, 0)
         self.assertIn("grim", self.appels())
 
+    def test_enregistrement_ignore_les_bureaux_speciaux(self):
+        for workspace in ({"id": -98, "name": "special:magic"},
+                          {"address": "special:magic", "type": "special", "name": "special:magic"}):
+            with self.subTest(workspace=workspace):
+                self.ecrans([dict(ECRANS[1], activeWorkspace={"id": 1}, specialWorkspace=workspace)])
+                speciale = dict(client("0xb", "firefox", -98), workspace=workspace)
+                self.clients(client("0xa", "gimp", 2), speciale, client("0xc", "discord", 1))
+                r = self.lancer("enregistrer", "Dev")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                fenetres = json.loads((self.sessions / "Dev.json").read_text())["fenetres"]
+                self.assertEqual([(e["classe"], e["bureau"]) for e in fenetres], [("discord", 1), ("gimp", 2)])
+
+    def test_apercu_et_fenetre_sensible_sur_un_bureau_special(self):
+        self.ecrire([{"classe": "gimp", "bureau": 1, "appli": "gimp"}])
+        ancien = {"id": -98, "name": "special:magic"}
+        nouveau = {"address": "special:magic", "type": "special", "name": "special:magic"}
+        autre = {"address": "special:term", "type": "special", "name": "special:term"}
+        for fenetre, ecran, capture in ((ancien, ancien, False), (ancien, {"id": 0, "name": ""}, True),
+                                       (nouveau, nouveau, False), (nouveau, autre, True),
+                                       (nouveau, {"type": "special"}, False), ({}, autre, False)):
+            with self.subTest(fenetre=fenetre, ecran=ecran):
+                self.ecrans([dict(ECRANS[1], activeWorkspace={"id": 1}, specialWorkspace=ecran)])
+                sensible = client("0xb", "keepassxc", -98, at=(1700, 10), ecran=1)
+                self.clients(dict(sensible, workspace=fenetre))
+                self.oublier()
+                r = self.lancer("apercu", "Dev")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual("grim" in self.appels(), capture)
+                self.assertEqual((self.apercus / "Dev.png").is_file(), capture)
+
     # 4. Réouverture : dossier de travail, commande relative
     def test_reouverture_dossier_et_commande_relative(self):
         dossier = self.home / "travail"

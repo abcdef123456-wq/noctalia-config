@@ -165,9 +165,11 @@ Item {
                 id: enTete
                 visible: !racine.paletteEtendue
                 Layout.fillWidth: true
-                columns: width >= 280 ? 2 : 1
+                // Titre et boutons sur une ligne s'ils tiennent, sinon les boutons dessous (jamais un titre coupé)
+                columns: titreReception.implicitWidth + columnSpacing + actionsReception.implicitWidth <= width ? 2 : 1
                 columnSpacing: 8; rowSpacing: 2
                 Libelle {
+                    id: titreReception
                     Layout.fillWidth: true
                     text: Reglages.t("Notifications", "Notifications")
                     font.pixelSize: 17
@@ -410,7 +412,7 @@ Item {
             ColumnLayout {
                 id: pied
                 Layout.fillWidth: true
-                visible: racine.paletteEtendue && liste.aDesNotifications
+                visible: racine.paletteEtendue
                 spacing: 2
                 Rectangle {
                     Layout.fillWidth: true
@@ -419,28 +421,39 @@ Item {
                 }
             }
             RowLayout {
+                id: actionsReception
                 parent: racine.paletteEtendue ? pied : enTete
                 Layout.fillWidth: racine.paletteEtendue
                 Layout.alignment: Qt.AlignRight
-                visible: liste.aDesNotifications
                 spacing: 2
                 ActionReception {
                     objectName: racine.prefixe + "notifs-tout-lire"
+                    visible: liste.aDesNotifications
                     Layout.minimumWidth: racine.paletteEtendue ? 0 : implicitWidth
                     Layout.fillWidth: racine.actionsFlexibles
                     alignement: racine.actionsFlexibles ? Text.AlignLeft : Text.AlignHCenter
-                    text: racine.actionsFlexibles && racine.width < 260 ? Reglages.t("Tout lire", "Read all")
+                    text: racine.actionsFlexibles && racine.width < 280 ? Reglages.t("Tout lire", "Read all")
                         : Reglages.t("Marquer comme lues", "Mark as read")
                     onClicked: if (!Partage.silence) Notifs.toutLire()
                 }
                 Item { visible: racine.paletteEtendue && !racine.actionsFlexibles; Layout.fillWidth: true }
+                // La page complète (groupes, reports, applis masquées, mises à jour) : utile même sans notification à lire ici
+                ActionReception {
+                    objectName: racine.prefixe + "notifs-tout-voir"
+                    Layout.minimumWidth: racine.paletteEtendue ? 0 : implicitWidth
+                    Layout.fillWidth: racine.actionsFlexibles
+                    text: Reglages.t("Tout voir", "See all")
+                    onClicked: Etat.notifsCompletes = true
+                }
+                Item { visible: racine.paletteEtendue && !racine.actionsFlexibles; Layout.fillWidth: true }
                 ActionReception {
                     objectName: racine.prefixe + "notifs-tout-effacer"
+                    visible: liste.aDesNotifications
                     surFond: racine.heliographe || racine.horizon84 || racine.vhs || racine.prisme || racine.fichePapier || racine.cassette || racine.sceauNocturne || racine.macaron || racine.glacier || racine.pixelsJumeaux
                     Layout.minimumWidth: racine.paletteEtendue ? 0 : implicitWidth
                     Layout.fillWidth: racine.actionsFlexibles && !racine.glacier
                     alignement: racine.actionsFlexibles && !racine.glacier ? Text.AlignRight : Text.AlignHCenter
-                    text: racine.actionsFlexibles && racine.width < 160 ? Reglages.t("Effacer", "Clear")
+                    text: racine.actionsFlexibles && racine.width < 210 ? Reglages.t("Effacer", "Clear")
                         : Reglages.t("Tout effacer", "Clear all")
                     onClicked: if (!Partage.silence) Notifs.toutEffacer()
                 }

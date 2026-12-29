@@ -1670,13 +1670,15 @@ REGLAGES = [
     R("IA_MODE", "Intelligence artificielle", L("IA du bureau", "Desktop AI"), "choix", "auto",
       L("Automatique : la meilleure disponible (clés d'API, Claude Code, Codex, Gemini CLI, OpenCode, Oh My Pi, Ollama, JARVIS), "
         "et la suivante si elle échoue. Aucune : plus d'IA nulle part (Spotlight, texte, terminal, captures, JARVIS, "
-        "dictée, agents dans l'île), sur toutes les distributions ; rien n'est désinstallé. "
+        "dictée), sur toutes les distributions ; rien n'est désinstallé. Les agents de code dans l'île, leurs notifications et les "
+        "alertes Telegram restent : ils se coupent dans « Agents IA ». "
         "Claude Code, Codex, Gemini CLI, OpenCode, Qwen Code et Oh My Pi répondent tous dans le même bac à sable : dossier personnel "
         "en lecture seule, secrets illisibles, un faux dossier personnel jeté après la demande. Le réseau reste ouvert, 127.0.0.1 "
         "joignable, rien ne s'écrit hors du faux dossier (nc-ia etat dit si le bac est actif).",
         "Automatic: the best available one (API keys, Claude Code, Codex, Gemini CLI, OpenCode, Oh My Pi, Ollama, JARVIS), and the "
-        "next one if it fails. None: no AI anywhere any more (Spotlight, text, terminal, screenshots, JARVIS, dictation, "
-        "agents in the island), on every distribution; nothing is uninstalled. "
+        "next one if it fails. None: no AI anywhere any more (Spotlight, text, terminal, screenshots, JARVIS, dictation), "
+        "on every distribution; nothing is uninstalled. Coding agents in the island, their notifications and the Telegram alerts "
+        "stay: turn them off in “AI agents”. "
         "Claude Code, Codex, Gemini CLI, OpenCode, Qwen Code and Oh My Pi all answer in the same sandbox: home folder read-only, "
         "secrets unreadable, a throwaway fake home folder. The network stays open, 127.0.0.1 reachable, nothing written outside the fake home "
         "(nc-ia etat says whether the sandbox is active)."),
@@ -2457,16 +2459,26 @@ def maj_disponible():
 
 
 # ── Fichier ─────────────────────────────────────────────────────────────────────────────────────────────────────
-def lire():
+class ErreurLectureReglages(OSError):
+    pass
+
+
+def lire(pour_ecrire=False):
     vals = {}
     try:
-        with open(FICHIER, encoding="utf-8", errors="replace") as f:
+        try:
+            f = open(FICHIER, encoding="utf-8", errors="replace")
+        except FileNotFoundError:
+            return vals                          # fichier à créer
+        with f:
             for l in f:
                 m = re.match(r"\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$", l)
                 if m:
                     vals[m[1]] = re.sub(r'^"(.*)"$', r"\1", m[2])
-    except (OSError, UnicodeError):
-        pass                                     # absent ou illisible : comme s'il était vide
+    except (OSError, UnicodeError) as e:
+        if pour_ecrire:
+            raise ErreurLectureReglages(T(f"lecture de reglages.conf impossible : {e}",
+                                          f"could not read reglages.conf: {e}")) from e
     # Ancien réglage GPU_PERFORMANCE (nvidia | integree) : remplacé par GPU_REGLE, « integree » devient « jamais »
     # (même reprise que nc-gpu-regle) ; disparaît du fichier à la prochaine écriture
     ancien = vals.pop("GPU_PERFORMANCE", None)
@@ -2537,9 +2549,9 @@ def ecrire(vals):
 
 
 def _ecrire(vals):
+    avant = lire(pour_ecrire=True)
     if TRANSITIONS_THEMES in vals and not transitions_memorisees(vals, valides=False):
         synchroniser_transition(vals)            # même une autre clé ne doit pas réécrire une mémoire vide
-    avant = lire()
     lignes = ["# Tes réglages de noctalia-config : seulement ce que tu as changé, le reste suit la config.",
               "# Gardé tel quel par les mises à jour. Le plus simple pour le changer : la commande nc-reglages."]
     sec = None
@@ -3299,7 +3311,7 @@ def regler(vals, cle, v, theme_affiche=None):
     # Fichier relu juste avant d'écrire : un réglage changé ailleurs entre-temps (autre fenêtre de nc-reglages,
     # ligne de commande) n'est pas écrasé ; vals est mis à jour sur place avec l'état du fichier
     with verrou():
-        frais = lire()
+        frais = lire(pour_ecrire=True)
         vals.clear()
         vals.update(frais)
         if cle == "BUREAUX_TRANSITION":
@@ -4200,7 +4212,7 @@ def appliquer_style(vals):
     """Écrit les valeurs du style choisi dans style.conf (lues par Hyprland, l'île et nc-reglages) et change la palette
     de Noctalia (Apple), en gardant celle d'avant pour la remettre."""
     with verrou():
-        frais = lire()                           # installation, mise à jour ou sauvegarde : fichier actuel
+        frais = lire(pour_ecrire=True)            # peut réécrire la mémoire des transitions
         style = frais.get("STYLE") or "noctalia"
         theme = theme_choisi(style)               # valider AVANT toute écriture, même de la mémoire
         avant = dict(frais)
@@ -4293,6 +4305,8 @@ def appliquer(groupes, vals=None):
         except Exception as e:                      # le style a échoué : les autres groupes sont appliqués quand même
             echecs.append("style")
             print(T(f"nc-reglages : groupe « style » en échec : {e}", f"nc-reglages: group \"style\" failed: {e}"), file=sys.stderr)
+            if isinstance(e, ErreurLectureReglages):
+                return echecs                       # les autres groupes ne doivent pas partir des valeurs par défaut
     vals = effectifs(vals)
     for g in groupes:
         try:
@@ -4303,12 +4317,24 @@ def appliquer(groupes, vals=None):
     return echecs
 
 
+def message_non_applique(echecs):
+    groupes = ", ".join(sorted(echecs))
+    return T(f"Enregistré, mais pas appliqué : {groupes}", f"Saved, but not applied: {groupes}")
+
+
+def recharger_hyprland():
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        subprocess.run(["hyprctl", "reload"], capture_output=True, check=True)
+
+
 def appliquer_groupe(g, vals):
     if g == "hypr":
-        subprocess.run(["hyprctl", "reload"], capture_output=True)
+        recharger_hyprland()
     elif g == "energie":
-        subprocess.run(["systemctl", "--user", "restart", "nc-profile-sync.service"], capture_output=True)
-        subprocess.run(["hyprctl", "reload"], capture_output=True)      # effets de l'Économie (nc/energie.lua)
+        try:
+            subprocess.run(["systemctl", "--user", "restart", "nc-profile-sync.service"], capture_output=True, check=True)
+        finally:
+            recharger_hyprland()                 # effets de l'Économie (nc/energie.lua)
     elif g == "veille":
         appliquer_veille(vals)
     elif g == "plugin-gestes":
@@ -4320,8 +4346,10 @@ def appliquer_groupe(g, vals):
     elif g == "noctalia":
         appliquer_noctalia(vals)
     elif g == "effets":
-        subprocess.run(["hyprctl", "reload"], capture_output=True)
-        appliquer_noctalia(vals)
+        try:
+            recharger_hyprland()
+        finally:
+            appliquer_noctalia(vals)
     elif g == "couvercle":
         subprocess.run(["systemctl", "--user", "enable", "nc-couvercle.service"], capture_output=True)
         subprocess.run(["systemctl", "--user", "restart", "nc-couvercle.service"], capture_output=True)
@@ -4371,7 +4399,7 @@ def appliquer_groupe(g, vals):
         subprocess.run([os.path.join(HOME, ".local/bin/nc-navigateurs"), "appliquer"], capture_output=True)
     elif g == "langue":
         # Hyprland (raccourcis, notifications) relit sa config ; l'île et les commandes relisent le réglage seules
-        subprocess.run(["hyprctl", "reload"], capture_output=True)
+        recharger_hyprland()
     # île, captures, halo : relu tout seul
 
 
@@ -5176,8 +5204,11 @@ class Ecran:
     def essayer(self, r):
         """Touche e : montre l'animation choisie (réglages appliqués d'abord)."""
         if self.attente:
-            appliquer(self.attente, self.vals)
+            echecs = appliquer(self.attente, self.vals)
             self.attente.clear()
+            if echecs:
+                self.statut(message_non_applique(echecs), erreur=True)
+                return
         if r.essai == "bouton":
             v = valeur(self.vals, r.cle)
             if v in ("menu", "verrouiller", "veille", "eteindre", "rien"):
@@ -5198,6 +5229,9 @@ class Ecran:
             g = regler(self.vals, r.cle, v, theme_affiche)
         except ThemeChange as err:
             self.lignes_r = self.lignes_n = None
+            self.statut(str(err), erreur=True)
+            return False
+        except ErreurLectureReglages as err:
             self.statut(str(err), erreur=True)
             return False
         except ValueError as err:
@@ -5368,8 +5402,10 @@ class Ecran:
         self.e.timeout(150)
         while True:
             if self.attente and time.time() - self.derniere > 0.4:
-                appliquer(self.attente, self.vals)
+                echecs = appliquer(self.attente, self.vals)
                 self.attente = set()
+                if echecs:
+                    self.statut(message_non_applique(echecs), erreur=True)
             self.dessiner()
             try:
                 c = self.e.get_wch()
@@ -6578,8 +6614,9 @@ def cli(a):
         groupes = set()
         for cle, v in UN_INDICATEUR_VPN:
             groupes.add(regler(vals, cle, v))
-        appliquer([g for g in groupes if g], vals)
-        print(T("Un seul indicateur VPN : la pilule de la barre.", "A single VPN indicator: the bar pill."))
+        echecs = appliquer([g for g in groupes if g], vals)
+        print(message_non_applique(echecs) if echecs else
+              T("Un seul indicateur VPN : la pilule de la barre.", "A single VPN indicator: the bar pill."))
     elif a == ["themes", "--json"]:
         print(json.dumps(themes_json(vals), ensure_ascii=False))
     elif a[0] == "get" and len(a) == 2 and a[1] in PAR_CLE:
@@ -6610,9 +6647,9 @@ def cli(a):
             sys.exit(f"nc-reglages : {e}")
         except ValueError as e:
             sys.exit(T(f"nc-reglages : valeur refusée pour {a[1]} : {e}", f"nc-settings: value rejected for {a[1]}: {e}"))
-        appliquer([g] if g else [], vals)
+        echecs = appliquer([g] if g else [], vals)
         r = PAR_CLE[a[1]]
-        print(f"{r.nom}{T(' : ', ': ')}{r.montrer(valeur(vals, a[1]))}")
+        print(message_non_applique(echecs) if echecs else f"{r.nom}{T(' : ', ': ')}{r.montrer(valeur(vals, a[1]))}")
     elif a[0] == "activer-plugin" and len(a) == 2:
         try:
             activer_plugin(vals, a[1])
@@ -6627,13 +6664,13 @@ def cli(a):
                 g = regler(vals, "BUREAUX_TRANSITION", None, theme_affiche)
             except ValueError as e:
                 sys.exit(f"nc-reglages : {e}")
-            appliquer([g] if g else [], vals)
-            print(T("Valeur de la config remise.", "Config value restored."))
+            echecs = appliquer([g] if g else [], vals)
+            print(message_non_applique(echecs) if echecs else T("Valeur de la config remise.", "Config value restored."))
             return
         if len(a) == 2 and a[1] not in PAR_CLE:
             sys.exit(T(f"nc-reglages : réglage inconnu : {a[1]}", f"nc-settings: unknown setting: {a[1]}"))
         with verrou():
-            vals = lire()                        # relu sous le verrou : rien d'écrasé entre-temps
+            vals = lire(pour_ecrire=True)         # relu sous le verrou : rien d'écrasé entre-temps
             barre_reset = a[1:] == ["BARRE_MODULAIRE"] or len(a) == 1 and "BARRE_MODULAIRE" in vals
             if len(a) == 2:
                 if a[1] == "STYLE":
@@ -6653,8 +6690,8 @@ def cli(a):
                     ecrire(vals)
             except ValueError as e:
                 sys.exit(f"nc-reglages : {e}")
-        appliquer([g for g in groupes if g], vals)
-        print(T("Valeur de la config remise.", "Config value restored."))
+        echecs = appliquer([g for g in groupes if g], vals)
+        print(message_non_applique(echecs) if echecs else T("Valeur de la config remise.", "Config value restored."))
     elif a[0] == "pour-le-cloud" and a[1:] in ([], ["--export"]):
         # Le filtre d'import reste pur ; --export ajoute seulement le thème source et son choix actif.
         garde, brut = {}, {}
@@ -6725,7 +6762,11 @@ def main(args):
         else:
             tui(section)
         return 0
-    cli(args)
+    try:
+        cli(args)
+    except ErreurLectureReglages as e:
+        print(f"nc-reglages : {e}", file=sys.stderr)
+        return 1
     return 0
 
 

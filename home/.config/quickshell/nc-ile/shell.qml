@@ -98,18 +98,11 @@ ShellRoot {
     // Cockpit chargé seulement à la demande ; aucune capture ni connexion de backend au démarrage.
     property var jarvisFenetre: null
     property Component composantJarvis: null
-    // Tiroir de chat JARVIS (Super + Maj + A, nc-jarvis chat) : pré-chauffé en asynchrone sans bloquer l'interface
+    // Tiroir de chat JARVIS (Super + Maj + A, nc-jarvis chat) : créé au premier appel, en asynchrone sans bloquer l'interface
     property var jarvisChatFenetre: null
     property Component composantJarvisChat: null
     property var incubateurJarvisChat: null
     property var jarvisChatEnAttente: null
-    Timer {
-        id: prechauffeJarvisChat
-        interval: 2500
-        running: Reglages.val("IA_MODE", "auto") !== "non"
-        repeat: false
-        onTriggered: racine.preparerJarvisChat()
-    }
     function preparerJarvisChat() {
         if (racine.jarvisChatFenetre || racine.incubateurJarvisChat) return
         if (!racine.composantJarvisChat) racine.composantJarvisChat = Qt.createComponent("JarvisChat.qml")
@@ -614,7 +607,6 @@ ShellRoot {
         // (sa demande avec ses choix, sinon sa session en tête de la page des agents, avec le texte entier)
         // « non » : page des agents coupée dans les réglages, nc-claude va alors sur le terminal
         function agent(session: string): string {
-            if (Reglages.iaCoupee) return "non"
             if (session !== "" && Agents.brut !== "" && !Agents.sessionActiveOuVisible(session)) return "non"
             if (Reglages.pageActive("claude") && Etat.ecranOuvert !== "") {
                 racine.retenirIle()
@@ -659,7 +651,7 @@ ShellRoot {
             }
         }
         function jarvisFermer(): void { if (racine.jarvisFenetre) racine.jarvisFenetre.close() }
-        // Tiroir de chat JARVIS : bascule réversible depuis la pilule de l'île (ou mis en attente pendant le pré-chauffage)
+        // Tiroir de chat JARVIS : bascule réversible depuis la pilule de l'île (la première fois, dès qu'il est créé)
         function jarvisChat(): void {
             const ecran = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
             if (racine.jarvisChatFenetre) { racine.jarvisChatFenetre.basculer(ecran); return }

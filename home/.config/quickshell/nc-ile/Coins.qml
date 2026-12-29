@@ -21,7 +21,7 @@ Scope {
         var ecran = c.modelData.name
         if (a === "vue") Quickshell.execDetached(["qs", "-c", "nc-ile", "ipc", "call", "ile", "vue"])
         else if (a === "recherche") Etat.chercher(ecran)
-        else if (a === "centre") Etat.basculer(ecran, true)
+        else if (a === "centre") Etat.basculerControle(ecran)
         else if (a === "notifications") { Etat.basculer(ecran, true); Etat.aller("notifications") }
         else if (a === "lanceur") Quickshell.execDetached(["noctalia", "msg", "panel-toggle", "launcher"])
         else if (a === "verrouiller") Quickshell.execDetached(["noctalia", "msg", "lock"])

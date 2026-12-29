@@ -38,7 +38,7 @@ Item {
         AssistantEtat.pagesVisibles += vue ? 1 : -1
         compteeVisible = vue
     }
-    onVueChanged: compterVisible()
+    onVueChanged: { compterVisible(); if (!vue) arreterEcoute() }
     function chargerReglagesRapides() {
         if (visible && !dansDashboard && !historiqueOuvert && !entree.activeFocus && !AssistantEtat.brouillon
             && AssistantEtat.relectureAttendue() && !AssistantEtat.enCours)
@@ -76,12 +76,20 @@ Item {
     onPropositionsChanged: { indiceSuggestion = 0; selectionExplicite = false }
     onVisibleChanged: if (visible) { bas(); Qt.callLater(chargerReglagesRapides) }
     onAnimationsActivesChanged: if (animationsActives) bas()
-    function reglages() { information = ""; ecouteVocale = false; AssistantEtat.ouvrirReglages() }
+    function reglages() { information = ""; arreterEcoute(); AssistantEtat.ouvrirReglages() }
     // Haut-parleur : pas de synthèse vocale sur ce client, le bouton le dit
     function sortieVocale() {
-        ecouteVocale = false
+        arreterEcoute()
         information = Reglages.t("Sortie vocale non configurée sur ce client.", "Voice output is not configured on this client.")
     }
+    // Quitter la dictée sans la transcrire : le micro est vraiment coupé. Un « start » encore en route n'a peut-être rien
+    // lancé : c'est lui qui annule en finissant (voir dictee)
+    function arreterEcoute() {
+        if (!ecouteVocale) return
+        ecouteVocale = false
+        if (!dictee.running) annulerDictee()
+    }
+    function annulerDictee() { Quickshell.execDetached([AssistantEtat.bin + "nc-dictee", "cancel"]) }
     // Micro : un clic enregistre (nc-dictee start), le suivant arrête et transcrit sur le serveur (nc-dictee stop) ;
     // le texte est ajouté au brouillon, sans envoi. Rien pendant une demande ni tant que nc-dictee tourne (double clic).
     function voix() {
@@ -101,14 +109,14 @@ Item {
     // Page détruite (île fermée) en pleine écoute : le micro ne reste pas ouvert
     Component.onDestruction: {
         if (compteeVisible) AssistantEtat.pagesVisibles -= 1
-        if (ecouteVocale) Quickshell.execDetached([AssistantEtat.bin + "nc-dictee", "cancel"])
+        if (ecouteVocale || (dictee.running && dictee.commande === "start")) annulerDictee()
     }
     onDansDashboardChanged: if (dansDashboard) historiqueOuvert = true
     Connections {
         target: AssistantEtat
         function onMessagesChanged() {
             page.information = ""
-            page.ecouteVocale = false
+            page.arreterEcoute()
             if (page.nombre > 0) page.historiqueOuvert = true
             page.bas()
         }
@@ -759,7 +767,7 @@ Item {
                     if (!r || r.ok !== true) {
                         page.ecouteVocale = false
                         page.information = erreur || Reglages.t("Micro indisponible.", "Microphone unavailable.")
-                    }
+                    } else if (!page.ecouteVocale) page.annulerDictee()      // quittée pendant le démarrage
                     return
                 }
                 page.ecouteVocale = false

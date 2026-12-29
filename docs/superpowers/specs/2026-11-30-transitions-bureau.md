@@ -1,6 +1,6 @@
 # Transitions de bureau par thème (30 novembre 2026)
 
-Demande de Théo : « avancer les thèmes : s'il faut créer des transitions, par exemple Papier : tu changes de bureau
+Demande de l'utilisateur : « avancer les thèmes : s'il faut créer des transitions, par exemple Papier : tu changes de bureau
 comme une feuille ». Chaque thème a maintenant son passage d'un bureau à l'autre, accordé à son geste d'ouverture des
 fenêtres et à son atlas. Papier tourne une vraie page ; Matrice et Sakura ont aussi une transition dessinée.
 
@@ -121,7 +121,7 @@ Pour que la page tourne, Papier passe à `FENETRES_ANIMATIONS = oui` et `FENETRE
   ses 0,4 à 0,8 s, l'image finale est celle d'Hyprland.
 - Non vérifié sur une vraie session (seulement dans l'Hyprland imbriqué), ni sur plusieurs écrans réels.
 
-## Décisions pour Théo et Raphael
+## Décisions à prendre
 
 - Papier passe en animations « sec » (voir plus haut) : à valider, ou revenir à `aucun` (plus de page).
 - Retro garde `FENETRES_CARACTERE = aucun` : sa transition `saccade` est alors presque instantanée, comme son geste ;

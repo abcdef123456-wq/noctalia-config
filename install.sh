@@ -5,6 +5,7 @@
 #   ./install.sh --no-system   seulement ta session (paquets, fichiers, terminal, services utilisateur), rien d'autre en root
 #   ./install.sh --files-only  seulement la copie des fichiers (aucun paquet, service ni sudo)
 #   ./install.sh --restore     remet les fichiers tels qu'avant la dernière installation
+#   ./install.sh --restore --origine   remet ton bureau d'avant la toute première installation, même après des mises à jour
 #   ./install.sh --seulement killswitch | energie   seulement l'assistant root du kill switch VPN, ou celui des profils d'énergie
 #                              (une question, non par défaut, rien d'autre ; --oui ne l'accepte pas) : le bouton « Installer l'assistant »
 #                              (avant de le poser : le clone doit être sûr, à toi, sans écriture pour d'autres, et system/ non modifié ;
@@ -298,7 +299,7 @@ avec_progres() {
   wait "$pid"
 }
 
-ATTENDS_ETAPE=0; DEMANDE_SEULEMENT=0; GRAPHIQUE=0; PREPARER_GTK=0
+ATTENDS_ETAPE=0; DEMANDE_SEULEMENT=0; GRAPHIQUE=0; PREPARER_GTK=0; ORIGINE=0
 LISTER=0   # --lister-choix (interne, fenêtre de mise à jour) : affiche les choix proposés sur ce PC, sans rien faire
 for a in "$@"; do
   if [ "$ATTENDS_ETAPE" = 1 ]; then SEULEMENT="$a"; ATTENDS_ETAPE=0; continue; fi
@@ -308,6 +309,7 @@ for a in "$@"; do
     --no-system) MODE=nosystem ;;
     --files-only) MODE=files ;;
     --restore) MODE=restore ;;
+    --origine) ORIGINE=1 ;;
     --oui|--yes) OUI=1 ;;
     --garmin) GARMIN=1 ;;
     --graphique) GRAPHIQUE=1 ;;
@@ -325,6 +327,7 @@ install.sh: installs the noctalia-config desktop (Hyprland + Noctalia v5) on you
   ./install.sh --no-system   only your session (packages, files, terminal, user services), nothing else as root
   ./install.sh --files-only  only copy the files (no packages, services or sudo)
   ./install.sh --restore     put the files back as they were before the last install
+  ./install.sh --restore --origine   put back your desktop from before the very first install, even after updates
   ./install.sh --seulement killswitch | energie   only the root helper of the VPN kill switch, or of the power profiles
                              (one question, "no" by default, nothing else; --oui does not accept it): the "Install the helper" button
                              (before installing it: the clone must be yours, not writable by others, with system/ unmodified;
@@ -342,7 +345,7 @@ The script never runs a system update, and only touches the boot (Plymouth, GRUB
 if you answer yes to the matching question.
 AIDE_EN
       else
-        sed -n '2,19p' "$0"
+        sed -n '2,20p' "$0"
       fi
       exit 0 ;;
     *) die "$(t "option inconnue : $a (voir ./install.sh --help)" "unknown option: $a (see ./install.sh --help)")" ;;
@@ -350,6 +353,7 @@ AIDE_EN
 done
 if [ "$ATTENDS_ETAPE" = 1 ]; then die "$(t "--seulement demande une étape : killswitch ou energie" "--seulement needs a step: killswitch or energie")"; fi
 if [ "$DEMANDE_SEULEMENT" = 1 ]; then MODE=seulement; fi   # --seulement l'emporte sur les autres modes
+if [ "$ORIGINE" = 1 ] && [ "$MODE" != restore ]; then die "$(t "--origine s'utilise avec --restore : ./install.sh --restore --origine" "--origine goes with --restore: ./install.sh --restore --origine")"; fi
 case "$SEULEMENT" in killswitch|energie) ;; "") [ "$DEMANDE_SEULEMENT" = 0 ] || die "$(t "--seulement demande une étape : killswitch ou energie" "--seulement needs a step: killswitch or energie")" ;; *) die "$(t "--seulement : étape inconnue « $SEULEMENT » (killswitch ou energie)" "--seulement: unknown step “$SEULEMENT” (killswitch or energie)")" ;; esac
 [ "$(id -u)" != 0 ] || die "$(t "lance ce script sans sudo : il demandera ton mot de passe quand il en aura besoin." "run this script without sudo: it will ask for your password when it needs it.")"
 
@@ -902,6 +906,41 @@ fin_restauration() {
   relancer_noctalia
   exit "$code"
 }
+# $STATE/origine : la première sauvegarde (« noctalia-config/backup-… », depuis ~/.local/state), celle du bureau d'avant
+# l'installation ; ou « apres backup-… » quand ce bureau a été remis : la prochaine installation repart d'une nouvelle.
+lister_sauvegardes() { # SAUVEGARDES : toutes, de la plus ancienne à la plus récente
+  mapfile -t SAUVEGARDES < <(ls -1d "$STATE"/backup-* "$OLD_STATE"/backup-* 2>/dev/null | awk -F/ '{ print $NF "\t" $0 }' | sort | cut -f2- || true)
+}
+premiere_sauvegarde() { # affiche son chemin ; échec si elle a été effacée, ou si le bureau d'avant est déjà remis
+  local note="" p trouvee=""
+  [ ! -f "$STATE/origine" ] || note="$(cat "$STATE/origine")"
+  for p in "${SAUVEGARDES[@]}"; do
+    if [ -n "$note" ] && [[ "$note" != "apres "* ]]; then
+      [[ "$p" = */"$note" ]] || continue
+      printf '%s\n' "$p"
+      return 0
+    fi
+    [[ "${p##*/}" > "${note#apres }" ]] || continue
+    # Jamais notée : la plus ancienne, si une sauvegarde prouve que la config n'était pas encore là (nc-launch, livré depuis
+    # le début, ajouté) avant qu'une autre ne prouve le contraire (la vraie première a alors été effacée)
+    if [ -e "$p/.maj" ] || [ -e "$p/.config/nc/version-installee" ] || [ -e "$p/.config/nc/depot" ] ||
+       [ -e "$p/.local/state/noctalia-config/rendu-installe.json" ] ||
+       [ -n "$(find "$p/.local/bin" -maxdepth 1 \( -name 'nc-*' -o -name 'legion-*' \) -print -quit 2>/dev/null)" ]; then return 1; fi
+    trouvee="${trouvee:-$p}"
+    if grep -qsxE '\.local/bin/(nc|legion)-launch' "$p/.created"; then
+      printf '%s\n' "$trouvee"
+      return 0
+    fi
+  done
+  return 1
+}
+noter_origine() { # après chaque installation : la première sauvegarde, une fois pour toutes
+  local p
+  ! grep -qsv '^apres ' "$STATE/origine" || return 0
+  lister_sauvegardes
+  p="$(premiere_sauvegarde)" || return 0
+  printf '%s\n' "${p#"${STATE%/*}/"}" > "$STATE/origine"
+}
 preparer_restauration() {
   trap fin_restauration EXIT
   trap 'exit 130' INT
@@ -937,53 +976,122 @@ if [ "$MODE" = restore ]; then
   if [ -e "$HOME/.config/nc/installation-en-cours" ] && have python3; then
     maj_fichiers pending || die "$(t "Utilise nc-maj revenir pour une mise à jour interrompue." "Use nc-update revenir for an interrupted update.")"
   fi
-  last="$(ls -1d "$STATE"/backup-* "$OLD_STATE"/backup-* 2>/dev/null | awk -F/ '{ print $NF "\t" $0 }' | sort | tail -1 | cut -f2- || true)"
-  [ -n "$last" ] || die "$(t "aucune sauvegarde trouvée dans $STATE" "no backup found in $STATE")"
-  if [ -f "$last/.maj/journal.json" ]; then
-    die "$(t "Cette sauvegarde est liée à une mise à jour : utilise nc-maj revenir pour restaurer aussi la version du bureau." "This backup belongs to an update: use nc-update revenir to restore the desktop version too.")"
+  lister_sauvegardes
+  [ ${#SAUVEGARDES[@]} -gt 0 ] || die "$(t "aucune sauvegarde trouvée dans $STATE" "no backup found in $STATE")"
+  derniere="${SAUVEGARDES[-1]}"
+  premiere="$(premiere_sauvegarde)" || premiere=""
+  if grep -qsxF "apres ${derniere##*/}" "$STATE/origine" && [ ! -e "$STATE/rendu-installe.json" ]; then
+    die "$(t "Ton bureau d'avant l'installation est déjà remis : rien à faire." "Your desktop from before the install is already back: nothing to do.")"
   fi
-  say "$(t "Restauration de $last" "Restoring $last")"
-  ask "$(t "Remettre tes anciens fichiers et mettre de côté ceux ajoutés par l'installation (rien n'est supprimé) ?" "Put your old files back and move aside the ones added by the install (nothing is deleted)?")" n || exit "$ANNULE"
-  preparer_restauration
-  # Un fichier ajouté par l'installation peut avoir été modifié depuis (tes réglages, ton travail) : il est déplacé, avec
-  # son chemin, dans un dossier horodaté de la sauvegarde ; rien n'est supprimé. Pour le récupérer : le remettre à sa place.
-  ECARTE="$last/ecarte-$(date +%Y%m%d-%H%M%S)"
-  ecartes=0
-  # Les arbres remplacés sont remis en bloc, comme Neovim dans les anciennes sauvegardes.
-  blocs=()
-  while IFS= read -r rel; do
-    [ -n "$rel" ] || continue
-    case "$rel" in /*|..|../*|*/..|*/../*) warn "$(t "chemin ignoré : $rel" "path ignored: $rel")"; continue ;; esac
-    [ -e "$last/$rel" ] || [ -L "$last/$rel" ] || continue
-    blocs+=("$rel")
-    if [ -e "$HOME/$rel" ] || [ -L "$HOME/$rel" ]; then
-      mkdir -p "$ECARTE/$(dirname "$rel")"
-      mv -- "$HOME/$rel" "$ECARTE/$rel" || die "$(t "impossible de mettre de côté : ~/$rel ; restauration interrompue." "couldn't move aside: ~/$rel; restore stopped.")"
-      ecartes=$((ecartes + 1))
+  if [ -n "$premiere" ] && [ "$derniere" = "$premiere" ]; then ORIGINE=1; fi   # une seule installation : même retour
+  crees=(); fichiers=(); blocs=()
+  declare -A vu=() venant_de=()
+  hors_retour=(-path ./system -prune -o -path ./silencieux -prune -o -path ./.maj -prune -o -path './ecarte-*' -prune)   # jamais remis
+  verifier_lisibles() { # avant le premier déplacement : une sauvegarde sautée ferait remettre une mauvaise version
+    local bk mauvais
+    for bk in "$@"; do
+      mauvais="$({ cd "$bk" && find . "${hors_retour[@]}" -o ! -type l ! -readable -print -quit; } 2>&1 || true)"
+      [ -z "$mauvais" ] || die "$(t "Sauvegarde illisible : $bk (${mauvais%%$'\n'*}). Rien n'a changé. Rends-la lisible (chmod -R u+rX) puis relance." "Unreadable backup: $bk (${mauvais%%$'\n'*}). Nothing changed. Make it readable (chmod -R u+rX), then run this again.")"
+    done
+  }
+  if [ "${ORIGINE:-0}" = 1 ]; then
+    verifier_lisibles "${SAUVEGARDES[@]}"
+    [ -n "$premiere" ] || die "$(t "La première sauvegarde a été effacée : ton bureau d'avant l'installation ne peut plus être remis. Rien n'a changé." "The first backup was deleted: your desktop from before the install can't be put back any more. Nothing changed.")"
+    while [ "${SAUVEGARDES[0]}" != "$premiere" ]; do SAUVEGARDES=("${SAUVEGARDES[@]:1}"); done
+    doubles="$(printf '%s\n' "${SAUVEGARDES[@]##*/}" | uniq -d)"
+    [ -z "$doubles" ] || die "$(t "Deux sauvegardes portent le même nom (${doubles%%$'\n'*}) dans $STATE et $OLD_STATE : impossible de savoir laquelle vient en premier. Rien n'a changé. Déplace ailleurs celle qui est en trop, puis relance." "Two backups have the same name (${doubles%%$'\n'*}) in $STATE and $OLD_STATE: no way to tell which came first. Nothing changed. Move the extra one elsewhere, then run this again.")"
+    # Repères et noms anglais des commandes : ajoutés par l'installation sans être toujours notés dans les sauvegardes
+    crees=(.config/nc/depot .config/nc/version-installee .config/nc/version-amont "${STATE#"$HOME"/}/rendu-installe.json")
+    for paire in ${NOMS_ANGLAIS:-}; do
+      if [ "$(readlink "$HOME/.local/bin/${paire%%:*}" 2>/dev/null)" = "${paire#*:}" ]; then crees+=(".local/bin/${paire%%:*}"); fi
+    done
+    # Fichiers fabriqués ici, reconnus à leur marque : thème d'icônes NC, lanceurs copiés, variables uwsm (déjà dans l'ancien uwsm/env)
+    [ ! -d "$HOME/.local/share/icons/NC" ] || crees+=(.local/share/icons/NC)
+    while IFS= read -r rel; do crees+=("${rel#"$HOME"/}"); done < <(
+      grep -lsE '^X-NC-[A-Za-z]+=|^# Ce fichier est à toi : noctalia-config ' "$HOME"/.local/share/applications/*.desktop "$HOME/.config/uwsm/env.d/perso" || true
+      find "$HOME/.local/share/icons/hicolor/scalable/apps" -name 'nc-*.svg' 2>/dev/null || true)
+    for rel in "${crees[@]}"; do vu["$rel"]=1; done
+    say "$(t "Restauration du bureau d'avant l'installation ($premiere)" "Restoring your desktop from before the install ($premiere)")"
+    question="$(t "Remettre tes fichiers d'avant la toute première installation, et mettre de côté tout ce que l'installation et les mises à jour ont ajouté ou changé (rien n'est supprimé) ?" "Put back your files from before the very first install, and move aside everything the install and the updates added or changed (nothing is deleted)?")"
+  else
+    if [ -f "$derniere/.maj/journal.json" ]; then
+      die "$(t "Cette sauvegarde est liée à une mise à jour : utilise nc-maj revenir pour restaurer aussi la version du bureau. Pour retrouver ton bureau d'avant l'installation : $REPO/install.sh --restore --origine" "This backup belongs to an update: use nc-update revenir to restore the desktop version too. To get back your desktop from before the install: $REPO/install.sh --restore --origine")"
     fi
-  done < <({ [ ! -f "$last/.remplaces" ] || cat "$last/.remplaces"; [ ! -d "$last/.config/nvim" ] || printf '%s\n' .config/nvim; } | sort -u)
-  if [ -f "$last/.created" ]; then
-    while IFS= read -r rel; do
-      [ -n "$rel" ] || continue
-      case "$rel" in /*|..|../*|*/..|*/../*) warn "$(t "chemin ignoré : $rel" "path ignored: $rel")"; continue ;; esac
-      [ -e "${HOME:?}/$rel" ] || [ -L "${HOME:?}/$rel" ] || continue
-      mkdir -p "$ECARTE/$(dirname "$rel")"
-      if mv -- "${HOME:?}/$rel" "$ECARTE/$rel"; then ecartes=$((ecartes + 1)); else die "$(t "impossible de mettre de côté : ~/$rel ; restauration interrompue." "couldn't move aside: ~/$rel; restore stopped.")"; fi
-    done < "$last/.created"
+    SAUVEGARDES=("$derniere")
+    verifier_lisibles "$derniere"
+    say "$(t "Restauration de $derniere" "Restoring $derniere")"
+    question="$(t "Remettre tes anciens fichiers et mettre de côté ceux ajoutés par l'installation (rien n'est supprimé) ?" "Put your old files back and move aside the ones added by the install (nothing is deleted)?")"
   fi
-  [ "$ecartes" -eq 0 ] || info "$(t "$ecartes élément(s) mis de côté (pas supprimés) : $ECARTE" "$ecartes item(s) moved aside (not deleted): $ECARTE")"
+  ask "$question" n || exit "$ANNULE"
+  preparer_restauration
+  # Un fichier ajouté ou remplacé par l'installation peut avoir été modifié depuis (tes réglages, ton travail) : il est rangé,
+  # avec son chemin, dans un dossier horodaté de la sauvegarde, neuf à chaque retour ; rien n'est supprimé. Pour le récupérer :
+  # le remettre à sa place.
+  ECARTE="$(mktemp -d "${SAUVEGARDES[0]}/ecarte-$(date +%Y%m%d-%H%M%S)-XXXXXX")"
+  ecartes=0
+  mettre_de_cote() { # mettre_de_cote REL : déplace ce qui est à cet endroit, s'il y a quelque chose
+    [ -e "${HOME:?}/$1" ] || [ -L "${HOME:?}/$1" ] || return 0
+    mkdir -p "$ECARTE/$(dirname "$1")"
+    mv -- "${HOME:?}/$1" "$ECARTE/$1" || die "$(t "impossible de mettre de côté : ~/$1 ; restauration interrompue." "couldn't move aside: ~/$1; restore stopped.")"
+    ecartes=$((ecartes + 1))
+  }
+  a_traiter() { # a_traiter REL : chemin sûr, que ni lui ni un dossier au-dessus ne vient déjà d'une sauvegarde plus ancienne
+    local r="$1"
+    [ -n "$r" ] || return 1
+    case "$r" in /*|..|../*|*/..|*/../*) warn "$(t "chemin ignoré : $r" "path ignored: $r")"; return 1 ;; esac
+    while [ -z "${vu[$r]+x}" ]; do
+      case "$r" in */*) r="${r%/*}" ;; *) vu["$1"]=1; return 0 ;; esac
+    done
+    return 1
+  }
+  # La plus ancienne sauvegarde qui parle d'un chemin dit ce qu'il y avait là avant : ce fichier, ou rien.
+  for bk in "${SAUVEGARDES[@]}"; do
+    # Les arbres remplacés sont remis en bloc, comme Neovim dans les anciennes sauvegardes.
+    while IFS= read -r rel; do
+      if { [ -e "$bk/$rel" ] || [ -L "$bk/$rel" ]; } && a_traiter "$rel"; then blocs+=("$rel"); venant_de["$rel"]="$bk"; fi
+    done < <({ [ ! -f "$bk/.remplaces" ] || cat "$bk/.remplaces"; [ ! -d "$bk/.config/nvim" ] || printf '%s\n' .config/nvim; } | sort -u)
+    while IFS= read -r rel; do
+      if a_traiter "$rel"; then crees+=("$rel"); fi
+    done < <([ ! -f "$bk/.created" ] || cat "$bk/.created")
+    while IFS= read -r -d '' rel; do
+      rel="${rel#./}"
+      if a_traiter "$rel"; then fichiers+=("$rel"); venant_de["$rel"]="$bk"; fi
+    done < <(cd "$bk" && find . "${hors_retour[@]}" -o \( -type f -o -type l \) ! -name .created ! -path ./.remplaces -print0)
+  done
+  for rel in "${blocs[@]}" "${crees[@]}"; do mettre_de_cote "$rel"; done
   for rel in "${blocs[@]}"; do
     mkdir -p "$HOME/$(dirname "$rel")"
-    cp -a -- "$last/$rel" "$HOME/$rel"
+    cp -a -- "${venant_de[$rel]}/$rel" "$HOME/$rel"
   done
-  (cd "$last" && find . -path ./system -prune -o -path ./silencieux -prune -o -path ./.maj -prune -o -path './ecarte-*' -prune -o \( -type f -o -type l \) ! -name .created ! -path ./.remplaces -print0 |
-    while IFS= read -r -d '' f; do
-      for rel in "${blocs[@]}"; do
-        [[ "$f" != "./$rel" && "$f" != "./$rel/"* ]] || continue 2
-      done
-      mkdir -p "$HOME/$(dirname "$f")"; cp -a "$last/$f" "$HOME/$f"
-    done)
-  [ -d "$last/system" ] && warn "$(t "Fichiers système sauvegardés dans $last/system : à remettre à la main avec sudo si besoin." "System files backed up in $last/system: put them back by hand with sudo if needed.")"
+  for rel in "${fichiers[@]}"; do
+    f="${venant_de[$rel]}/$rel"
+    if [ -L "$f" ] || [ ! -f "$HOME/$rel" ]; then
+      mettre_de_cote "$rel"   # un lien, un dossier ou un lien cassé : cp ne saurait pas le remplacer
+    elif ! cmp -s -- "$f" "$HOME/$rel"; then
+      # Copie du contenu, pas déplacement : cp écrit ensuite à travers un lien symbolique (stow), qui reste
+      mkdir -p "$ECARTE/$(dirname "$rel")"
+      cp -L --preserve=mode,timestamps -- "$HOME/$rel" "$ECARTE/$rel" || die "$(t "impossible de mettre de côté : ~/$rel ; restauration interrompue." "couldn't move aside: ~/$rel; restore stopped.")"
+      ecartes=$((ecartes + 1))
+    fi
+    mkdir -p "$HOME/$(dirname "$rel")"
+    cp -a -- "$f" "$HOME/$rel" || die "$(t "impossible de remettre : ~/$rel ; restauration interrompue." "couldn't put back: ~/$rel; restore stopped.")"
+  done
+  rmdir -- "$ECARTE" 2>/dev/null ||      # vide : rien n'a été mis de côté
+    info "$(t "$ecartes élément(s) mis de côté (pas supprimés) : $ECARTE" "$ecartes item(s) moved aside (not deleted): $ECARTE")"
+  for bk in "${SAUVEGARDES[@]}"; do
+    if [ -f "$bk/silencieux/resume.txt" ]; then
+      info "$(t "Services et réglages du bureau (pas des fichiers) : pour les remettre aussi, suis $bk/silencieux/resume.txt" "Services and desktop settings (not files): to put them back too, follow $bk/silencieux/resume.txt")"
+      break   # la plus ancienne : les valeurs d'avant l'installation
+    fi
+  done
+  for bk in "${SAUVEGARDES[@]}"; do
+    [ ! -d "$bk/system" ] || warn "$(t "Fichiers système sauvegardés dans $bk/system : à remettre à la main avec sudo si besoin." "System files backed up in $bk/system: put them back by hand with sudo if needed.")"
+  done
+  if [ "${ORIGINE:-0}" = 1 ]; then
+    printf 'apres %s\n' "${derniere##*/}" > "$STATE/origine"
+  elif [ -n "$premiere" ]; then
+    info "$(t "Pour revenir avant la toute première installation : $REPO/install.sh --restore --origine" "To go back to before the very first install: $REPO/install.sh --restore --origine")"
+  fi
   ok "$(t "Fichiers restaurés. Ferme puis rouvre ta session." "Files restored. Log out and back in.")"
   exit 0
 fi
@@ -1610,7 +1718,10 @@ sortie_install() {
   if [ "${NC_UI:-0}" = 1 ]; then nc_ui_fin "$code"; fi
   # Pas de sauvegarde vide : les dossiers laissés vides par les sauvegardes retirées (dossiers utilisateur, signets), puis
   # $BK lui-même s'il ne garde rien. rmdir ne retire qu'un dossier vide : rien d'autre n'est touché.
-  if [ -n "${BK:-}" ] && [ -d "$BK" ]; then rmdir -- "$BK/.config/gtk-3.0" "$BK/.config" "$BK" 2>/dev/null || true; fi
+  if [ -n "${BK:-}" ] && [ -d "$BK" ]; then
+    rmdir -- "$BK/.config/gtk-3.0" "$BK/.config" "$BK" 2>/dev/null || true
+    (noter_origine) 2>/dev/null || true   # sous-shell : quoi qu'il arrive, le code de sortie reste celui de l'installation
+  fi
   exit "$code"
 }
 trap 'sortie_install 130' INT
@@ -1986,6 +2097,7 @@ if ! resultat="$(maj_fichiers "$ACTION_RENDU" "$BK" "$FAMILY" "$MODE" "$NIXOS_TE
   die "$resultat"
 fi
 read -r copied same hypr_changed <<<"$resultat"
+BILAN_MAJ="${resultat#"${resultat%%$'\n'*}"}"   # après la première ligne : ce qui n'a pas pu être mis à jour
 if [ -n "${POLICE_STAGE:-}" ]; then
   mv -fT -- "$POLICE_STAGE" "$POLICE_ICONES"
   fc-cache -f "$(dirname "$POLICE_ICONES")" >/dev/null 2>&1 || true
@@ -2327,6 +2439,9 @@ noter_version() {
   if [ "$MAJ" = 1 ]; then
     maj_fichiers finish "$BK" || die "$(t "Impossible de noter la version installée." "Could not record the installed version.")"
     MAJ_COMMENCE=0
+    if [ -n "$BILAN_MAJ" ]; then
+      maj_lignes "$(t "Fichiers à toi laissés de côté par cette mise à jour :" "Your files this update left alone:")$BILAN_MAJ"
+    fi
   else
     local tete amont=""
     if [ -e "$REPO/.git" ] && tete="$(git -C "$REPO" rev-parse --verify HEAD 2>/dev/null)"; then
@@ -2793,10 +2908,7 @@ else
   info "$(t "Dans ta session Hyprland, lance :" "In your Hyprland session, run:") systemctl --user enable --now noctalia.service nc-theme-sync.path nc-carousel-thumbs.path nc-profile-sync.service nc-pouls.service nc-ecran-externe.service nc-couvercle.service nc-bt-appel.service hypridle.service$([ "$ILE" = quickshell ] && echo " nc-ile.service")"
 fi
 # Santé Garmin (--garmin ou la question) : aussi sans session systemd ; un échec n'arrête pas l'installation
-if [ "$GARMIN" = 1 ]; then   # Santé Garmin : un échec n'arrête pas l'installation
-  mkdir -p "$HOME/.config/nc"
-  { grep -v '^GARMIN_ACTIF=' "$HOME/.config/nc/reglages.conf" 2>/dev/null; echo 'GARMIN_ACTIF=oui'; } > "$HOME/.config/nc/reglages.conf.tmp" &&
-    mv "$HOME/.config/nc/reglages.conf.tmp" "$HOME/.config/nc/reglages.conf"
+if [ "$GARMIN" = 1 ] && "$HOME/.local/bin/nc-reglages" set GARMIN_ACTIF oui >/dev/null; then
   NCG="$HOME/.local/bin/nc-garmin"; [ "${NC_INSTALLER_TEST:-}" = 1 ] && [ -n "${NC_GARMIN_BIN:-}" ] && NCG="$NC_GARMIN_BIN"   # faux outil des tests
   "$NCG" installer ||
     warn "$(t "Le connecteur Garmin n'a pas pu s'installer : réessaie depuis nc-reglages → Santé Garmin." "The Garmin connector could not be installed: try again from nc-settings → Garmin Health.")"

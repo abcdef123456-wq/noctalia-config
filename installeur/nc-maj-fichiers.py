@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import stat
 import subprocess
 import sys
@@ -30,6 +31,11 @@ EXCLUS = {'.config/nc/assistant.conf', '.config/nc/reglages.conf', '.config/nc/f
            '.config/MangoHud/MangoHud.conf', DEPOT, VERSION, AMONT, PENDING, ETAT}
 PLUGIN = '.local/share/nc/plugins/nc-gestes/'
 RACINES = ('home', 'plugins/nc-gestes/Makefile', 'plugins/nc-gestes/src')
+# Une nouvelle version impossible à fusionner attend ici, sous son chemin et avec ses droits : posée à côté du fichier,
+# elle serait une commande de plus dans ~/.local/bin ou une entrée du menu Scripts de Nautilus.
+A_FUSIONNER = STATE + '/a-fusionner/'
+# Chargés ensemble par l'île, la barre ou le compilateur : un seul fichier resté dans une autre version suffit à tout couper.
+ENSEMBLES = ('.config/quickshell/', '.local/share/noctalia/plugins/', PLUGIN)
 
 
 class Erreur(Exception):
@@ -111,7 +117,7 @@ def texte(base, rel):
     return os.fsdecode(f[0]).rstrip('\n') if f is not None else ''
 
 
-def atomique(p, data, mode=0o600):
+def atomique(p, data, mode=0o600, controle=lambda: None):
     p.parent.mkdir(parents=True, exist_ok=True)
     fd, provisoire = tempfile.mkstemp(prefix='.nc-', dir=p.parent)
     try:
@@ -120,6 +126,7 @@ def atomique(p, data, mode=0o600):
             os.fchmod(f.fileno(), mode)
             f.flush()
             os.fsync(f.fileno())
+        controle()  # au dernier moment : un disque lent laisse le temps d'enregistrer une édition
         os.replace(provisoire, p)
     finally:
         if os.path.exists(provisoire):
@@ -171,14 +178,15 @@ class Session:
             raise Erreur(t(f'Objet de sauvegarde corrompu : {ident[0]}', f'Corrupt backup object: {ident[0]}'))
         return data, ident[1]
 
-    def ecrire(self, rel, contenu):
+    def ecrire(self, rel, contenu, controle=lambda: None):
         p = chemin(self.home, rel)
         if p is None:
             raise Erreur(t(f'Chemin devenu inaccessible : ~/{rel}', f'Path is now inaccessible: ~/{rel}'))
         if contenu is None:
+            controle()
             p.unlink(missing_ok=True)
         else:
-            atomique(p, *contenu)
+            atomique(p, *contenu, controle)
 
     def pending(self):
         marque = texte(self.home, PENDING)
@@ -283,7 +291,9 @@ class Session:
             if actuel == avant:
                 continue
             if actuel not in (apres, origine):
-                conflits.append(rel)
+                # Une copie à fusionner déjà reprise ou retirée reste comme elle est, sans bloquer le retour.
+                if not rel.startswith(A_FUSIONNER):
+                    conflits.append(rel)
             else:
                 # Vérifier toutes les sauvegardes avant d'écrire le moindre fichier.
                 self.charger_avant(bk, j, rel, avant)
@@ -360,6 +370,11 @@ def sources(repo, suivi):
 
 def rel_home(rel):
     return rel[5:] if rel.startswith('home/') else PLUGIN + rel[len('plugins/nc-gestes/'):]
+
+
+def ensemble(rel):
+    # Hyprland : sans raccourcis.lua ou ecrans.lua, la session n'est plus utilisable.
+    return rel.startswith(ENSEMBLES) or (rel.startswith('.config/hypr/') and rel.endswith('.lua'))
 
 
 def personnel(rel):
@@ -448,10 +463,12 @@ def choix(base, local, candidat, legacy=False):
         return ('remove' if candidat is None else 'update'), candidat
     if base is not None and candidat == base:
         return 'keep', local
+    if candidat is None:
+        return 'orphan', local
     if base is None:
         return ('new', candidat) if local is None else ('unknown', local)
-    if local is None or candidat is None:
-        return 'conflict', local
+    if local is None:
+        return 'deleted', None
     a, la = comparable
     b, lb = base
     c, lc = candidat
@@ -470,7 +487,21 @@ LIBELLES = {
     'path': ('Conflit : le type de chemin a changé', 'Conflict: path type changed'),
     'unknown': ('Conflit : base installée inconnue', 'Conflict: unknown installed base'),
     'conflict': ('Conflit : modifications incompatibles', 'Conflict: incompatible changes'),
+    'deleted': ('Supprimé par toi, laissé supprimé', 'Deleted by you, left deleted'),
+    'orphan': ("N'est plus fourni, ta version est gardée", 'No longer provided, your version is kept'),
+    'aside': ('Garder ta version, impossible à fusionner', 'Keep your version, cannot be merged'),
+    'wait': ('Ta version est toujours à fusionner', 'Your version is still to be merged'),
+    'replace': ('Remplacer, ta version est déjà copiée', 'Replace, your version is already copied'),
 }
+A_LIRE = ('deleted', 'orphan', 'aside', 'wait', 'replace')  # redits à la fin de la mise à jour
+FUSIONNER = ('Nouvelle version : {nom} ; reprends ce que tu veux dans ton fichier, puis supprime cette copie.',
+             'New version: {nom}; take what you want into your file, then delete this copy.')
+DEBLOQUER = ('Pour débloquer : cp -- {rel} {nom} && nc-maj (la nouvelle version prend la place de ton fichier, à toi de '
+             'reporter tes changements depuis cette copie).',
+             'To unblock: cp -- {rel} {nom} && nc-update (the new version replaces your file; bring your changes back '
+             'from this copy).')
+AIDES = {'aside': FUSIONNER, 'wait': FUSIONNER, 'conflict': DEBLOQUER, 'unknown': DEBLOQUER,
+         'replace': ('Ta version : {nom}', 'Your version: {nom}')}
 
 
 class Plan:
@@ -512,6 +543,7 @@ class Plan:
                 self.note(rel, 'new')
                 self.changements[rel] = (None, src, True)  # pas de lecture d'une image pour l'aperçu
                 continue
+            nom = None
             local = (dst.read_bytes(), stat.S_IMODE(typ)) if typ is not None and not lien_nix else None
             candidat = (rendu.rendre(rel, src[0].read_bytes()), src[1]) if src else None
             if depot is None:
@@ -524,12 +556,14 @@ class Plan:
                 else:
                     etat, valeur = ('new' if local is None else 'update'), candidat
             elif local == candidat:
-                etat, valeur = 'same', local
+                etat, valeur, nom = self.sans_fusion(rel, 'same', local, None, local, candidat)
             else:
                 ancien = self.rendu.get(rel)
                 entree = legacy.blobs.get(rel) if legacy is not None else None
                 base = session.charger(ancien) if ancien else legacy.base(rel) if entree else None
                 etat, valeur = choix(base, local, candidat, legacy is not None)
+                if entree and etat == 'new':  # base inconnue, mais la version installée l'avait posé
+                    etat, valeur = 'deleted', None
                 # Normaliser une fois les modes hérités d'un fichier déjà géré,
                 # sans changer les permissions d'un fichier personnel identique.
                 if entree and valeur is not None and etat not in ('unknown', 'conflict'):
@@ -538,13 +572,49 @@ class Plan:
                         valeur = (valeur[0], mode)
                         if etat == 'same':
                             etat = 'update'
-            self.note(rel, etat)
+                etat, valeur, nom = self.sans_fusion(rel, etat, valeur, base, local, candidat)
+            self.note(rel, etat, nom)
             if etat in ('unknown', 'conflict'):
                 continue
             if not perso:
                 self.candidats[rel] = candidat
             if valeur != local or etat == 'link':
                 self.changements[rel] = (local, valeur, etat == 'link')
+
+    def nom_libre(self, nom, *contenus):
+        """Premier nom absent, ou qui a déjà un de ces contenus : jamais un autre fichier de la personne."""
+        n, essai = 1, nom
+        while True:
+            f = fichier(self.session.home, essai)
+            if f is None or f[0] in contenus:
+                return essai, f
+            n += 1
+            essai = f'{nom}.{n}'
+
+    def sans_fusion(self, rel, etat, valeur, base, local, candidat):
+        """Un fichier impossible à fusionner reste intact ; la mise à jour continue si les autres s'en passent."""
+        impossible = etat in ('unknown', 'conflict')
+        if ensemble(rel):
+            if not impossible:
+                return etat, valeur, None
+            nom, copie = self.nom_libre(rel + '.ma-version', local[0])
+            return ('replace', candidat, nom) if copie else (etat, valeur, nom)
+        pose = A_FUSIONNER + rel
+        attend = fichier(self.session.home, pose)
+        connus = [f[0] for f in (base, candidat) if f]
+        # Tant que la copie est là, ta version n'a pas repris celle de la base : une fusion en perdrait une partie.
+        if impossible or (attend and etat == 'merge'):
+            nom, ancienne = self.nom_libre(pose, *connus)
+            if ancienne != candidat:
+                self.changements[nom] = (ancienne, candidat, False)
+            return 'aside', local, nom
+        if attend and etat == 'keep':
+            nom, copie = self.nom_libre(pose, *connus)
+            return 'wait', local, nom if copie else pose
+        if attend and attend[0] in connus:
+            self.note(pose, 'remove')
+            self.changements[pose] = (attend, None, False)
+        return etat, valeur, None
 
     def masque(self, rel):
         prefixe = 'Pictures/Wallpapers/'
@@ -555,13 +625,13 @@ class Plan:
             self.masques = set(p.read_bytes().splitlines()) if p.is_file() else set()
         return os.fsencode(rel[len(prefixe):]) in self.masques
 
-    def note(self, rel, etat):
+    def note(self, rel, etat, nom=None):
         if etat in ('unknown', 'conflict', 'path'):
             self.conflit = True
         if etat == 'same':
             self.same += 1
         elif etat != 'link':
-            self.lignes.append((rel, etat))
+            self.lignes.append((rel, etat, nom))
 
     def jeton(self):
         # Inclure le rendu, même s'il n'est pas posé parce que la fusion garde le fichier local.
@@ -571,9 +641,16 @@ class Plan:
 
     def imprimer(self):
         print(self.jeton())
-        for rel, etat in self.lignes:
-            print(f'{t(*LIBELLES[etat])} : ~/{rel!s}'.replace('\n', r'\n').replace('\r', r'\r'))
+        self.expliquer(LIBELLES)
         print(t(f'{self.same} fichier(s) inchangé(s).', f'{self.same} unchanged file(s).'))
+
+    def expliquer(self, etats):
+        for rel, etat, nom in self.lignes:
+            if etat not in etats:
+                continue
+            print(f'{t(*LIBELLES[etat])} : ~/{rel!s}'.replace('\n', r'\n').replace('\r', r'\r'))
+            if nom:
+                print('  ' + t(*AIDES[etat]).format(rel='~/' + shlex.quote(rel), nom='~/' + shlex.quote(nom)))
 
     def appliquer(self, bk, update):
         s = self.session
@@ -625,12 +702,16 @@ class Plan:
             journal['rendu'] = self.rendu
             ecrire_journal(bk, journal)
         for rel, contenu in changements.items():
-            if update and signature(fichier(s.home, rel)) != journal['fichiers'][rel][0]:
-                raise Erreur(t(f'Fichier modifié pendant la copie : ~/{rel}', f'File changed during copying: ~/{rel}'))
-            s.ecrire(rel, contenu)
+            def intact():
+                if update and signature(fichier(s.home, rel)) != journal['fichiers'][rel][0]:
+                    del journal['fichiers'][rel]  # jamais remplacé : l'abandon n'a pas à le remettre
+                    ecrire_journal(bk, journal)
+                    raise Erreur(t(f'Fichier modifié pendant la copie : ~/{rel}', f'File changed during copying: ~/{rel}'))
+            s.ecrire(rel, contenu, intact)
         if nouvel_etat is not None:
             s.ecrire(ETAT, nouvel_etat)
         print(len(changements), self.same, int(any(rel.startswith('.config/hypr/') for rel in changements)))
+        self.expliquer(A_LIRE)
 
 
 def main(args):

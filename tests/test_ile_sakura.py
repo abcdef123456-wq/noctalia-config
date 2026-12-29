@@ -204,7 +204,7 @@ SCENARIO = r'''
                 if (test.cliquer("nc-sakura-ouvrir-notifications")) test.etape++
             } else if (test.etape === 2) {
                 const liste = test.element("nc-sakura-notifs-liste")
-                if (!liste?.visible || !(s.height > 100)) return
+                if (!liste?.visible || !(s.height > 100) || Math.abs(s.height - s.implicitHeight) > .5) return
                 if (!verifier(Etat.vueActive === "notifications" && liste.count === 2, "notifications réelles absentes")) return
                 if (!verifier(!Etat.controleOuvert && !test.element("nc-notifs-tout-effacer")?.visible,
                               "l’ancien panneau est encore affiché")) return

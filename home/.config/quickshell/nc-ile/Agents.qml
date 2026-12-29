@@ -67,7 +67,6 @@ Singleton {
     property string _signatureActives: ""
 
     function calculerSessionsActives() {
-        if (Reglages.iaCoupee) return { liste: [], sig: "" }
         var brutSessions = (a.donnees && a.donnees.sessions) || {}
         var brutDemandes = (a.donnees && a.donnees.demandes) || {}
         var maintenant = Etat.maintenant.getTime() / 1000
@@ -200,14 +199,13 @@ Singleton {
         target: Reglages
         ignoreUnknownSignals: true
         function onValeursChanged() { a.synchroniserSessionsActives() }
-        function onIaCoupeeChanged() { a.synchroniserSessionsActives() }
     }
     Connections {
         target: Etat
         ignoreUnknownSignals: true
         function onMaintenantChanged() { a.synchroniserSessionsActives() }
     }
-    readonly property bool aActivite: !Reglages.iaCoupee && sessionsActives.length > 0
+    readonly property bool aActivite: sessionsActives.length > 0
     readonly property int nbActives: sessionsActives.length
     readonly property int nbEnAttente: sessionsActives.filter(s => s.statut === "waiting").length
     readonly property int nbEnCours: sessionsActives.filter(s => s.statut === "working").length
@@ -399,9 +397,25 @@ Singleton {
         Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && printf %s \"$2\" > \"$1/$3\"; exec \"$4\" purger", "sh", dossier + "/reponses", choix, id,
                                  Quickshell.env("HOME") + "/.local/bin/nc-claude"])
     }
-    // Écrire à l'agent depuis l'île : tapé dans son terminal kitty, puis Entrée (nc-claude ecrire)
+    // Écrire à l'agent depuis l'île : tapé dans son terminal kitty, puis Entrée (nc-claude ecrire). Un refus (autorisation qui
+    // attend, agent parti) est écrit sur stderr : la page rend alors le texte avec la raison.
+    signal ecritureRefusee(string id, string texte, string raison)
+    readonly property bool ecritureEnCours: ecriture.running
     function ecrire(id, texte) {
-        if (texte.trim() !== "") Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/nc-claude", "ecrire", id, texte])
+        if (texte.trim() === "" || ecriture.running) return
+        ecriture.envoi = { id: id, texte: texte }
+        ecriture.command = [Quickshell.env("HOME") + "/.local/bin/nc-claude", "ecrire", id, texte]
+        ecriture.running = true
+    }
+    Process {
+        id: ecriture
+        property var envoi: ({})
+        stderr: StdioCollector {
+            onStreamFinished: {
+                var raison = text.trim().split("\n").pop().replace(/^nc-(claude|agents) ?: /, "")
+                if (raison !== "") a.ecritureRefusee(ecriture.envoi.id, ecriture.envoi.texte, raison)
+            }
+        }
     }
     // Son terminal, et dans kitty son onglet ; ramené s'il est réduit (nc-claude aller)
     function allerTerminal(pid, shell) {

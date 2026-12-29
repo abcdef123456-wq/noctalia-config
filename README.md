@@ -101,6 +101,7 @@ en charge** par l'installateur : il copie tout dans `~/.config` et `~/.local/sta
 | `./install.sh --no-system` | seulement ta session (aucune modification système, à part l'installation de paquets) |
 | `./install.sh --files-only` | seulement la copie des fichiers |
 | `./install.sh --restore` | remet tes fichiers comme avant la dernière installation |
+| `./install.sh --restore --origine` | remet ton bureau d'avant la toute première installation, même après des mises à jour |
 | `./install.sh --seulement killswitch` ou `energie` | seulement l'assistant root du kill switch VPN, ou celui des profils d'énergie : une question (non par défaut, `--oui` ne l'accepte pas), rien d'autre ; c'est ce que lance le bouton « Installer l'assistant… » de l'île |
 | `./install.sh --graphique` | ouvre l'installeur graphique (GTK4) s'il est possible, sinon continue dans le terminal |
 | `./install.sh --oui` | sans terminal (CI, ssh), répond aussi oui aux étapes de démarrage, de connexion et de pilotes, que le script saute sinon |
@@ -172,7 +173,7 @@ Pour retrouver une disposition à la demande, enregistre-la comme profil puis ap
 
 Au centre de la barre, une pilule noire comme l'île de l'iPhone : l'heure, ta musique (pochette, onde sonore). Elle
 s'étire quelques secondes pour le volume, la luminosité, un nouveau morceau, le chargeur, le profil d'énergie, le mode
-jeu. Un clic sur la pilule classique ouvre le lanceur (ou la page de l’activité en cours si elle est affichée).
+jeu. Un clic sur la pilule classique ouvre le lanceur, ou la page de l’activité en cours (dans l’île ou au centre de contrôle).
 Les capsules thématiques gardent leurs propres boutons. **Super + C** ouvre le centre de contrôle : Wi-Fi, Bluetooth, ne pas déranger,
 mode jeu, musique, curseurs verticaux de luminosité et de volume, lumière de nuit, halo musical, profil d'énergie,
 capture, notifications, réglages, verrouillage, extinction. **Appui long (ou clic droit)** sur Wi-Fi, Bluetooth ou le
@@ -726,11 +727,14 @@ nc-anim liste # les animations du bouton d'arrêt (nc-anim NOM pour en voir une)
 Tes fichiers personnels (`perso.lua`, `~/.zshrc.perso`, `perso.conf`), tes fonds d'écran, ta photo de profil et tes couleurs
 ne sont jamais remplacés.
 
-`nc-maj` intègre les commits personnels compatibles sans les réécrire. Un conflit indique les chemins concernés
-et interrompt la mise à jour avant la copie. Si tu as retouché un fichier fourni directement dans ton dossier
-personnel, la mise à jour garde les modifications compatibles. Pour les anciennes installations sans référence sûre,
-elle signale les différences qu'elle ne peut pas attribuer. Privilégie `perso.lua` pour tes règles Hyprland et tes écrans,
-et `nc-raccourci` pour tes raccourcis : ces fichiers ne sont pas à refusionner à chaque mise à jour.
+`nc-maj` intègre les commits personnels compatibles sans les réécrire ; un conflit Git interrompt la mise à jour avant
+la copie. Si tu as retouché un fichier fourni directement dans ton dossier personnel, la mise à jour garde les
+modifications compatibles. Quand les deux versions ne se fusionnent pas, la tienne reste en place, la nouvelle est rangée
+dans `~/.local/state/noctalia-config/a-fusionner/` et le reste est mis à jour ; un fichier que tu as supprimé reste supprimé
+(une très ancienne installation, qui n'a pas noté sa version, peut le remettre une fois).
+Les fichiers chargés ensemble (l'île, les modules `.lua` d'Hyprland, les plugins) arrêtent encore la mise à jour avant la
+copie : `nc-maj` affiche alors la commande qui garde ta version à part et débloque. Privilégie `perso.lua` pour tes règles
+Hyprland et tes écrans, et `nc-raccourci` pour tes raccourcis : ces fichiers ne sont pas à refusionner à chaque mise à jour.
 
 Si une ancienne version de `nc-maj` refuse tes commits et ne connaît pas `--apercu`, tu peux lancer
 le nouvel outil publié sur `main` sans déplacer ta branche :
@@ -745,6 +749,9 @@ Si le plan te convient, relance la commande sans `--apercu` et avec `--terminal`
 
 Après une interruption, `nc-maj revenir` restaure la sauvegarde liée à cette mise à jour. Il ne revient pas sur les
 paquets ni les réglages système, et ne remplace pas une retouche ultérieure sans la signaler.
+
+Pour retrouver ton bureau d'avant noctalia-config, lance `./install.sh --restore --origine` depuis le dépôt. Ce que
+l'installation et les mises à jour ont ajouté est mis de côté dans la première sauvegarde, jamais supprimé.
 
 **Sessions** (`nc-session`, **Super + Maj + W** ou `session ` dans le Spotlight) : enregistre la disposition du moment
 — applis ouvertes, leur bureau, leur place si elles sont libres, le dossier et le programme des terminaux (Neovim…) —
