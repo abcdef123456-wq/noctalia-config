@@ -71,7 +71,7 @@ class Assistant(unittest.TestCase):
         self.bin.mkdir(parents=True)
         self.run = self.root / "run"
         self.run.mkdir(mode=0o700)
-        for nom in ("nc-assistant", "nc-claude", "nc-demander", "nc-ia"):
+        for nom in ("nc-assistant", "nc-claude", "nc-ia"):
             shutil.copy2(BIN / nom, self.bin / nom)
         # Les IA installées sur la machine de test ne répondent pas à la place du faux serveur
         for nom in ("claude", "codex", "opencode", "gemini", "qwen", "omp"):
@@ -530,18 +530,15 @@ class Assistant(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(len(self.etat()["sessions"]), 8)
 
-    def test_spotlight_selection_and_json_contract(self):
-        # « assistant » (ancienne valeur du réglage) : JARVIS, par nc-ia
-        self.settings("SPOTLIGHT_IA=assistant\n")
-        self.assertEqual(self.cli("--ia", nom="nc-demander").stdout.strip(), "JARVIS")
-        r = self.cli("--flux", "test", nom="nc-demander")
+    def test_choix_de_jarvis_et_contrat_json(self):
+        r = self.cli("demander", "--ia", "jarvis", "--flux", "test", nom="nc-ia")
         self.assertEqual(r.returncode, 0, r.stderr)
         lignes = [json.loads(l) for l in r.stdout.splitlines()]
         self.assertEqual(lignes[0]["id"], "jarvis")
         self.assertEqual("".join(l.get("t", "") for l in lignes), "Bonjour\n$ echo ok")
         self.assertIn("Hyprland", self.server.recus[0][3]["prompt"])
         self.m.CONF.unlink()
-        r = self.cli("--flux", "test", nom="nc-demander")
+        r = self.cli("demander", "--ia", "jarvis", "--flux", "test", nom="nc-ia")
         self.assertEqual(r.returncode, 1)
         self.assertIn("configurer", json.loads(r.stdout)["t"])
 
@@ -818,30 +815,28 @@ class Assistant(unittest.TestCase):
 
 class InstallationPortable(unittest.TestCase):
     @unittest.skipUnless(shutil.which("lua"), "Lua requis pour le lanceur de repli")
-    def test_fallback_launcher_keeps_question_during_async_app_refresh(self):
+    def test_fallback_launcher_never_asks_the_ai(self):
         script = r'''
-local callbacks, launched, closed = {}, nil, false
+local callbacks, launched = {}, nil
 noctalia = {
  getenv = function() return "en" end, expandPath = function(p) return p end,
  readFile = function() return "" end, pluginDataDir = function() return nil end,
  outputs = function() return {} end, focusedOutputName = function() return nil end,
- fileExists = function() return true end,
+ fileExists = function() return true end, nowMs = function() return 0 end,
  string = { trim = function(s) return s:match("^%s*(.-)%s*$") end },
  json = { decode = function() return {} end },
  runAsync = function(args, callback)
-  if type(args) == "table" and args[2] == "terminal" then launched = args
+  if type(args) == "table" and args[1]:find("nc%-ia") then launched = args
   elseif callback then table.insert(callbacks, callback) end
  end,
 }
-panel = { close = function() closed = true end, setNeedsFrameTick = function() end }
+panel = { close = function() end, setNeedsFrameTick = function() end }
 dofile(arg[1])
 render = function() end
 onOpen("? a 'quote' and $(false)")
 for _, f in ipairs(callbacks) do f({exitCode=0,stdout="[]"}) end
 onKey("Return", true)
-assert(closed and launched and #launched == 4)
-assert(launched[1] == "~/.local/bin/nc-ia" and launched[2] == "terminal" and launched[3] == "--")
-assert(launched[4] == "a 'quote' and $(false)")
+assert(not launched, "une question part encore à l'IA")
 '''
         with tempfile.TemporaryDirectory() as d:
             harness = Path(d) / "launcher.lua"
@@ -1067,7 +1062,7 @@ class ReglagesAssistant(unittest.TestCase):
                 shutil.copy2(BIN / nom, bindir / nom)
             settings = root / ".config/nc/reglages.conf"
             settings.parent.mkdir(parents=True)
-            settings.write_text("SPOTLIGHT_IA=assistant\nASSISTANT_ILE=non\n")
+            settings.write_text("ILE_HEURE=non\nASSISTANT_ILE=non\n")
             original = settings.read_bytes()
             env = dict(os.environ, HOME=d, NC_LANGUE="en", USER="test-user", TERM="xterm")
             # Sans session graphique (serveur, SSH) : les questions dans le terminal ; avec, c'est la fenêtre de l'île

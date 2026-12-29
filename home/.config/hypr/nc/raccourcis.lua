@@ -91,12 +91,8 @@ touche(SUPER .. " + code:36", cmd(terminal),                       trad("Applis 
 touche(SUPER .. " + code:53", cmd("~/.local/bin/nc-code"),         trad("Applis et barre|Espace de code (projet, Neovim et agent IA)", "Code workspace (project, Neovim and AI agent)"))
 touche(SUPER .. " + SHIFT + code:38", cmd("~/.local/bin/nc-jarvis chat"),    trad("IA|Chat JARVIS", "JARVIS chat"))
 touche(SUPER .. " + CTRL + code:38", cmd("~/.local/bin/nc-jarvis tableau"), trad("IA|Cockpit JARVIS", "JARVIS dashboard"))
--- IA du bureau (nc-ia : celle choisie dans nc-reglages → Intelligence artificielle ; coupée, ces touches le disent)
-touche(SUPER .. " + code:31", cmd("~/.local/bin/nc-ia menu"), trad("IA|Résumer, traduire… le texte sélectionné", "Summarize, translate… the selected text"))
+-- IA du bureau (nc-ia : celle choisie dans nc-reglages → Intelligence artificielle ; coupée, cette touche le dit)
 touche(SUPER .. " + SHIFT + code:31", cmd("~/.local/bin/nc-ia capture"), trad("IA|Expliquer une zone de l'écran", "Explain an area of the screen"))
--- L'IA organise les fenêtres (« L'IA peut agir » : un plan, chaque action confirmée)
-touche(SUPER .. " + SHIFT + code:32", cmd("~/.local/bin/nc-ia organiser"), trad("IA|Organiser toutes les fenêtres et les bureaux", "Organize all windows and desktops"))
-touche(SUPER .. " + CTRL + code:32", cmd("~/.local/bin/nc-ia organiser --bureau"), trad("IA|Organiser les fenêtres de ce bureau", "Organize this desktop's windows"))
 -- Dictée partout (nc-dictee) : maintenir Super + D et parler, relâcher : le texte est écrit dans la fenêtre active ; un
 -- appui bref lance une dictée longue, le suivant l'écrit. Relâcher Super avant D finit aussi la dictée (sinon elle
 -- resterait ouverte) ; ce test-là ne lance rien tant qu'aucune dictée n'est en cours.
@@ -269,16 +265,7 @@ end
 
 local pas = { [113] = { -40, 0 }, [114] = { 40, 0 }, [111] = { 0, -40 }, [116] = { 0, 40 } }
 for code, d in pairs(pas) do
-    -- Sur un bureau rangé par l'IA (disposition nc-zones), la découpe bouge par un message de disposition
-    touche(SUPER .. " + CTRL + code:" .. code, function()
-        local w = hl.get_active_window()
-        local ws = w and w.workspace and w.workspace.id
-        if ws and nc.zones and nc.zones[ws] and not w.floating then
-            hl.dispatch(hl.dsp.layout("resize " .. d[1] .. " " .. d[2]))
-        else
-            hl.dispatch(hl.dsp.window.resize({ x = d[1], y = d[2], relative = true }))
-        end
-    end, trad("Fenêtres|Agrandir / rétrécir la fenêtre", "Grow / shrink the window"), { repeating = true })
+    touche(SUPER .. " + CTRL + code:" .. code, hl.dsp.window.resize({ x = d[1], y = d[2], relative = true }), trad("Fenêtres|Agrandir / rétrécir la fenêtre", "Grow / shrink the window"), { repeating = true })
 end
 
 -- Épingler : la fenêtre devient flottante et reste au même endroit sur tous les bureaux (même touche pour libérer)

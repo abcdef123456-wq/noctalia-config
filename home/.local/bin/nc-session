@@ -6,11 +6,11 @@
                                  aperçu de l'écran (réglage SESSIONS_CAPTURE ; sans grim, le schéma seul)
   nc-session ouvrir NOM          la rouvre : son fond, son profil d'énergie, Ne pas déranger, les autres fenêtres
                                  fermées si demandé, puis les applis déjà ouvertes vont sur leur bureau, les autres sont
-                                 lancées puis placées dès que leur fenêtre apparaît ; enfin les noms et zones des bureaux
+                                 lancées puis placées dès que leur fenêtre apparaît ; enfin les noms des bureaux
   nc-session liste [--json]      les sessions enregistrées
   nc-session json                tout, pour le carrousel des sessions (une ligne JSON)
   nc-session modifier NOM CLE VALEUR   icone, couleur, fond, profil, npd, demarrage, fermer_autres, raccourci,
-                                 bureau.ID.nom, fenetre.N.inclure, fenetre.N.dossier, fenetre.N.commande, zones.ID
+                                 bureau.ID.nom, fenetre.N.inclure, fenetre.N.dossier, fenetre.N.commande
                                  (VALEUR vide : remise à défaut)
   nc-session renommer NOM NOUVEAU · nc-session dupliquer NOM COPIE · nc-session apercu NOM (refait la capture)
   nc-session supprimer NOM
@@ -66,11 +66,11 @@ DOC_EN = """nc-session: your window layouts per project (“Dev”, “Classes�
                              SESSIONS_CAPTURE; without grim, the outline only)
   nc-session open NAME       reopens it: its wallpaper, power profile, Do Not Disturb, other windows closed if asked,
                              then apps already open go to their desktop, the others are started then placed as soon as
-                             their window appears; finally the desktop names and zones
+                             their window appears; finally the desktop names
   nc-session list [--json]   the saved sessions
   nc-session json            everything, for the session carousel (one JSON line)
   nc-session edit NAME KEY VALUE   icone, couleur, fond, profil, npd, demarrage, fermer_autres, raccourci,
-                             bureau.ID.nom, fenetre.N.inclure, fenetre.N.dossier, fenetre.N.commande, zones.ID
+                             bureau.ID.nom, fenetre.N.inclure, fenetre.N.dossier, fenetre.N.commande
                              (empty VALUE: back to default)
   nc-session rename NAME NEW · nc-session duplicate NAME COPY · nc-session preview NAME (takes the capture again)
   nc-session delete NAME
@@ -136,7 +136,7 @@ TOUCHES = {"entrée", "entree", "enter", "return", "espace", "space", "tab", "é
 
 def defauts():
     return dict(icone=None, couleur=None, fond=None, profil="garder", npd=False, demarrage=False, fermer_autres="non",
-                raccourci=None, bureaux_noms={}, zones={})
+                raccourci=None, bureaux_noms={})
 
 
 def completer(d):
@@ -148,9 +148,8 @@ def completer(d):
             s[k] = defauts()[k]
     for k in ("npd", "demarrage"):
         s[k] = s[k] is True
-    for k in ("bureaux_noms", "zones"):
-        if not isinstance(s[k], dict):
-            s[k] = {}
+    if not isinstance(s["bureaux_noms"], dict):
+        s["bureaux_noms"] = {}
     s["fenetres"] = [dict(e, inclure=e.get("inclure", True) is not False) for e in d.get("fenetres", []) if isinstance(e, dict)]
     return s
 
@@ -598,9 +597,9 @@ def enregistrer(nom):
         fenetres.append(e)
     if not fenetres:
         raise Erreur(T("Aucune fenêtre à enregistrer.", "No window to save."))
-    # Réenregistrée : sa personnalisation est gardée (pas ses zones : elles désignent les fenêtres par leur rang)
+    # Réenregistrée : sa personnalisation est gardée
     try:
-        d = {k: v for k, v in completer(lire(nom)[1]).items() if k in defauts() and k != "zones"}
+        d = {k: v for k, v in completer(lire(nom)[1]).items() if k in defauts()}
     except Erreur:
         d = {}
     utilises = {e["ecran"] for e in fenetres}
@@ -932,39 +931,12 @@ def demander_fermer(nom):
     return 0
 
 
-def lua_zone(n, par_indice, prof=0):
-    """L'arbre de zones d'une session (feuilles : rang de la fenêtre) en arbre nc-zones (feuilles : adresse) ; une
-    fenêtre absente est retirée, sa voisine prend sa place."""
-    if prof > 16 or not isinstance(n, dict):
-        return None
-    if "f" in n:
-        a = par_indice.get(n["f"]) if isinstance(n["f"], int) else None
-        return f'{{ f = "{a}" }}' if a and re.fullmatch(r"0x[0-9a-fA-F]+", a) else None
-    a, b = lua_zone(n.get("a"), par_indice, prof + 1), lua_zone(n.get("b"), par_indice, prof + 1)
-    if not (a and b):
-        return a or b
-    try:
-        r = min(max(float(n.get("r") or 0.5), 0.1), 0.9)
-    except (TypeError, ValueError):
-        r = 0.5
-    return f'{{ sens = "{"h" if n.get("sens") == "h" else "v"}", r = {r}, a = {a}, b = {b} }}'
-
-
-def etapes_apres(s, adresses):
-    """Après les fenêtres (leurs bureaux existent, leurs adresses sont connues) : noms des bureaux, puis zones."""
-    # d. Les noms des bureaux (comme « Nommer ce bureau » de l'IA)
+def etapes_apres(s):
+    """Après les fenêtres (leurs bureaux existent) : les noms des bureaux."""
     for b, n in s["bureaux_noms"].items():
         if str(b).isdigit() and isinstance(n, str) and n and n.isprintable():
             if not dispatch(f"hl.dsp.workspace.rename({{ workspace = {int(b)}, name = {lua_texte(n)} }})"):
                 avertir(T(f"Bureau {int(b)} : Hyprland a refusé son nom.", f"Desktop {int(b)}: Hyprland refused its name."))
-    # e. Les zones (nc.zones_poser), si la disposition nc-zones est chargée dans Hyprland
-    zones = {b: z for b, z in s["zones"].items() if str(b).isdigit()}
-    if zones and executer(["hyprctl", "eval", "if not (nc and nc.zones_dispo) then error('absent') end"], 5):
-        par_indice = {i: adresses[id(e)] for i, e in enumerate(s["fenetres"]) if id(e) in adresses}
-        for b, z in zones.items():
-            lua = lua_zone(z, par_indice)
-            if lua:
-                executer(["hyprctl", "eval", f"nc.zones_poser({int(b)}, {lua})"], 5)
 
 
 def _ouvrir(nom, delai, anciennes=()):
@@ -973,7 +945,7 @@ def _ouvrir(nom, delai, anciennes=()):
     etapes_avant(s)
     avant = clients()
     pris = set()
-    adresses = {}                                       # id(entrée) : adresse de sa fenêtre (pour les zones)
+    adresses = {}                                       # id(entrée) : adresse de sa fenêtre
     lances = []                                         # entrées lancées : leurs fenêtres seront placées dès qu'elles s'ouvrent
     fenetres = [e for e in s["fenetres"] if e["inclure"]]
     for e in fenetres:
@@ -1011,8 +983,8 @@ def _ouvrir(nom, delai, anciennes=()):
                 regles[n] = (n, *cb)                            # notée avant d'être posée : retirée même si on est tué
                 noter_regles(list(regles.values()))
                 regle(n, *cb)
-        res = attendre(fenetres, lances, avant, delai, adresses)
-        etapes_apres(s, adresses)
+        res = attendre(fenetres, lances, avant, delai)
+        etapes_apres(s)
         fini = True
     finally:
         # Même après une erreur (lancement, Hyprland qui ne répond plus, arrêt) : chaque règle posée est retirée. Un
@@ -1031,8 +1003,7 @@ def _ouvrir(nom, delai, anciennes=()):
     return res
 
 
-def attendre(fenetres, lances, avant, delai, adresses=None):
-    adresses = {} if adresses is None else adresses
+def attendre(fenetres, lances, avant, delai):
     for e in lances:
         raison = lancer(e)
         if raison:
@@ -1055,7 +1026,6 @@ def attendre(fenetres, lances, avant, delai, adresses=None):
             e = min(candidates, key=lambda x: places[id(x)])        # deux fenêtres d'une même appli : une chacune
             connues.add(c["address"])
             places[id(e)] += 1
-            adresses[id(e)] = c["address"]                          # la dernière : la vraie, après l'écran de chargement
             derniere = time.time()
             placer(c["address"], e)
         if all(places.values()) and time.time() - derniere > calme:
@@ -1182,22 +1152,6 @@ def regler_demarrage(valeur):
         executer([str(outil), "set", "SESSION_DEMARRAGE", valeur], 30)
 
 
-def arbre_valide(n, nb, vues, prof=0):
-    if prof > 16 or not isinstance(n, dict):
-        raise Erreur(T("Zones : arbre mal formé.", "Zones: malformed tree."))
-    if set(n) == {"f"}:
-        if type(n["f"]) is not int or not 0 <= n["f"] < nb or n["f"] in vues:
-            raise Erreur(T(f"Zones : fenêtre {n['f']} hors de la session (0 à {nb - 1}), ou en double.",
-                           f"Zones: window {n['f']} not in the session (0 to {nb - 1}), or twice."))
-        vues.add(n["f"])
-        return
-    r = n.get("r", 0.5)
-    if set(n) - {"sens", "r", "a", "b"} or n.get("sens") not in ("v", "h") or type(r) not in (int, float) or not 0.1 <= r <= 0.9:
-        raise Erreur(T("Zones : découpe { sens = v ou h, r = 0.1 à 0.9, a, b }.", "Zones: split { sens = v or h, r = 0.1 to 0.9, a, b }."))
-    arbre_valide(n.get("a"), nb, vues, prof + 1)
-    arbre_valide(n.get("b"), nb, vues, prof + 1)
-
-
 def modifier(nom, cle, v):
     """Une clé de la session, validée strictement (refus : Erreur, rien n'est écrit) ; VALEUR vide : son défaut."""
     f, d = lire(nom)
@@ -1206,7 +1160,6 @@ def modifier(nom, cle, v):
     fen = s["fenetres"]
     m = re.fullmatch(r"fenetre\.(\d+)\.(inclure|dossier|commande)", cle)
     b = re.fullmatch(r"bureau\.(\d+)\.nom", cle)
-    z = re.fullmatch(r"zones\.(\d+)", cle)
     apres = None
     if cle == "icone":
         if v and not re.fullmatch(r"[a-z0-9_]{1,64}", v):
@@ -1278,23 +1231,11 @@ def modifier(nom, cle, v):
                 raise Erreur(T(f"Fenêtre {i} : sa commande la lance, elle ne peut pas être vide.", f"Window {i}: its command starts it, it cannot be empty."))
             else:
                 e["commande"] = cmd
-    elif z:
-        zones = {str(k): x for k, x in s["zones"].items()}
-        zones.pop(z[1], None)
-        if v:
-            try:
-                arbre = json.loads(v)
-            except ValueError:
-                raise Erreur(T("Zones : du JSON, { \"f\": 0 } ou { \"sens\": \"v\", \"r\": 0.5, \"a\": …, \"b\": … }.",
-                               "Zones: JSON, { \"f\": 0 } or { \"sens\": \"v\", \"r\": 0.5, \"a\": …, \"b\": … }.")) from None
-            arbre_valide(arbre, len(fen), set())
-            zones[z[1]] = arbre
-        s["zones"] = zones
     else:
         raise Erreur(T(f"Clé inconnue : {cle} (icone, couleur, fond, profil, npd, demarrage, fermer_autres, raccourci, "
-                       "bureau.ID.nom, fenetre.N.inclure, fenetre.N.dossier, fenetre.N.commande, zones.ID).",
+                       "bureau.ID.nom, fenetre.N.inclure, fenetre.N.dossier, fenetre.N.commande).",
                        f"Unknown key: {cle} (icone, couleur, fond, profil, npd, demarrage, fermer_autres, raccourci, "
-                       "bureau.ID.nom, fenetre.N.inclure, fenetre.N.dossier, fenetre.N.commande, zones.ID)."))
+                       "bureau.ID.nom, fenetre.N.inclure, fenetre.N.dossier, fenetre.N.commande)."))
     if apres:
         apres()
     ecrire(f, s)

@@ -299,7 +299,7 @@ GPU_MODE_CMD="${NC_GPU_MODE_CMD:-${BASH_SOURCE[0]%/*}/nc-gpu-mode}"
 [ -x "$GPU_MODE_CMD" ] || GPU_MODE_CMD="$HOME/.local/bin/nc-gpu-mode"
 REGLAGES_CMD="${NC_REGLAGES_CMD:-${BASH_SOURCE[0]%/*}/nc-reglages}"
 [ -x "$REGLAGES_CMD" ] || REGLAGES_CMD="$HOME/.local/bin/nc-reglages"
-# Rappels du MUX (même dossier que dispositions.json), une ligne par valeur : jour= (dernière proposition au
+# Rappels du MUX, une ligne par valeur : jour= (dernière proposition au
 # branchement), non= (ses « Non » de suite), avertir_non= (les « Non » de suite à l'avertissement du débranchement).
 # nc-reglages efface les lignes d'un rappel quand son réglage repasse à « oui ».
 MUX_ETAT="${XDG_STATE_HOME:-$HOME/.local/state}/noctalia-config/gpu-mux"

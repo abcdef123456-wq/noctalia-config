@@ -21,7 +21,7 @@ BASH = {"nc-boot-wallpaper": ["--zzz-inconnu", "x"], "nc-finger": ["--zzz-inconn
         "nc-fonds": ["--zzz-inconnu", "ajoute", "retirer"],
         "nc-session-propre": ["--zzz-inconnu", "abc", "6 7"], "nc-plugin-sync": ["--zzz-inconnu", "x y"]}
 PYTHON = {"nc-theme-sync": ["--zzz-inconnu"], "nc-verrou-place": ["--zzz-inconnu"], "nc-noctalia-avant": ["--zzz-inconnu"],
-          "nc-icones": ["--zzz-inconnu"], "nc-meteo": ["--zzz-inconnu", "texte x"], "nc-demander": ["--zzz-inconnu"],
+          "nc-icones": ["--zzz-inconnu"], "nc-meteo": ["--zzz-inconnu", "texte x"],
           "nc-code": ["--zzz-inconnu"], "nc-processus": ["--zzz-inconnu", "8080"]}
 
 
@@ -69,8 +69,6 @@ class ArgumentInconnu(Base):
 
     def test_aide_code_0_et_rien_n_est_fait(self):
         for nom in list(BASH) + list(PYTHON):
-            if nom == "nc-demander":
-                continue          # nc-demander charge nc-ia avant tout ; son --help est testé à part
             with self.subTest(nom=nom):
                 self.journal.unlink(missing_ok=True)
                 r = self.lancer(nom, "--help")
@@ -78,45 +76,10 @@ class ArgumentInconnu(Base):
                 self.assertNotEqual(r.stdout.strip(), "", nom)
                 self.intact(nom)
 
-    def test_demander_aide_et_option_inconnue_ne_posent_pas_de_question(self):
-        r = self.lancer("nc-demander", "-h")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("nc-demander", r.stdout)
-        self.assertFalse(self.journal.exists())
-
     def test_session_propre_accepte_toujours_un_nombre_de_secondes(self):
         r = self.lancer("nc-session-propre", "0")
         self.assertNotEqual(r.returncode, 2, r.stderr)          # l'usage normal n'est pas refusé (il agit : faux outils seulement)
         self.assertNotIn("usage", r.stderr)
-
-
-class DemanderFlux(unittest.TestCase):
-    def test_question_du_spotlight_qui_commence_par_deux_tirets(self):
-        # avec --flux (Spotlight), tout le reste est la question tapée : même « --version … » part à l'IA
-        import importlib.machinery
-        import importlib.util
-        l = importlib.machinery.SourceFileLoader("nc_demander_flux", str(BIN / "nc-demander"))
-        spec = importlib.util.spec_from_loader("nc_demander_flux", l)
-        m = importlib.util.module_from_spec(spec)
-        l.exec_module(m)
-        recu = []
-
-        class FausseIA:
-            FOURNISSEURS, ANCIENS = {}, {}
-            def reglage(self, c, d): return d
-            def coupee(self): return False
-            def T(self, fr, en): return fr
-            def main(self, args): recu.append(args); return 0
-
-        ancien = sys.argv
-        try:
-            sys.argv = ["nc-demander", "--flux", "--version de python ?"]
-            self.assertEqual(m.main(FausseIA()), 0)
-            sys.argv = ["nc-demander", "--zzz-inconnu"]
-            self.assertEqual(m.main(FausseIA()), 2)
-        finally:
-            sys.argv = ancien
-        self.assertEqual(recu, [["demander", "--flux", "--", "--version de python ?"]])
 
 
 if __name__ == "__main__":

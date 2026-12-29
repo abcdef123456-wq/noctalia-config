@@ -67,7 +67,7 @@ HOME = os.path.expanduser("~")
 BIN = os.path.join(HOME, ".local/bin")
 
 
-# « nc-diag --json --rapide » (Spotlight, nc-ia) : les vérifications longues sautées, chaque délai borné à 3 s
+# « nc-diag --json --rapide » (Spotlight) : les vérifications longues sautées, chaque délai borné à 3 s
 RAPIDE = False
 
 
@@ -601,8 +601,8 @@ def verifier(b, rapport=False):
         if e["coupee"]:
             b.ok(T("IA coupée partout (choisi dans nc-reglages)", "AI turned off everywhere (chosen in nc-settings)"))
         elif not dispo:
-            b.avert(T("aucune IA disponible : Spotlight « ? », texte, terminal et captures sans réponse",
-                      "no AI available: Spotlight “?”, text, terminal and screenshots get no answer"),
+            b.avert(T("aucune IA disponible : terminal, captures et fichiers sans réponse",
+                      "no AI available: terminal, screenshots and files get no answer"),
                     T("nc-ia configurer (une clé d'API), ou installe Claude Code, Codex, Gemini CLI, OpenCode ou Ollama",
                       "nc-ai configure (an API key), or install Claude Code, Codex, Gemini CLI, OpenCode or Ollama"), cle="ia_aucune")
         else:
@@ -1340,7 +1340,7 @@ def resume(b):
 
 
 def bilan_json(rapide=False):
-    """« nc-diag --json [--rapide] » : un seul objet, lu par l'île (Spotlight, « Que se passe-t-il ? ») et nc-ia.
+    """« nc-diag --json [--rapide] » : un seul objet, lu par l'île (Spotlight, « Que se passe-t-il ? »).
     Seulement les constats ! et ✗ ; la table des réparations qu'ils proposent (celle qui ferme l'île en dernier)."""
     global RAPIDE
     RAPIDE = rapide

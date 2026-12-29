@@ -1,10 +1,9 @@
-"""Réglages changés à distance (JARVIS : Telegram, cockpit ; plan « agir » de l'IA) : liste blanche vérifiée côté PC
-(nc-reglages set --distant), dans l'overlay (nc_noctalia) et dans nc-ia ; texte d'un plan nettoyé avant affichage.
+"""Réglages changés à distance (JARVIS : Telegram, cockpit) : liste blanche vérifiée côté PC (nc-reglages set --distant)
+et dans l'overlay (nc_noctalia).
 Tout se passe dans un faux HOME ; aucune IA, aucun réseau, aucun service."""
 import asyncio
 import importlib.machinery
 import importlib.util
-import io
 import os
 from pathlib import Path
 import subprocess
@@ -12,16 +11,13 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
-from contextlib import redirect_stdout
-
-from tests.test_ia import charger_nc_ia
 
 REPO = Path(__file__).resolve().parents[1]
 BIN = REPO / "home/.local/bin"
 SERVEUR = REPO / "home/.local/share/nc-jarvis/server"
 INTERDITES = ("NOEUD_JARVIS", "NOEUD_SESSION_MINUTES", "NOEUD_SESSION_CAPTURES", "NOEUD_BAC_INTERDITS", "NOEUD_CONFIRMATION",
-              "NOEUD_BAC_RESEAU", "NOEUD_SANS_CONFIRMATION", "IA_MODE", "IA_BAC_REPLI", "IA_ACTIONS", "ALERTES_TELEGRAM",
-              "SPOTLIGHT_IA", "TELEGRAM_AGENTS", "TELEGRAM_AGENTS_TEXTE", "ALERTES_AGENTS", "MAJ_SYSTEME", "VEILLE_VERROU", "VERROU_MESSAGE", "COUVERCLE", "CLAUDE_ILE", "FONDS_DOSSIER",
+              "NOEUD_BAC_RESEAU", "NOEUD_SANS_CONFIRMATION", "IA_MODE", "IA_BAC_REPLI", "ALERTES_TELEGRAM",
+              "TELEGRAM_AGENTS", "TELEGRAM_AGENTS_TEXTE", "ALERTES_AGENTS", "MAJ_SYSTEME", "VEILLE_VERROU", "VERROU_MESSAGE", "COUVERCLE", "CLAUDE_ILE", "FONDS_DOSSIER",
               "APPLI_TERMINAL")
 
 
@@ -43,20 +39,18 @@ class Base(unittest.TestCase):
 
 
 class ListesIdentiques(Base):
-    def test_trois_listes_identiques_et_sans_cle_sensible(self):
+    def test_deux_listes_identiques_et_sans_cle_sensible(self):
         reg = charger("nc_reglages_t", BIN / "nc-reglages")
-        ia = charger_nc_ia("nc_ia_distant")
         sys.path.insert(0, str(SERVEUR))
         self.addCleanup(sys.path.remove, str(SERVEUR))
         noc = charger("nc_noctalia_t", SERVEUR / "nc_noctalia.py")
-        self.assertEqual(reg.DISTANT_PERMIS, ia.DISTANT_PERMIS)
         self.assertEqual(reg.DISTANT_PERMIS, noc.DISTANT_PERMIS)
         sauv = charger("nc_sauvegarde_t", BIN / "nc-sauvegarde")
         for cle in reg.DISTANT_PERMIS:
             self.assertIn(cle, reg.PAR_CLE, cle)
             self.assertNotIn(reg.PAR_CLE[cle].genre, ("texte", "dossier"), cle)
             self.assertFalse(sauv.CLES_LOCALES.fullmatch(cle), f"{cle} est une clé locale de nc-sauvegarde")
-            self.assertFalse(cle.startswith(("NOEUD_", "IA_", "ALERTES_", "MAJ_", "VEILLE_")) or "VERROU" in cle or cle == "SPOTLIGHT_IA", cle)
+            self.assertFalse(cle.startswith(("NOEUD_", "IA_", "ALERTES_", "MAJ_", "VEILLE_")) or "VERROU" in cle, cle)
         for cle in INTERDITES:
             self.assertTrue(reg.distant_refuse(cle), cle)
 
@@ -127,42 +121,6 @@ class Overlay(Base):
         r = self.manage("NOEUD_JARVIS")                  # lecture sans valeur : permise
         self.assertTrue(r["success"], r)
         self.assertEqual(self.appels[-1], ["nc-reglages", "get", "NOEUD_JARVIS"])
-
-
-class PlanIA(Base):
-    def setUp(self):
-        super().setUp()
-        self.ia = charger_nc_ia("nc_ia_plan")
-
-    def valider(self, cle, valeur):
-        return self.ia.valider_action({"outil": "reglage", "args": {"cle": cle, "valeur": valeur}}, ["reglages"])
-
-    def test_agir_refuse_noeud_et_autres(self):
-        for cle in ("NOEUD_JARVIS", "NOEUD_SESSION_MINUTES", "NOEUD_SESSION_CAPTURES", "NOEUD_CONFIRMATION", "NOEUD_BAC_RESEAU",
-                    "IA_BAC_REPLI", "ALERTES_TELEGRAM", "MAJ_SYSTEME"):
-            with self.assertRaises(self.ia.ErreurIA, msg=cle):
-                self.valider(cle, "oui")
-
-    def test_agir_accepte_une_cle_permise(self):
-        self.assertEqual(self.valider("ILE_DATE", "non")["args"]["cle"], "ILE_DATE")
-
-    def test_valeur_avec_controle_refusee(self):
-        for v in ("a\rb", "a\x1b[2Kb", "a\u202eb", "a\u2066b", "a\u061cb", "a\x85b"):
-            with self.assertRaises(self.ia.ErreurIA, msg=repr(v)):
-                self.valider("ILE_DATE", v)
-
-    def test_texte_du_plan_nettoye(self):
-        sale = "ok\x1b[2K\rcache\u202e\u2066\u200f\u061c\x9b fin\nligne2\ttab"
-        propre = self.ia.texte_sur(sale, True)
-        self.assertNotRegex(propre, r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069]")
-        self.assertIn("\n", propre)
-        self.assertNotIn("\n", self.ia.texte_sur(sale))
-        plan = dict(reponse=sale, actions=[dict(ok=True, fait=False, danger=False, libelle="x\ry\x1b", resultat="", note="n\u202e")],
-                    refus=["r\x1b[31m\u2067"])
-        sortie = io.StringIO()
-        with redirect_stdout(sortie):
-            self.ia.afficher_plan(plan)
-        self.assertNotRegex(sortie.getvalue(), r"[\r\x1b\x9b\u202e\u2066\u2067\u200f\u061c]")
 
 
 if __name__ == "__main__":

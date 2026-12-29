@@ -122,7 +122,6 @@ for _, nom in ipairs({
 }) do
     nc.charger(nom)
 end
-nc.charger("nc.zones")          -- la disposition des bureaux rangés par l'IA (hl.layout.register, si Hyprland l'a)
 
 -- Tes réglages personnels gardent le mode de fond. Les anciens choix de projection règlent le placement ;
 -- une disposition essayée dans Super + O peut aussi choisir le matériel pour cette session.

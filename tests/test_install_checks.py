@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
@@ -213,6 +214,33 @@ backup() { mkdir -p "$HOME/backup/$(dirname "$1")"; cp -a -- "$HOME/$1" "$HOME/b
                 self.assertEqual(r.returncode,0,r.stderr)
                 self.assertFalse(old.exists());self.assertEqual(current.read_text(),'cockpit actif')
                 self.assertEqual((home/'backup/.config/quickshell/nc-ile/JarvisDashboard.qml').read_text(),'ancien cockpit personnalisé')
+
+    def test_ia_du_spotlight_et_rangement_retires(self):
+        """L'installation directe ne voit pas qu'un fichier a disparu du dépôt : nc-demander et zones.lua sont retirés par
+        leur nom, après sauvegarde. Le lien nc-ask est retiré par les deux chemins (nc-maj compris), jamais un vrai fichier."""
+        block=SOURCE[SOURCE.index('# Ancien cockpit QML orphelin'):SOURCE.index('# Ancienne version de ce dépôt')]
+        liens=SOURCE[SOURCE.index('# Noms anglais des commandes'):SOURCE.index("# Session Hyprland ouverte avec l'ancien format")]
+        noms=re.search(r'^NOMS_ANGLAIS="([^"]*)"',(REPO/'home/.local/bin/nc-langue').read_text(),re.M)[1]
+        entete='''set -euo pipefail
+backup() { mkdir -p "$HOME/backup/$(dirname "$1")"; cp -a -- "$HOME/$1" "$HOME/backup/$1"; }
+NOMS_ANGLAIS="'''+noms+'''"
+'''
+        with tempfile.TemporaryDirectory() as d:
+            home=Path(d);b=home/'.local/bin';b.mkdir(parents=True);h=home/'.config/hypr/nc';h.mkdir(parents=True)
+            (b/'nc-demander').write_text('ancien');(h/'zones.lua').write_text('ancien');(h/'aimant.lua').write_text('actif')
+            (b/'nc-reglages').write_text('');(b/'nc-reglages').chmod(0o755);(b/'nc-ask').symlink_to('nc-demander')
+            lancer=lambda s:subprocess.run(['bash','-c',entete+s],env=dict(os.environ,HOME=d),text=True,capture_output=True,timeout=5)
+            for _ in range(2):
+                r=lancer(block+liens)
+                self.assertEqual((r.returncode,r.stdout+r.stderr),(0,''))
+            self.assertEqual(sorted(p.name for p in b.iterdir()),['nc-reglages','nc-settings'])
+            self.assertEqual([p.name for p in h.iterdir()],['aimant.lua'])
+            for rel in ('.local/bin/nc-demander','.config/hypr/nc/zones.lua'):
+                self.assertEqual((home/'backup'/rel).read_text(),'ancien')
+            (b/'nc-ask').symlink_to('nc-demander')          # nc-maj : le programme est déjà parti avec le plan
+            self.assertEqual(lancer(liens).returncode,0);self.assertFalse((b/'nc-ask').is_symlink())
+            (b/'nc-ask').write_text('à toi')
+            self.assertEqual(lancer(liens).returncode,0);self.assertEqual((b/'nc-ask').read_text(),'à toi')
 
 
 class EnregistreurDictee(unittest.TestCase):

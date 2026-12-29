@@ -126,7 +126,6 @@ En ligne de commande : `nc-settings assistant verifier`.
 | `nc-assistant demander "question"` | Réponse en texte ; code de sortie non nul en cas d'échec |
 | `nc-assistant verifier` | Teste URL, clé, TLS et runner ; `--json` pour un script |
 | `nc-assistant briefing` | Texte du briefing et notification si disponible |
-| `nc-reglages set SPOTLIGHT_IA assistant` | Sélection explicite pour les questions `?` dans Spotlight Quickshell |
 | `nc-reglages set ASSISTANT_ILE non` | Désactive l'affichage de son activité dans Coucou |
 
 Sans configuration, l'ouverture du chat dans un terminal interactif propose de la créer.
@@ -138,9 +137,7 @@ Les réponses sont sélectionnables et affichées en texte brut, avec une limite
 Une seule question part à la fois ; fermer la page ne l’annule pas. Aucune reconnexion ou répétition automatique.
 Le client interne `requete-ile` reçoit la question par une ligne JSON sur l’entrée standard, sans fichier temporaire
 ni question dans les arguments du processus. Le terminal reste disponible pour les réponses plus longues.
-Le mode automatique du Spotlight garde la priorité des IA existantes ; l'assistant arrive en dernier,
-seulement si son fichier de connexion existe. La sélection explicite affiche une erreur utile si la connexion manque.
-Le protocole `--flux` fournit des lignes JSON compatibles avec Spotlight ; la réponse arrive en une seule fois,
+Le protocole `--flux` fournit des lignes JSON ; la réponse arrive en une seule fois,
 car le contrat HTTP fourni ne décrit pas de flux de tokens.
 
 Sans Quickshell, le lanceur de repli Noctalia accepte `? question` pour ouvrir le chat kitty avec cette question.
@@ -151,7 +148,7 @@ Les images sont livrées dans un atlas PNG transparent (161 images de 64 × 64, 
 affiché par QtQuick : aucun codec vidéo, QtMultimedia ou ffmpeg n'est nécessaire sur la machine cible.
 Un fond noir rond conserve le contraste du logo blanc, y compris dans les thèmes clairs.
 Il s'anime pendant l'activité, reste fixe au repos et lorsque les effets sont désactivés, et s'arrête quand il est masqué.
-Le même logo apparaît dans la pilule, la page des agents et les réponses du Spotlight ; le chat kitty garde son affichage texte.
+Le même logo apparaît dans la pilule et la page des agents ; le chat kitty garde son affichage texte.
 
 ## Activité, concurrence et limites du contrat serveur
 

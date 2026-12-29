@@ -137,7 +137,7 @@ class Personnalisation(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class SpotlightQuestions(unittest.TestCase):
-    def test_questions_reponses_instantanees_puis_ia(self):
+    def test_questions_reponses_instantanees_sans_ia(self):
         m = charger("ncaide2", BIN / "nc-aide-config")
         entrees = [m.entree("raccourci", "Choisir le fond d'écran", "Super + W · Applis et barre", section="Applis et barre", touches="Super + W"),
                    m.entree("reglage", "Changer de fond automatiquement", "Un nouveau fond d'écran à intervalle régulier.", section="Fonds d'écran", cle="FONDS_ROTATION", valeur="Oui"),
@@ -150,7 +150,7 @@ class SpotlightQuestions(unittest.TestCase):
             root = Path(d); q = root / "qml"; shutil.copytree(QML, q); (root / "runtime").mkdir(mode=0o700)
             (root / "cache/nc").mkdir(parents=True)
             (root / "cache/nc/aide-config.json").write_text(json.dumps(index, ensure_ascii=False))
-            (q / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property bool iaCoupee: false; function t(fr,en){return fr} function val(k,d){return d} function pageActive(n){return true}}')
+            (q / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property bool iaCoupee: false; property string aide: "oui"; function t(fr,en){return fr} function val(k,d){return k === "SPOTLIGHT_AIDE" ? aide : d} function pageActive(n){return true}}')
             (q / "Etat.qml").write_text('''pragma Singleton
 import QtQuick
 import Quickshell
@@ -166,7 +166,7 @@ QtObject { property string saisie: ""; property bool recherche: true; property b
             (q / "Rappels.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property var liste: []; property bool plein: false; function analyser(p) { return {ok: false, raison: "heure"} } function quand(d) { return "" } function creer(t, d) { return false } function supprimer(i) {} }')
             (q / "qmldir").write_text("\n".join(("singleton " if n in ("Reglages", "Etat", "AssistantEtat", "Couleurs", "Connexion", "Partage") else "") + n + " 1.0 " + n + ".qml" for n in noms) + "\nsingleton CloudEtat 1.0 CloudEtat.qml\nsingleton Rappels 1.0 Rappels.qml\nsingleton PetalePanneaux 1.0 PetalePanneaux.qml")
             b = root / ".local/bin"; b.mkdir(parents=True)
-            for nom, code in {"nc-apps": '#!/bin/sh\necho "[]"\n', "nc-demander": "#!/bin/sh\necho Claude\n", "nc-aide-config": "#!/bin/sh\nexit 0\n",
+            for nom, code in {"nc-apps": '#!/bin/sh\necho "[]"\n', "nc-aide-config": "#!/bin/sh\nexit 0\n",
                               "nc-logiciels": "#!/bin/sh\necho '[]'\n", "hyprctl": "#!/bin/sh\necho '[]'\n",
                               "qs": '#!/bin/sh\necho "$*" >> "$HOME/qs-appels"\n'}.items():
                 (b / nom).write_text(code); (b / nom).chmod(0o755)
@@ -183,14 +183,23 @@ ShellRoot {
   if (etape === 0) { if (!spot.aide) return; champ.text = "? comment changer le fond d'écran"; etape++; return }
   if (etape === 1) {
    var t = spot.resultats.map(x => x.titre)
-   verifier(JSON.stringify(t.slice(1, 1 + ATTENDU.length)) === JSON.stringify(ATTENDU), "JavaScript et Python classent pareil : " + JSON.stringify(t))
-   verifier(spot.resultats[0].sous.indexOf("Demander à") === 0, "l'IA d'abord, les réponses de la config après")
+   verifier(JSON.stringify(t.slice(0, ATTENDU.length)) === JSON.stringify(ATTENDU), "JavaScript et Python classent pareil : " + JSON.stringify(t))
    var i = t.indexOf("Fonds d'écran"); verifier(i >= 0, "passage de doc absent"); spot.valider(i, false)
    verifier(spot.reponseAide.indexOf("carrousel") > 0 && Etat.fermetures === 0, "la doc s'affiche dans le Spotlight, sans le fermer")
    spot.valider(t.indexOf("Taille du pointeur") >= 0 ? t.indexOf("Taille du pointeur") : t.indexOf("Changer de fond automatiquement"), false)
    champ.text = "comment changer la taille du curseur"; etape++; return }
   if (etape === 2) {
    verifier(spot.resultats.length && spot.resultats[0].titre === "Taille du pointeur", "question sans « ? » : réponse en tête : " + JSON.stringify(spot.resultats.map(x => x.titre)))
+   // « ? » sans réponse : une ligne le dit et ne ferme rien ; plus aucune ligne ne propose une IA
+   champ.text = "? zzqxwv"; etape++; return }
+  if (etape === 3) {
+   verifier(JSON.stringify(spot.resultats.map(x => x.titre)) === JSON.stringify(["Rien trouvé"]), "rien trouvé : " + JSON.stringify(spot.resultats.map(x => x.titre)))
+   var f = Etat.fermetures; spot.valider(0, false); verifier(Etat.fermetures === f, "le Spotlight reste ouvert")
+   Reglages.aide = "non"; champ.text = "? taille du curseur"; etape++; return }
+  if (etape === 4) {
+   verifier(spot.resultats.length === 1 && spot.resultats[0].titre === "Aide de la config coupée", "aide coupée : " + JSON.stringify(spot.resultats.map(x => x.titre)))
+   Reglages.aide = "oui"; champ.text = "? zzqxwv"; spot.aide = null; spot.chercher()
+   verifier(spot.resultats.length === 0, "index encore en construction : pas de « rien trouvé » trop tôt")
    Qt.quit() }
  } }
  Timer { interval: 9000; running: true; onTriggered: Qt.exit(9) }

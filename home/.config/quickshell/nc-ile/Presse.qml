@@ -168,8 +168,8 @@ Item {
                             model: [
                                 { id: "deplier", icone: el.deplie ? "expand_less" : "expand_more", aide: Reglages.t("Aperçu complet", "Full preview"), visible: p.longue(el.modelData), fixe: true },
                                 { id: "epingler", icone: "push_pin", aide: el.modelData.epingle ? Reglages.t("Désépingler", "Unpin") : Reglages.t("Épingler", "Pin"), visible: true, fixe: el.modelData.epingle },
-                                { id: "ia", icone: "auto_awesome", aide: el.image ? Reglages.t("Expliquer l'image avec l'IA", "Explain the image with AI") : Reglages.t("L'IA sur ce texte (résumer, traduire…)", "AI on this text (summarize, translate…)"),
-                                  visible: !Reglages.iaCoupee && p.enLigne && Reglages.val(el.image ? "IA_CAPTURE" : "IA_TEXTE", "oui") !== "non", fixe: false },
+                                { id: "ia", icone: "auto_awesome", aide: Reglages.t("Expliquer l'image avec l'IA", "Explain the image with AI"),
+                                  visible: el.image && !Reglages.iaCoupee && p.enLigne && Reglages.val("IA_CAPTURE", "oui") !== "non", fixe: false },
                                 { id: "qr", icone: "qr_code_2", aide: Reglages.t("QR code de ce texte", "QR code of this text"), visible: !el.image && PresseAnalyse.qrDispo === 1, fixe: false },
                                 { id: "min", icone: "text_decrease", aide: Reglages.t("En minuscules (copié)", "To lowercase (copied)"), visible: el.transfos.indexOf("min") >= 0, fixe: false },
                                 { id: "maj", icone: "text_increase", aide: Reglages.t("EN MAJUSCULES (copié)", "TO UPPERCASE (copied)"), visible: el.transfos.indexOf("maj") >= 0, fixe: false },

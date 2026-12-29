@@ -1,19 +1,15 @@
 // Lanceur de l'île (Super + R) : la pilule s'étire et les résultats s'ajoutent sous la saisie.
 // ↑ ↓ pour choisir, Entrée pour lancer, Échap pour refermer.
 // Trois espaces stricts, jamais mêlés : Applis (applis, fenêtres ouvertes, dock), Fichiers (nc-apps files, lancé
-// seulement dans cet espace), Actions (tout le reste : préfixes, calculs, pages, réglages, IA…). Tab / Maj + Tab ou un
+// seulement dans cet espace), Actions (tout le reste : préfixes, calculs, pages, réglages…). Tab / Maj + Tab ou un
 // clic changent d'espace ; ← → aussi quand la saisie est vide (ou avec Ctrl). Un préfixe tapé mène aux Actions, un
 // calcul aussi quand aucune appli ne correspond vraiment (sauf espace choisi à la main).
 // Appli déjà ouverte : Entrée en ouvre une nouvelle fenêtre, Ctrl + Entrée amène sur celle qui est ouverte (inversé avec
 // SPOTLIGHT_ENTREE=aller dans nc-reglages).
 // On trouve : fenêtres ouvertes, applications (les plus utilisées d'abord), actions (verrouiller, mode jeu…), pages
 // de l'île (son, Wi-Fi…), calculs et conversions (« 1,5 h en min », « 100 € en $ »), fichiers du dossier personnel.
-// Préfixes : « g » Google, « yt » YouTube, « w » Wikipédia, « > » commande dans le terminal, « ? » question à une IA
-// (réponse dans le Spotlight ; sa commande proposée se lance avec Entrée, un choix proposé par JARVIS part comme question
-// suivante : nc-demander), « ! » l'IA sur le texte
-// sélectionné ou copié (résumer, traduire, corriger… ou une consigne libre : nc-ia texte), « @ » l'IA qui agit (un plan
-// d'actions permises, chacune faite seulement avec Entrée : nc-ia agir, réglage IA_ACTIONS), « + » logiciel à installer
-// (dépôts de la distribution, AUR avec paru ou yay, Flatpak : nc-logiciels ; Entrée ouvre un terminal qui l'installe).
+// Préfixes : « g » Google, « yt » YouTube, « w » Wikipédia, « > » commande dans le terminal, « ? » l'aide de la config,
+// « + » logiciel à installer (dépôts de la distribution, AUR avec paru ou yay, Flatpak : nc-logiciels ; Entrée ouvre un terminal qui l'installe).
 // Sans préfixe, deux logiciels à installer dont le nom commence par la saisie s'ajoutent en bas (SPOTLIGHT_PAQUETS).
 // Une saisie qui commence par un programme (htop, ping…) propose aussi de la lancer dans le terminal.
 // Emoji : « : » puis un mot (« :coeur », « :rire », « :heart ») ; Entrée copie l'emoji (wl-copy) et referme. Les récents d'abord.
@@ -22,13 +18,12 @@
 // de saisie) ou Maj + Suppr, ou le rond « − » de la ligne, demande confirmation sur la ligne même ; Entrée la fait, Échap
 // ou une autre ligne l'annule, le Spotlight reste ouvert.
 // Questions sur la config (« ? question », ou une phrase comme « comment changer le fond d'écran ») : réponses
-// instantanées de l'index de nc-aide-config (réglages, raccourcis, commandes, documentation), sans IA ; « Demander à
-// l'IA » reste en dernier. Réglage SPOTLIGHT_AIDE.
+// instantanées de l'index de nc-aide-config (réglages, raccourcis, commandes, documentation), sans IA. Réglage SPOTLIGHT_AIDE.
 // Dock (issue #16) : sur une appli, clic droit ou Alt + P l'épingle au dock de Noctalia, ou l'en retire (nc-dock) ; un
 // bref retour en tête des résultats, le Spotlight reste ouvert.
 // « Que se passe-t-il ? » (ou « ça marche pas », « diagnostic », « what's wrong »…, et sous « ? » vide) : le bilan du
-// bureau (nc-diag --json --rapide), expliqué par l'IA si elle est permise (nc-ia diagnostic --json), et des réparations
-// tirées de la table de nc-diag, chacune faite seulement avec Entrée ou un clic (nc-diag reparer ID) : Diagnostic.qml.
+// bureau (nc-diag --json --rapide) et des réparations tirées de la table de nc-diag, chacune faite seulement avec Entrée
+// ou un clic (nc-diag reparer ID) : Diagnostic.qml.
 // « port 8080 » (qui écoute, TCP et UDP) et « processus firefox » (tes processus) : nc-processus, en lecture seule ;
 // leurs lignes s'ajoutent en tête des actions ordinaires (calculs, réglages restent dessous).
 // Applications et fichiers : ~/.local/bin/nc-apps ; historique partagé avec le lanceur Noctalia (usage.json).
@@ -86,7 +81,7 @@ Item {
     // Une saisie qui ne vit que dans les Actions : préfixes, raccourcis web, note, mdp, session, heure d'une ville connue, port,
     // question… (« time machine » : ville inconnue, une recherche ordinaire)
     function estPrefixeAction(t) {
-        return /^([?!@>+;:]|(g|yt|w)\s|(notes?|rappels?|reminders?|sessions?|mdp|password)(\s|$))/i.test(t)
+        return /^([?>+;:]|(g|yt|w)\s|(notes?|rappels?|reminders?|sessions?|mdp|password)(\s|$))/i.test(t)
                || !!Saisies.lienWeb(t, liensWeb) || !!Saisies.demandeProcessus(t) || Saisies.zoneVille(Saisies.villeHeure(t), zonesHeure) !== ""
                || Saisies.demandeHorloges(t) || Aide.estQuestion(t) || estDiag(t)
     }
@@ -110,88 +105,12 @@ Item {
         chercher()
     }
 
-    // Question à une IA (« ? … ») : réponse, et la commande qu'elle propose
     property var execs: Object.create(null)  // programmes du PATH (saisie qui commence par une commande) ; sans prototype : « constructor » n'en est pas un
-    property string nomIA: ""
-    // L'IA de « ! » et « @ » (usage texte de nc-ia : toujours sans outils, jamais JARVIS) : peut différer de celle de « ? »
-    property string nomIATexte: ""
-    property string agentIA: "claude"        // logo (Etincelle) de l'IA qui répondrait à la prochaine question
-    property string iaReponse: ""            // l'IA qui a vraiment répondu (repli compris) et son logo
-    property string agentReponse: "claude"
-    property bool iaCoupee: false            // aucune IA (réglage général, ou « IA du Spotlight : Aucune »)
-    property bool modeTexte: false           // la réponse en cours est celle d'une action sur le texte (« ! »)
-    property string texteSource: ""          // « ! » sur ce texte-là (une entrée du presse-papiers de l'île), sinon la sélection
-    property string texteEnvoi: ""           // le texte écrit sur l'entrée standard de nc-ia au démarrage de la demande
-    readonly property bool texteActif: !Reglages.iaCoupee && Reglages.val("IA_TEXTE", "oui") !== "non"
-    readonly property var actionsTexte: [
-        { id: "resumer", t: Reglages.t("Résumer", "Summarize"), k: "résumer résumé synthèse summarize summary tldr", g: "short_text" },
-        { id: "traduire", t: Reglages.t("Traduire", "Translate"), k: "traduire traduction anglais français translate translation english french", g: "translate" },
-        { id: "corriger", t: Reglages.t("Corriger l'orthographe", "Fix Spelling and Grammar"), k: "corriger orthographe grammaire fautes fix spelling grammar typos", g: "spellcheck" },
-        { id: "reformuler", t: Reglages.t("Reformuler", "Rephrase"), k: "reformuler simplifier clarifier réécrire rephrase rewrite simplify", g: "edit_note" },
-        { id: "expliquer", t: Reglages.t("Expliquer", "Explain"), k: "expliquer comprendre code erreur explain understand error", g: "lightbulb" },
-        { id: "repondre", t: Reglages.t("Rédiger une réponse", "Draft a Reply"), k: "répondre réponse mail courriel message reply answer email", g: "reply" }
-    ]
-    property string questionPosee: ""
-    property string reponse: ""
-    property string commandeIA: ""
-    // Réponse en échec (ligne {"erreur": true} du flux, ou code de sortie ≠ 0) : l'erreur à part, jamais proposée à la
-    // copie ni comme commande à lancer (revue B2-08)
-    property string erreurIA: ""
-    // Choix proposés par JARVIS (ligne {"choices": […]} du flux, issue #7) : des lignes de résultat ; Entrée en envoie un
-    // comme question suivante
-    property var choixIA: []
-    function repondreChoix(c) { champ.text = "? " + c; champ.cursorPosition = champ.text.length; demander(c) }
-    // Connexion internet (NetworkManager, suivie sans rien lancer) : hors ligne, l'IA disparaît et revient toute seule.
-    // Inconnue (pas de NetworkManager) : considérée comme là.
-    readonly property bool enLigne: Connexion.enLigne
-    onEnLigneChanged: if (actif) lireIA.running = true          // l'IA disponible change avec la connexion
-    // Pas d'IA joignable parce que la connexion manque (une IA locale, Ollama, reste proposée : nomIA n'est pas « - »)
-    readonly property bool horsLigne: nomIA === "-" && !enLigne
-    readonly property var ligneHorsLigne: ({ titre: Reglages.t("Pas de connexion internet", "No internet connection"),
-                                             sous: Reglages.t("L'IA revient dès que la connexion revient", "AI comes back as soon as the connection does"),
-                                             glyphe: "wifi_off", garder: true, f: () => {} })
-    // Pourquoi l'IA ne répond pas : coupée dans les réglages
-    readonly property string motifCoupee: Reglages.t("L'IA est désactivée", "AI is turned off")
-    readonly property bool reflechit: demandeur.running || agent.running
-    // « @ » : le plan de l'IA (nc-ia agir --json), puis chaque action confirmée par Entrée (nc-ia executer)
-    property var plan: null
-    property bool ignoreDemandeur: false
-    property bool ignoreAgent: false
     property var pointeur: null          // dernière position de la souris dans la fenêtre (null : inconnue)
     // Position de la souris en coordonnées de la fenêtre : la sélection ne suit que si elle a bougé
     function survol(i, p) {
         if (pointeur !== null && (pointeur.x !== p.x || pointeur.y !== p.y)) sel = i
         pointeur = { x: p.x, y: p.y }
-    }
-    property bool modeAgent: false
-    property string porteeAgent: ""      // « Organiser ce bureau » : le plan ne peut toucher que ce bureau
-    readonly property bool agentPermis: !Reglages.iaCoupee && Reglages.val("IA_ACTIONS", "non") === "confirmer"
-    function lancerAgent(demande) {
-        if (demande === "" || agent.running) return
-        questionPosee = q; reponse = ""; commandeIA = ""; modeTexte = false; modeAgent = true; plan = null
-        iaReponse = nomIATexte; agentReponse = agentIA
-        agent.command = [Etat.bin + "nc-ia", "agir", "--json"].concat(porteeAgent !== "" ? ["--bureau", porteeAgent] : []).concat([demande])
-        agent.running = true
-        chercher()
-    }
-    Timer { id: relireAgent; interval: 700; onTriggered: r.chercher() }      // après l'autorisation : le fichier relu
-    function executerPlan(n) {
-        if (!plan || executeur.running) return
-        executeur.command = [Etat.bin + "nc-ia", "executer", plan.id].concat(n === null ? [] : [String(n)]).concat(["--json"])
-        executeur.running = true
-    }
-    Process {
-        id: agent
-        stdout: StdioCollector { id: sortieAgent }
-        stderr: StdioCollector { id: erreurAgent }
-        onExited: code => {
-            if (r.ignoreAgent) { r.ignoreAgent = false; return }
-            var d = null
-            try { d = JSON.parse(sortieAgent.text) } catch (e) {}
-            if (code === 0 && d) { r.plan = d; r.reponse = d.reponse || Reglages.t("Plan prêt.", "Plan ready."); r.iaReponse = d.ia || r.iaReponse; r.agentReponse = d.agent || r.agentReponse }
-            else { r.plan = { actions: [], refus: [] }; r.reponse = erreurAgent.text.trim() || Reglages.t("L'IA n'a pas pu proposer de plan.", "The AI couldn't propose a plan.") }
-            r.chercher()
-        }
     }
     Process {
         id: lireNotes
@@ -221,42 +140,11 @@ Item {
             r.chercher()
         }
     }
-    Process {
-        id: executeur
-        stdout: StdioCollector { id: sortieExec }
-        stderr: StdioCollector { id: erreurExec }
-        onExited: code => {
-            // Coupé en route (IA ou ses actions) : le plan gardé arrive quand même (ce qui est fait est montré fait),
-            // et l'erreur dit pourquoi le reste ne s'est pas fait
-            var lu = true
-            try { r.plan = JSON.parse(sortieExec.text) } catch (e) { lu = false }
-            if (!lu || code !== 0) r.reponse = erreurExec.text.trim() || r.reponse
-            r.chercher()
-        }
-    }
-    function demander(question) {
-        if (question === "" || demandeur.running) return
-        questionPosee = question; reponse = ""; commandeIA = ""; erreurIA = ""; choixIA = []; modeTexte = false; modeAgent = false; iaReponse = nomIA; agentReponse = agentIA
-        demandeur.command = [Etat.bin + "nc-demander", "--flux", question]
-        demandeur.running = true
-        chercher()
-    }
-    // « ! » : une action (ou une consigne libre) sur le texte sélectionné, sinon copié ; le résultat se copie avec Entrée
-    function demanderTexte(action) {
-        if (action === "" || demandeur.running) return
-        questionPosee = q; reponse = ""; commandeIA = ""; erreurIA = ""; choixIA = []; modeTexte = true; modeAgent = false; iaReponse = nomIATexte; agentReponse = agentIA
-        demandeur.command = [Etat.bin + "nc-ia", "texte", action, "--flux"].concat(texteSource !== "" ? ["--stdin"] : [])
-        texteEnvoi = texteSource
-        demandeur.stdinEnabled = texteSource !== ""
-        demandeur.running = true
-        chercher()
-    }
     // « Que se passe-t-il ? » : le bilan affiché tant que la saisie ne change pas (diagPour)
     property bool modeDiag: false
     property string diagPour: ""
     Diagnostic {
         id: diag
-        iaPermise: !Reglages.iaCoupee && !r.iaCoupee && r.nomIA !== "-"
         onChange: r.chercher()
     }
     function lancerDiagnostic() { diagPour = q; modeDiag = true; sel = 0; diag.lancer(); chercher() }
@@ -422,8 +310,7 @@ Item {
         return true
     }
     // Échap : annule d'abord une suppression demandée, sinon referme
-    // (ou, pendant que l'IA explique le bilan, coupe l'IA : le bilan reste)
-    function echap() { if (confirmer >= 0) annulerSuppr(); else if (modeDiag && diag.iaEnCours) diag.couperIA(); else Etat.fermer() }
+    function echap() { if (confirmer >= 0) annulerSuppr(); else Etat.fermer() }
 
     // Chargée à la demande : déjà active à sa création (une seule initialisation, une fois tout créé) ; rouverte avant
     // d'être déchargée : réinitialisée au changement de « actif »
@@ -431,18 +318,9 @@ Item {
     onActifChanged: { if (!actif) entreeEnAttente = false; else if (cree) demarrer() }     // fermé : une Entrée en attente ne vaut plus
     Component.onCompleted: { cree = true; if (actif) demarrer() }
     function demarrer() {
-        texteSource = Etat.texteIA || ""; if (texteSource !== "") Etat.texteIA = ""
-        var agirTout = !!Etat.agirAuto; if (agirTout) Etat.agirAuto = false
-        porteeAgent = agirTout ? Etat.agirPortee : ""; Etat.agirPortee = ""
         modeDiag = false; diag.annuler()
-        // Restes de la session d'avant (rouverte sans avoir été déchargée) : réponse, plan et questions repartent de zéro
-        // (jamais l'exécuteur ni le bilan : une réparation en cours continue)
-        // Leur fin arrive après : le résultat de l'ancien processus est ignoré (drapeaux lus par leurs gestionnaires de fin)
         pointeur = null
-        ignoreDemandeur = demandeur.running; ignoreAgent = agent.running
-        demandeur.running = false; agent.running = false
-        reponse = ""; questionPosee = ""; plan = null; choixIA = []; erreurIA = ""; modeAgent = false; modeTexte = false
-        commandeIA = ""; reponseAide = ""; confirmer = -1
+        reponseAide = ""; confirmer = -1
         espaceManuel = false; espaceChoisi = "applis"
         champ.text = Etat.saisie; Etat.saisie = ""; sel = 0; fichiers = []; calcul = ""; calculEnAttente = estCalcul(q); entreeEnAttente = false; retourSession = null
         routerEspace()      // saisie inchangée depuis la dernière ouverture : onQChanged ne passe pas
@@ -458,11 +336,7 @@ Item {
         if (fichierLiens.path !== "") fichierLiens.reload()      // un lien ajouté depuis la dernière ouverture
         if (fichierSnippets.path !== "") fichierSnippets.reload()
         if (Object.keys(execs).length === 0) lireExecs.running = true
-        lireIA.running = true
         if (aideActive && !majAide.running) majAide.running = true
-        // Demandé par un raccourci (organiser les fenêtres) : le plan tout de suite si l'IA a le droit d'agir, sinon la
-        // ligne qui propose de l'autoriser
-        if (agirTout && agentPermis && champ.text.startsWith("@")) Qt.callLater(() => r.lancerAgent(champ.text.slice(1).trim()))
         fichierUsage.reload()
         champ.forceActiveFocus()
         prendreClavier.essais = 0
@@ -487,59 +361,6 @@ Item {
         id: lireExecs
         command: ["sh", "-c", "IFS=:; for d in $HOME/.local/bin:$HOME/bin:$PATH; do ls -1 \"$d\" 2>/dev/null; done | sort -u"]
         stdout: StdioCollector { onStreamFinished: { var e = Object.create(null); text.split("\n").forEach(x => { if (x) e[x] = true }); r.execs = e; r.chercher() } }
-    }
-    Process {
-        id: lireIA
-        command: [Etat.bin + "nc-demander", "--ia", "--json"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                // Ancien nc-demander (pendant une mise à jour) : le nom seul, en texte
-                try { let d = JSON.parse(text); r.nomIA = d.nom || "-"; r.nomIATexte = d.nom_texte || "-"; r.agentIA = d.agent || "claude"; r.iaCoupee = !!d.coupee }
-                catch (e) { r.nomIA = text.trim() || "-"; r.nomIATexte = r.nomIA }
-            }
-        }
-    }
-    // Réponse affichée pendant qu'elle s'écrit ; à la fin, la ligne « $ … » devient la commande à lancer
-    property string brut: ""
-    Process {
-        id: demandeur
-        onStarted: if (demandeur.stdinEnabled) { write(r.texteEnvoi); r.texteEnvoi = ""; stdinEnabled = false }
-        // Le code de sortie arrive avant la fin de running : l'échec est connu quand la réponse est mise en forme
-        onExited: code => { if (!r.ignoreDemandeur && code !== 0 && r.erreurIA === "") r.erreurIA = Reglages.t("L'IA a échoué (code ", "The AI failed (code ") + code + ")" }
-        onRunningChanged: {
-            if (running) { r.brut = "" }
-            else if (r.ignoreDemandeur) { r.ignoreDemandeur = false; r.brut = "" }
-            else if (r.erreurIA !== "") {
-                r.reponse = (r.brut.trim() ? r.brut.trim() + "\n\n" : "") + r.erreurIA
-                r.commandeIA = ""
-            }
-            else if (r.modeTexte) {
-                r.reponse = r.brut.trim() || Reglages.t("Pas de réponse.", "No answer.")
-            }
-            else {
-                let l = r.brut.trim().split("\n")
-                let c = l.length && l[l.length - 1].trim().startsWith("$ ") ? l.pop().trim().slice(2).trim() : ""
-                r.reponse = l.join("\n").trim() || Reglages.t("Pas de réponse.", "No answer.")
-                r.commandeIA = c
-            }
-            if (!running) lireIA.running = true      // la prochaine question peut aller à une autre IA (repli, choix)
-            r.chercher()
-        }
-        stdout: SplitParser {
-            onRead: ligne => {
-                if (r.ignoreDemandeur) return      // l'IA arrêtée peut encore vider son tube avant sa fin
-                try {
-                    let d = JSON.parse(ligne)
-                    if (d.ia) { r.iaReponse = d.ia; r.agentReponse = d.agent || r.agentReponse }    // repli compris
-                    if (Array.isArray(d.choices))          // 5 au plus, de 80 caractères au plus, sans doublon
-                        r.choixIA = d.choices.filter(x => typeof x === "string" && x.trim() !== "").map(x => x.trim().slice(0, 80))
-                                             .filter((x, i, l) => l.indexOf(x) === i).slice(0, 5)
-                    if (d.erreur === true) r.erreurIA = String(d.t || "").trim() || Reglages.t("L'IA a échoué", "The AI failed")
-                    else r.brut += d.t || ""
-                } catch (e) { return }
-                r.reponse = r.brut
-            }
-        }
     }
     Process {
         id: lireApplis
@@ -1001,19 +822,6 @@ Item {
         { t: "Cloud JARVIS", k: "cloud jarvis drive fichiers envoyer télécharger files upload download", g: "cloud", cloud: true,
           f: () => Quickshell.execDetached(["qs", "-c", "nc-ile", "ipc", "call", "ile", "cloud"]) },
         { t: Reglages.t("Raccourcis clavier", "Keyboard Shortcuts"), k: "raccourcis clavier touches aide keyboard shortcuts keys help", g: "keyboard", f: () => Quickshell.execDetached([Etat.bin + "nc-shell-msg", "keys"]) },
-        // IA (cachées quand elle est coupée)
-        { t: Reglages.t("IA sur le texte copié", "AI on Copied Text"), k: "ia ai résumer traduire corriger reformuler texte summarize translate fix rephrase text", g: "auto_awesome",
-          ia: "IA_TEXTE", garder: true, f: () => { champ.text = "! "; champ.cursorPosition = 2 } },
-        { t: Reglages.t("Expliquer une zone de l'écran", "Explain an Area of the Screen"), k: "ia ai capture écran expliquer erreur image screenshot explain error", g: "center_focus_strong",
-          ia: "IA_CAPTURE", f: () => Quickshell.execDetached(["sh", "-c", "sleep 0.4; exec \"$HOME/.local/bin/nc-ia\" capture"]) },
-        { t: Reglages.t("Tester les IA", "Test the AIs"), k: "ia ai tester essai clé api claude openai gemini ollama test key", g: "science", ia: "IA_MODE",
-          f: () => Quickshell.execDetached([Etat.bin + "nc-ia", "fenetre-test"]) },
-        { t: Reglages.t("Demander à l'IA d'agir", "Ask the AI to Act"), k: "ia ai agir gérer service redémarrer réparer act manage restart fix", g: "smart_toy", ia: "IA_ACTIONS", garder: true,
-          f: () => { champ.text = "@ "; champ.cursorPosition = 2 } },
-        { t: Reglages.t("Couper l'IA partout", "Turn AI Off Everywhere"), k: "ia ai couper désactiver aucune arrêter intelligence artificielle turn off disable none", g: "block", ia: "IA_MODE",
-          f: () => Quickshell.execDetached([Etat.bin + "nc-reglages", "set", "IA_MODE", "non"]) },
-        { t: Reglages.t("Rallumer l'IA", "Turn AI Back On"), k: "ia ai rallumer activer intelligence artificielle turn on enable", g: "auto_awesome", siCoupee: true,
-          f: () => Quickshell.execDetached([Etat.bin + "nc-reglages", "set", "IA_MODE", "auto"]) }
     ]
     readonly property var pagesIle: [
         { t: "JARVIS", k: "jarvis assistant chat ia distant conversation question", g: "chat", p: "assistant" },
@@ -1123,111 +931,16 @@ Item {
         }
         if (act && q.startsWith("?")) {
             let question = q.slice(1).trim()
-            // D'abord les réponses de la config (instantanées), puis l'IA en dernier
             let deLaConfig = question.length >= 2 ? reponsesAide(question, nbResultats - 1).map(e => itemAide(e, 0)) : []
-            if (r.reponse !== "" && question === r.questionPosee) {
-                let cmdIA = r.commandeIA
-                let choix = r.choixIA.map(c => ({ titre: c, sous: Reglages.t("Répondre à ", "Reply to ") + r.iaReponse, glyphe: "chevron_right",
-                                                   garder: true, f: () => r.repondreChoix(c) }))
-                resultats = (cmdIA === "" ? [] : [{ titre: cmdIA, sous: Reglages.t("Lancer dans le terminal", "Run in Terminal"), glyphe: "terminal", f: () => r.lancerCommande(cmdIA) }])
-                            .concat(choix, deLaConfig)
-            } else {
-                let ia = r.reflechit ? []
-                          : iaCoupee ? [{ titre: r.motifCoupee, sous: Reglages.t("Réglages · Intelligence artificielle", "Settings · Artificial intelligence"),
-                                          glyphe: "block", f: () => r.ouvrirReglage(Reglages.t("IA du bureau", "Desktop AI")) }]
-                          : horsLigne ? [ligneHorsLigne]
-                          : nomIA === "-" ? [{ titre: Reglages.t("Aucune IA disponible pour répondre", "No AI available to answer"),
-                                               sous: Reglages.t("Ajouter une clé d'API, Claude Code, Ollama…", "Add an API key, Claude Code, Ollama…"),
-                                               glyphe: "key", f: () => Quickshell.execDetached([Etat.bin + "nc-ia", "configurer"]) }]
-                          : [{ titre: question || Reglages.t("Pose ta question", "Ask your question"),
-                               sous: r.reflechit ? (nomIA + Reglages.t(" réfléchit…", " is thinking…")) : Reglages.t("Demander à ", "Ask ") + (nomIA || Reglages.t("l'IA", "the AI")),
-                               glyphe: "auto_awesome", garder: true, f: () => r.demander(question) }]
-                // « ? » seul, ou « ? ça marche pas » : « Que se passe-t-il ? » en tête. Sinon la ligne de l'IA d'abord,
-                // sauf si une réponse de la config porte exactement le titre de la question : elle reste en tête, avec le rappel.
-                // Aucune IA à qui demander (coupée, hors ligne, aucune) : les réponses de la config d'abord, elles marchent sans IA
-                let iaVraie = !r.reflechit && !iaCoupee && nomIA !== "-"      // horsLigne suppose déjà nomIA === "-"
-                let norm = t => sansAccents(t).trim().toLowerCase()
-                let exacte = deLaConfig.findIndex(e => norm(e.titre) === norm(question))
-                if (question === "" || estDiag(question)) resultats = [ligneDiag].concat(deLaConfig, ia)
-                else if (!iaVraie) resultats = deLaConfig.concat(ia)
-                else if (exacte >= 0) {
-                    let rappel = Object.assign({}, deLaConfig[exacte], { aide: deLaConfig[exacte].aide + Reglages.t("  ·  ↓ pour demander à l'IA", "  ·  ↓ to ask the AI") })
-                    resultats = [rappel].concat(deLaConfig.filter((e, i) => i !== exacte), ia)
-                }
-                else resultats = ia.concat(deLaConfig)
-            }
+            // « ? » seul, ou « ? ça marche pas » : « Que se passe-t-il ? » en tête
+            if (question === "" || estDiag(question)) deLaConfig.unshift(ligneDiag)
+            // Jamais une liste vide sans un mot (index encore en construction : il arrive)
+            else if (!aideActive) deLaConfig = [{ titre: Reglages.t("Aide de la config coupée", "Config help is off"), sous: Reglages.t("Réglages · Île", "Settings · Island"),
+                                                  glyphe: "block", f: () => r.ouvrirReglage(Reglages.t("Réponses sur la config dans le Spotlight", "Config answers in Spotlight")) }]
+            else if (!deLaConfig.length && question.length >= 2 && aide) deLaConfig = [{ titre: Reglages.t("Rien trouvé", "Nothing found"),
+                                                  sous: Reglages.t("Essaie d'autres mots", "Try other words"), glyphe: "search_off", garder: true, f: () => {} }]
+            resultats = deLaConfig
             if (sel >= resultats.length) sel = Math.max(0, resultats.length - 1)
-            return
-        }
-        if (act && q.startsWith("!")) {
-            let consigneT = q.slice(1).trim()
-            if (!texteActif) {
-                resultats = [{ titre: Reglages.iaCoupee ? r.motifCoupee : Reglages.t("L'IA sur le texte est désactivée", "AI on text is turned off"),
-                               sous: Reglages.t("Réglages · Intelligence artificielle", "Settings · Artificial intelligence"), glyphe: "block",
-                               f: () => r.ouvrirReglage(Reglages.iaCoupee ? Reglages.t("IA du bureau", "Desktop AI") : Reglages.t("IA sur le texte sélectionné", "AI on the selected text")) }]
-                return
-            }
-            // demandeur.running plutôt que reflechit : à la fin de la réponse, sa liaison n'est pas encore à jour
-            if (r.modeTexte && q === r.questionPosee && (demandeur.running || r.reponse !== "")) {
-                let resultat = r.reponse
-                resultats = demandeur.running ? []
-                          : r.erreurIA !== "" ? [{ titre: r.erreurIA, sous: Reglages.t("Échec · rien à copier", "Failed · nothing to copy"), glyphe: "error", garder: true, f: () => {} }]
-                          : [{ titre: Reglages.t("Copier le résultat", "Copy the Result"), sous: r.iaReponse, glyphe: "content_copy",
-                               f: () => Quickshell.execDetached(["wl-copy", "--", resultat]) }]
-                sel = 0
-                return
-            }
-            if (horsLigne) { resultats = [ligneHorsLigne]; return }
-            let qt = sansAccents(consigneT)
-            let lignesT = actionsTexte.filter(a => qt === "" || score(qt, a.t, true) > 0 || score(qt, a.k, false) > 0).map(a => {
-                let id = a.id
-                return { titre: a.t, sous: (texteSource !== "" ? Reglages.t("Texte du presse-papiers · ", "Clipboard text · ") : Reglages.t("Texte sélectionné ou copié · ", "Selected or copied text · "))
-                                           + (nomIATexte === "-" ? Reglages.t("aucune IA sans outils", "no AI without tools") : nomIATexte),
-                         glyphe: a.g, garder: true, f: () => r.demanderTexte(id) }
-            })
-            // Une consigne qui n'est pas une action connue : appliquée telle quelle (« ! en liste à puces »)
-            if (consigneT.length >= 3 && !lignesT.some(l => sansAccents(l.titre) === qt))
-                lignesT.push({ titre: "« " + consigneT + " »", sous: Reglages.t("Consigne libre sur le texte sélectionné ou copié", "Free instruction on the selected or copied text"),
-                               glyphe: "auto_awesome", garder: true, f: () => r.demanderTexte(consigneT) })
-            resultats = lignesT
-            if (sel >= resultats.length) sel = Math.max(0, resultats.length - 1)
-            return
-        }
-        if (act && q.startsWith("@")) {
-            let demandeA = q.slice(1).trim()
-            if (Reglages.iaCoupee) {
-                resultats = [{ titre: r.motifCoupee, sous: Reglages.t("Réglages · Intelligence artificielle", "Settings · Artificial intelligence"),
-                               glyphe: "block", f: () => r.ouvrirReglage(Reglages.t("IA du bureau", "Desktop AI")) }]
-                return
-            }
-            // Pas encore permis : l'autoriser ici même (rien ne se fera pour autant sans ta confirmation, action par action)
-            if (!agentPermis) {
-                resultats = [{ titre: Reglages.t("Autoriser l'IA à proposer des actions", "Allow the AI to propose actions"),
-                               sous: Reglages.t("Tu confirmeras chacune · ↵", "You'll confirm each one · ↵"), glyphe: "lock_open", garder: true,
-                               f: () => { Quickshell.execDetached([Etat.bin + "nc-reglages", "set", "IA_ACTIONS", "confirmer"]); relireAgent.restart() } }]
-                return
-            }
-            if (horsLigne) { resultats = [ligneHorsLigne]; return }
-            if (r.modeAgent && q === r.questionPosee && (agent.running || r.plan)) {
-                if (agent.running || !r.plan) { resultats = []; return }
-                let lignesA = [], restantes = r.plan.actions.filter(a => !a.fait)
-                if (restantes.length > 1)
-                    lignesA.push({ titre: Reglages.t("Tout faire", "Do everything"), sous: restantes.length + Reglages.t(" actions", " actions"), glyphe: "done_all",
-                                   garder: true, aide: Reglages.t("↵ confirmer", "↵ confirm"), f: () => r.executerPlan(null) })
-                r.plan.actions.forEach(a => {
-                    let n = a.n
-                    lignesA.push(a.fait ? { titre: (a.ok ? "✓ " : "✗ ") + a.libelle, sous: a.ok ? Reglages.t("Fait", "Done") + (a.note ? " · " + a.note : "") : (a.resultat || "").slice(0, 60), glyphe: a.ok ? "check_circle" : "error", garder: true, f: () => {} }
-                                        : { titre: a.libelle, sous: a.danger ? Reglages.t("⚠ à confirmer", "⚠ to confirm") : Reglages.t("À confirmer", "To confirm"), glyphe: "play_arrow",
-                                            garder: true, aide: Reglages.t("↵ le faire", "↵ do it"), f: () => r.executerPlan(n) })
-                })
-                ;(r.plan.refus || []).forEach(t => lignesA.push({ titre: t, sous: Reglages.t("Refusé", "Refused"), glyphe: "block", garder: true, f: () => {} }))
-                resultats = lignesA
-                if (sel >= resultats.length) sel = Math.max(0, resultats.length - 1)
-                return
-            }
-            resultats = [{ titre: demandeA || Reglages.t("Dis ce que l'IA doit faire", "Say what the AI should do"),
-                           sous: Reglages.t("Elle propose, tu confirmes · ", "It proposes, you confirm · ") + (nomIATexte === "-" ? Reglages.t("aucune IA sans outils", "no AI without tools") : nomIATexte),
-                           glyphe: "smart_toy", garder: true, f: () => r.lancerAgent(demandeA) }]
             return
         }
         // « note acheter du pain » : une ligne dans le fichier local des notes ; « note » ou « notes » seul : les dernières
@@ -1407,8 +1120,6 @@ Item {
         }
         for (let k = 0; k < actions.length; k++) {
             let ac = actions[k], sc = Math.max(score(qa, ac.t, true), score(qa, ac.k, false) - 15)
-            if (ac.ia && (Reglages.iaCoupee || (ac.ia !== "IA_MODE" && horsLigne) || (ac.ia === "IA_ACTIONS" ? !agentPermis : Reglages.val(ac.ia, "oui") === "non"))) continue
-            if (ac.siCoupee && !Reglages.iaCoupee) continue
             if (ac.cloud && !(CloudEtat.actif && CloudEtat.associe)) continue
             if ((ac.ppd && Etat.profilsAbsents) || (ac.wifi && (Etat.sys || {}).filaire !== undefined)) continue
             if (sc > 0) out.push({ titre: ac.t, sous: "Action", glyphe: ac.g, s: sc - 8, f: ac.f, garder: ac.garder })
@@ -1423,7 +1134,7 @@ Item {
         }
         // Une question en langage naturel (« comment changer le fond d'écran ») : les réponses de la config en tête
         if (Aide.estQuestion(q)) reponsesAide(q, 3).forEach(e => out.push(itemAide(e, 500 + e.score)))
-        // « Que se passe-t-il ? », « ça marche pas »… : le bilan du bureau en tête (même l'IA coupée : nc-diag suffit)
+        // « Que se passe-t-il ? », « ça marche pas »… : le bilan du bureau en tête (nc-diag)
         if (estDiag(q)) out.push(Object.assign({ s: 1000 }, ligneDiag))
         // Attendre la liste des applis : un résultat de calcul ne prime pas sur une appli qui commence par la saisie.
         if (applisLues && !espaceManuel && !estPrefixeAction(q)) {
@@ -1542,20 +1253,19 @@ Item {
     // Un enregistrement ou une suppression de session en cours aussi : décharger le Spotlight arrêterait nc-session
     // (running seul : un nc-session introuvable, jamais lancé, ne garderait pas le Spotlight chargé pour rien)
     // Un épinglage au dock aussi (nc-dock arrêté en route : rien d'écrit, mais rien de fait non plus)
-    // Des actions confirmées en cours aussi : arrêtées au milieu, elles seraient notées « interrompues » (revue B2-01)
     // Une réparation du bilan aussi (nc-diag reparer), et celles de « Tout réparer » qui attendent leur tour
     readonly property bool occupe: suivi.running || entreeEnAttente || enregistreur.running || supprimeur.running || modifDock.running
-                                   || executeur.running || diag.reparationEnCours
+                                   || diag.reparationEnCours
     function valider(i, nouveau) {
         if (i === confirmer && resultats[i]) { confirmerSuppr(); return }     // ↵ oui : la suppression demandée sur cette ligne
         // Applis pas encore chargées (on tape vite juste après Super + R) : on attend la liste avant de choisir
-        // (pas pour « ? », « ! », « > », « + » ni une question : leurs réponses ne dépendent pas des applis)
-        if (!applisLues && espace === "applis" && !/^([?>+!@:;]|sessions? |(mdp|password)(\s|$))/i.test(q) && !Aide.estQuestion(q) && !estDiag(q)
+        // (pas pour « ? », « > », « + » ni une question : leurs réponses ne dépendent pas des applis)
+        if (!applisLues && espace === "applis" && !/^([?>+:;]|sessions? |(mdp|password)(\s|$))/i.test(q) && !Aide.estQuestion(q) && !estDiag(q)
             && !(modeDiag && q === diagPour)) { entreeEnAttente = true; return }
         var x = resultats[i]
         if (!x) return
         if (x.page) { Etat.ouvrirPage(Etat.ecranOuvert, x.page); return }
-        if (x.garder) { x.f(); return }        // question à l'IA : le Spotlight reste ouvert pour la réponse
+        if (x.garder) { x.f(); return }        // le Spotlight reste ouvert (réponse, réparation, retour…)
         // Action d'abord : fermer l'île décharge le Spotlight tout de suite (ses fonctions n'existeraient plus)
         if (nouveau && x.nouveau) x.nouveau(); else x.f()
         Etat.fermer()
@@ -1712,35 +1422,25 @@ Item {
         color: r.paletteAtlas.filet; z: -1
     }
 
-    // Réponse de l'IA (« ? … »), ou le résumé du bilan (« Que se passe-t-il ? » : celui de nc-diag, puis celui de l'IA)
+    // Réponse de l'aide (« ? … »), ou le résumé du bilan (« Que se passe-t-il ? », celui de nc-diag)
     Rectangle {
         id: zoneReponse
         objectName: "nc-spotlight-reponse"
         readonly property bool enDiag: r.modeDiag && r.q === r.diagPour && r.reponseAide === ""
         // Seulement dans les Actions : Tab vers Applis ou Fichiers la cache (la réponse reste pour le retour)
-        visible: r.espace === "actions" && (r.reponseAide !== "" || (enDiag && diag.resume !== "") || ((r.q.startsWith("?") || ((r.q.startsWith("!") && r.modeTexte || r.q.startsWith("@") && r.modeAgent) && r.q === r.questionPosee)) && (r.reflechit || r.reponse !== "")))
-        readonly property bool attend: !enDiag && r.reflechit && r.reponse === ""
-        // Plan de rangement en zones (« me montrer le plan d'abord ») : une mini-carte de l'écran plutôt qu'une liste
-        readonly property var zones: !enDiag && r.plan && r.plan.actions ? r.plan.actions.filter(a => a.outil === "fenetre_zone" && a.args) : []
+        visible: r.espace === "actions" && (r.reponseAide !== "" || (enDiag && diag.resume !== ""))
         anchors.top: onglets.bottom; anchors.topMargin: r.espaceReponse
         x: r.marge; width: parent.width - 2 * x
         radius: r.aluminium ? 11 : r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 6) : Couleurs.rayon(16, width, height)
         color: r.atlas ? r.paletteAtlas.rose : Couleurs.gris2
-        height: Math.min(12 + enTete.height + (texteReponse.visible ? 6 + texteReponse.implicitHeight : 0)
-                         + (miniCarte.visible ? 10 + miniCarte.height : 0) + 14, 420)
+        height: Math.min(12 + enTete.height + 6 + texteReponse.implicitHeight + 14, 420)
         clip: true
         Row {
             id: enTete
             x: 14; y: 12; spacing: 8
-            // Le bilan : l'Etincelle de l'IA pendant qu'elle l'explique, sinon le cœur du bilan
-            Etincelle {
-                visible: !zoneReponse.enDiag || diag.iaEnCours
-                anchors.verticalCenter: parent.verticalCenter; taille: 15; tourne: zoneReponse.enDiag || r.reflechit
-                agent: zoneReponse.enDiag ? diag.agent : r.agentReponse
-            }
             Ico {
                 objectName: "nc-spotlight-bilan"
-                visible: zoneReponse.enDiag && !diag.iaEnCours
+                visible: zoneReponse.enDiag
                 anchors.verticalCenter: parent.verticalCenter; nom: "monitor_heart"; taille: 16
                 color: r.atlas ? r.paletteAtlas.accent : Couleurs.accent
             }
@@ -1748,52 +1448,16 @@ Item {
                     width: r.atlas ? zoneReponse.width - 2 * enTete.x - 16 - enTete.spacing : implicitWidth
                     font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
                     color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec
-                    text: r.reponseAide !== "" ? Reglages.t("Aide de la config · ", "Config help · ") + r.titreAide
-                        : zoneReponse.enDiag ? (diag.iaEnCours ? (r.nomIA || Reglages.t("L'IA", "The AI")) + Reglages.t(" regarde le bilan…  ·  Échap l'arrête", " is reading the check…  ·  Esc stops it")
-                                                : diag.source === "ia" ? Reglages.t("Bilan · expliqué par ", "Check · explained by ") + diag.ia : Reglages.t("Bilan", "Check"))
-                        : zoneReponse.attend ? r.iaReponse + Reglages.t(" réfléchit…", " is thinking…") : r.iaReponse }
+                    text: r.reponseAide !== "" ? Reglages.t("Aide de la config · ", "Config help · ") + r.titreAide : zoneReponse.enDiag ? Reglages.t("Bilan", "Check") : "" }
         }
         Text {
             id: texteReponse
             anchors.top: enTete.bottom; anchors.topMargin: 6
             x: 14; width: parent.width - 28
-            // Filtré quel que soit le format : text et textFormat sont deux liaisons, Qt peut lire l'un avec l'ancien état de l'autre
-            text: AssistantEtat.sansReseau(r.reponseAide !== "" ? r.reponseAide : zoneReponse.enDiag ? diag.resume : AssistantEtat.formater(r.reponse))
-            visible: !zoneReponse.attend || r.reponseAide !== ""
+            text: r.reponseAide !== "" ? r.reponseAide : diag.resume
             color: r.atlas ? r.paletteAtlas.encre : Couleurs.texte
             font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police; font.pixelSize: 14; wrapMode: Text.Wrap
-            textFormat: r.reponseAide !== "" || zoneReponse.enDiag ? Text.PlainText : Text.MarkdownText
-        }
-        // Mini-carte : l'écran aux proportions 16:10, chaque zone en carte arrondie avec le nom de son appli
-        Rectangle {
-            id: miniCarte
-            objectName: "nc-spotlight-mini-carte"
-            visible: zoneReponse.zones.length > 0 && !zoneReponse.attend && r.reponseAide === ""
-            anchors.top: texteReponse.bottom; anchors.topMargin: 10
-            x: 14; width: Math.min(parent.width - 28, 300); height: Math.round(width * 10 / 16)
-            radius: r.atlas ? zoneReponse.radius : Couleurs.rayon(12, width, height)
-            color: r.atlas ? r.paletteAtlas.papier : Qt.alpha(Couleurs.fond, 0.6)
-            Repeater {
-                model: zoneReponse.zones
-                Rectangle {
-                    required property var modelData
-                    required property int index
-                    readonly property real e: 3
-                    x: miniCarte.width * Number(modelData.args.x) / 100 + e
-                    y: miniCarte.height * Number(modelData.args.y) / 100 + e
-                    width: Math.max(4, miniCarte.width * Number(modelData.args.largeur) / 100 - 2 * e)
-                    height: Math.max(4, miniCarte.height * Number(modelData.args.hauteur) / 100 - 2 * e)
-                    radius: r.atlas ? zoneReponse.radius : Math.min(9, Math.min(width, height) / 3)
-                    color: r.atlas ? r.paletteAtlas.rose : index % 2 ? Couleurs.carteSurvol : Couleurs.carte
-                    border.width: modelData.fait ? 1.5 : 0; border.color: r.atlas ? r.paletteAtlas.accent : Couleurs.accent
-                    Texte {
-                        anchors.centerIn: parent; width: parent.width - 8; horizontalAlignment: Text.AlignHCenter
-                        text: String(modelData.libelle || "").split(" :")[0]; font.pixelSize: 11; secondaire: true
-                        font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
-                        color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec
-                    }
-                }
-            }
+            textFormat: Text.PlainText
         }
     }
 

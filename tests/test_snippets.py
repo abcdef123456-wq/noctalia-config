@@ -493,7 +493,7 @@ ShellRoot {
   Recherche { id: spot; width: 700; actif: true } }
  Timer { interval: 100; running: true; repeat: true; onTriggered: {
   var champ = trouver(spot, "nc-spotlight-champ")
-  if (etape === 0) { if (spot.nomIA === "") return
+  if (etape === 0) {
    verifier(spot.snippets.length === 0, "rien de lu avant « ; »"); champ.text = ";a"; etape++; return }
   if (etape === 1) { if (spot.snippets.length !== 2) return
    var t = JSON.stringify(spot.resultats.map(x => [x.titre, x.sous]))
@@ -574,7 +574,7 @@ class RechercheHorsEcran(unittest.TestCase):
 # Mêmes cartes, mais wl-copy et nc-mdp n'existent pas : onExited n'arrive jamais, seul onRunningChanged le dit
 SCRIPT_ABSENT = SCRIPT.split(" Timer { interval: 100")[0] + ''' Timer { interval: 100; running: true; repeat: true; onTriggered: {
   var champ = trouver(spot, "nc-spotlight-champ")
-  if (etape === 0) { if (spot.nomIA === "") return
+  if (etape === 0) {
    champ.text = ";a"; etape++; return }
   if (etape === 1) { if (spot.snippets.length !== 2) return
    spot.valider(0, false); etape++; return }

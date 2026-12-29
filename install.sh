@@ -2111,12 +2111,14 @@ fi
 relancer_noctalia   # la copie est finie : Noctalia repart tout de suite (le reste de l'install ne la gêne plus)
 migrated=0
 if [ "$MAJ" = 0 ]; then  # migrations historiques hors du plan de mise à jour
-# Ancien cockpit QML orphelin : remplacé par Jarvis.qml, sauvegardé avant retrait.
-rel=.config/quickshell/nc-ile/JarvisDashboard.qml
-if [ -f "$HOME/$rel" ] || [ -L "$HOME/$rel" ]; then
-  backup "$rel"
-  rm -f -- "$HOME/$rel"
-fi
+# Ancien cockpit QML orphelin (remplacé par Jarvis.qml), IA du Spotlight et rangement des bureaux par l'IA (retirés) :
+# sauvegardés avant retrait. nc-maj les retire lui-même : ils ne sont plus dans son plan.
+for rel in .config/quickshell/nc-ile/JarvisDashboard.qml .local/bin/nc-demander .config/hypr/nc/zones.lua; do
+  if [ -f "$HOME/$rel" ] || [ -L "$HOME/$rel" ]; then
+    backup "$rel"
+    rm -f -- "$HOME/$rel"
+  fi
+done
 
 # Ancienne version de ce dépôt (noms « legion ») : fichiers retirés après sauvegarde, réglages renommés
 OLD_UNITS=(legion-theme-sync.path legion-theme-sync.service legion-carousel-thumbs.path legion-carousel-thumbs.service legion-profile-sync.service)
@@ -2221,6 +2223,8 @@ for paire in $NOMS_ANGLAIS; do
   [ -e "$HOME/.local/bin/${paire%%:*}" ] && [ ! -L "$HOME/.local/bin/${paire%%:*}" ] && continue   # jamais un vrai fichier
   ln -sfn "${paire#*:}" "$HOME/.local/bin/${paire%%:*}"
 done
+# Alias d'une commande retirée : le lien ne mènerait plus nulle part
+if [ "$(readlink "$HOME/.local/bin/nc-ask" || true)" = nc-demander ]; then rm -f -- "$HOME/.local/bin/nc-ask"; fi
 
 # Session Hyprland ouverte avec l'ancien format : bascule à chaud vers hyprland.lua, avant de retirer l'ancienne config
 # (Hyprland recharge sa config dès qu'un fichier change : la retirer avant la bascule laisserait la session sans réglages).
@@ -2921,13 +2925,8 @@ if [ -e "$HOME/.config/nc/assistant.conf" ]; then
 elif [ "${NC_UI:-0}" = 1 ]; then
   warn "$(t "Assistant distant non configuré ici (il faut un terminal) ; lance nc-assistant configurer plus tard." "Remote assistant not configured here (needs a terminal); run nc-assistant configurer later.")"
 elif { true </dev/tty; } 2>/dev/null && ask "$(t "Connecter un assistant distant (serveur déjà installé) ?" "Connect a remote assistant (server already installed)?")" n; then
-  if "$HOME/.local/bin/nc-assistant" configurer </dev/tty; then
-    if ask "$(t "L'utiliser pour les questions du Spotlight ?" "Use it for Spotlight questions?")" n; then
-      "$HOME/.local/bin/nc-reglages" set SPOTLIGHT_IA assistant
-    fi
-  else
+  "$HOME/.local/bin/nc-assistant" configurer </dev/tty ||
     warn "$(t "Connexion non configurée ; tu pourras lancer nc-assistant configurer plus tard." "Connection not configured; run nc-assistant configurer later.")"
-  fi
 fi
 
 # ── 5. Étapes système (une question par étape) ───────────────────────────────

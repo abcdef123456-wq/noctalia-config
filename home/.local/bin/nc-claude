@@ -2135,7 +2135,7 @@ def diag():
 def main():
     a = sys.argv[1:]
     if os.environ.get("NC_ILE_SANS") and a and a[0] in ("hook", "agy", "ia"):
-        return                                 # question rapide du Spotlight (nc-demander) : pas une session à suivre
+        return                                 # question rapide (nc-ia) : pas une session à suivre
     if a and a[0] == "assistant" and reglage("IA_MODE", "auto") == "non":
         return                                 # JARVIS est une IA du bureau ; les agents de code ont leurs réglages (<IA>_ILE)
     # Sous-commandes anglaises (nc-agents install…) : ramenées aux françaises

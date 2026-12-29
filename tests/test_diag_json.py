@@ -75,7 +75,7 @@ class Base(unittest.TestCase):
         env = dict(os.environ, HOME=str(self.home), FAKE=str(self.fake), NC_LANGUE="fr", XDG_RUNTIME_DIR=str(self.run_dir),
                    PATH=f"{self.bin}:{os.environ['PATH']}", HYPRLAND_INSTANCE_SIGNATURE="test",
                    NC_DIAG_PROC=str(self.proc))
-        for k in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "IA_MODE", "IA_ACTIONS"):
+        for k in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "IA_MODE"):
             env.pop(k, None)
         env.update(plus)
         return env
@@ -473,7 +473,7 @@ class Reparer(Base):
         piege.write_text('#!/bin/sh\necho "nc-ia $*" >> "$FAKE/appels"\nexit 3\n')
         piege.chmod(0o755)
         self.etat("hypridle.service", "failed")
-        r = self.reparer("redemarrer:hypridle.service", "--json", IA_MODE="non", IA_ACTIONS="non")
+        r = self.reparer("redemarrer:hypridle.service", "--json", IA_MODE="non")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(json.loads(r.stdout)["resultat"], "fait")
         self.assertFalse([x for x in self.journal() if x.startswith("nc-ia")])

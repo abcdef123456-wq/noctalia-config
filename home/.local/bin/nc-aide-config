@@ -298,8 +298,8 @@ def main(a):
             for e in r:
                 print(f"[{e['type']}] {e['titre']}\n    {e['texte'][:300]}")
             if not r:
-                print(T("Rien trouvé : essaie d'autres mots, ou « ? ta question » dans le Spotlight pour une IA.",
-                        "Nothing found: try other words, or “? your question” in Spotlight to ask an AI."))
+                print(T("Rien trouvé : essaie d'autres mots.",
+                        "Nothing found: try other words."))
         return 0
     print(__doc__.strip(), file=sys.stderr)
     return 2
