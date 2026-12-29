@@ -125,7 +125,8 @@ class Texte(unittest.TestCase):
 
     def test_couleur_relue_avec_les_reglages(self):
         self.assertIn("colors.json", SRC)
-        self.assertEqual(SRC.count("readFile(noctalia.expandPath(\"~/.config/noctalia/colors.json\"))"), 1)
+        # une fois pour l'accent, une fois pour le voile du verrou (bloc « encre »)
+        self.assertEqual(SRC.count("readFile(noctalia.expandPath(\"~/.config/noctalia/colors.json\"))"), 2)
 
     def test_batterie_musique_sans_police(self):
         d = HEURE.parent

@@ -36,6 +36,7 @@ except ImportError:             # openSUSE : le module est dans un paquet à par
     curses = None
 import contextlib
 import fcntl
+import glob
 import importlib.machinery
 import importlib.util
 import json
@@ -135,7 +136,7 @@ HOME =os.path.expanduser("~")
 BIN = os.path.join(HOME, ".local/bin")
 FICHIER = os.path.join(HOME, ".config/nc/reglages.conf")
 STYLE_FICHIER = os.path.join(HOME, ".config/nc/style.conf")       # valeurs du style du bureau (écrit ici)
-STYLE_AVANT = os.path.join(HOME, ".config/nc/style-avant")         # palette Noctalia d'avant le style Apple
+STYLE_AVANT = os.path.join(HOME, ".config/nc/style-avant")         # palette Noctalia d'avant le premier thème à palette
 VEILLE_SRC = os.path.join(HOME, ".config/hypr/hypridle.conf")
 VEILLE_OUT = os.path.join(HOME, ".config/nc/hypridle.conf")
 VEILLE_UNITE = os.path.join(HOME, ".config/systemd/user/hypridle.service.d/nc-reglages.conf")
@@ -648,9 +649,11 @@ REGLAGES = [
     R("ILE_MAJUSCULES", "Île", L("Textes en majuscules", "Uppercase texts"), "ouinon", "non",
       L("Les textes de l'île s'écrivent en majuscules.", "The island's texts are written in capitals.")),
     R("ILE_COULEURS", "Île", L("Source des couleurs", "Color source"), "choix", "theme",
-      L("L’île, le lanceur et les panneaux gardent les couleurs du thème ou prennent celles du fond d’écran.",
-        "The island, launcher and panels keep the theme colors or use the wallpaper colors."),
-      [("theme", L("Thème", "Theme")), ("fond", L("Fond d’écran", "Wallpaper"))]),
+      L("Pour tout le bureau : barre, île, lanceur, panneaux, fenêtres et terminal gardent les couleurs du thème, ou suivent "
+        "celles du fond d’écran.",
+        "For the whole desktop: bar, island, launcher, panels, windows and terminal keep the theme colors, or follow the "
+        "wallpaper colors."),
+      [("theme", L("Thème", "Theme")), ("fond", L("Fond d’écran", "Wallpaper"))], groupe="style"),
     R("ILE_ACCENTS", "Île", L("Jauges et barres", "Gauges and bars"), "choix", "texte",
       L("Jauges, barres de la musique et du volume : couleur du texte, ou couleur d'accent du thème.",
         "Gauges, music and volume bars: text color, or the theme's accent color."),
@@ -901,7 +904,8 @@ REGLAGES = [
         "wallpaper colors. Your other settings always take precedence over the style's."),
       lambda: choix_styles(), groupe="style"),
     R("THEME_MODE", "Apparence", L("Thème", "Theme"), "choix", "dark",
-      L("Les couleurs suivent toujours le fond d'écran.", "Colors always follow the wallpaper."),
+      L("Version sombre ou claire des couleurs. D'où elles viennent : « Source des couleurs », page Île.",
+        "Dark or light version of the colors. Where they come from: \"Color source\", Island page."),
       [("dark", L("Sombre", "Dark")), ("light", L("Clair", "Light"))], groupe="noctalia"),
     R("POLICE", "Apparence", L("Police de l'interface", "Interface font"), "choix", "Adwaita Sans",
       L("Barre, panneaux et menus de Noctalia.", "Noctalia's bar, panels and menus."),
@@ -916,8 +920,10 @@ REGLAGES = [
       L("Une ou plusieurs polices installées, séparées par des virgules (la première installée est prise). Vide : la police de Noctalia.",
         "One or more installed fonts, separated by commas (the first installed one is used). Empty: Noctalia's font.")),
     R("VERROU_COULEUR", "Apparence", L("Couleur du texte du verrouillage", "Lock screen text color"), "choix", "blanc",
-      L("L'heure, la date, le pourcentage de la batterie et le titre de la musique du verrouillage.",
-        "The lock screen time, date, battery percentage and music title."),
+      L("L'heure, la date, le pourcentage de la batterie et le titre de la musique du verrouillage. Si l'heure ne se lit pas "
+        "sur le fond d'écran, elle passe en blanc ou en foncé.",
+        "The lock screen time, date, battery percentage and music title. If the time is hard to read on the wallpaper, it "
+        "turns white or dark."),
       [("blanc", L("Blanc", "White")), ("accent", L("Couleur d'accent du bureau", "Desktop accent color"))]),
     R("VERROU_PHOTO", "Apparence", L("Ta photo sur le verrouillage", "Your photo on the lock screen"), "ouinon", "non",
       L("Ta photo de profil (~/.face) à la place du cadenas.", "Your profile picture (~/.face) instead of the padlock.")),
@@ -2656,6 +2662,7 @@ _NOCT_PERMIS = {
         "magnification": _bool, "magnification_scale": _nb(1, 2), "background_opacity": _nb(0, 1), "radius": _nb(0, 60),
         "border_width": _nb(0, 8), "shadow": _bool, "margin_edge": _nb(0, 40), "item_spacing": _nb(0, 40),
         "show_dots": _bool},
+    "widget.logo": {"color": _couleur},      # passe devant la couleur « primary » de config.toml (logo sur une pastille colorée)
     "theme": {"pure_black_dark": _bool},
 }
 
@@ -3902,6 +3909,57 @@ def regler_barre(vals):
         raise
 
 
+def suit_le_fond(vals, theme):
+    """La règle des couleurs de tout le bureau (la même que palette_fixe dans nc-theme-sync) : ILE_COULEURS=fond, ou un
+    thème sans palette à lui, suit le fond d'écran ; sinon tout garde la palette du thème."""
+    return vals.get("ILE_COULEURS") == "fond" or theme["palette"][0] == "fond"
+
+
+def barre_aux_couleurs_du_fond(noct, clair):
+    """La table « noctalia » d'un thème sans couleur fixe : chaque hexadécimal devient un rôle de la palette du fond. Fond
+    sombre ou clair : une surface ; couleur vive : primary, secondary, tertiary, dans l'ordre où elles arrivent. Le texte
+    prend le rôle fait pour son fond : 4,5:1 au moins avec tous les fonds livrés (tests/test_lisibilite.py)."""
+    noct = json.loads(json.dumps(noct))
+    vives = {}
+
+    def role(h):
+        clarte = _lum(h)
+        if 0.1 < clarte < 0.75:
+            return vives.setdefault(h.lower(), ("primary", "secondary", "tertiary")[len(vives) % 3])
+        return "surface_variant" if (clarte >= 0.75) == clair else "on_surface"
+
+    def hexa(v):
+        return isinstance(v, str) and v.startswith("#")
+
+    noct.pop("widget.logo", None)
+    bureaux = noct.get("widget.workspaces", {})
+    groupe = {}                                      # widget -> le groupe de pastilles qui le contient
+    for kv in noct.values():
+        for d, p in [(kv, "capsule_")] + [(g, "") for g in kv.get("capsule_group", [])]:
+            groupe.update((m, d) for m in d.get("members", []))
+            if hexa(d.get(p + "border")):
+                d[p + "border"] = role(d[p + "border"])
+            if hexa(d.get(p + "fill")):
+                d[p + "fill"] = f = role(d[p + "fill"])
+                d[p + "foreground"] = {"surface_variant": "on_surface", "on_surface": "surface"}.get(f, "on_" + f)
+            elif hexa(d.get(p + "foreground")):
+                del d[p + "foreground"]
+        for k in [k for k, v in kv.items() if k.endswith("_color") and hexa(v)]:
+            del kv[k]                                # la couleur de config.toml ou de Noctalia, qui est un rôle
+    if bureaux.get("style") == "minimal":
+        # Numéros sans pilule : c'est du texte posé sur la pastille. Aucun couple de rôles ne reste lisible sur une couleur
+        # vive : la pastille devient une surface, et sa couleur passe au contour
+        bureaux.update(focused_color="on_surface", occupied_color="on_surface_variant")
+        g = groupe.get("workspaces", {})
+        if g.get("fill") not in (None, "surface_variant"):
+            g.update(border=g["fill"], fill="surface_variant", foreground="on_surface")
+            g.setdefault("border_width", 1)
+    g = groupe.get("logo", {})
+    if clair or g.get("fill") in ("primary", "secondary", "tertiary"):
+        noct["widget.logo"] = {"color": g.get("foreground", "on_surface")}      # « primary » ne se voit pas toujours là
+    return noct
+
+
 def appliquer_noctalia(vals, bascule_explicite=False):
     # Le même verrou protège la demande et les deux sorties, y compris pendant les applications d’un thème.
     with verrou():
@@ -3941,7 +3999,10 @@ def _appliquer_noctalia(vals, bascule_explicite):
     # Retouches de Noctalia du thème (oled : fonds noirs purs ; apple : barre de menus façon Mac, une bande translucide
     # sur toute la largeur, sans pastilles, le dock étant déjà en verre dépoli) ; un thème refusé n'en donne aucune
     try:
-        noct_theme = theme_choisi(style_vals().get("STYLE", "noctalia"))["noctalia"]
+        theme = theme_choisi(style_vals().get("STYLE", "noctalia"))
+        noct_theme = theme["noctalia"]
+        if suit_le_fond(vals, theme):
+            noct_theme = barre_aux_couleurs_du_fond(noct_theme, vals.get("THEME_MODE") == "light")
     except ValueError:
         noct_theme = {}
     for table, kv in noct_theme.items():
@@ -4187,10 +4248,19 @@ def appliquer_style(vals):
         os.makedirs(os.path.dirname(STYLE_FICHIER), exist_ok=True)
         with ouvrir_atomique(STYLE_FICHIER) as f:
             f.write(texte)
+    quitte = re.search(r"^FONDS_DOSSIER=(.+)$", ancien, re.M)
+    if _style_choisi[0] == style and quitte and not theme["fonds"]:
+        # Thème sans fonds à lui choisi par la personne : ne pas rester sur une image du thème quitté
+        racine = os.path.expanduser(valeur(vals, "FONDS_DOSSIER"))
+        images = sorted(glob.glob(os.path.join(glob.escape(racine), "*.*")))
+        images = [f for f in images if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".bmp", ".avif", ".jxl"))]
+        if images and sortie(["noctalia", "msg", "wallpaper-get"]).startswith(quitte[1].rstrip("/") + "/"):
+            sortie(["noctalia", "msg", "wallpaper-set", images[0]])
     # Palette de Noctalia (couleurs de tout le bureau : barre, applis GTK et Qt, terminal…) ; celle d'avant le premier
     # style est gardée pour la remettre
     actuelle = sortie(["noctalia", "msg", "color-scheme-get"]).strip()
-    cible = theme["palette"] if theme["palette"][0] != "fond" else None
+    fond_force = valeur(vals, "ILE_COULEURS") == "fond"
+    cible = None if fond_force or theme["palette"][0] == "fond" else theme["palette"]
     des_styles = {" ".join(t["palette"]) for t in charger_themes()[0].values() if t["palette"][0] != "fond"}
     if not actuelle:
         pass                                       # Noctalia ne tourne pas : palette changée au prochain passage
@@ -4200,6 +4270,15 @@ def appliquer_style(vals):
                 f.write(actuelle + "\n")
         if actuelle != " ".join(cible):
             subprocess.run(["noctalia", "msg", "color-scheme-set"] + cible, capture_output=True)
+    elif fond_force and not actuelle.startswith("wallpaper "):
+        # nc-wallpaper-colors choisit la méthode qui va au fond affiché ; image illisible : « vibrant »
+        fond = sortie(["noctalia", "msg", "wallpaper-get"]).strip()
+        try:
+            pose = subprocess.run([os.path.join(HOME, ".local/bin/nc-wallpaper-colors"), fond], capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            pose = None
+        if not pose or pose.returncode:
+            subprocess.run(["noctalia", "msg", "color-scheme-set", "wallpaper", "vibrant"], capture_output=True)
     elif actuelle in des_styles:
         try:
             avant = open(STYLE_AVANT, encoding="utf-8").read().split()

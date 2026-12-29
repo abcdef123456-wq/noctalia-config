@@ -29,7 +29,7 @@ SHELL = """
     function sortie(v) {
         Reglages.valeurs = v
         console.log("R:" + JSON.stringify({ rayon: [Couleurs.rayon(15, 100, 30), Couleurs.rayon(42, 800, 700), Couleurs.rayon(28, 500, 60), Couleurs.rayon(32, 320, 90), Couleurs.rayon(15, 20, 8)],
-            epaisseur: Couleurs.epaisseur, verre: Couleurs.verre, police: Couleurs.police, anim: Couleurs.animNom,
+            epaisseur: Couleurs.epaisseur, verre: Couleurs.verre, police: Couleurs.police, panneaux: Couleurs.policeTheme, anim: Couleurs.animNom,
             ressort: [Couleurs.anim.raideur, Couleurs.anim.amortiL, Couleurs.anim.amortiH, Couleurs.anim.duree, Couleurs.anim.courbe === Easing.OutCubic, Couleurs.anim.contour, Couleurs.anim.spot],
             lueur: Couleurs.lueur, maj: Couleurs.majuscules, carre: carre.radius, page: Couleurs.rayon(42, 432, 600),
             jauge: Qt.colorEqual(Couleurs.jauge, Couleurs.texte) ? "texte" : (Qt.colorEqual(Couleurs.jauge, Couleurs.accent) ? "accent" : "autre") }))
@@ -80,6 +80,7 @@ class HorsEcran(unittest.TestCase):
             {"ILE_ACCENTS": "accent"}, {"ILE_ACCENTS": "texte"}, {"ILE_ACCENTS": "rose"},      # 40 41 42
             {"ILE_POLICE": "Police Absente, " + cls.installee}, {"ILE_POLICE": " %s ,Autre" % cls.installee},  # 43 44
             {"ILE_POLICE": "Absente Une, Absente Deux"}, {"ILE_POLICE": ","},                   # 45 46
+            {"ILE_POLICE": "Police Absente, Inter"}, {"ILE_POLICE": "Doto, " + cls.installee},   # 47 48
         ]
         cls.r, _ = lancer_cas(cls.cas)
 
@@ -126,6 +127,8 @@ class HorsEcran(unittest.TestCase):
         # Liste : la première installée, espaces ignorés ; aucune : Adwaita Sans
         self.assertEqual([self.r[i]["police"] for i in (43, 44, 45, 46)],
                          [self.installee, self.installee, "Adwaita Sans", "Adwaita Sans"])
+        # Pilule et lanceur : la même, ou vide (leur police de remplacement) ; ni Inter en fin de liste (un secours), ni Doto
+        self.assertEqual([self.r[i]["panneaux"] for i in (22, 43, 44, 48, 23, 24, 45, 46, 47)], [self.installee] * 4 + [""] * 5)
 
     def test_animations(self):
         self.assertEqual(self.r[27], self.r[0])
