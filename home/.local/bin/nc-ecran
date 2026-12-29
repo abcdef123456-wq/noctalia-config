@@ -76,4 +76,4 @@ if [ "$code" = 0 ]; then
   bordure
   printf '%s %s\n' "$action" "$(date +%s)" > "$ETAT"
 fi
-exit 0
+exit "$code"

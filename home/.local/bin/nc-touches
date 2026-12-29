@@ -70,20 +70,22 @@ case "$action" in
       *) if [ -e "$etat" ]; then coupe=0; else coupe=1; fi ;;
     esac
     paves="$(hyprctl devices -j 2>/dev/null | jq -r '.mice[] | select(.name | test("touchpad|trackpad"; "i")) | .name')"
-    # L'état tient dans un fichier de la session (noms des pavés coupés) : nc/clavier.lua le relit à chaque
-    # rechargement de Hyprland
-    if [ "$coupe" = 1 ]; then printf '%s\n' "$paves" > "$etat"; else rm -f "$etat"; fi
-    n=0
+    n=0; refus=0
     while IFS= read -r nom; do
       [ -n "$nom" ] || continue
       # Le nom est mis entre '…' dans du Lua : un nom venu d'un périphérique (USB) avec une apostrophe, une barre
       # oblique inverse ou un caractère de contrôle est laissé de côté (pas de Lua injecté, pas de commande cassée).
       # « / » reste permis : « synps/2-synaptics-touchpad », le pavé PS/2 courant
       case "$nom" in *"'"*|*\\*|*[[:cntrl:]]*) continue ;; esac
-      hyprctl eval "hl.device({ name = '$nom', enabled = $([ "$coupe" = 1 ] && echo false || echo true) })" >/dev/null
       n=$((n + 1))
+      rep="$(hyprctl eval "hl.device({ name = '$nom', enabled = $([ "$coupe" = 1 ] && echo false || echo true) })" 2>&1)" || refus=1
+      case "$rep" in *[Ee]rror*) refus=1 ;; esac
     done <<< "$paves"
     [ "$n" -gt 0 ] || { dire "$(t "Pas de pavé tactile" "No touchpad")"; exit 0; }
+    [ "$refus" = 0 ] || { dire "$(t "Pavé tactile inchangé" "Touchpad unchanged")" "$(t "Hyprland a refusé le changement." "Hyprland refused the change.")"; exit 1; }
+    # L'état tient dans un fichier de la session (noms des pavés coupés) : nc/clavier.lua le relit à chaque
+    # rechargement de Hyprland
+    if [ "$coupe" = 1 ]; then printf '%s\n' "$paves" > "$etat"; else rm -f "$etat"; fi
     if [ "$coupe" = 1 ]; then dire "$(t "Pavé tactile coupé" "Touchpad off")" "$(t "La souris reste active" "The mouse still works")"; else dire "$(t "Pavé tactile activé" "Touchpad on")"; fi ;;
   disposition|layout|disposition-active)
     info="$(kb_lire)"; liste="${info%%$'\t'*}"; nom="${info#*$'\t'}"
