@@ -131,6 +131,57 @@ if noctalia.runAsync then
   end, 5000)
 end
 
+-- DEBUT theme : verrou dessiné par un thème (Lua et Luau), testé avec lua dans tests/test_presentations_themes.py
+-- verrou-<thème>.luau, à côté de ce fichier, rend { largeur, hauteur, svg = function(c) ... end [, photo = { x, y, taille }] } :
+-- une image SVG entière, heure comprise. Sa place à l'écran : verrou-<thème>.json (nc-verrou-place). Absent : dessin commun
+local function verrouDuTheme()
+  local style = string.match("\n" .. (noctalia.readFile(noctalia.expandPath("~/.config/nc/style.conf")) or ""), "\nSTYLE=([%w-]+)")
+  local ok, m = pcall(function() return require("./verrou-" .. style .. ".luau") end)
+  return ok and m or nil
+end
+local function xml(s)                                            -- texte à toi, sûr dans le SVG
+  return (string.gsub(string.gsub(s, "%c", " "), "[&<>\"']", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#39;" }))
+end
+local DOSSIER, ecrits = nil, {}                                  -- images SVG : en mémoire (dossier de session), jamais gardées
+local function image(svg, m, opacite)
+  if not DOSSIER then
+    DOSSIER = (noctalia.getenv("XDG_RUNTIME_DIR") or noctalia.expandPath("~/.cache/nc")) .. "/nc-verrou"
+    noctalia.mkdirAll(DOSSIER)
+    for _, nom in ipairs(noctalia.listDir(DOSSIER) or {}) do noctalia.removeFile(DOSSIER .. "/" .. nom) end
+  end
+  local somme = 5381
+  for i = 1, #svg do somme = (somme * 33 + string.byte(svg, i)) % 4294967296 end
+  local chemin = string.format("%s/%08x.svg", DOSSIER, somme)
+  if not ecrits[chemin] then assert(noctalia.writeFile(chemin, svg)) end    -- refusé : dessin commun
+  return ui.image({ key = chemin, path = chemin, width = m.largeur, height = m.hauteur, fit = "contain", opacity = opacite }), chemin
+end
+-- c : ce que reçoit le thème. La minute suivante est chargée d'avance, invisible : une image qui change de fichier disparaît
+-- le temps de son chargement, l'heure clignoterait chaque minute
+local function dessinDuTheme(m, c)
+  local enfants, gardes = {}, {}
+  for i, quand in ipairs({ c.maintenant, c.maintenant + 60 }) do
+    local t = os.date("*t", quand)
+    c.t, c.heure, c.minute = t, string.format("%02d", t.hour), string.format("%02d", t.min)
+    c.jour, c.mois = tr(JOURS[t.wday], DAYS[t.wday]), tr(MOIS[t.month], MONTHS[t.month])
+    -- Semaine ISO : celle du jeudi, pris à midi (Luau n'a pas le « %V » de os.date)
+    local jeudi = os.date("*t", quand + (4 - (t.wday + 5) % 7 - 1) * 86400 + (12 - t.hour) * 3600)
+    c.semaine = math.floor((jeudi.yday - 1) / 7) + 1
+    local noeud, chemin = image(m.svg(c), m, i == 1 and 1 or 0)
+    table.insert(enfants, noeud)
+    gardes[chemin] = true
+  end
+  for chemin in pairs(ecrits) do
+    if not gardes[chemin] then noctalia.removeFile(chemin) end
+  end
+  ecrits = gardes
+  if c.photo and m.photo then
+    table.insert(enfants, ui.image({ path = c.photo, width = m.photo.taille, height = m.photo.taille, fit = "cover",
+      radius = m.photo.taille / 2, translateX = m.photo.x, translateY = m.photo.y - 2 * m.hauteur }))
+  end
+  return ui.column({ width = m.largeur, height = m.hauteur, align = "start", justify = "start", gap = 0 }, enfants)
+end
+-- FIN theme
+
 function rendre()
   EN = langue() == "en"                     -- relue chaque minute, comme les réglages
   local t = os.date("*t")
@@ -149,6 +200,14 @@ function rendre()
   local couleur = lisibleSur(couleurVerrou(r.VERROU_COULEUR or ""), fond, palette)
   local clair = lisibleSur(BLANC, fond, palette)                 -- cadenas et message : blancs, ou à l'encre eux aussi
   local police = polices and choisirPolice(r.VERROU_POLICE, polices)
+  local theme = verrouDuTheme()
+  if theme then
+    local couleurs = {}
+    for nom, c in string.gmatch(palette or "", '"(m%a+)"%s*:%s*"(#%x%x%x%x%x%x)"') do couleurs[nom] = c end
+    local ok, noeud = pcall(dessinDuTheme, theme, { maintenant = os.time(), tr = tr, couleurs = couleurs, reglages = r,
+      message = xml(message), photo = photo and PHOTO, police = police and xml(police) })
+    if ok then desktopWidget.render(noeud) return end
+  end
   local haut = photo and ui.image({ path = PHOTO, width = 56, height = 56, fit = "cover", radius = 28 })
     or ui.glyph({ name = "lock", size = 22, color = clair, opacity = 0.85 })
   local enfants = {

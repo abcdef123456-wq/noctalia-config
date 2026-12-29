@@ -4289,6 +4289,8 @@ def appliquer_style(vals):
         subprocess.run(["noctalia", "msg", "color-scheme-set"] + avant, capture_output=True)
     # Bordures, ombres et terminal (nc-theme-sync lit style.conf), puis tout ce que le style touche
     subprocess.run([os.path.join(HOME, ".local/bin/nc-theme-sync")], capture_output=True)
+    with contextlib.suppress(OSError):             # verrou dessiné par le thème : sa place à l'écran
+        subprocess.run([os.path.join(HOME, ".local/bin/nc-verrou-place")], capture_output=True)
     return ["hypr", "noctalia", "terminal"]
 
 
