@@ -8,15 +8,15 @@
 local eco = nc.profil.profil == "power-saver" and nc.reglage("ECO_EFFETS", true)
 -- « Aucun effet » (nc-reglages → Animations → Effets visuels) : comme l'Économie, dans tous les profils
 local coupe = eco or nc.reglage("EFFETS", "tous") == "aucun"
-nc.flou_actif = not coupe
 
 -- Tes choix (nc-reglages) s'ajoutent : un effet coupé par toi le reste dans tous les profils
-nc.flou_actif = nc.flou_actif and nc.reglage("FENETRES_HALO", true)
+nc.flou_actif = not coupe and nc.reglage("FENETRES_HALO", true)   -- le halo (nc.halo, nc/automatismes.lua)
+local flou = not coupe and nc.reglage("FENETRES_FLOU", true)
 hl.config({
     animations = { enabled = not coupe and nc.reglage("FENETRES_ANIMATIONS", true) },
     decoration = {
         dim_inactive = not coupe and nc.reglage("FENETRES_ASSOMBRIR", true),
-        blur   = { enabled = not coupe and nc.reglage("FENETRES_FLOU", true) },
+        blur   = { enabled = flou },
         shadow = { enabled = not coupe and nc.reglage("FENETRES_HALO", true) and nc.reglage("FENETRES_OMBRE", 22) > 0 },
     },
 })
@@ -191,5 +191,5 @@ end
 
 -- Flou coupé le temps d'un panneau plein écran (carrousel des fonds) : appelé par nc-shell-msg via « hyprctl eval »
 function nc.flou(actif)
-    hl.config({ decoration = { blur = { enabled = actif and nc.flou_actif } } })
+    hl.config({ decoration = { blur = { enabled = actif and flou and not nc.jeu } } })
 end
