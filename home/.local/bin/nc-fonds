@@ -19,7 +19,7 @@
 #   nc-fonds reafficher              vide cette liste et recopie ces fonds depuis le dépôt installé (~/.config/nc/depot) ;
 #                                    sans dépôt, dit de lancer la mise à jour (nc-maj), qui les remettra
 #   nc-fonds a-ranger                combien de fonds TU as posés à la racine de ~/Pictures/Wallpapers (images qui ne sont
-#                                    pas des fonds livrés) ; 0 si la question « ranger » a déjà eu sa réponse
+#                                    ni des fonds livrés, ni les anciens fonds de la base) ; 0 si la question « ranger » a déjà eu sa réponse
 #   nc-fonds ranger [--affiche FOND] [IMAGE]
 #                                    (réponse « oui ») les déplace dans ~/Pictures/Wallpapers/mes-fonds (avec IMAGE : celle-là
 #                                    seulement, et la question reste) ; si FOND (le fond
@@ -47,8 +47,16 @@ FONDS="$HOME/Pictures/Wallpapers"
 MASQUES="$HOME/.config/nc/fonds-masques.conf"     # même chemin et même règle dans panel.luau (cheminMasque)
 RANGEMENT="$HOME/.config/nc/fonds-rangement"      # oui / non : la question « ranger » a eu sa réponse (lu par panel.luau)
 # Les fonds de la base livrés par le dépôt (racine de home/Pictures/Wallpapers ; test_fonds_perso vérifie la liste).
-# CREDITS.tsv ne suffit pas : il ne liste pas ces fonds-là
-LIVRES_BASE="astronaut-dark-5120x2880-22768.jpg
+# Liste écrite ici : la copie de CREDITS.tsv dans ~ n'est jamais remplacée, elle peut dater
+LIVRES_BASE="astronaute-libre.jpg
+crepuscule-sauvage.jpg
+dunes-de-mars.jpg
+dunes-voie-lactee.jpg
+etoiles-station.jpg
+falaises-cosmiques.jpg
+tetons-snake-river.jpg"
+# Les 14 premiers fonds de la base, retirés du dépôt (sans crédit) : ils restent sur les PC qui les ont, et sont à toi
+ANCIENS_BASE="astronaut-dark-5120x2880-22768.jpg
 bmw-m4-coupe-8k-7680x4320-24121.jpg
 ctr-ferrari-458-7680x4320-27340.jpg
 desert-doom-sand-dunes-dark-background-monochrome-landscape-3840x2160-6409.jpg
@@ -72,6 +80,11 @@ a_ranger() {
     [ -f "$f" ] && ! grep -qxF -- "${f##*/}" <<<"$LIVRES_BASE" && A_RANGER+=("$f")
   done
   shopt -u nullglob nocaseglob
+  # Les anciens fonds de la base : tu ne les as pas posés, ils ne font pas poser la question ; choisis un par un, ils se rangent
+  [ "${1:-}" = tous ] && return
+  for f in "${!A_RANGER[@]}"; do
+    [[ $'\n'"$ANCIENS_BASE"$'\n' = *$'\n'"${A_RANGER[$f]##*/}"$'\n'* ]] && unset "A_RANGER[$f]"
+  done
 }
 
 # Fonds livrés (chemins relatifs à ~/Pictures/Wallpapers) : ceux de la base (LIVRES_BASE) et ceux des thèmes, listés dans
@@ -214,7 +227,7 @@ case "${1:-}" in
     rm -f -- "$MASQUES"
     [ "$n" -gt 0 ] && systemctl --user restart --no-block nc-carousel-thumbs.service >/dev/null 2>&1
     if [ "$manque" -gt 0 ]; then
-      echo "$(t "$n fond(s) réaffiché(s) ; $manque introuvable(s) ici : lance la mise à jour (nc-maj), elle les remettra." "$n wallpaper(s) shown again; $manque not found here: run the update (nc-update), it will put them back.")"
+      echo "$(t "$n fond(s) réaffiché(s) ; $manque introuvable(s) ici : regarde dans la corbeille, ou lance la mise à jour (nc-maj), qui remet les fonds livrés." "$n wallpaper(s) shown again; $manque not found here: look in the trash, or run the update (nc-update), which puts bundled wallpapers back.")"
     else
       echo "$(t "$n fond(s) réaffiché(s)." "$n wallpaper(s) shown again.")"
     fi ;;
@@ -229,7 +242,7 @@ case "${1:-}" in
     [ $# -le 1 ] || { usage >&2; exit 2; }
     seul=""
     [ $# -eq 1 ] && seul=$(realpath -ms -- "$1")
-    a_ranger
+    a_ranger ${seul:+tous}
     if [ -n "$seul" ]; then                     # une seule image : elle doit être une des tiennes à la racine
       pris=()
       for f in "${A_RANGER[@]}"; do [ "$(realpath -ms -- "$f")" = "$seul" ] && pris+=("$f"); done
