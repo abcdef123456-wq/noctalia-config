@@ -199,7 +199,7 @@ class NcEcran(unittest.TestCase):
         h = self.b.faux / "hyprctl"
         ok = h.read_text()
         h.write_text(f'#!/bin/sh\ncase "$1" in dispatch) echo "$2" >> "{self.b.faux}/journal"; exit 1 ;; esac\nexit 0\n')
-        self.ecran("off")
+        self.assertNotEqual(self.b.lancer("~/.local/bin/nc-ecran off").wait(timeout=30), 0, "un refus n'est pas un succès")
         self.assertFalse((self.b.run / "nc-ecran.etat").exists())
         self.assertEqual(len(self.b.journal()), 1)
         self.assertFalse((self.b.run / "nc-ecran-eteint").exists())
