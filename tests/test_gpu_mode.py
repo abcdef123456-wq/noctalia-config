@@ -134,6 +134,12 @@ class GpuMode(unittest.TestCase):
         self.carte(0, NVIDIA, "connected")
         self.assertEqual(self.lancer("actuel").stdout.strip(), "dediee")
 
+    def test_seule_carte_nvidia_sans_mux_sans_objet(self):
+        # Portable qui n'a que la NVIDIA, sans indice de MUX : proposer « Hybride » enverrait dans un BIOS sans option
+        self.machine("Dell Inc.", "XPS 15 9520", "XPS")
+        self.carte(0, NVIDIA, "connected")
+        self.assertEqual(self.lancer("actuel").stdout.strip(), "sans-objet")
+
     def test_sans_argument_vers_l_autre_mode(self):
         self.legion()
         self.lancer("basculer")
