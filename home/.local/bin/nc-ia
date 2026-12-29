@@ -40,7 +40,7 @@
   nc-ia transcrire FICHIER.wav [--json]   le texte d'un enregistrement (dictée sans JARVIS : Groq, OpenAI, Gemini)
 
 Réglages (nc-reglages → Intelligence artificielle) : IA_MODE auto (la meilleure disponible, la suivante si elle
-échoue), manuel (IA_CHOIX) ou non (plus aucune IA nulle part : JARVIS, dictée, agents dans l'île) ;
+échoue), manuel (IA_CHOIX) ou non (plus d'IA du bureau : JARVIS, dictée ; les agents dans l'île restent) ;
 IA_PREFERENCE pour l'ordre du mode auto (rapide, abonnements, local, jarvis).
 Clés : ~/.config/nc/ia.conf (0600, jamais en argument ni dans un journal), sinon les variables d'environnement
 habituelles (ANTHROPIC_API_KEY, OPENAI_API_KEY…). Aussi dans ia.conf : MODELE_<FOURNISSEUR> (nc-ia modele),
@@ -172,7 +172,7 @@ DOC_EN = """nc-ai: the desktop's AI, a single door for everything (terminal, scr
   nc-ai transcribe FILE.wav [--json]   the text of a recording (dictation without JARVIS: Groq, OpenAI, Gemini)
 
 Settings (nc-settings → Artificial intelligence): IA_MODE auto (the best available one, the next if it fails), manuel
-(IA_CHOIX) or non (no AI anywhere any more: JARVIS, dictation, agents in the island);
+(IA_CHOIX) or non (no desktop AI any more: JARVIS, dictation; agents in the island stay);
 IA_PREFERENCE for the auto order (rapide, abonnements, local, jarvis).
 Keys: ~/.config/nc/ia.conf (0600, never in arguments or logs), otherwise the usual environment variables
 (ANTHROPIC_API_KEY, OPENAI_API_KEY…). Nothing runs in the background: an AI is only called on request.
