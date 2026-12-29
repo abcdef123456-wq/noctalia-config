@@ -466,7 +466,7 @@ class Reglage(unittest.TestCase):
         self.assertIn('Modes.pagePossible ? ["concentration"] : []', sans("Etat.qml"))
         self.assertIn("concentration: pConcentration", sans("Ile.qml"))
         self.assertIn("Component { id: pConcentration; PageConcentration {} }", sans("Ile.qml"))
-        self.assertIn("Modes.ouvrirPage()", sans("Centre.qml"))
+        self.assertIn("Modes.ouvrirPage(Etat.controleEcran)", sans("ControleOutils.qml"))
         self.assertIn("visible: Modes.pastille", sans("Compact.qml"))
         self.assertIn("Modes.nomVisible", sans("Compact.qml"))
         self.assertIn("Partage.silence ? \"\" : actifNom", sans("Modes.qml"))
@@ -477,7 +477,7 @@ class Reglage(unittest.TestCase):
         self.assertNotRegex(code, r"(?m)^\s*Text \{|RichText|StyledText|AutoText")
         self.assertIn("maximumLength: 24", sans("PageConcentration.qml"))
         # Pas de nouveau component inline dans un fichier existant
-        for n in ("Etat.qml", "Ile.qml", "Centre.qml", "Compact.qml"):
+        for n in ("Etat.qml", "Ile.qml", "Compact.qml"):
             neuf = subprocess.run(["git", "diff", "-U0", "HEAD", "--", str(qml / n)], cwd=REPO, capture_output=True, text=True).stdout
             self.assertNotRegex("\n".join(l for l in neuf.splitlines() if l.startswith("+")), r"\bcomponent\s+\w+\s*:")
 

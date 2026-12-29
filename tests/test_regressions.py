@@ -560,7 +560,7 @@ class IsolationDesTests(unittest.TestCase):
 class AnimationsSobres(unittest.TestCase):
     """Revue E1 : en Économie (ou « Effets visuels : aucun »), aucune animation sans fin de l'île ne tourne ; seuls des
     indicateurs d'attente bornés (une lecture, une réponse en cours) gardent la leur."""
-    BORNEES = {"Calendrier.qml", "Ligne.qml", "Assistant.qml"}     # chargement de l'agenda, d'une ligne, attente d'une réponse
+    BORNEES = {"Assistant.qml"}     # attente d'une réponse
 
     def test_animations_infinies_coupees_en_sobre(self):
         import re
@@ -585,7 +585,7 @@ class AnimationsFilDeRendu(unittest.TestCase):
 
     def test_rotations_sans_fin_en_animator(self):
         import re
-        for nom in ("AssistantOrbe.qml", "Calendrier.qml", "Ligne.qml"):
+        for nom in ("AssistantOrbe.qml",):
             texte = (QML / nom).read_text()
             self.assertNotRegex(texte, r"RotationAnimation\s+on\s+rotation", nom)
             infinies = [m.start() for m in re.finditer(r"loops: Animation\.Infinite", texte)]

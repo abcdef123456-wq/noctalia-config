@@ -1,4 +1,4 @@
-// « Expliquer » les mises à jour de la page Système (Systeme.qml) : un bouton sous la ligne des mises à jour du système,
+// « Expliquer » les mises à jour de la page Notifications (PageNotifs.qml) : un bouton sous la carte des mises à jour du système,
 // seulement s'il y en a (n > 0), que l'IA du bureau peut répondre (IaPrete) et que IA_MAJ n'est pas « non ». IA_MODE=non :
 // rien n'existe.
 // Au clic seulement : la liste des paquets à mettre à jour, noms et versions seulement (déjà dans paquets.json, écrit par
@@ -6,7 +6,7 @@
 // consigne demande, en français simple : ce qui change d'important, s'il faut redémarrer, le risque connu à surveiller, et de
 // dire « je ne sais pas » plutôt que d'inventer. La réponse est affichée en texte brut (Texte.qml). Bouton « Arrêter ».
 // Rien ne tourne tant qu'on ne clique pas (le fichier est relu au clic, une fois).
-// Fichier à part (pas un composant interne de Systeme.qml) : voir DemandeIA.qml.
+// Fichier à part (pas un composant interne de PageNotifs.qml) : voir DemandeIA.qml.
 import QtQuick
 import Quickshell
 import Quickshell.Io

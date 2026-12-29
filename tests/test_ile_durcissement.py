@@ -13,28 +13,11 @@ def lire(nom):
     return (QML / nom).read_text()
 
 
-class PageListe(unittest.TestCase):
-    def setUp(self):
-        self.src = lire("PageListe.qml")
-
-    def test_mot_de_passe_hors_de_voulu(self):
-        fonction = self.src[self.src.index("function connecterAvec"):self.src.index("function basculerBt")]
-        self.assertNotIn("Etat.faire", fonction, "Etat.faire garde la commande (et son mot de passe) dans le modèle de Voulu")
-        # « nmcli --ask » sur un stdin qui n'est pas un terminal : non fiable, et il peut rester bloqué malgré timeout
-        self.assertNotIn("--ask", fonction)
-        self.assertIn('["timeout", "30", "sh", "-c", "nmcli dev wifi connect', fonction)
-        self.assertRegex(self.src, r"id: connexion\s*\n\s*onExited: \{ command = \[\]")
-
-    def test_oubli_limite_au_wifi(self):
-        self.assertIn("802-11-wireless", self.src)
-
-    def test_bluetooth_par_argument_positionnel(self):
-        self.assertNotRegex(self.src, r'"bluetoothctl pair "\s*\+')
-        self.assertIn('bluetoothctl pair \\"$1\\"', self.src)
-        self.assertRegex(self.src, r'\["timeout", "30", "sh", "-c", "bluetoothctl pair')
-
-    def test_recherche_remise_a_zero(self):
-        self.assertRegex(self.src, r"onVisibleChanged:[^\n]*recherche = false")
+class Bluetooth(unittest.TestCase):
+    def test_adresse_par_argument_positionnel(self):
+        src = lire("ControleBluetooth.qml")
+        self.assertNotRegex(src, r'"[^"\n]*bluetoothctl[^"\n]*"\s*\+\s*(adresse|f\[)')
+        self.assertIn('"sh", op, adresse]', src)
 
 
 class TextePlat(unittest.TestCase):

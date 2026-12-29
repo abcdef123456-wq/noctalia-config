@@ -10,7 +10,8 @@ import warnings
 
 REPO = Path(__file__).resolve().parents[1]
 QML = REPO / "home/.config/quickshell/nc-ile"
-COUPEES = "centre son reseau bluetooth systeme charge sante calendrier meteo presse assistant claude appel terminal fenetres minuteur".split()
+COUPEES = "sante presse assistant claude appel terminal".split()
+RETIREES = "jeu centre son reseau bluetooth systeme charge calendrier meteo fenetres minuteur".split()     # leurs outils sont au Centre
 PAGES = ["musique", "notifications", *COUPEES]
 
 class ReglagesPages(unittest.TestCase):
@@ -21,7 +22,8 @@ class ReglagesPages(unittest.TestCase):
                 warnings.simplefilter("ignore", ResourceWarning)
                 settings = runpy.run_path(str(REPO / "home/.local/bin/nc-reglages"))
             keys = settings["PAR_CLE"]
-            self.assertNotIn("ILE_PAGE_JEU", keys)
+            for page in RETIREES:
+                self.assertNotIn("ILE_PAGE_" + page.upper(), keys)
             for page in PAGES:
                 r = keys["ILE_PAGE_" + page.upper()]
                 self.assertEqual(r.valider("non"), "non")
@@ -87,7 +89,7 @@ ShellRoot {
   visible: true; width: 500; height: 700
   NavigationIle {
    id: nav; x: 450; y: 32; width: 18; height: 76
-   pages: ["musique","claude","minuteur","charge","centre","assistant","notifications","son","reseau","bluetooth","systeme","sante","calendrier","meteo","presse","fenetres"]
+   pages: ["musique","claude","minuteur","charge","centre","assistant","notifications","son","reseau","bluetooth","systeme","sante","calendrier","meteo","presse","concentration"]
    courant: 6
    onChoisir: nom => courant = pages.indexOf(nom)
   }
@@ -158,22 +160,22 @@ if(etape===0){
 if(etape===0){etape++;return}
 var noms=nav.pages.map(n=>nav.libelle(n))
 verifier(noms.every((l,i)=>l!==nav.pages[i]||l==="Claude"||l==="Bluetooth"||l==="Notifications"||l==="Assistant"),"identifiant brut lu : "+noms.join())
-verifier(nav.libelle("fenetres")===Reglages.t("Fenêtres","Windows")&&nav.libelle("presse")===Reglages.t("Presse-papiers","Clipboard"),"libellé traduit")
+verifier(nav.libelle("concentration")===Reglages.t("Concentration","Focus")&&nav.libelle("presse")===Reglages.t("Presse-papiers","Clipboard"),"libellé traduit")
 verifier(nav.libelle("inconnue")==="inconnue","page inconnue : repli sur l'identifiant")
 Qt.quit()
 ''')
 
     def test_preferences_filter_dynamic_and_static_pages_and_allow_all_off(self):
         self.executer('''
-if(etape===0){Reglages.valeurs={ILE_PAGE_ASSISTANT:"oui",ILE_PAGE_JEU:"oui",ILE_PAGE_CHARGE:"oui",ILE_PAGE_CENTRE:"oui",ILE_PAGE_MINUTEUR:"oui",ILE_PAGE_METEO:"oui"};Etat.enCharge=true;Etat.jeu=true;Etat.minuteurFin=Date.now()+10000;Etat.meteo={temp:20};etape++}
+if(etape===0){Reglages.valeurs={ILE_PAGE_ASSISTANT:"oui",ILE_PAGE_APPEL:"oui",ILE_PAGE_JEU:"oui",ILE_PAGE_CENTRE:"oui",ILE_PAGE_MINUTEUR:"oui"};Appel.enCours=true;Etat.jeu=true;Etat.minuteurFin=Date.now()+10000;etape++}
 else if(etape===1){
- verifier(Etat.vues.indexOf("charge")>=0,"activité absente")
- verifier(!Etat.vues.includes("jeu"),"un ancien réglage rétablit la page Jeu")
+ verifier(Etat.vues.indexOf("appel")>=0,"activité absente")
+ verifier(!Etat.vues.some(n=>["jeu","centre","minuteur"].includes(n)),"un ancien réglage rétablit une page retirée : "+Etat.vues)
  Etat.basculer("TEST",true);Etat.aller("assistant")
- Reglages.valeurs={ILE_PAGE_ASSISTANT:"non",ILE_PAGE_CHARGE:"non",ILE_PAGE_CENTRE:"non"};etape++
+ Reglages.valeurs={ILE_PAGE_ASSISTANT:"non",ILE_PAGE_APPEL:"non"};etape++
 }else if(etape===2){
- verifier(Etat.vues.indexOf("assistant")<0&&Etat.vues.indexOf("charge")<0,"page désactivée visible")
- verifier(Etat.vueActive!=="assistant"&&Etat.vueActive!=="centre","repli vers page désactivée")
+ verifier(Etat.vues.indexOf("assistant")<0&&Etat.vues.indexOf("appel")<0,"page désactivée visible")
+ verifier(Etat.vueActive!=="assistant","repli vers page désactivée")
  var valeurs={};(%s).forEach(n=>valeurs["ILE_PAGE_"+n.toUpperCase()]="non");Reglages.valeurs=valeurs;etape++
 }else if(etape===3){
  verifier(Etat.vues.length===0&&Etat.vueActive===""&&Etat.ecranOuvert==="","toutes désactivées")
@@ -184,31 +186,20 @@ else if(etape===1){
 }
 ''' % PAGES, etat_reel=True)
 
-    def test_page_batterie_apres_le_centre_seulement_avec_une_batterie(self):
-        # Page Batterie (charge) : activée sur l'île, juste après le centre sur un PC à batterie, jamais deux fois
-        # pendant une recharge (en tête, comme activité), absente sans batterie ou avec ILE_PAGE_CHARGE=non.
+    def test_clic_sur_la_batterie_de_la_barre(self):
+        # La pile de la barre demande « charge », sinon « systeme » : le tiroir Batterie du Centre s'il y a une batterie
         self.executer('''
 if(etape===0){
- Reglages.valeurs={ILE_PAGE_CENTRE:"oui",ILE_PAGE_CHARGE:"oui",ILE_PAGE_SYSTEME:"oui"}
- verifier(Etat.vues.indexOf("charge")<0,"page Batterie sur un PC sans batterie")
  verifier(Etat.pageOu("charge","systeme")==="systeme","repli sans batterie")
  Etat.batteriePc=true;etape++
 }else if(etape===1){
- var v=Etat.vues
- verifier(v[v.indexOf("centre")+1]==="charge","Batterie pas juste après le centre : "+v)
  verifier(Etat.pageOu("charge","systeme")==="charge","clic vers Batterie")
- Etat.basculer("TEST",false);verifier(Etat.vueActive==="notifications","sans activité, l'île s'ouvre sur Notifications");Etat.fermer()
- Etat.enCharge=true;etape++
+ Reglages.valeurs={ILE_PAGE_CHARGE:"non"};etape++
 }else if(etape===2){
- var v=Etat.vues
- verifier(v.filter(n=>n==="charge").length===1,"Batterie deux fois : "+v)
- verifier(v[0]==="charge","recharge : la page en tête, comme activité")
- Etat.enCharge=false;Reglages.valeurs={ILE_PAGE_CENTRE:"oui",ILE_PAGE_CHARGE:"non",ILE_PAGE_SYSTEME:"oui"};etape++
-}else if(etape===3){
- verifier(Etat.vues.indexOf("charge")<0,"ILE_PAGE_CHARGE=non : page affichée")
- verifier(Etat.pageOu("charge","systeme")==="systeme","ILE_PAGE_CHARGE=non : pas de repli vers Système");Qt.quit()
+ verifier(Etat.pageOu("charge","systeme")==="charge","un ancien réglage envoie encore vers Système");Qt.quit()
 }
 ''', etat_reel=True)
+
     def test_finished_sessions_are_hidden_without_losing_completion_events(self):
         self.executer('''
 if(etape===0){Agents.donnees={sessions:{a:{id:"a",agent:"codex",etat:"travail",projet:"A",maj:Date.now()/1000},b:{id:"b",agent:"claude",etat:"fini",projet:"B",maj:Date.now()/1000}}};etape++}

@@ -10,7 +10,6 @@ import select
 import shutil
 import subprocess
 import tempfile
-import textwrap
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -1077,102 +1076,6 @@ while [ "${1#-}" != "$1" ]; do shift; done
                 self.lancer("compter", NC_TEST_DEPOTS="zsh 5-1 -> 5-2\n", INVOCATION_ID="x", NC_TEST_KITTY=code)
                 self.assertEqual((self.home / "notifs-clic").read_text().count("notif"), 1, self.appels())
                 self.assertEqual(len([a for a in self.appels() if a.startswith("kitty")]), 1, self.appels())
-
-
-@unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
-class LigneMisesAJour(unittest.TestCase):
-    def test_page_systeme_passe_de_3_a_0(self):
-        with tempfile.TemporaryDirectory(prefix="nc-paquets-qml-") as d:
-            root = Path(d)
-            (root / "run").mkdir(mode=0o700)
-            # Un XDG_CACHE_HOME qui n'est pas ~/.cache : la page doit lire là où nc-paquets écrit
-            (root / "cache-xdg/nc").mkdir(parents=True)
-            (root / "cache-xdg/nc/paquets").write_text("3\navahi\nbaloo\nzsh\n")
-            for nom in ("Systeme.qml", "Ligne.qml", "Module.qml", "Texte.qml", "Ico.qml", "Defilement.qml", "Couleurs.qml", "ModeGraphique.qml", "ExpliquerMaj.qml", "DemandeIA.qml", "IaPrete.qml"):
-                shutil.copy2(QML / nom, root / nom)
-            (root / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {readonly property bool en: true; function t(fr,en){return en} function val(k,d){return d}}')
-            (root / "Etat.qml").write_text(textwrap.dedent('''\
-                pragma Singleton
-                import QtQuick
-                QtObject {
-                    property var liste: []
-                    property var batterie: null
-                    property var sys: ({ halo: "0", clavier: "" })
-                    property bool branche: false
-                    property bool cafe: false
-                    property bool aBatterie: false
-                    property string profil: ""
-                    property int pourcent: 0
-                    readonly property string bin: "%s/bin/"
-                    property var faits: []
-                    function faire(c) { faits.push(c) }
-                    function valeur(c, m) { return m }
-                    function inverser(c, cmd) { faits.push(cmd) }
-                    function fermer() {}
-                    function choisirProfil(p) {}
-                    function basculerCafe() {}
-                }''' % d))
-            (root / "bin").mkdir()
-            (root / "bin/nc-paquets").write_text('#!/bin/sh\necho "$1" >> "$HOME/appels-maj"\nsleep 0.6\n')
-            (root / "bin/nc-paquets").chmod(0o755)
-            (root / "qmldir").write_text("\n".join(
-                ("singleton " if n in ("Couleurs", "Reglages", "Etat", "ModeGraphique") else "") + n + " 1.0 " + n + ".qml"
-                for n in ("Systeme", "Ligne", "Module", "Texte", "Ico", "Defilement", "Couleurs", "Reglages", "Etat", "ModeGraphique", "ExpliquerMaj", "DemandeIA", "IaPrete")))
-            (root / "shell.qml").write_text(textwrap.dedent('''\
-                import QtQuick
-                import QtQuick.Window
-                import Quickshell
-                import Quickshell.Io
-                ShellRoot {
-                    id: test
-                    property int etape: 0
-                    property var page: null
-                    property var ligne: null
-                    function verifier(ok, message) { if (!ok) { console.error(message); Qt.exit(2) } }
-                    function trouver(item, nom) { if (item.objectName === nom) return item; for (var i = 0; i < item.children.length; i++) { var r = trouver(item.children[i], nom); if (r) return r } return null }
-                    Window { id: w; visible: true; width: 420; height: 600; color: "#151f2b" }
-                    Process { id: recompte; command: ["sh", "-c", "printf '0\\\\n\\\\n' > \\"$XDG_CACHE_HOME/nc/paquets.tmp\\" && mv \\"$XDG_CACHE_HOME/nc/paquets.tmp\\" \\"$XDG_CACHE_HOME/nc/paquets\\""] }
-                    Process { id: erreur; command: ["sh", "-c", "echo '1 depot' > \\"$XDG_CACHE_HOME/nc/paquets-erreur\\""] }
-                    Process { id: vieux; command: ["sh", "-c", "rm -f \\"$XDG_CACHE_HOME/nc/paquets-erreur\\"; echo '{\\"total\\": 0, \\"non_synchro_jours\\": 4}' > \\"$XDG_CACHE_HOME/nc/paquets.json\\""] }
-                    Process { id: synchro; command: ["rm", "-f", Quickshell.env("XDG_CACHE_HOME") + "/nc/paquets.json"] }
-                    Timer { interval: 100; running: true; repeat: true; onTriggered: {
-                        if (etape === 0) { var c = Qt.createComponent("Systeme.qml"); verifier(c.status === Component.Ready, c.errorString()); page = c.createObject(w.contentItem, { width: 400, height: 580 }); verifier(page !== null, "page absente"); etape++ }
-                        else if (etape === 1) { ligne = trouver(page, "nc-paquets"); verifier(ligne !== null, "ligne absente"); if (!ligne.visible) return
-                            verifier(ligne.titre === "3 system updates", "titre initial : " + ligne.titre); verifier(ligne.actif, "ligne inactive"); recompte.running = true; etape++ }
-                        else if (etape === 2) { if (ligne.titre !== "System up to date") return
-                            verifier(ligne.n === 0 && !ligne.actif, "état après recompte"); verifier(ligne.sous === "Checked every hour", "sous-titre (MAJ_FREQUENCE) : " + ligne.sous)
-                            page.visible = false; page.visible = true; etape++ }
-                        else if (etape === 3) { verifier(ligne.titre === "System up to date", "titre après réaffichage : " + ligne.titre); erreur.running = true; etape++ }
-                        // PKG-03 : la vérification n'aboutit pas (cache à 0 gardé) : jamais « à jour »
-                        else if (etape === 4) { if (ligne.titre !== "Could not check for updates") return
-                            verifier(ligne.sous.indexOf("click to retry") > 0, "sous-titre (échec, 0) : " + ligne.sous); ligne.clic(); etape++ }
-                        // I1 : « Réessayer » relance la vérification, le temps qu'elle dure
-                        else if (etape === 5) { if (ligne.titre !== "Checking for updates…") return; etape++ }
-                        else if (etape === 6) { if (ligne.titre !== "Could not check for updates") return; vieux.running = true; etape++ }
-                        // I1 : une liste vide mais vieille de 4 jours (apt, zypper) n'est pas « à jour »
-                        else if (etape === 7) { if (ligne.titre !== "Repositories not synced") return
-                            verifier(ligne.actif && ligne.sous.indexOf("For 4 d") === 0, "sous-titre (non synchronisé) : " + ligne.sous)
-                            ligne.clic(); Etat.aBatterie = true; synchro.running = true; etape++ }
-                        // I1 : nc-paquets décide lui-même de la cadence sur batterie, le texte ne promet plus « sur secteur »
-                        else if (etape === 8) { if (ligne.titre !== "System up to date") return
-                            verifier(ligne.sous === "Checked every hour", "sous-titre (portable) : " + ligne.sous); Qt.quit() } } }
-                    Timer { interval: 8000; running: true; onTriggered: Qt.exit(9) }
-                }'''))
-            env = dict(os.environ, HOME=d, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
-                       XDG_RUNTIME_DIR=str(root / "run"), XDG_CACHE_HOME=str(root / "cache-xdg"))
-            env.pop("WAYLAND_DISPLAY", None)
-            r = subprocess.run(["qs", "--no-color", "-p", str(root / "shell.qml")], env=env, capture_output=True, text=True, timeout=12)
-            sortie = r.stdout + r.stderr
-            self.assertEqual(r.returncode, 0, sortie)
-            for erreur in ("ReferenceError", "TypeError", "Cannot assign", "Binding loop", "is not a type"):
-                self.assertNotIn(erreur, sortie)
-            import time
-            # « Dépôts non synchronisés » : le clic lance la mise à jour, qui les synchronise (lancée détachée)
-            for _ in range(40):
-                if "mettre-a-jour" in (root / "appels-maj").read_text():
-                    break
-                time.sleep(0.05)
-            self.assertEqual((root / "appels-maj").read_text().split(), ["verifier", "mettre-a-jour"])
 
 
 if __name__ == "__main__":

@@ -1109,8 +1109,8 @@ Item {
         // Pages de l'île et actions
         for (let p = 0; p < pagesIle.length; p++) {
             let pg = pagesIle[p], sp = Math.max(score(qa, pg.t, true), score(qa, pg.k, false) - 15)
-            const dansIle = Reglages.pageActive(pg.p)
-            if ((!dansIle && !Etat.estPageControle(pg.p)) || (pg.wifi && (Etat.sys || {}).filaire !== undefined)) continue
+            const dansIle = !Etat.estPageControle(pg.p)
+            if ((dansIle && !Reglages.pageActive(pg.p)) || (pg.wifi && (Etat.sys || {}).filaire !== undefined)) continue
             if (sp > 0) { let nom = pg.p; out.push({ titre: pg.t, sous: dansIle ? Reglages.t("Dans l'île", "In the island") : Reglages.t("Au Centre de contrôle", "In Control Center"), glyphe: pg.g, s: sp - 5, page: nom }) }
         }
         // Sessions enregistrées : par leur nom (« dev » trouve la session « Dev »)

@@ -326,6 +326,13 @@ Item {
                     }
                 }
             }
+            // « Expliquer » les mises à jour par l'IA (réglage IA_MAJ) : seulement s'il y en a et que l'IA peut répondre, au clic
+            ExpliquerMaj {
+                objectName: "nc-paquets-expliquer"
+                width: parent.width
+                n: maj.visible ? maj.total : 0
+                affichee: p.visible
+            }
 
             Item {
                 visible: p.visibles.length === 0

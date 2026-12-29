@@ -299,9 +299,9 @@ sortante est conservée. En particulier, l'activation ne masque pas Noctalia si 
 
 **Île Quickshell seulement :**
 
-- **Pourquoi ça se vide ?** Sur la page Charge, quand le PC est sur batterie et qu'elle baisse, un bouton explique pourquoi
+- **Pourquoi ça se vide ?** Au Centre de contrôle, dans Batterie, quand le PC est sur batterie et qu'elle baisse, un bouton explique pourquoi
   et propose au plus 3 actions, chacune confirmée avant d'être faite.
-- **Santé du PC** (page Santé, après Système, seulement si la machine a des capteurs) : températures du processeur, de la
+- **Santé du PC** (page Santé, seulement si la machine a des capteurs) : températures du processeur, de la
   carte graphique (si elle est réveillée, jamais réveillée pour ça), du SSD, de la mémoire et du Wi-Fi, vitesse des
   ventilateurs, charge et programme le plus gourmand, profil d'énergie avec bascule (par le service de profils, jamais
   `/sys`). Jauges qui virent à l'orange puis au rouge. **Alerte de surchauffe** (`nc-reglages` → Île, `CHALEUR_ALERTE`,
@@ -349,9 +349,9 @@ sortante est conservée. En particulier, l'activation ne masque pas Noctalia si 
   lue par `hyprctl monitors all -j`, seulement quand Hyprland signale un écran qui change et jamais écran éteint. Ton
   réglage Concentration n'est pas touché.
 - **Batterie des casques Bluetooth** (`nc-reglages` → Île, réglage `ILE_CASQUE_BATTERIE`) : à la connexion d'écouteurs ou
-  d'un casque qui donnent leur batterie (AirPods…), la pilule montre son nom et son niveau pendant 3 s, puis la page Son
-  l'affiche à côté du casque. Le niveau vient d'UPower (aucun processus, aucun sondage) ; rien si le casque ne le donne pas.
-  Souris, claviers, manettes et pavés tactiles sans fil : la page Bluetooth montre « Connecté · 40 % » (en orange à 20 %
+  d'un casque qui donnent leur batterie (AirPods…), la pilule montre son nom et son niveau pendant 3 s, puis le Son du
+  Centre de contrôle l'affiche à côté du casque. Le niveau vient d'UPower (aucun processus, aucun sondage) ; rien si le casque ne le donne pas.
+  Souris, claviers, manettes et pavés tactiles sans fil : le tiroir Bluetooth montre « Connecté · 40 % » (en orange à 20 %
   ou moins), reconnus par leur adresse, sinon par leur nom s'il est unique ; rien s'ils ne donnent pas leur niveau.
 - **VPN** (**Super + Alt + V**, `nc-vpn`) : les connexions VPN et WireGuard que NetworkManager connaît déjà, dans un panneau de
   l'île : tous les tunnels montés (plusieurs à la fois) avec un bouton « Déconnecter » chacun, « Tout déconnecter », un clic sur
@@ -494,7 +494,7 @@ pour en créer un. En ligne de commande :
 
 ```bash
 nc-raccourci ajoute "Super+B" firefox              # Super + B : va à Firefox s'il est ouvert, sinon le lance
-nc-raccourci ajoute "Super+Alt+S" "ile son"        # ouvre la page Son de l'île (aussi : bureau 3, ou une commande)
+nc-raccourci ajoute "Super+Alt+S" "ile son"        # ouvre le Son du Centre de contrôle (aussi : bureau 3, ou une commande)
 nc-raccourci change "Super+Entrée" "Super+T"       # un raccourci de la config sur d'autres touches
 nc-raccourci desactive "Super+N"                   # désactive un raccourci de la config
 nc-raccourci retablit tout                         # annule tes changements de raccourcis de la config
@@ -620,8 +620,8 @@ Sur un portable à MUX (Lenovo Legion, ASUS ROG, System76…), l'écran interne 
 - **Dédiée** : l'écran est branché sur la NVIDIA. Le bureau est plus fluide à la pleine fréquence de l'écran (G-Sync),
   pour environ 10 à 20 W de plus. Le bon choix sur secteur.
 
-Le mode actuel s'affiche dans `nc-reglages` → Énergie (« Mode graphique ») et dans la page Système de l'île
-(« Mode graphique : Hybride »). Pour en changer : ce bouton de l'île, ou « Changer de mode graphique… » dans les réglages.
+Le mode actuel s'affiche dans `nc-reglages` → Énergie (« Mode graphique ») et dans Système, au Centre de contrôle
+(« Mode graphique : Hybride »). Pour en changer : ce bouton, ou « Changer de mode graphique… » dans les réglages.
 Une carte de l'île demande d'abord confirmation, car le PC redémarre : sur la plupart des Lenovo, il redémarre dans son
 BIOS, où tu choisis **GPU Working Mode** → Dédiée (ou Hybride), puis **F10** pour enregistrer. Avec supergfxctl (ASUS),
 system76-power ou le module legion_laptop, la bascule est faite pour toi, puis le PC redémarre. Rien n'apparaît sur un
