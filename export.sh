@@ -234,7 +234,7 @@ HOME_FILES=(
   .config/systemd/user/nc-ecran-externe.service
   .config/systemd/user/nc-couvercle.service
   .config/systemd/user/nc-bt-appel.service
-  .config/systemd/user/nc-bt-appel.service.d/sans-alerte.conf
+  .config/systemd/user/nc-bt-appel.service.d/nc-panne.conf
   .config/systemd/user/nc-maj-verif.service
   .config/systemd/user/nc-maj-verif.timer
   .config/systemd/user/nc-paquets.service

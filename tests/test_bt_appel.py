@@ -245,10 +245,11 @@ class Service(Base):
 
     def test_unite_sans_relance_sans_fin_ni_fausse_alerte(self):
         u = (REPO / "home/.config/systemd/user/nc-bt-appel.service").read_text()
-        # Vidé dans un drop-in à son nom : dans l'unité elle-même, le drop-in global service.d/nc-panne.conf, lu après, le remet
+        # systemd ne vide pas une dépendance par « OnFailure= » : seul un drop-in du même nom remplace celui de service.d/
         self.assertNotIn("OnFailure=", u)
-        self.assertRegex((REPO / "home/.config/systemd/user/nc-bt-appel.service.d/sans-alerte.conf").read_text(),
-                         r"(?m)^\[Unit\]\nOnFailure=$")
+        unites = REPO / "home/.config/systemd/user"
+        general = next(f for f in (unites / "service.d").glob("*.conf") if "\nOnFailure=" in f.read_text())
+        self.assertNotIn("\nOnFailure=", (unites / "nc-bt-appel.service.d" / general.name).read_text())
         self.assertRegex(u, r"(?m)^StartLimitIntervalSec=300$")
         self.assertRegex(u, r"(?m)^StartLimitBurst=5$")
         self.assertRegex(u, r"(?m)^RestartSec=10$")
