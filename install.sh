@@ -2601,12 +2601,16 @@ elif NC_QID=terminal ask "$(t "Installer la config du terminal (seulement ce qui
     if [ "$(basename "$(getent passwd "$(id -un)" | cut -d: -f7)")" != zsh ]; then
       # Fedora : l'image de base n'a pas chsh (util-linux-user, devenu un alias de util-linux) ; ailleurs il est déjà là
       have chsh || case "$FAMILY" in fedora) pkg_try util-linux-user ;; suse) pkg_try shadow ;; debian) pkg_try passwd ;; arch) pkg_try util-linux ;; esac
+      changer_shell() { # changer_shell [sudo]
+        if "$@" chsh -s "$(command -v zsh)" "$(id -un)"; then ok "$(t "zsh est ton shell par défaut (à la prochaine connexion)." "zsh is your default shell (from your next login).")"
+        else warn "$(t "Shell par défaut inchangé (mot de passe refusé ?). Plus tard : chsh -s $(command -v zsh)" "Default shell unchanged (wrong password?). Later: chsh -s $(command -v zsh)")"; fi
+      }
       if ! have chsh; then info "$(t "Shell par défaut inchangé : la commande chsh est absente (installe le paquet qui la fournit, puis : chsh -s $(command -v zsh))." "Default shell unchanged: the chsh command is missing (install the package that provides it, then: chsh -s $(command -v zsh)).")"
       elif [ "${NC_UI:-0}" = 1 ]; then
-        ask "$(t "Passer zsh en shell par défaut (il te demandera ton mot de passe) ?" "Set zsh as your default shell (it will ask for your password)?")" o && sudo chsh -s "$(command -v zsh)" "$USER" && ok "$(t "zsh est ton shell par défaut (à la prochaine connexion)." "zsh is your default shell (from your next login).")"
+        ask "$(t "Passer zsh en shell par défaut (il te demandera ton mot de passe) ?" "Set zsh as your default shell (it will ask for your password)?")" o && changer_shell sudo
       elif sans_tty; then info "$(t "Shell par défaut inchangé : chsh demande ton mot de passe, il faut un terminal (chsh -s $(command -v zsh))." "Default shell unchanged: chsh asks for your password, which needs a terminal (chsh -s $(command -v zsh)).")"
       else
-        ask "$(t "Faire de zsh ton shell par défaut (il te demandera ton mot de passe) ?" "Make zsh your default shell (it will ask for your password)?")" o && chsh -s "$(command -v zsh)" && ok "$(t "zsh est ton shell par défaut (à la prochaine connexion)." "zsh is your default shell (from your next login).")"
+        ask "$(t "Faire de zsh ton shell par défaut (il te demandera ton mot de passe) ?" "Make zsh your default shell (it will ask for your password)?")" o && changer_shell
       fi
     fi
   fi
@@ -2871,7 +2875,8 @@ if systemctl --user daemon-reload >/dev/null 2>&1; then
       for f in "${demarrages[@]}"; do
         n="$HOME/.config/autostart/$(basename "$f")"
         if [ "$f" = "$n" ]; then backup ".config/autostart/$(basename "$f")"; else cp "$f" "$n"; echo ".config/autostart/$(basename "$f")" >> "$BK/.created"; fi
-        printf '\nHidden=true\n' >> "$n"
+        # Dans [Desktop Entry] : en fin de fichier, la ligne tomberait dans un autre groupe (« Desktop Action ») et serait ignorée
+        sed -i --follow-symlinks -E '/^Hidden=/Id; s/^\[Desktop Entry\][[:space:]]*$/&\nHidden=true/' "$n"
       done
       for b in waybar hyprpanel eww polybar; do pkill -x "$b" 2>/dev/null || true; done
       ok "$(t "Ancienne barre désactivée." "Old bar disabled.")"
@@ -2895,21 +2900,22 @@ if systemctl --user daemon-reload >/dev/null 2>&1; then
   "$HOME/.local/bin/nc-theme-sync" >/dev/null 2>&1 || true
   # Première installation : quelques choix, tout de suite (tout se change ensuite avec nc-reglages)
   if [ "$PREMIERE" = 1 ]; then
-    R="$HOME/.local/bin/nc-reglages"
+    # Un réglage refusé ne doit pas arrêter l'installation : dit, et à refaire dans nc-reglages
+    regle() { "$HOME/.local/bin/nc-reglages" set "$1" "$2" >/dev/null 2>&1 || warn "$(t "Réglage non enregistré : $1 (à refaire dans nc-reglages)" "Setting not saved: $1 (set it again in nc-settings)")"; }
     say "$(t "Quelques choix pour commencer (modifiables ensuite : nc-reglages)" "A few choices to start with (you can change them later: nc-settings)")"
     choisir "$(t "Style du bureau :" "Desktop style:")" "noctalia-config $(t "(les couleurs de ton fond d'écran)" "(your wallpaper's colors)")" "Apple (macOS, iPhone)" \
       "$(t "Noir pur (écran OLED)" "Pure black (OLED display)")" "Nord" "Catppuccin"
-    case "$CHOIX" in 2) "$R" set STYLE apple ;; 3) "$R" set STYLE oled ;; 4) "$R" set STYLE nord ;; 5) "$R" set STYLE catppuccin ;; esac >/dev/null 2>&1
-    ask "$(t "Thème sombre ?" "Dark theme?")" o || "$R" set THEME_MODE light >/dev/null 2>&1
-    ask "$(t "Changer de fond d'écran tout seul toutes les 10 minutes ?" "Change the wallpaper automatically every 10 minutes?")" o || "$R" set FONDS_ROTATION non >/dev/null 2>&1
-    ask "$(t "Couper les notifications la nuit (22 h à 7 h) ?" "Silence notifications at night (10 PM to 7 AM)?")" n && "$R" set NPD_NUIT oui >/dev/null 2>&1
+    case "$CHOIX" in 2) regle STYLE apple ;; 3) regle STYLE oled ;; 4) regle STYLE nord ;; 5) regle STYLE catppuccin ;; esac
+    ask "$(t "Thème sombre ?" "Dark theme?")" o || regle THEME_MODE light
+    ask "$(t "Changer de fond d'écran tout seul toutes les 10 minutes ?" "Change the wallpaper automatically every 10 minutes?")" o || regle FONDS_ROTATION non
+    ask "$(t "Couper les notifications la nuit (22 h à 7 h) ?" "Silence notifications at night (10 PM to 7 AM)?")" n && regle NPD_NUIT oui
     if [ "$LAPTOP" = 1 ]; then
       choisir "$(t "Couvercle fermé :" "Lid closed:")" "$(t "Mise en veille" "Sleep")" "$(t "L'écran s'éteint, le PC continue (téléchargements, musique…)" "The screen turns off, the PC keeps running (downloads, music…)")"
-      [ "$CHOIX" = 2 ] && "$R" set COUVERCLE ecran >/dev/null 2>&1
+      [ "$CHOIX" = 2 ] && regle COUVERCLE ecran
     fi
     choisir "$(t "Un appui sur le bouton d'arrêt :" "Pressing the power button:")" "$(t "Une petite surprise (des doigts partout)" "A little surprise (fingers everywhere)")" "$(t "Des confettis" "Confetti")" \
       "$(t "Le menu Éteindre / Redémarrer / Veille" "The Shut Down / Restart / Sleep menu")" "$(t "Éteindre, comme d'habitude" "Shut down, as usual")"
-    case "$CHOIX" in 2) "$R" set BOUTON_ARRET confettis ;; 3) "$R" set BOUTON_ARRET menu ;; 4) "$R" set BOUTON_ARRET eteindre ;; esac >/dev/null 2>&1
+    case "$CHOIX" in 2) regle BOUTON_ARRET confettis ;; 3) regle BOUTON_ARRET menu ;; 4) regle BOUTON_ARRET eteindre ;; esac
     ask "$(t "Tableau de bord Santé Garmin (connecteur non officiel) ?" "Garmin health dashboard (unofficial connector)?")" n && GARMIN=1
     ok "$(t "C'est noté." "Got it.")"
   fi
@@ -3231,7 +3237,7 @@ if [ "$MODE" = full ]; then
   grub_nc() {   # option « splash » du noyau et thème GRUB « nc » (nom du PC dans le titre)
     if ! grep -qE '^GRUB_CMDLINE_LINUX(_DEFAULT)?=.*\b(splash|rhgb)\b' /etc/default/grub; then
       if grep -qE '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
-        sudo sed -i -E 's/^(GRUB_CMDLINE_LINUX_DEFAULT="[^"]*)"/\1 splash"/' /etc/default/grub
+        sudo sed -i -E -e 's/^(GRUB_CMDLINE_LINUX_DEFAULT="[^"]*)"/\1 splash"/' -e "s/^(GRUB_CMDLINE_LINUX_DEFAULT='[^']*)'/\1 splash'/" /etc/default/grub
       else
         echo 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"' | sudo tee -a /etc/default/grub >/dev/null
       fi
@@ -3305,14 +3311,22 @@ if [ "$MODE" = full ]; then
         rebuilt=0
         case "$INITRD" in
           mkinitcpio)
+            crochet=0
             if ! grep -qE '^HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf; then
+              crochet=1
               if grep -qE '^HOOKS=.*\bkms\b' /etc/mkinitcpio.conf; then
                 sudo sed -i -E '/^HOOKS=/ s/\bkms\b/kms plymouth/' /etc/mkinitcpio.conf
               else
                 sudo sed -i -E '/^HOOKS=/ s/\budev\b/udev plymouth/; /^HOOKS=/ s/\bsystemd\b/systemd plymouth/' /etc/mkinitcpio.conf
               fi
             fi
-            sudo mkinitcpio -P && rebuilt=1 ;;
+            if sudo mkinitcpio -P; then rebuilt=1
+            elif [ "$crochet" = 1 ]; then
+              # Le crochet ajouté ci-dessus est retiré et l'initramfs refait : le PC doit démarrer comme avant
+              sudo sed -i -E '/^HOOKS=/ s/ plymouth\b//' /etc/mkinitcpio.conf
+              if sudo mkinitcpio -P; then info "$(t "/etc/mkinitcpio.conf est remis comme avant et l'initramfs refait." "/etc/mkinitcpio.conf is back to what it was and the initramfs was rebuilt.")"
+              else warn "$(t "/etc/mkinitcpio.conf est remis comme avant, mais l'initramfs ne se refait toujours pas : ne redémarre pas avant que « sudo mkinitcpio -P » réussisse." "/etc/mkinitcpio.conf is back to what it was, but the initramfs still can't be rebuilt: don't restart until “sudo mkinitcpio -P” succeeds.")"; fi
+            fi ;;
           dracut) sudo dracut --regenerate-all --force && rebuilt=1 ;;
           initramfs-tools) sudo update-initramfs -u -k all && rebuilt=1 ;;
         esac
