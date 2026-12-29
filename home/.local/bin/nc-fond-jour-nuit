@@ -11,7 +11,9 @@
   nc-fond-jour-nuit -h | --help | aide    cet usage (code 0) ; tout autre argument : usage sur la sortie d'erreur, code 2, rien n'est fait
   nc-fond-jour-nuit imposer jour|nuit|aucun
                                (Modes Concentration) garde le fond du jour ou de la nuit quelle que soit l'heure, jusqu'à « aucun »
-                               qui rend la main à l'heure réelle ; réglage coupé : « jour » et « nuit » sont refusés (code 1)
+                               qui rend la main à l'heure réelle ; réglage coupé : « jour » et « nuit » sont refusés (code 1) ;
+                               fond refusé par Noctalia ou dossier sans image : code 1, rien n'est imposé ni rendu (écran éteint
+                               ou verrouillé : code 0, le fond attend le réveil)
 Les fonds sont les images des sous-dossiers « jour » et « nuit » de FONDS_DOSSIER (un par jour, à tour de rôle s'il y en a
 plusieurs). Le fond est changé comme partout dans le dépôt : « noctalia msg wallpaper-set » (le hook de Noctalia recalcule
 alors les couleurs). Le minuteur est une minuterie systemd de session posée pour une seule échéance : aucun processus ne
@@ -37,8 +39,8 @@ def etat_dir():
 def reglages():
     v = {}
     try:
-        with open(os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "nc", "reglages.conf"),
-                  encoding="utf-8", errors="replace") as f:
+        # Écrit par nc-reglages, toujours là (pas XDG_CONFIG_HOME)
+        with open(os.path.join(HOME, ".config/nc/reglages.conf"), encoding="utf-8", errors="replace") as f:
             for l in f:
                 m = re.match(r'\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$', l)
                 if m:
@@ -46,6 +48,17 @@ def reglages():
     except OSError:
         pass
     return v
+
+
+def T(fr, en):
+    """Message dans la langue choisie (nc-reglages → Langue : auto, fr, en), comme les autres scripts nc-*."""
+    langue = os.environ.get("NC_LANGUE") or ""
+    if langue not in ("fr", "en"):
+        langue = reglages().get("LANGUE", "")
+    if langue not in ("fr", "en"):
+        loc = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+        langue = "fr" if loc.startswith("fr") else "en"
+    return en if langue == "en" else fr
 
 
 def heures():
@@ -137,23 +150,29 @@ def systemctl(*args):
 
 
 def poser_minuteur(echeance, ancienne):
-    """Une seule échéance : minuterie transitoire (OnCalendar, heure locale) ; l'ancienne est retirée."""
+    """Une seule échéance : minuterie transitoire (OnCalendar, heure locale) ; l'ancienne n'est retirée qu'une fois la nouvelle
+    acceptée, sinon plus rien ne réveillerait le script."""
     if not shutil.which("systemd-run"):
         return ""
     unite = "nc-fond-jn-" + echeance.strftime("%Y%m%d%H%M")
-    if ancienne and ancienne != unite:
-        systemctl("stop", ancienne + ".timer")
     r = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--unit=" + unite, "--timer-property=AccuracySec=1min",
                         "--on-calendar=" + echeance.strftime("%Y-%m-%d %H:%M:00"), os.path.abspath(sys.argv[0])],
                        stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
-    return unite if r.returncode == 0 else ancienne
+    if r.returncode != 0:
+        return ancienne
+    if ancienne and ancienne != unite:
+        systemctl("stop", ancienne + ".timer")
+    return unite
 
 
 def appliquer(fond):
     if not shutil.which("noctalia"):
         return False
-    return subprocess.run(["noctalia", "msg", "wallpaper-set", fond], stdin=subprocess.DEVNULL, capture_output=True,
-                          timeout=15).returncode == 0
+    try:
+        return subprocess.run(["noctalia", "msg", "wallpaper-set", fond], stdin=subprocess.DEVNULL, capture_output=True,
+                              timeout=15).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
 
 
 def creer_dossiers():
@@ -201,6 +220,7 @@ def main(argv, maintenant=None):
         except OSError:
             pass
         return 0
+    code, voulu, imposait = 0, "", lire_imposition()
     if arg == "imposer":
         voulu = argv[1] if len(argv) == 2 else ""
         if voulu not in ("jour", "nuit", "aucun"):
@@ -220,14 +240,22 @@ def main(argv, maintenant=None):
         nom + ":" + (maintenant.date() - datetime.timedelta(days=1)).isoformat()
     if impose:
         nom, cle = impose, "impose:" + impose
+    dossier = os.path.expanduser(v.get("FONDS_DOSSIER") or "~/Pictures/Wallpapers")
+    cle += ":" + dossier                    # autre dossier choisi : un autre fond, même dans la même période
     if arg == "force" or (marque[:1] or [""])[0] != cle:
-        fond = choisir(v.get("FONDS_DOSSIER") or "~/Pictures/Wallpapers", nom, maintenant)
+        fond = choisir(dossier, nom, maintenant)
         if fond and appliquer(fond):
             noter_marque(cle, ancienne)
             marque = [cle, ancienne]
+        elif voulu and (fond or voulu != "aucun"):      # « aucun » sans image pour cette heure : rien à poser, la main est rendue
+            ecrire_imposition(imposait)
+            print("nc-fond-jour-nuit : " + (T("Noctalia a refusé le fond, rien n'a changé.", "Noctalia refused the wallpaper, nothing changed.")
+                                            if fond else T("aucune image dans « %s/%s ».", "no image in “%s/%s”.") % (dossier, nom)),
+                  file=sys.stderr)
+            code = 1
     unite = poser_minuteur(prochaine, ancienne)
     noter_marque((marque[:1] or [""])[0], unite)
-    return 0
+    return code
 
 
 if __name__ == "__main__":
