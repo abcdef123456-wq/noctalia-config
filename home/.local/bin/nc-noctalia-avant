@@ -6,6 +6,7 @@ déverrouillage, et ce fichier passe avant ~/.config/noctalia/config.toml : une 
 (heure, case du mot de passe par défaut…). Elle est retirée à chaque démarrage, pour que Noctalia parte toujours de
 la config. Le reste de settings.toml (thème, fond d'écran…) n'est pas touché.
 """
+import fcntl
 import os
 import re
 import sys
@@ -19,7 +20,12 @@ if len(sys.argv) > 1:          # un argument inconnu ne touche à rien : usage e
 # ~/.local/state (une valeur vide compte comme absente)
 p = os.path.join(os.environ.get("NOCTALIA_STATE_HOME") or os.environ.get("XDG_STATE_HOME")
                  or os.path.expanduser("~/.local/state"), "noctalia", "settings.toml")
+# Le verrou de nc-dock, qui réécrit aussi ce fichier (voir nc-verrou-place) ; gardé jusqu'à la fin du script
+config = os.path.join(os.environ.get("NOCTALIA_CONFIG_HOME") or os.environ.get("XDG_CONFIG_HOME")
+                      or os.path.expanduser("~/.config"), "noctalia")
 try:
+    verrou = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or config, "nc-dock.verrou"), "w")
+    fcntl.flock(verrou, fcntl.LOCK_EX)
     lignes = open(p).read().splitlines()
 except OSError:
     raise SystemExit(0)
@@ -31,5 +37,6 @@ for l in lignes:
         garde.append(l)
 if len(garde) != len(lignes):
     tmp = p + ".tmp"
-    open(tmp, "w").write("\n".join(garde) + "\n")
+    with open(tmp, "w") as f:           # fermé avant le remplacement : un disque plein ne vide pas l'état
+        f.write("\n".join(garde) + "\n")
     os.replace(tmp, p)
