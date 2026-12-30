@@ -2,7 +2,7 @@
 - le dessin de la pastille connaît son groupe, son côté, sa place, et ses marges s'ajoutent sans rogner le contenu ;
 - bureaux et heure du thème : mêmes clics (BureauZone.qml) et même texte ;
 - fichier absent ou en erreur, barre verticale, thème sans barre : la pastille commune, à la même taille.
-Les dessins sont écrits dans la copie : ce test ne dépend d'aucun thème."""
+Les dessins d'essai sont écrits dans la copie ; les vrais (Barre*.qml du dépôt) sont ensuite tous chargés une fois, avec les mêmes clics."""
 from tests import _ile_hors_ecran as H
 import json
 from pathlib import Path
@@ -63,10 +63,21 @@ ShellRoot {
 %s
     readonly property var barre: ({ position: "%s", thickness: 34, capsule_padding: 8, widget_spacing: 6, capsule_group: [] })
     readonly property var definitions: ({ vide: { type: "text", text: "" }, mot: { type: "text", text: "Bonjour" }, b: { type: "workspaces", labels_only_when_occupied: true }, h: { type: "clock", format: "%%H:%%M" } })
+    function zones(item) { return (item.bureau && item.bureaux ? [item] : []).concat(...Array.from(item.children).map(zones)) }
     TestEvent { id: souris }
+    QtObject {
+        id: bande
+        readonly property var barre: racine.barre
+        readonly property color couleurFond: "#111111"
+        readonly property var teinte: (n, d) => d
+        readonly property Item debut: ligne
+        readonly property Item centre: Item {}
+        readonly property Item fin: Item { x: 900; width: 200 }
+    }
     Window {
         id: fenetre
         visible: true; width: 1200; height: 200
+        DessinBarre { id: fondBande; width: 1200; height: 34; genre: "FondBarre"; donnees: ({ bande: bande }) }
         Row {
             id: ligne
             Repeater {
@@ -96,9 +107,10 @@ ShellRoot {
         r.marges = [Math.round(contenu.x), Math.round(rep.itemAt(1).width - contenu.x - contenu.width)]
         const h = trouver(ligne, "dessin-heure")
         r.heure = h ? h.lu : ""
-        r.bureaux = []
-        for (const n of ["bureau-1-occupe", "bureau-2-actif", "bureau-3-muet"]) { const b = trouver(ligne, n); r.bureaux.push(!!b); if (b) souris.mouseClick(b, 15, 10, Qt.LeftButton, Qt.NoModifier, 0) }
+        r.bureaux = ["bureau-1-occupe", "bureau-2-actif", "bureau-3-muet"].map(n => !!trouver(ligne, n))
+        zones(ligne).forEach(z => souris.mouseClick(z, z.width / 2, z.height / 2, Qt.LeftButton, Qt.NoModifier, 0))
         r.clics = Hyprland.clics
+        r.bande = !!fondBande.item
         console.log("BARRE " + JSON.stringify(r)); Qt.quit()
     } }
 }
@@ -155,6 +167,17 @@ class BarreDessinee(unittest.TestCase):
         for nom, fichiers in cas.items():
             with self.subTest(cas=nom):
                 self.assertEqual(self.jouer("cyberjaune", fichiers), commun)
+
+    def test_dessins_du_depot(self):
+        themes = dict(re.findall(r'"([\w-]+)": \{[^}]*barre: "(\w+\.qml)"', (H.QML / "PetalePanneaux.qml").read_text()))
+        self.assertIn("cyberjaune", themes)
+        for style, fichier in themes.items():
+            if (H.QML / fichier).is_file():
+                with self.subTest(theme=style):
+                    r = self.jouer(style, {})
+                    self.assertEqual((r["fonds"], r["clics"]), (0, [1, 2, 3]))
+                    self.assertEqual(r["bande"], (H.QML / ("Fond" + fichier)).is_file())
+                    self.assertTrue(all(p[5] <= 34 for p in r["pastilles"]), r["pastilles"])
 
     def test_barre_verticale_dessin_commun(self):
         self.assertEqual(self.jouer("cyberjaune", DESSINS, "left"), self.jouer("noctalia", {}, "left"))
