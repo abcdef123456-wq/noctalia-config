@@ -155,16 +155,18 @@ Item {
                             Item { width: 1; height: 6; visible: boutons.visible }
                             Flow {
                                 id: boutons
-                                // Une rangée trop longue pour la colonne du texte commence au bord de la feuille
+                                // Une rangée trop longue pour la colonne du texte commence au bord de la feuille ; plus longue encore (les six
+                                // boutons d’une capture), elle se serre
                                 readonly property real besoin: {
                                     let s = -4
-                                    for (let i = 0; i < choix.count; i++) s += (choix.itemAt(i)?.width ?? 0) + 4
+                                    for (let i = 0; i < p.banniere.boutons.length; i++) s += Math.ceil(jauge.advanceWidth(p.banniere.boutons[i].text)) + 21
                                     return s
                                 }
+                                readonly property bool serree: besoin > 323
+                                FontMetrics { id: jauge; font.family: PetalePanneaux.titre; font.weight: Font.Medium; font.pixelSize: 12 }
                                 visible: p.banniere.boutons.length > 0
-                                x: besoin <= 266 ? 0 : -57; width: 266 - x; spacing: 4
+                                x: besoin <= 266 ? 0 : serree ? -65 : -57; width: (serree ? 273 : 266) - x; spacing: serree ? 3 : 4
                                 Repeater {
-                                    id: choix
                                     model: p.banniere.boutons
                                     Item {
                                         id: bouton
@@ -172,7 +174,7 @@ Item {
                                         required property int index
                                         // Un ou deux choix : le premier est mis en avant
                                         readonly property bool plein: index === 0 && p.banniere.boutons.length < 3
-                                        width: Math.min(libelle.implicitWidth + 17, 323); height: 24
+                                        width: Math.max(28, Math.min(Math.ceil(libelle.implicitWidth) + (boutons.serree ? 12 : 17), 323)); height: 24
                                         opacity: p.vu(90 + boutons.x + x, width)
                                         Shape {
                                             preferredRendererType: Shape.CurveRenderer
@@ -183,7 +185,7 @@ Item {
                                                 PathSvg { path: { const l = bouton.width; return `M.6 12C3.8 3.6 7.5 .7 13.5 .7H${l - 13.5}C${l - 7.5} .7 ${l - 3.8} 3.6 ${l - .6} 12C${l - 3.8} 20.4 ${l - 7.5} 23.3 ${l - 13.5} 23.3H13.5C7.5 23.3 3.8 20.4 .6 12Z` } }
                                             }
                                         }
-                                        Mot { id: libelle; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 16); text: bouton.modelData.text
+                                        Mot { id: libelle; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 11); text: bouton.modelData.text; font.pixelSize: boutons.serree ? 11 : 12
                                               color: bouton.plein ? p.blanc : p.fonce; font.weight: bouton.plein ? Font.Bold : Font.Medium }
                                         HoverHandler { id: survol }
                                         MouseArea { id: zone; anchors.fill: parent; onClicked: p.banniere.agir(bouton.modelData) }

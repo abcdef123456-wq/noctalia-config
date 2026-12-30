@@ -1,5 +1,5 @@
 """Ce que vérifient ensemble test_presentations_everforest.py et test_presentations_gruvbox.py : la taille de la recherche et de
-la notification sur un écran de 1600 × 1000, et les cinq boutons d’une capture sur une seule rangée."""
+la notification sur un écran de 1600 × 1000, et les six boutons d’une capture sur une seule rangée."""
 import shutil
 import unittest
 
@@ -26,13 +26,13 @@ NOTIFICATION = commun.OUTILS + """
     var notif = { id: "a", synthetique: true, appName: "Capture", summary: "Capture enregistrée", body: "Copiée dans le presse-papiers. Clic : l’ouvrir. Clic droit : fermer.", image: "",
                   appIcon: "", desktopEntry: "", urgency: 1, actions: [], resident: false, hasInlineReply: false, hints: {} }
     function banniere(item) { if (item.banniere !== undefined && item.hauteurVoulue !== undefined) return item; for (var n = 0; n < item.children.length; n++) { var x = banniere(item.children[n]); if (x) return x } return null }
-    function boutons(item, l) { if (item.modelData && item.modelData.identifier) { var q = item.mapToItem(b, 0, 0); l.push([item.modelData.text, Math.round(q.x), Math.round(q.y), Math.round(q.x + item.width)]) } for (var n = 0; n < item.children.length; n++) boutons(item.children[n], l); return l }
+    function boutons(item, l) { if (item.modelData && item.modelData.identifier) { var q = item.mapToItem(b, 0, 0); l.push([item.modelData.text, Math.round(q.x), Math.round(q.y), Math.round(q.x + item.width), item.height]) } for (var n = 0; n < item.children.length; n++) boutons(item.children[n], l); return l }
     function lignes(item) { if (item.lineCount !== undefined && String(item.text).startsWith("Copiée")) return item.lineCount; for (var n = 0; n < item.children.length; n++) { var x = lignes(item.children[n]); if (x) return x } return 0 }
     var b = null
     plus(500, function() { Notifs.montrer(notif) })
     plus(1300, function() { b = banniere(f.cible); r.simple = b ? [b.largeurVoulue, b.hauteurVoulue] : null
-                            Notifs.montrer(Object.assign({}, notif, { id: "b", actions: ["Supprimer", "Dossier", "IA", "Habiller", "Épingler"].map(bouton) })) })
-    plus(2300, function() { b = banniere(f.cible); r.capture = [b.largeurVoulue, b.hauteurVoulue]; r.lignes = lignes(b); r.boutons = boutons(b, []); b.banniere.agir(b.banniere.boutons[3]); r.agi = agi })
+                            Notifs.montrer(Object.assign({}, notif, { id: "b", actions: ["Supprimer", "Dossier", "IA", "Cloud", "Habiller", "Épingler"].map(bouton) })) })
+    plus(2300, function() { b = banniere(f.cible); r.capture = [b.largeurVoulue, b.hauteurVoulue]; r.lignes = lignes(b); r.boutons = boutons(b, []); b.banniere.agir(b.banniere.boutons[4]); r.agi = agi })
     plus(3000, function() { console.log("PRESENTATION " + JSON.stringify(r)) })
 """
 
@@ -62,10 +62,11 @@ class Presentation:
             self.assertLessEqual(largeur, 400)
             self.assertLessEqual(hauteur, limite)
         self.assertEqual(r["lignes"], 2, "le texte garde ses deux lignes")
-        self.assertEqual([x[0] for x in r["boutons"]], ["Supprimer", "Dossier", "IA", "Habiller", "Épingler"])
-        self.assertEqual(len({x[2] for x in r["boutons"]}), 1, "les cinq boutons tiennent sur une rangée")
+        self.assertEqual([x[0] for x in r["boutons"]], ["Supprimer", "Dossier", "IA", "Cloud", "Habiller", "Épingler"])
+        self.assertEqual(len({x[2] for x in r["boutons"]}), 1, "les six boutons tiennent sur une rangée")
         self.assertTrue(all(a[3] <= b[1] for a, b in zip(r["boutons"], r["boutons"][1:])), r["boutons"])
         self.assertLessEqual(r["boutons"][-1][3], 400)
+        self.assertGreaterEqual(min(x[4] for x in r["boutons"]), 22)
         self.assertEqual(r["agi"], ["Habiller"])
 
     def svg(self, quand, langue="fr", message=""):
