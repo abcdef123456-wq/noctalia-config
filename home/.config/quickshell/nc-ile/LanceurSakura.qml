@@ -23,7 +23,7 @@ Item {
     readonly property color accentTexte: PetalePanneaux.couleursFond ? Qt.tint(accent, Qt.alpha(encre, .3)) : accent
     readonly property string titre: Qt.fontFamilies().includes("NC Serif JP") ? "NC Serif JP" : PetalePanneaux.titre
     readonly property string corps: Qt.fontFamilies().includes("Inter") ? "Inter" : PetalePanneaux.corps
-    readonly property real echelle: Math.min(1, (lanceur.place.width - 12) / 1000, lanceur.place.height / 440)
+    readonly property real echelle: Math.min(.8, (lanceur.place.width - 12) / 1000, lanceur.place.height / 440)
 
     // ── Résultats : cinq places de 180 px, dont deux ou trois pour une réponse ──
     readonly property int nombre: lanceur.resultats.length
@@ -74,7 +74,7 @@ Item {
 
     component Corps: Text {
         textFormat: Text.PlainText
-        font.family: p.corps; font.pixelSize: 14
+        font.family: p.corps; font.pixelSize: 16
         lineHeightMode: Text.FixedHeight; lineHeight: 19
         color: p.sec; elide: Text.ElideRight
     }
@@ -341,7 +341,7 @@ Item {
                     x: index === 0 ? 38 - width : 962; y: 19; width: 32; height: 20; radius: 3
                     color: p.papier; border.width: 1; border.color: PetalePanneaux.filet
                     Rectangle { x: etiquette.index === 0 ? 32 : -7; y: 9.5; width: 7; height: 1.5; color: p.encre }
-                    Corps { anchors.centerIn: parent; lineHeightMode: Text.ProportionalHeight; lineHeight: 1; font.pixelSize: 13; font.weight: Font.DemiBold
+                    Corps { anchors.centerIn: parent; lineHeightMode: Text.ProportionalHeight; lineHeight: 1; font.pixelSize: 15; font.weight: Font.DemiBold
                             text: "+" + etiquette.modelData }
                     MouseArea { anchors.fill: parent; onClicked: p.choisir(etiquette.index === 0 ? p.premier - 1 : p.premier + p.visibles) }
                 }

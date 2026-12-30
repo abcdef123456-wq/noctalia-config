@@ -29,11 +29,11 @@ Item {
     readonly property color ombre: papier.hslLightness < .5 ? "black" : encre
     readonly property string police: Qt.fontFamilies().includes("NC Papier") ? "NC Papier" : PetalePanneaux.titre
 
-    // ── Taille : 744 px de large, réduite d'un bloc sur un petit écran ; autant de fiches que de résultats ──
+    // ── Taille : dessinée sur 744 px, montrée aux 85 % (632 px), moins sur un petit écran ; autant de fiches que de résultats ──
     readonly property int tete: 66           // la fiche-guide au-dessus des autres
     readonly property int pas: 40            // ce qui dépasse d'une fiche fermée
     readonly property int ouverte: 162       // la fiche choisie
-    readonly property real echelle: Math.min(1, (lanceur.place.width - 12) / 744, lanceur.place.height / 444)
+    readonly property real echelle: Math.min(.85, (lanceur.place.width - 12) / 744, lanceur.place.height / 444)
     readonly property real place: lanceur.place.height / echelle - tete - 96
     readonly property int hauteurReponse: lanceur.reponse === "" ? 0
         : Math.min(texteReponse.implicitHeight + 66, Math.max(120, place - (nombre > 0 ? ouverte + Math.min(2, nombre - 1) * pas : 0)))

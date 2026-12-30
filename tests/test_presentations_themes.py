@@ -129,7 +129,7 @@ class Presentations(unittest.TestCase):
         r = self.jouer("cyberjaune", LANCEUR, {})
         self.assertTrue(r["propre"])
         self.assertEqual((r["repos"]["opacite"], r["ouvert"]["opacite"], r["fin"]["opacite"]), (1, 0, 1))
-        self.assertGreater(r["ouvert"]["couche"][0], 700)
+        self.assertGreater(r["ouvert"]["couche"][0], 600)
         self.assertGreater(r["ouvert"]["couche"][1], r["vide"]["couche"][1], "la porte se referme quand la saisie est vide")
         self.assertIsNone(r["fin"]["couche"])
         self.assertEqual(r["fin"]["ile"], r["repos"]["ile"])

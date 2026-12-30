@@ -18,8 +18,8 @@ Item {
 
     PaletteVaporwave { id: teinte }
 
-    // ── Taille : 920 px de large, réduite d'un bloc sur un petit écran ; l'étagère porte 5 cassettes, ou ton nombre de résultats ──
-    readonly property real echelle: Math.min(1, (lanceur.place.width - 12) / 920, lanceur.place.height / 456)
+    // ── Taille : dessinée sur 920 px, montrée aux quatre cinquièmes (736 px), moins sur un petit écran ; l'étagère porte 5 cassettes, ou ton nombre de résultats ──
+    readonly property real echelle: Math.min(.8, (lanceur.place.width - 12) / 920, lanceur.place.height / 456)
     readonly property int pas: 70
     readonly property int rangsPossibles: Math.max(5, Math.floor((lanceur.place.height / echelle - 104) / pas))
     readonly property int rangsReponse: lanceur.reponse === "" ? 0 : Math.min(rangsPossibles - Math.min(2, nombre), Math.ceil((texteReponse.implicitHeight + 72) / pas))
@@ -82,7 +82,7 @@ Item {
 
     component Libelle: Text {
         textFormat: Text.PlainText
-        font.family: PetalePanneaux.corps; font.pixelSize: 14; font.weight: Font.DemiBold
+        font.family: PetalePanneaux.corps; font.pixelSize: 16; font.weight: Font.DemiBold
         color: teinte.encre; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
     }
     component Titre: Text {
@@ -140,7 +140,7 @@ Item {
                 x: 44; y: 50; width: 472; height: parent.height - 73
                 contentHeight: texteReponse.implicitHeight; clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                Libelle { id: texteReponse; width: 472; text: p.lanceur.reponse; color: teinte.sombre; font.pixelSize: 15; font.weight: Font.Medium
+                Libelle { id: texteReponse; width: 472; text: p.lanceur.reponse; color: teinte.sombre; font.pixelSize: 17; font.weight: Font.Medium
                           wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.15 }
             }
             Rectangle {
@@ -269,7 +269,7 @@ Item {
                     visible: p.rien
                     anchors.fill: parent
                     Libelle {
-                        x: 22; y: 140; width: 188; font.pixelSize: 15; lineHeight: 1.12; wrapMode: Text.Wrap; color: teinte.sec
+                        x: 22; y: 140; width: 188; font.pixelSize: 17; lineHeight: 1.12; wrapMode: Text.Wrap; color: teinte.sec
                         text: Reglages.t("Boîtier vide. Essaie un autre titre, ou Tab pour les ", "Empty box. Try another title, or Tab for ") + p.nomEspace(p.suivant).toLowerCase() + "."
                     }
                 }
@@ -313,7 +313,7 @@ Item {
                     Libelle {
                         x: 22; y: grand.tient ? 142 : grand.y + grand.height + 3; width: 188
                         text: p.confirme ? Reglages.t("Échap : annuler", "Esc: cancel") : p.montre?.sous || ""
-                        color: teinte.melange(teinte.sombre, .8, teinte.clair); font.pixelSize: 15; lineHeight: 1.1
+                        color: teinte.melange(teinte.sombre, .8, teinte.clair); font.pixelSize: 17; lineHeight: 1.1
                         wrapMode: Text.Wrap; maximumLineCount: grand.tient ? 2 : 1
                         MouseArea { anchors.fill: parent; enabled: p.confirme; onClicked: p.lanceur.echap() }
                     }

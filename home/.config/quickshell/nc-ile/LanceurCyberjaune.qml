@@ -28,8 +28,8 @@ Item {
     TextMetrics { id: mesure; font.family: p.titre; font.weight: Font.Bold; font.pixelSize: 104
                   text: p.lanceur.espace === "applis" ? p.lanceur.q.toUpperCase() : p.lanceur.q }
 
-    // ── Taille : 900 px de large, réduite d'un bloc sur un petit écran ; assez de rangs pour ne pas changer à chaque touche ──
-    readonly property real echelle: Math.min(1, (lanceur.place.width - 12) / 900, lanceur.place.height / 470)
+    // ── Taille : dessinée sur 900 px, montrée aux trois quarts (675 px), moins sur un petit écran ; assez de rangs pour ne pas changer à chaque touche ──
+    readonly property real echelle: Math.min(.75, (lanceur.place.width - 12) / 900, lanceur.place.height / 470)
     readonly property int pas: 54
     readonly property int rangsPossibles: Math.max(5, Math.floor((lanceur.place.height / echelle - 200) / pas))
     readonly property int rangsReponse: lanceur.reponse === "" ? 0 : Math.min(rangsPossibles - Math.min(2, nombre), Math.ceil((texteReponse.implicitHeight + 40) / pas))
@@ -77,7 +77,7 @@ Item {
 
     component Mono: Text {
         textFormat: Text.PlainText
-        font.family: p.mono; font.pixelSize: 16; font.capitalization: Font.AllUppercase
+        font.family: p.mono; font.pixelSize: 18; font.capitalization: Font.AllUppercase
         color: p.sec; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
     }
 
@@ -132,7 +132,7 @@ Item {
                     readonly property bool plusieurs: p.nombre > 1
                     visible: compteur.visible
                     anchors.right: compteur.left; anchors.rightMargin: 14
-                    y: 24; font.pixelSize: 15; lineHeight: 1.12; horizontalAlignment: Text.AlignRight; elide: Text.ElideNone
+                    y: 24; font.pixelSize: 17; lineHeight: 1.12; horizontalAlignment: Text.AlignRight; elide: Text.ElideNone
                     text: applis ? (plusieurs ? Reglages.t("Applis\ntrouvées\nsur ", "Apps\nfound\nof ") : Reglages.t("Appli\ntrouvée\nsur ", "App\nfound\nof ")) + p.lanceur.applis.length
                         : plusieurs ? Reglages.t("Résultats", "Results") : Reglages.t("Résultat", "Result")
                 }
@@ -202,7 +202,7 @@ Item {
                     font.family: p.titre; font.weight: Font.Bold; font.pixelSize: 66; font.capitalization: Font.AllUppercase; color: p.encre
                 }
                 Mono {
-                    width: parent.width; font.pixelSize: 17; font.capitalization: Font.MixedCase; lineHeight: 1.2
+                    width: parent.width; font.pixelSize: 19; font.capitalization: Font.MixedCase; lineHeight: 1.2
                     wrapMode: Text.Wrap; maximumLineCount: 4
                     text: Reglages.t("Rien ne correspond à « ", "Nothing matches “") + p.lanceur.q + Reglages.t(" ».\nTab : chercher dans les ", "”.\nTab: search ")
                           + p.nomEspace(p.suivant).toLowerCase() + "."
@@ -258,7 +258,7 @@ Item {
                             readonly property color petit: choisi ? PetalePanneaux.surAccent : p.sec
                             x: 12; y: index * p.pas; width: 548; height: 46
                             Mono { x: 20; width: 34; height: parent.height; visible: !rangee.confirme; color: rangee.petit
-                                   text: rangee.modelData.emoji || String(rangee.index + 1).padStart(2, "0"); font.pixelSize: rangee.modelData.emoji ? 22 : 16 }
+                                   text: rangee.modelData.emoji || String(rangee.index + 1).padStart(2, "0"); font.pixelSize: rangee.modelData.emoji ? 22 : 18 }
                             Text {
                                 id: nom
                                 x: 60; width: Math.max(0, sous.x - x - 14); height: parent.height; visible: !rangee.confirme
