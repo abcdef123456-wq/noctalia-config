@@ -106,7 +106,7 @@ function M.svg(c)
   end
   local jour = c.tr(c.jour .. " " .. (c.t.day == 1 and "1er" or c.t.day) .. " " .. c.mois, c.jour .. " " .. c.t.day .. " " .. c.mois)
   table.insert(abris, { x = 150, l = (longueur(jour) + 7) * 14.4 + 18, y = 626, haut = 20 })
-  table.insert(abris, { x = 150, l = 300, y = 736, haut = 36 })                                  -- le mot de passe
+  table.insert(abris, { x = 150, l = 345, y = 736, haut = 36 })                                  -- le mot de passe
   local message, marge = enLignes(c.message), c.photo and 72 or 0
   for i, l in ipairs(message) do table.insert(abris, { x = 150, l = longueur(l) * 12 + 18 + marge, y = 793 + 28 * i, haut = 18 }) end
 
