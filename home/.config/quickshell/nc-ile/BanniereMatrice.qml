@@ -54,7 +54,7 @@ Item {
         readonly property real reste: 380 - mots - marge * p.banniere.boutons.length
         function naturelle(t) { return t.length * lettre.advanceWidth + marge }
         x: 10; y: 73; width: 380.5; spacing: 4
-        opacity: p.sorti
+        opacity: p.sorti; enabled: p.sorti > 0
         transform: Translate { y: -30 * (1 - p.sorti) }
         TextMetrics { id: lettre; font.family: PetalePanneaux.mono; font.weight: Font.Bold; font.pixelSize: 12; text: "M" }
         Repeater {

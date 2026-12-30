@@ -306,7 +306,9 @@ Item {
         id: chargeurPresentation
         z: 2                             // ses boutons, comme ceux du dessin commun, au-dessus de la zone de clic
         anchors.fill: parent
-        Component.onCompleted: if (b.propre) setSource(PetalePanneaux.bannierePropre, { banniere: b })
+        function dessiner() { if (b.propre) setSource(PetalePanneaux.bannierePropre, { banniere: b }) }
+        Component.onCompleted: dessiner()
+        Connections { target: PetalePanneaux; function onBannierePropreChanged() { chargeurPresentation.dessiner() } }      // thème changé pendant qu'elle est affichée
         onStatusChanged: if (status === Loader.Error) Qt.callLater(() => PetalePanneaux.enPanne = Couleurs.themeActif)    // pas en plein chargement
     }
 }

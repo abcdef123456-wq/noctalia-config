@@ -126,7 +126,7 @@ Item {
                         }
                         Mot { id: nom; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 10); text: bouton.modelData.text; font.pixelSize: 13; font.weight: Font.DemiBold; color: c.encreGlace }
                     }
-                    MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: f.banniere.agir(bouton.modelData) }
+                    MouseArea { id: zone; anchors.fill: parent; anchors.bottomMargin: -3; hoverEnabled: true; onClicked: f.banniere.agir(bouton.modelData) }      // la tranche de glace aussi
                 }
             }
         }

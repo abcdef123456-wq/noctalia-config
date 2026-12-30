@@ -72,6 +72,10 @@ NOTIFICATION = OUTILS + """
     plus(1400, function() { r.depart = etat() })                    // elle s'en va, encore dessinée
     plus(2200, function() { r.partie = etat(); Notifs.montrer(Object.assign({}, notif, { id: "essai2" })) })
     plus(2900, function() { r.seconde = etat(); Partage.silence = true; Notifs.banniere = null; r.partage = etat(); Partage.silence = false })
+    // Thème changé pendant qu'une notification est affichée : son dessin change aussi
+    plus(3000, function() { Notifs.montrer(Object.assign({}, notif, { id: "essai3" })) })
+    plus(3300, function() { Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: r.autre = Couleurs.themeActif === "cyberjaune" ? "vaporwave" : "cyberjaune" }) })
+    plus(3600, function() { r.change = [Couleurs.themeActif === r.autre, !chercher(f.cible, "essai-presentation"), f.couche !== null] })
     plus(3700, function() { console.log("PRESENTATION " + JSON.stringify(r)) })
 """
 BANNIERE = """import QtQuick
@@ -167,6 +171,7 @@ class Presentations(unittest.TestCase):
                 self.assertIsNone(r["partie"]["couche"])
                 self.assertIsNotNone(r["seconde"]["couche"])
                 self.assertIsNone(r["partage"]["couche"], "écran partagé : retirée tout de suite")
+                self.assertEqual(r["change"], [True, True, True], "le dessin suit le thème choisi")
 
     def test_notification_sans_presentation(self):
         for contenu in ("Item { casse }", "Item { required property var absente }"):
