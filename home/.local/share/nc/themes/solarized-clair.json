@@ -47,11 +47,11 @@
       "position": "top",
       "margin_edge": 6,
       "margin_ends": 14,
-      "thickness": 44,
+      "thickness": 36,
       "capsule": true,
       "background_opacity": 0.0,
-      "capsule_thickness": 0.92,
-      "capsule_padding": 16,
+      "capsule_thickness": 0.89,
+      "capsule_padding": 9,
       "widget_spacing": 8,
       "capsule_group": [
         {
@@ -60,27 +60,25 @@
             "logo",
             "workspaces"
           ],
-          "fill": "#eee8d5",
-          "foreground": "#073642",
-          "border": "#268bd2",
-          "border_width": 2
+          "fill": "surface",
+          "foreground": "#073642"
         },
         {
           "id": "jour",
           "members": [
             "t-date"
           ],
-          "fill": "#073642",
-          "foreground": "#fdf6e3"
+          "fill": "surface",
+          "foreground": "#073642"
         },
         {
           "id": "status",
-          "fill": "#eee8d5",
+          "fill": "surface",
           "foreground": "#073642"
         },
         {
           "id": "sys",
-          "fill": "#eee8d5",
+          "fill": "surface",
           "foreground": "#073642"
         }
       ],
@@ -102,6 +100,9 @@
       "label_source": "id",
       "occupied_color": "tertiary"
     },
+    "widget.logo": {
+      "color": "#215f85"
+    },
     "dock": {
       "margin_edge": 0,
       "radius": 0
@@ -112,23 +113,31 @@
     },
     "widget.t-reseau": {
       "type": "network",
-      "capsule_fill": "#1a6fb0",
-      "capsule_foreground": "#fdf6e3"
+      "capsule_fill": "surface",
+      "capsule_foreground": "#1a6fb0",
+      "capsule_border": "#1a6fb0",
+      "capsule_border_width": 2
     },
     "widget.t-bt": {
       "type": "bluetooth",
-      "capsule_fill": "#17706a",
-      "capsule_foreground": "#fdf6e3"
+      "capsule_fill": "surface",
+      "capsule_foreground": "#17706a",
+      "capsule_border": "#17706a",
+      "capsule_border_width": 2
     },
     "widget.t-son": {
       "type": "volume",
-      "capsule_fill": "#566400",
-      "capsule_foreground": "#fdf6e3"
+      "capsule_fill": "surface",
+      "capsule_foreground": "#566400",
+      "capsule_border": "#566400",
+      "capsule_border_width": 2
     },
     "widget.t-pile": {
       "type": "battery",
-      "capsule_fill": "#7d5e00",
-      "capsule_foreground": "#fdf6e3"
+      "capsule_fill": "surface",
+      "capsule_foreground": "#7d5e00",
+      "capsule_border": "#7d5e00",
+      "capsule_border_width": 2
     }
   },
   "theme_sync": {
