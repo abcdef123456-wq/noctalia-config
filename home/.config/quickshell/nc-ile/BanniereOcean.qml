@@ -121,7 +121,8 @@ Item {
     // ── Les boutons de la notification : des bouées, qui remontent l'une après l'autre ──
     Flow {
         id: boutons
-        x: Math.round((400 - implicitWidth) / 2); y: 74; width: 388; spacing: 5      // implicitWidth : la rangée la plus longue
+        readonly property bool serres: p.banniere.boutons.length > 5       // une capture en a six : ils tiennent sur une rangée
+        x: Math.round((400 - implicitWidth) / 2); y: 74; width: 388; spacing: serres ? 4 : 5      // implicitWidth : la rangée la plus longue
         Repeater {
             model: p.banniere.boutons
             Rectangle {
@@ -130,16 +131,16 @@ Item {
                 required property int index
                 readonly property bool premier: index === 0
                 readonly property real leve: p.part(p.temps, 150 + 25 * Math.min(index, 4), 330 + 25 * Math.min(index, 4))
-                width: Math.min(388, nom.implicitWidth + 20); height: 26; radius: 13
+                width: Math.min(388, nom.implicitWidth + (boutons.serres ? 14 : 20)); height: 26; radius: 13
                 color: premier || zone.containsMouse ? PetalePanneaux.accent : PetalePanneaux.papier
                 border.width: premier ? 0 : 1; border.color: PetalePanneaux.filet
                 opacity: leve * (1 - p.retour)
                 transform: Translate { y: 14 * (1 - bouton.leve) * (1 - bouton.leve) }
                 Mot {
                     id: nom
-                    anchors.fill: parent; anchors.leftMargin: 9; anchors.rightMargin: 9
+                    anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                    text: bouton.modelData.text; font.weight: Font.DemiBold; font.pixelSize: 13
+                    text: bouton.modelData.text; font.weight: Font.DemiBold; font.pixelSize: boutons.serres ? 12 : 13
                     color: bouton.premier || zone.containsMouse ? PetalePanneaux.surAccent : PetalePanneaux.encre
                 }
                 MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: p.banniere.agir(bouton.modelData) }
