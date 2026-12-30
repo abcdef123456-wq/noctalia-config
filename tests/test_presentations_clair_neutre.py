@@ -1,4 +1,4 @@
-"""Clair neutre. La feuille : une ligne par résultat, la ligne choisie avance, les autres glissent. La feuille pliée : les cinq
+"""Clair neutre. La feuille : une ligne par résultat, la ligne choisie avance, les autres glissent. La feuille pliée : les six
 boutons d'une capture sur le rabat, dans 400 × 112. Le verrou : ton message en deux lignes au plus ; la police choisie est entre
 guillemets."""
 import re
@@ -46,13 +46,13 @@ class IleClairNeutre(unittest.TestCase):
         self.assertIsNotNone(r, journal[-3000:])
         for erreur in ("ReferenceError", "TypeError", "Binding loop"):
             self.assertNotIn(erreur, journal)
-        self.assertEqual(r["noms"], ["Supprimer", "Dossier", "IA", "Habiller", "Épingler"])
+        self.assertEqual(r["noms"], ["Supprimer", "Dossier", "IA", "Cloud", "Habiller", "Épingler"])
         self.assertEqual((r["dedans"], r["agi"]), (True, ["Épingler"]))
-        self.assertLessEqual(r["cinq"][0], 400)
+        self.assertLessEqual(r["six"][0], 400)
         self.assertLessEqual(r["simple"][1], 76)
         if r["inter"]:                     # une autre police peut être plus large : une deuxième rangée
-            self.assertEqual(r["rangees"], 1)
-            self.assertLessEqual(r["cinq"][1], 112)
+            self.assertEqual((r["rangees"], r["coupes"]), (1, 0))
+            self.assertLessEqual(r["six"][1], 112)
 
 
 @unittest.skipUnless(P.LUA, "lua absent")

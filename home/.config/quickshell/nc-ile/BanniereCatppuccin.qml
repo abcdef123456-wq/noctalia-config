@@ -163,8 +163,9 @@ Item {
                 Flow {
                     id: boutons
                     readonly property bool serres: s.banniere.boutons.length > 3
+                    readonly property bool six: s.banniere.boutons.length > 5       // une capture : tous sur une rangée
                     visible: s.banniere.boutons.length > 0
-                    x: serres ? 15 : 72; y: textes.y + textes.height + 5; width: 372 - x; spacing: 6
+                    x: six ? 14 : serres ? 15 : 72; y: textes.y + textes.height + 5; width: 372 - x; spacing: six ? 4 : 6
                     Repeater {
                         model: s.banniere.boutons
                         Item {
@@ -172,7 +173,7 @@ Item {
                             required property var modelData
                             required property int index
                             readonly property bool premier: index === 0 && !boutons.serres
-                            width: Math.min(boutons.width, nom.implicitWidth + (boutons.serres ? 20 : 30)); height: 26
+                            width: Math.min(boutons.width, nom.implicitWidth + (boutons.six ? 15 : boutons.serres ? 20 : 30)); height: 26
                             Rectangle { visible: bouton.premier; x: -2; y: -2; width: parent.width + 4; height: 30; radius: 15; color: c.melange(c.cuit, .55, c.pate) }
                             Rectangle { anchors.fill: parent; radius: 13; color: bouton.premier ? c.confitureFond : c.melange(c.pateBas, .6, c.cuit) }
                             Rectangle {
@@ -190,8 +191,8 @@ Item {
                                     PathSvg { path: "M5.5 10A9 9 0 0 1 12.5 4.2" }
                                 }
                             }
-                            Mot { id: nom; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 16); text: bouton.modelData.text
-                                  font.pixelSize: 13; font.weight: Font.ExtraBold; color: bouton.premier ? "white" : s.encre }
+                            Mot { id: nom; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 14); text: bouton.modelData.text
+                                  font.pixelSize: boutons.six ? 12 : 13; font.weight: Font.ExtraBold; color: bouton.premier ? "white" : s.encre }
                             MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: s.banniere.agir(bouton.modelData) }
                         }
                     }

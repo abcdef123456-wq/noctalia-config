@@ -1,4 +1,4 @@
-"""Catppuccin. La vitrine : cinq macarons à la fois, ← → en plus de ↑ ↓. Le sablé : les cinq boutons d'une capture sur une
+"""Catppuccin. La vitrine : cinq macarons à la fois, ← → en plus de ↑ ↓. Le sablé : les six boutons d'une capture sur une
 rangée, dans 400 × 112. Le bol : ton message sur la soucoupe, en une ou deux lignes ; la police choisie est entre guillemets."""
 import re
 import shutil
@@ -31,19 +31,20 @@ LANCEUR = P.OUTILS + """
 CAPTURE = P.OUTILS + """
     var T = Qt.createQmlObject('import QtTest; TestCase { when: false }', f.cible), agi = []
     function boutons(item) { var l = item.visible && item.modelData && item.modelData.text ? [item] : []; for (var n = 0; n < item.children.length; n++) l = l.concat(boutons(item.children[n])); return l }
+    function coupe(item) { if (item.truncated) return true; for (var n = 0; n < item.children.length; n++) if (coupe(item.children[n])) return true; return false }
     function montrer(id, noms) {
         Notifs.montrer({ id: id, synthetique: true, appName: "Capture", summary: "Capture enregistrée", body: "Copiée : Ctrl + V. Clic : annoter.", image: "", appIcon: "",
                          desktopEntry: "", urgency: 1, resident: false, hasInlineReply: false, hints: {},
                          actions: noms.map(function(t) { return { identifier: t, text: t, invoke: function() { agi.push(t) } } }) })
     }
-    plus(500, function() { montrer("a", ["Supprimer", "Dossier", "IA", "Habiller", "Épingler"]) })
+    plus(500, function() { montrer("a", ["Supprimer", "Dossier", "IA", "Cloud", "Habiller", "Épingler"]) })
     plus(1500, function() {
-        r.cinq = etat().couche
+        r.six = etat().couche
         var l = boutons(f.couche)
         r.noms = l.map(function(b) { return b.modelData.text })
         r.rangees = l.map(function(b) { return Math.round(b.mapToItem(f.couche, 0, 0).y) }).filter(function(y, i, t) { return t.indexOf(y) === i }).length
         r.dedans = l.every(function(b) { return b.mapToItem(f.couche, 0, 0).x >= 0 && b.mapToItem(f.couche, b.width, 0).x <= f.couche.width })
-        T.mouseClick(l[4]); r.agi = agi
+        r.haut = l[0].height; r.coupes = l.filter(coupe).length; T.mouseClick(l[5]); r.agi = agi
     })
     plus(2600, function() { montrer("b", []) })
     plus(3500, function() { r.simple = etat().couche; console.log("PRESENTATION " + JSON.stringify(r)) })
@@ -84,9 +85,11 @@ class IleCatppuccin(unittest.TestCase):
         self.assertIsNotNone(r, journal[-3000:])
         for erreur in ("ReferenceError", "TypeError", "Binding loop"):
             self.assertNotIn(erreur, journal)
-        self.assertEqual(r["noms"], ["Supprimer", "Dossier", "IA", "Habiller", "Épingler"])
+        self.assertEqual(r["noms"], ["Supprimer", "Dossier", "IA", "Cloud", "Habiller", "Épingler"])
         self.assertEqual((r["rangees"], r["dedans"], r["agi"]), (1, True, ["Épingler"]))
-        for cle, hauteur in (("cinq", 112), ("simple", 76)):
+        self.assertGreaterEqual(r["haut"], 22)
+        self.assertEqual(r["coupes"], 0, "nom de bouton coupé")
+        for cle, hauteur in (("six", 112), ("simple", 76)):
             self.assertLessEqual(r[cle][0], 400)
             self.assertLessEqual(r[cle][1], hauteur, cle)
 

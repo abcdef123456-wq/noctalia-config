@@ -68,7 +68,8 @@ Item {
             Flow {
                 id: boutons
                 readonly property bool serres: s.banniere.boutons.length > 3
-                x: serres ? 14 : 74; y: 5; width: 370 - x; spacing: 6
+                readonly property bool six: s.banniere.boutons.length > 5       // une capture : tous sur une rangée
+                x: serres ? 14 : 74; y: 5; width: 370 - x; spacing: six ? 4 : 6
                 Repeater {
                     model: s.banniere.boutons
                     Item {
@@ -76,15 +77,15 @@ Item {
                         required property var modelData
                         required property int index
                         readonly property bool premier: index === 0 && !boutons.serres      // au-delà de trois, aucun ne passe avant les autres
-                        width: Math.min(boutons.width, nom.implicitWidth + (boutons.serres ? 19 : 26)); height: 26
+                        width: Math.min(boutons.width, nom.implicitWidth + (boutons.six ? 13 : boutons.serres ? 19 : 26)); height: 26
                         Rectangle { x: -.5; y: 1; width: parent.width + 2; height: 27; radius: 8; color: Qt.alpha(c.teinte, .08) }
                         Rectangle { x: .5; y: 1.5; width: parent.width; height: 26; radius: 7; color: Qt.alpha(c.teinte, .18) }
                         Rectangle {
                             anchors.fill: parent; radius: 7
                             color: bouton.premier ? zone.containsMouse ? c.melange(c.accent, .88, c.papier) : c.accent : zone.containsMouse ? c.ombre(.05) : c.blanc
                         }
-                        Mot { id: nom; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 14); text: bouton.modelData.text
-                              font.pixelSize: 13; font.weight: Font.DemiBold; color: bouton.premier ? PetalePanneaux.surAccent : c.encre }
+                        Mot { id: nom; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 12); text: bouton.modelData.text
+                              font.pixelSize: boutons.six ? 12 : 13; font.weight: Font.DemiBold; color: bouton.premier ? PetalePanneaux.surAccent : c.encre }
                         MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: s.banniere.agir(bouton.modelData) }
                     }
                 }
