@@ -8,15 +8,18 @@ import Quickshell.Hyprland
 
 Scope {
     id: r
-    property string ecran: ""                 // l'écran où le terminal est sorti, sinon ""
+    property string sorti: ""                 // l'écran où le terminal est sorti, sinon ""
+    property string ecran: ""                 // le même, une fois le terminal descendu : poser la zone pendant l'animation la saccade
+    onSortiChanged: { ecran = ""; if (sorti !== "") pose.restart(); else pose.stop() }
+    Timer { id: pose; interval: 600; onTriggered: r.ecran = r.sorti }
     Connections {
         target: Hyprland
         // « activespecial>>special:term,eDP-1 » quand il sort, « activespecial>>,eDP-1 » quand le bureau caché se range
         function onRawEvent(e) {
             if (e.name !== "activespecial") return
             var i = e.data.lastIndexOf(","), nom = e.data.slice(0, i), mon = e.data.slice(i + 1)
-            if (nom === "special:term") r.ecran = mon
-            else if (mon === r.ecran) r.ecran = ""
+            if (nom === "special:term") r.sorti = mon
+            else if (mon === r.sorti) r.sorti = ""
         }
     }
     Variants {
@@ -35,7 +38,7 @@ Scope {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                 onPressed: {
-                    r.ecran = ""
+                    r.sorti = ""
                     Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.workspace.toggle_special('term')"])
                 }
             }

@@ -75,6 +75,10 @@ hl.window_rule({
     center = true,
 })
 
+-- Bureaux cachés (terminal déroulant, bloc-notes) : flou du fond d'écran, déjà calculé, comme sous une fenêtre rangée.
+-- Sinon Hyprland refait le flou de toute la fenêtre à chaque image de l'ouverture : trop lourd pour une puce intégrée.
+hl.window_rule({ name = "bureaux-caches", match = { workspace = "s[true]" }, xray = true })
+
 -- Sélecteur de projets de l'espace de code (Super + X ; nc-code) sans l'île Quickshell : fenêtre kitty flottante et
 -- centrée, façon Spotlight. Exclue de la mémoire des fenêtres flottantes (nc/automatismes.lua) : sa taille est toujours celle-ci.
 hl.window_rule({
@@ -147,6 +151,9 @@ hl.layer_rule({
 -- (layersIn) à chaque changement de taille de la surface (Spotlight, ouverture, fermeture) : l'île glissait de côté,
 -- étirée, pendant environ 270 ms (vu image par image : à droite puis à gauche, retour lent au centre)
 hl.layer_rule({ name = "nc-ile-sans-anim", match = { namespace = "^nc-ile$" }, no_anim = true })
+-- Zone invisible qui range le terminal déroulant (RangeTerminal.qml) : son fondu ne se voit pas, mais Hyprland refait tout
+-- le flou de l'écran à chaque image tant qu'un calque sous les fenêtres s'anime
+hl.layer_rule({ name = "nc-range-terminal-sans-anim", match = { namespace = "^nc-range-terminal$" }, no_anim = true })
 -- Aperçu d'aimantation de l'île (AimantApercu.qml) : le cadre bouge par lui-même (ressort) ; Hyprland n'anime pas en plus
 -- la place ni la taille de ce calque ; verre : flou derrière le cadre (comme nc-fiche-verre)
 hl.layer_rule({ name = "nc-aimant-verre", match = { namespace = "^nc-aimant$" }, blur = true, ignore_alpha = 0.1 })

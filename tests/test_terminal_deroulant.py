@@ -117,6 +117,31 @@ print("TERMINAL_OK")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("TERMINAL_OK", r.stdout)
 
+    def test_ouverture_fluide(self):
+        # Bureaux cachés : flou du fond d'écran, déjà calculé, au lieu d'un flou refait à chaque image. La zone invisible
+        # de l'île ne s'anime pas (Hyprland referait tout le flou) et n'arrive qu'une fois le terminal descendu.
+        harness = r'''
+local fenetres, calques = {}, {}
+hl = {
+    window_rule = function(r) fenetres[r.name or ""] = r end,
+    layer_rule = function(r) calques[r.name or ""] = r end,
+    workspace_rule = function() end,
+    on = function() end,
+    exec_cmd = function() end,
+}
+nc = { reglage = function(_, defaut) return defaut end }
+dofile(arg[1])
+local f = assert(fenetres["bureaux-caches"], "règle des bureaux cachés absente")
+assert(f.match.workspace == "s[true]" and f.xray == true, "flou déjà calculé")
+local c = assert(calques["nc-range-terminal-sans-anim"], "règle de la zone invisible absente")
+assert(c.match.namespace == "^nc-range-terminal$" and c.no_anim == true, "sans animation")
+'''
+        r = subprocess.run(["lua", "-", str(REPO / "home/.config/hypr/nc/regles.lua")],
+                           input=harness, text=True, capture_output=True, timeout=5)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        qml = (REPO / "home/.config/quickshell/nc-ile/RangeTerminal.qml").read_text()
+        self.assertIn('onSortiChanged: { ecran = ""; if (sorti !== "") pose.restart(); else pose.stop() }', qml)
+
     def test_zone_de_l_ile_seulement_quand_il_est_sorti(self):
         qml = (REPO / "home/.config/quickshell/nc-ile/RangeTerminal.qml").read_text()
         self.assertIn('model: r.ecran === "" ? []', qml)
