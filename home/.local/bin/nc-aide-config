@@ -23,7 +23,7 @@ import unicodedata
 
 HOME = Path.home()
 BIN = HOME / ".local/bin"
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+CONFIG = HOME / ".config"          # comme nc-reglages et install.sh, même avec XDG_CONFIG_HOME
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache") / "nc/aide-config.json"
 VERSION = 2
 DOCS = ["README.md", "docs/ia.md", "docs/jarvis.md", "docs/pages-ile.md", "docs/assistant-distant.md", "docs/installation-checks.md",
@@ -220,7 +220,7 @@ def construire(force=False):
     index = dict(signature=sig, synonymes=SYNONYMES, vides=sorted(VIDES),
                  entrees=depuis_reglages() + depuis_commandes() + depuis_docs())
     CACHE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = CACHE.with_suffix(".tmp")
+    tmp = CACHE.with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     tmp.replace(CACHE)
     return index

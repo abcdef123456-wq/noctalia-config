@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 
 REPO = Path(__file__).resolve().parents[1]
 BIN = REPO / "home/.local/bin"
@@ -21,7 +22,7 @@ class Banc:
         self.d = Path(self._tmp.name)
         self.home = self.d / "home"
         (self.home / ".local/bin").mkdir(parents=True)
-        for n in ("nc-langue", "nc-pid", "nc-ecran-externe", "nc-couvercle"):
+        for n in ("nc-langue", "nc-pid", "nc-ecran", "nc-ecran-externe", "nc-couvercle"):
             shutil.copy(BIN / n, self.home / ".local/bin" / n)
         self.run = self.d / "run"
         self.run.mkdir()
@@ -97,11 +98,64 @@ class EcranExterne(unittest.TestCase):
         unite = (REPO / "home/.config/systemd/user/nc-ecran-externe.service").read_text()
         self.assertIn("Restart=on-failure", unite)
 
+    def hybride(self):
+        b = Banc(); self.addCleanup(b.fermer)
+        b.carte("card0", "0x8086", [("eDP-1", "connected")])
+        b.carte("card1", "0x10de", [("HDMI-A-1", "connected")])
+        (b.d / "faux/uwsm").write_text(f'#!/bin/sh\necho "uwsm $*" >> {b.journal}\n')
+        (b.d / "faux/uwsm").chmod(0o755)
+        return b
+
+    def test_ecran_reste_branche_une_seule_notification(self):
+        b = self.hybride()
+        # Une minute entre deux événements : seule la garde de 20 s ne suffit plus
+        (b.d / "faux/date").write_text(f'#!/bin/sh\necho x >> {b.d}/heure\necho $(($(wc -l < {b.d}/heure) * 60))\n')
+        (b.d / "faux/date").chmod(0o755)
+        self.lancer(b, "/dev/dri/card0", ["card1"] * 3)
+        self.assertEqual(b.appels().count("Écran branché sur la carte NVIDIA"), 1)
+
+    def test_clic_tardif_apres_debranchement(self):
+        for debranche in (False, True):
+            with self.subTest(debranche=debranche):
+                b = self.hybride()
+                prise = b.sys / "class/drm/card1-HDMI-A-1/status"
+                (b.d / "faux/notify-send").write_text(
+                    f'#!/bin/sh\nprintf "%s\\n" "notify-send $*" >> {b.journal}\n'
+                    f'case "$*" in *--action=session*) {f"echo disconnected > {prise};" if debranche else ""} echo session ;; esac\n')
+                self.lancer(b, "/dev/dri/card0", ["card1"])
+                self.assertEqual("uwsm stop" in b.appels(), not debranche, b.appels())
+                self.assertEqual("Écran débranché" in b.appels(), debranche)
+
     def test_carte_utilisee_ignoree(self):
         b = Banc(); self.addCleanup(b.fermer)
         b.carte("card1", "0x10de", [("eDP-1", "connected"), ("HDMI-A-1", "connected")])
         self.lancer(b, "/dev/dri/card1", ["card1"])
         self.assertNotIn("notify-send", b.appels())
+
+
+class Ecran(unittest.TestCase):
+    """nc-ecran : la garde de 5 s et le code de retour."""
+
+    def lancer(self, b, *args):
+        return subprocess.run(["sh", str(b.home / ".local/bin/nc-ecran"), *args], timeout=30, capture_output=True, text=True,
+                              env=dict(b.env, HYPRLAND_INSTANCE_SIGNATURE="essai"), stdin=subprocess.DEVNULL)
+
+    def test_horloge_qui_a_recule(self):
+        import time
+        for ecart, agit in ((0, False), (3600, True), (-3600, True)):
+            with self.subTest(ecart=ecart):
+                b = Banc(); self.addCleanup(b.fermer)
+                (b.run / "nc-ecran.etat").write_text(f"on {int(time.time()) + ecart}\n")
+                self.assertEqual(self.lancer(b, "on", "reveil").returncode, 0)
+                self.assertEqual("hl.dsp.dpms" in b.appels(), agit)
+
+    def test_refus_de_hyprland_remonte(self):
+        for corps in ("exit 1", "echo 'error: refus'", "exit 0"):
+            with self.subTest(corps=corps):
+                b = Banc(); self.addCleanup(b.fermer)
+                (b.d / "faux/hyprctl").write_text(f'#!/bin/sh\ncase "$1" in dispatch) {corps} ;; esac\n')
+                self.assertEqual(self.lancer(b, "off").returncode == 0, corps == "exit 0")
+                self.assertEqual((b.run / "nc-ecran-eteint").exists(), corps == "exit 0")
 
 
 class Couvercle(unittest.TestCase):
@@ -202,6 +256,16 @@ class CouvercleFerme(unittest.TestCase):
             fcntl.flock(f, fcntl.LOCK_UN)
         p.wait(timeout=20)
         self.assertIn("disabled = true", b.appels())
+
+    def test_verrou_jamais_obtenu_l_ecran_n_est_pas_retire(self):
+        vrai = Banc.__init__
+
+        def sans_verrou(banc):
+            vrai(banc)
+            (banc.d / "faux/flock").write_text("#!/bin/sh\nexit 1\n")
+            (banc.d / "faux/flock").chmod(0o755)
+        with unittest.mock.patch.object(Banc, "__init__", sans_verrou):
+            self.assertNotIn("disabled = true", self.ferme(["eDP-1", "HDMI-A-1"], "veille"))
 
     def test_veille_sans_externe_ne_fait_rien(self):
         self.assertNotIn("disabled", self.ferme(["eDP-1"], "veille"))

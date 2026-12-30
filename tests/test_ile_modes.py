@@ -67,9 +67,9 @@ class HorsEcran(unittest.TestCase):
                 (root / "bin" / nom).write_text(texte)
                 (root / "bin" / nom).chmod(0o755)
             shutil.copy2(H.REPO / "home/.local/bin/nc-modes", root / "bin/nc-modes")
-            (root / "config/nc").mkdir(parents=True, exist_ok=True)
+            (root / "home/.config/nc").mkdir(parents=True, exist_ok=True)
             if valeurs:
-                (root / "config/nc/reglages.conf").write_text("".join("%s=%s\n" % kv for kv in valeurs.items()))
+                (root / "home/.config/nc/reglages.conf").write_text("".join("%s=%s\n" % kv for kv in valeurs.items()))
             if avant:
                 avant(root)
             contenu = "Item { id: contenu; width: 400; height: 500; PageConcentration { anchors.fill: parent } }\n" if page else ""

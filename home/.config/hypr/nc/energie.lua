@@ -8,15 +8,15 @@
 local eco = nc.profil.profil == "power-saver" and nc.reglage("ECO_EFFETS", true)
 -- « Aucun effet » (nc-reglages → Animations → Effets visuels) : comme l'Économie, dans tous les profils
 local coupe = eco or nc.reglage("EFFETS", "tous") == "aucun"
-nc.flou_actif = not coupe
 
 -- Tes choix (nc-reglages) s'ajoutent : un effet coupé par toi le reste dans tous les profils
-nc.flou_actif = nc.flou_actif and nc.reglage("FENETRES_HALO", true)
+nc.flou_actif = not coupe and nc.reglage("FENETRES_HALO", true)   -- le halo (nc.halo, nc/automatismes.lua)
+local flou = not coupe and nc.reglage("FENETRES_FLOU", true)
 hl.config({
     animations = { enabled = not coupe and nc.reglage("FENETRES_ANIMATIONS", true) },
     decoration = {
         dim_inactive = not coupe and nc.reglage("FENETRES_ASSOMBRIR", true),
-        blur   = { enabled = not coupe and nc.reglage("FENETRES_FLOU", true) },
+        blur   = { enabled = flou },
         shadow = { enabled = not coupe and nc.reglage("FENETRES_HALO", true) and nc.reglage("FENETRES_OMBRE", 22) > 0 },
     },
 })
@@ -149,17 +149,17 @@ function nc.mode_jeu()
     else
         os.remove(fichier_jeu)
     end
-    -- Profil Performance le temps du jeu (nc-reglages, JEU_PERFORMANCE) ; celui d'avant est remis en sortant
+    -- Profil Performance le temps du jeu (nc-reglages, JEU_PERFORMANCE) ; celui d'avant, noté une seule fois, est remis en
+    -- sortant, même si le réglage a été coupé entre-temps. Seul endroit qui change le profil pour un jeu.
     local profil = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nc-mode-jeu-profil"
-    if nc.reglage("JEU_PERFORMANCE", true) then
-        if actif then
-            hl.exec_cmd("p=$(gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles"
-                .. " --method org.freedesktop.DBus.Properties.Get net.hadess.PowerProfiles ActiveProfile 2>/dev/null"
-                .. " | grep -oE \"'[a-z-]+'\" | tr -d \"'\"); [ -n \"$p\" ] && echo \"$p\" > " .. profil
-                .. " && noctalia msg power-set performance >/dev/null 2>&1")
-        else
-            hl.exec_cmd(": ; [ -s " .. profil .. " ] && noctalia msg power-set \"$(cat " .. profil .. ")\" >/dev/null 2>&1; rm -f " .. profil)
-        end
+    local performance = nc.reglage("JEU_PERFORMANCE", true)
+    if not actif then
+        hl.exec_cmd(": ; [ -s " .. profil .. " ] && noctalia msg power-set \"$(cat " .. profil .. ")\" >/dev/null 2>&1; rm -f " .. profil)
+    elseif performance then
+        hl.exec_cmd(": ; [ -s " .. profil .. " ] || gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles"
+            .. " --method org.freedesktop.DBus.Properties.Get net.hadess.PowerProfiles ActiveProfile 2>/dev/null"
+            .. " | grep -oE \"'[a-z-]+'\" | tr -d \"'\" > " .. profil
+            .. "; [ -s " .. profil .. " ] && noctalia msg power-set performance >/dev/null 2>&1")
     end
     -- Message affiché avant la pause des notifications (en entrant) ou après (en sortant)
     local q = nc.guillemets
@@ -177,7 +177,8 @@ function nc.mode_jeu()
             .. " ] || { e=$(timeout 2 qs -c nc-ile ipc call ile concentrationEtat 2>/dev/null) && [ -n \"$e\" ] && echo \"$e\" > " .. dnd .. "; }; }")
             .. ";"
             .. " hyprctl reload; notify-send -a " .. appli .. " -t 2500 " .. q(nc.t("Mode jeu activé", "Game Mode on")) .. " "
-            .. q(nc.t("Effets coupés, notifications en pause, profil Performance.", "Effects off, notifications paused, Performance profile.")) .. ";"
+            .. q(performance and nc.t("Effets coupés, notifications en pause, profil Performance.", "Effects off, notifications paused, Performance profile.")
+                or nc.t("Effets coupés, notifications en pause.", "Effects off, notifications paused.")) .. ";"
             .. " sleep 2.6; " .. sous_verrou(en_jeu .. " && { timeout 2 qs -c nc-ile ipc call ile concentrationRegler true 2>/dev/null || noctalia msg notification-dnd-set on; }"))
     else
         hl.exec_cmd(sous_verrou(en_jeu .. " && exit 0; [ \"$(cat " .. dnd
@@ -190,5 +191,5 @@ end
 
 -- Flou coupé le temps d'un panneau plein écran (carrousel des fonds) : appelé par nc-shell-msg via « hyprctl eval »
 function nc.flou(actif)
-    hl.config({ decoration = { blur = { enabled = actif and nc.flou_actif } } })
+    hl.config({ decoration = { blur = { enabled = actif and flou and not nc.jeu } } })
 end

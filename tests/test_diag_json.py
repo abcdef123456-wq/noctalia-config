@@ -26,7 +26,7 @@ etat() { cat "$FAKE/etat/$1" 2>/dev/null || echo active; }
 case "$*" in
   *" is-active "*) etat "$u"; [ "$(etat "$u")" = active ]; exit $? ;;
   *"show -p LoadState"*) [ -e "$FAKE/absente/$u" ] && echo not-found || echo loaded ;;
-  *" is-enabled "*) exit 0 ;;
+  *" is-enabled "*) cat "$FAKE/active/$u" 2>/dev/null || echo enabled; [ ! -e "$FAKE/active/$u" ]; exit $? ;;
   "--version") cat "$FAKE/systemd-version" 2>/dev/null || echo "systemd 262 (262.1)" ;;
   *" restart "*|*" start "*) sleep "$(cat "$FAKE/lenteur" 2>/dev/null || echo 0)"; mkdir -p "$FAKE/etat"; echo active > "$FAKE/etat/$u" ;;
 esac
@@ -152,7 +152,7 @@ class Rapport(Base):
 
 class Bilan(Base):
     def test_schema(self):
-        self.etat("nc-pouls.service", "inactive")
+        self.etat("nc-profile-sync.service", "inactive")
         self.etat("hypridle.service", "failed")
         d = self.json("--rapide")
         self.assertEqual(r_cles(d), ["attention", "constats", "duree_ms", "ko", "langue", "ok", "reparations", "resume", "version"])
@@ -177,18 +177,35 @@ class Bilan(Base):
 
     def test_cle_et_reparations_des_services(self):
         self.etat("hypridle.service", "failed")
-        self.etat("nc-ecran-externe.service", "inactive")
-        self.etat("nc-pouls.service", "inactive")             # coupé exprès : pas une panne, pas de « démarrer »
+        self.etat("nc-profile-sync.service", "inactive")
         d = self.json("--rapide")
         par_cle = {c["cle"]: c for c in d["constats"]}
         self.assertEqual(par_cle["service:hypridle.service"]["niveau"], "faux")
         self.assertEqual(par_cle["service:hypridle.service"]["reparations"], ["redemarrer:hypridle.service"])
-        self.assertEqual(par_cle["service:nc-ecran-externe.service"]["niveau"], "avert")
-        self.assertEqual(par_cle["service:nc-ecran-externe.service"]["reparations"], ["demarrer:nc-ecran-externe.service"])
-        self.assertEqual(par_cle["service:nc-pouls.service"]["reparations"], [])
-        self.assertNotIn("demarrer:nc-pouls.service", d["reparations"])
-        self.assertIn("pour cette session", d["reparations"]["demarrer:nc-ecran-externe.service"]["libelle"])
-        self.assertIn("peut-être coupé exprès", d["reparations"]["demarrer:nc-ecran-externe.service"]["detail"])
+        self.assertEqual(par_cle["service:nc-profile-sync.service"]["niveau"], "avert")
+        self.assertEqual(par_cle["service:nc-profile-sync.service"]["reparations"], ["demarrer:nc-profile-sync.service"])
+        self.assertIn("pour cette session", d["reparations"]["demarrer:nc-profile-sync.service"]["libelle"])
+        self.assertIn("peut-être coupé exprès", d["reparations"]["demarrer:nc-profile-sync.service"]["detail"])
+
+    def test_un_service_coupe_expres_n_est_pas_une_panne(self):
+        # Arrêtés d'eux-mêmes ou par Super + Alt + M (encore activés), puis désactivés ou masqués à la main
+        for u in ("nc-pouls.service", "nc-ecran-externe.service", "nc-couvercle.service", "hypridle.service", "nc-theme-sync.path"):
+            self.etat(u, "inactive")
+        (self.home / ".config/systemd/user").mkdir(parents=True)
+        (self.home / ".config/systemd/user/nc-couvercle.service").touch()
+        (self.fake / "active").mkdir()
+        (self.fake / "active/hypridle.service").write_text("disabled")
+        (self.fake / "active/nc-theme-sync.path").write_text("masked")
+        self.assertEqual([c["cle"] for c in self.json("--rapide")["constats"] if c["cle"].startswith("service:")], [])
+        texte = self.diag().stdout
+        self.assertIn("✓ halo musical : coupé (Super + Alt + M", texte)
+        self.assertIn("✓ écrans externes : rien à surveiller", texte)
+        self.assertIn("✓ veille automatique : coupé exprès (systemctl --user enable --now hypridle.service pour le remettre)", texte)
+        # Absent (jamais installé) ou en échec : toujours signalé
+        (self.fake / "active/hypridle.service").write_text("not-found")
+        self.etat("nc-ecran-externe.service", "failed")
+        self.assertEqual({c["cle"]: c["niveau"] for c in self.json("--rapide")["constats"] if c["cle"].startswith("service:")},
+                         {"service:hypridle.service": "avert", "service:nc-ecran-externe.service": "faux"})
 
     def test_session_de_confiance_et_systemd_trop_ancien(self):
         # nc-bac demande PrivatePIDs (systemd 257) : avant, pas de session de confiance ; dit seulement si JARVIS est activé
@@ -223,8 +240,8 @@ class Bilan(Base):
         self.assertIn("Wifi-Fictif-42", self.diag().stdout)
 
     def test_texte_ia_pareil_sans_journal_et_validate(self):
-        self.etat("nc-pouls.service", "inactive")
-        c = {c["cle"]: c for c in self.json("--rapide")["constats"]}["service:nc-pouls.service"]
+        self.etat("nc-profile-sync.service", "inactive")
+        c = {c["cle"]: c for c in self.json("--rapide")["constats"]}["service:nc-profile-sync.service"]
         self.assertEqual(c["texte_ia"], c["texte"])
         self.faux_bin("noctalia", '[ "$1" = --version ] && { echo "noctalia 4.0"; exit 0; }\n'
                       '[ "$2" = validate ] && { echo "ERROR fond d\'écran Photo-Perso.png introuvable"; exit 1; }\nexit 0')
@@ -404,12 +421,12 @@ class Reparer(Base):
         self.assertEqual(cmds, ["systemctl --user reset-failed hypridle.service", "systemctl --user restart hypridle.service"])
 
     def test_demarrer_une_unite_arretee_sans_enable(self):
-        self.etat("nc-ecran-externe.service", "inactive")
-        r = self.reparer("demarrer:nc-ecran-externe.service")
+        self.etat("nc-profile-sync.service", "inactive")
+        r = self.reparer("demarrer:nc-profile-sync.service")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("✓", r.stdout)
         j = "\n".join(self.journal())
-        self.assertIn("systemctl --user start nc-ecran-externe.service", j)
+        self.assertIn("systemctl --user start nc-profile-sync.service", j)
         self.assertNotIn("enable", j)
 
     def test_echec_code_1(self):

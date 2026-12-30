@@ -9,6 +9,8 @@ Fichier : $XDG_DATA_HOME/nc/notes.md (~/.local/share/nc/notes.md), en 0600, jama
 par l'entrée standard (jamais par argv ni par un shell) ; retours à la ligne et caractères de contrôle ou invisibles
 deviennent des espaces : une note reste une ligne. Rien n'est envoyé nulle part, rien n'est journalisé.
 Codes : 0 fait, 1 erreur locale, 2 usage ou note vide ou trop longue."""
+import errno
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -57,9 +59,14 @@ def ajouter():
     ligne = "- " + time.strftime("%Y-%m-%d %H:%M") + "  " + texte + "\n"
     fd = ouvrir_fd(os.O_RDWR | os.O_CREAT | os.O_APPEND)
     try:
-        if os.fstat(fd).st_size and os.pread(fd, 1, os.fstat(fd).st_size - 1) != b"\n":
+        fcntl.flock(fd, fcntl.LOCK_EX)            # deux notes ne se mêlent pas
+        taille = os.fstat(fd).st_size
+        if taille and os.pread(fd, 1, taille - 1) != b"\n":
             ligne = "\n" + ligne                  # fichier modifié à la main sans retour final : la note reste une ligne
-        os.write(fd, ligne.encode("utf-8"))       # O_APPEND, une seule écriture : deux notes ne se mêlent pas
+        donnees = ligne.encode("utf-8")
+        if os.write(fd, donnees) != len(donnees):  # disque plein : pas de moitié de note, et l'échec est dit
+            os.ftruncate(fd, taille)
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
     finally:
         os.close(fd)
     print(json.dumps({"fait": True}))

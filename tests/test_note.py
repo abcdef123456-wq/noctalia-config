@@ -45,6 +45,21 @@ class Script(unittest.TestCase):
         self.note("ajouter", entree="deuxième".encode(), code=0)
         self.assertEqual(len(self.fichier.read_text().splitlines()), 2)
 
+    def test_disque_plein_pas_de_moitie_de_note(self):
+        """Audit : une note coupée par un disque plein était dite enregistrée."""
+        self.note("ajouter", entree=b"premiere", code=0)
+        avant = self.fichier.read_bytes()
+        env = {"HOME": str(self.d), "PATH": "/usr/bin:/bin", "XDG_DATA_HOME": str(self.d / "data"), "LANG": "C.UTF-8"}
+        # Taille de fichier limitée : l'écriture s'arrête au milieu, comme sur un disque plein
+        limite = ("import resource, runpy, signal, sys; signal.signal(signal.SIGXFSZ, signal.SIG_IGN); "
+                  f"resource.setrlimit(resource.RLIMIT_FSIZE, ({len(avant) + 10},) * 2); "
+                  "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+        r = subprocess.run([sys.executable, "-B", "-c", limite, str(NC_NOTE), "ajouter"], input=b"deuxieme note", env=env,
+                           capture_output=True, timeout=30)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual(json.loads(r.stdout)["erreur"], "local")
+        self.assertEqual(self.fichier.read_bytes(), avant)
+
     def test_refus(self):
         self.assertEqual(json.loads(self.note("ajouter", entree=b" \n\t\x07 ", code=2).stdout)["erreur"], "vide")
         self.assertEqual(json.loads(self.note("ajouter", entree=b"a" * 1001, code=2).stdout)["erreur"], "trop_long")

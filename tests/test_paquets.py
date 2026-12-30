@@ -745,6 +745,32 @@ sleep 1; rm -f "$L"; printf 'zsh 5-1 -> 5-2\\nlinux 6.1-1 -> 6.2-1\\n'; exit 0
         self.assertNotIn("paru -Syu", self.appels())
         self.assertIn("rien à mettre à jour", r.stdout)
 
+    def test_compte_en_echec_instantane_par_prudence(self):
+        """Audit : apt list en échec, ou zypper tué (137), comptait 0 paquet : la mise à jour partait sans instantané,
+        et le dernier compte connu était effacé."""
+        nu = Path(self.apt())
+        env = dict(PATH=str(nu), NC_APT_ETAT=str(self.etat_apt), NC_TEST_FS="btrfs")
+        for nom, code in (("findmnt", FAUX_FINDMNT), ("btrfs", FAUX_BTRFS)):
+            (nu / nom).write_text(code); (nu / nom).chmod(0o755)
+        (nu / "apt").write_text('#!/bin/sh\necho "apt $*" >> "$HOME/appels"\n[ "$1" = list ] && exit 42\nexit 0\n')
+        self.lancer("terminal", **env)
+        appels = self.appels()
+        self.assertTrue([a for a in appels if a.startswith("btrfs subvolume snapshot")], appels)
+        self.assertIn("apt full-upgrade", appels)
+
+        (nu / "apt").unlink()
+        (self.home / "appels").unlink()
+        self.cache.write_text("1\nmesa\n")
+        (self.cache.parent / "paquets.json").write_text('{"paquets": [{"source": "depot", "nom": "mesa", "avant": "1", "apres": "2"}]}')
+        (nu / "zypper").write_text('#!/bin/sh\necho "zypper $*" >> "$HOME/appels"\ncase "$*" in *list-updates*) exit 137 ;; esac\n')
+        (nu / "zypper").chmod(0o755)
+        r = self.lancer("compter", **env)
+        self.assertEqual((r.returncode, self.cache.read_text().splitlines()), (1, ["1", "mesa"]), "dernier compte gardé")
+        self.lancer("terminal", **env)
+        appels = self.appels()
+        self.assertTrue([a for a in appels if a.startswith("btrfs subvolume snapshot")], appels)
+        self.assertIn("zypper dup", appels)
+
     def test_instantane_d_avant_la_derniere_reussite_garde(self):
         for j in range(1, 6):
             (self.snaps / f"nc-avant-maj-2026-01-0{j}_00-00-00").mkdir()

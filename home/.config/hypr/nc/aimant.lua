@@ -161,9 +161,10 @@ local function adresse_valide(a)
     return type(a) == "string" and a:match("^0x[0-9a-fA-F]+$") ~= nil
 end
 
-local GARDE_FOU = 10          -- secondes : un glisser n'est jamais suivi plus longtemps (relâchement manqué)
+local GARDE_FOU = 10          -- secondes : l'aperçu ne suit jamais plus longtemps (relâchement manqué) ; le rangement reste
 local minuteur                -- un seul objet, créé au premier appui puis réutilisé
 local suivi = false           -- un glisser est en cours
+local arme = false            -- un appui attend son relâchement (reste vrai après le garde-fou)
 local derniere                -- dernière zone annoncée à l'île
 local dernier_cadre           -- une même zone peut désigner un autre écran
 local debut, depart = 0, nil
@@ -223,7 +224,7 @@ end
 
 -- Appui sur la combinaison de déplacement : arme le suivi
 function M.presse(super)
-    suivi, derniere, debut, avec_super = true, nil, os.time(), super == true
+    arme, suivi, derniere, debut, avec_super = true, true, nil, os.time(), super == true
     dernier_cadre = nil
 
     depart = { xy(hl.get_cursor_pos()) }
@@ -315,8 +316,8 @@ end
 
 -- Relâchement : arrête le suivi, efface l'aperçu et range la fenêtre si elle a vraiment été glissée
 function M.relache()
-    if not suivi then return end
-    suivi = false
+    if not arme then return end
+    arme, suivi = false, false
     arreter_minuteur()
     local w = hl.get_active_window()
     local px, py = xy(hl.get_cursor_pos())

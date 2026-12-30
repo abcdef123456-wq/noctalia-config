@@ -56,6 +56,14 @@ class Choix(unittest.TestCase):
         for action in ("dim", "get", "restore", "up", "down"):
             r = subprocess.run([str(BIN / "nc-brightness"), action], env=env, capture_output=True, text=True, timeout=10)
             self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""), action)
+        r = subprocess.run([str(BIN / "nc-brightness"), "set", "40"], env=env, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(r.returncode, 0, "régler sans outil n'est pas un succès")
+
+    def test_sans_ecran_reglable_seul_set_echoue(self):
+        env = dict(os.environ, NC_SYSFS=str(self.sys))
+        for action, code in (("get", 0), ("dim", 0), ("restore", 0), ("up", 0), ("appareil", 0), ("set", 1)):
+            r = subprocess.run([str(BIN / "nc-brightness"), action, "40"], env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual((r.returncode, r.stdout, bool(r.stderr)), (code, "", bool(code)), action)
 
     def test_hybride_intel_et_nvidia_ecran_sur_intel(self):
         self.carte("card0", "0000:00:02.0", edp="connected")

@@ -89,7 +89,8 @@ faites) : seul ce qui manque ou a changé est fait.
 | Autres (Gentoo…) | installe-les toi-même ([guide](https://docs.noctalia.dev/noctalia/getting-started/installation/)), puis relance le script |
 
 Hyprland doit être en version **0.55 ou plus** (le script vérifie). Les paquets dont le nom diffère selon la distribution sont
-essayés un par un : ce qui manque est signalé à la fin sans tout arrêter. Hors Arch, la police du terminal
+essayés un par un : ce qui manque est signalé à la fin sans tout arrêter (sur Arch, un paquet nécessaire qui ne s'installe
+pas arrête le script avant de toucher à ta config). Hors Arch, la police du terminal
 (« CaskaydiaCove Nerd Font ») est proposée en téléchargement depuis la page officielle de Nerd Fonts.
 
 Un `XDG_CONFIG_HOME` ou un `XDG_STATE_HOME` personnalisé (ailleurs que `~/.config` et `~/.local/state`) n'est **pas pris

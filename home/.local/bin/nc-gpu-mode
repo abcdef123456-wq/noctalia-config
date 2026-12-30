@@ -93,9 +93,11 @@ mux_probable() {
 
 actuel() {
   local carte
-  # Écran interne sur la NVIDIA : mode Dédiée, même si le BIOS a fait disparaître la carte intégrée du bus
+  # Écran interne sur la NVIDIA : mode Dédiée, même si le BIOS a fait disparaître la carte intégrée du bus. Une seule carte
+  # et aucun indice de MUX : un portable qui n'a que la NVIDIA, pas de mode à choisir
   carte="$(carte_ecran_interne)"
-  if [ -n "$carte" ] && [ "$(lire "$SYS/class/drm/$carte/device/vendor")" = "$NVIDIA" ]; then echo dediee; return; fi
+  if [ -n "$carte" ] && [ "$(lire "$SYS/class/drm/$carte/device/vendor")" = "$NVIDIA" ] &&
+     { [ "$(nb_cartes)" -ge 2 ] || [ "$(methode)" != bios ] || mux_probable; }; then echo dediee; return; fi
   [ "$(nb_cartes)" -ge 2 ] || { echo sans-objet; return; }
   ls -d "$SYS"/class/drm/card*-eDP-* >/dev/null 2>&1 || { echo sans-objet; return; }   # pas d'écran interne
   # Sans supergfxctl, system76-power ni gsync, le mode se change dans le BIOS (GPU Working Mode) : ce MUX n'existe

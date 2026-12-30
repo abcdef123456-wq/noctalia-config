@@ -27,9 +27,12 @@ AVANT = {KITTY: ("MA CONFIG KITTY\n", 0o600), ".config/noctalia/config.toml": ("
          ".local/bin/perso": ("#!/bin/sh\n", 0o755)}
 
 
-class Origine(unittest.TestCase):
+class Depot(unittest.TestCase):
+    """Un dépôt publié, sa copie et un HOME : installer(), publier(), maj()."""
+    FAMILLE = "arch"
+
     def setUp(self):
-        self.b = Banc(famille="arch")
+        self.b = Banc(famille=self.FAMILLE)
         self.addCleanup(self.b.fin)
         (self.b.bin / "git").unlink()
         (self.b.bin / "git").symlink_to(shutil.which("git"))
@@ -71,8 +74,8 @@ class Origine(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-qm", sujet)
 
-    def lance(self, *a, script=None, code=0, tty="o"):
-        r = self.b.lance(*a, tty=tty, motif=REMETTRE, script=script or self.depot / "install.sh", env=self.env)
+    def lance(self, *a, script=None, code=0, tty="o", motif=REMETTRE):
+        r = self.b.lance(*a, tty=tty, motif=motif, script=script or self.depot / "install.sh", env=self.env)
         self.assertEqual(r.returncode, code, r.stdout + r.stderr)
         return r.stdout + r.stderr
 
@@ -89,6 +92,8 @@ class Origine(unittest.TestCase):
         return {str(p.relative_to(self.home)): (p.read_bytes(), stat.S_IMODE(p.stat().st_mode))
                 for p in self.home.rglob("*") if p.is_file() and not str(p.relative_to(self.home)).startswith((STATE + "/", ANCIEN + "/"))}
 
+
+class Origine(Depot):
     def verifier_origine(self):
         """Les fichiers d'avant sont là, exacts ; plus rien de la config n'est resté."""
         reste = self.inventaire()

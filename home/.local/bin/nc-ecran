@@ -13,7 +13,7 @@
 # La bordure tournante (nc/energie.lua) s'arrête écran éteint (Hyprland l'animait pour rien, environ 3 % d'un cœur) :
 # nc.bordure(true) à l'extinction, nc.bordure(false) au rallumage, y compris quand l'écran était déjà rallumé par une
 # touche ou la souris. L'état est noté dans $XDG_RUNTIME_DIR/nc-ecran-eteint, que lit la config à son rechargement.
-# Hors Hyprland, ou sans hyprctl : ne fait rien, sans erreur.
+# Hors Hyprland, ou sans hyprctl : ne fait rien, sans erreur. Hyprland refuse ou ne répond pas : code différent de 0.
 case "${1:-}" in
   on|off) action=$1 ;;
   *) sed -n '2,5p' "$0"; exit 1 ;;
@@ -58,7 +58,9 @@ fait=""; quand=0
 [ -f "$ETAT" ] && read -r fait quand < "$ETAT"
 case "$quand" in ''|*[!0-9]*) quand=0 ;; esac
 # Déjà fait à l'instant (ou en cours juste avant nous, derrière le verrou)
-[ "$fait" = "$action" ] && [ $((maintenant - quand)) -lt 5 ] && exit 0
+# (âge négatif : l'horloge a reculé pendant la veille, l'heure notée ne dit plus rien)
+age=$((maintenant - quand))
+[ "$fait" = "$action" ] && [ "$age" -ge 0 ] && [ "$age" -lt 5 ] && exit 0
 
 # Déjà dans cet état d'après Hyprland : rien à faire (l'heure notée ne change pas : seul un vrai appel ouvre les 5 s
 # de garde). Sans réponse (aucun écran listé) : on agit. Au réveil (« reveil ») : on agit quand même, mais toujours
@@ -76,4 +78,4 @@ if [ "$code" = 0 ]; then
   bordure
   printf '%s %s\n' "$action" "$(date +%s)" > "$ETAT"
 fi
-exit 0
+exit "$code"

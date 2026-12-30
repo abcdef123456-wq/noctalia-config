@@ -2309,8 +2309,12 @@ def ip_publique():
         print(json.dumps({"ip": ""}))
         return
     url = reglage("VPN_IP_SERVICE", "")
-    p = urllib.parse.urlsplit(url)
-    if p.scheme != "https" or not p.hostname or p.username or p.password:
+    try:
+        p = urllib.parse.urlsplit(url)
+        valide = p.scheme == "https" and p.hostname and not p.username and not p.password
+    except ValueError:                       # « https://[::1 » : Python refuse de la lire
+        valide = False
+    if not valide:
         print(json.dumps({"ip": "", "erreur": T("adresse du service absente ou pas en https", "service address missing or not https")}))
         return
     try:

@@ -5,12 +5,15 @@ restant, programmes regroupés par exécutable (lien exe, sinon ligne de command
 nommés d'après le .desktop de l'appli (faux dossiers XDG), sans le noyau, part estimée en watts, carte NVIDIA absente ou non, champs de
 santé absents. L'affichage est vérifié par test_centre_tiroirs. HOME isolé, jamais le vrai.
 """
+import contextlib
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -288,6 +291,22 @@ class Conso(unittest.TestCase):
                 with patch.dict(os.environ, NC_RTX_VEILLE=str(faux)):
                     self.assertEqual(self.m.Mesureur().mesurer(0)["rtx"], attendu)
 
+    def test_rtx_lue_une_seule_fois_au_demarrage(self):
+        """Le premier relevé est muet : nc-rtx-veille n'est lancé que pour la première ligne affichée."""
+        self.f.nvidia()
+        appels = self.racine / "appels-rtx"
+        faux = self.racine / "faux-rtx"
+        faux.write_text(f"#!/bin/sh\necho x >> {appels}\necho '{{\"hybride\": true, \"runtime_status\": \"suspended\"}}'\n")
+        faux.chmod(0o755)
+        for args in ([], ["suivre", "--fois", "1"]):
+            with self.subTest(args=args):
+                appels.write_text("")
+                with patch.dict(os.environ, NC_RTX_VEILLE=str(faux), NC_CONSO_PAS="0.04"), \
+                        patch.object(sys, "argv", ["nc-conso", *args]), contextlib.redirect_stdout(io.StringIO()) as sortie:
+                    self.m.main()
+                self.assertEqual(json.loads(sortie.getvalue())["rtx"], {"etat": "endormie", "cause": None})
+                self.assertEqual(len(appels.read_text().split()), 1)
+
     def test_rtx_relue_une_mesure_sur_cinq(self):
         self.f.nvidia()
         appels = self.racine / "appels-rtx"
@@ -344,12 +363,12 @@ class Conso(unittest.TestCase):
 
 # Faux qs, noctalia et systemctl : notent leurs arguments ; NC_TEST_ILE=0 : l'île n'est pas installée
 FAUX_SYSTEMCTL = '#!/bin/sh\ncase "$2" in is-enabled) [ "${NC_TEST_ILE:-1}" = 1 ] ;; *) exit 0 ;; esac\n'
-FAUX_QS = '#!/bin/sh\necho "qs $*" >> "$HOME/appels"\n'
+FAUX_QS = '#!/bin/sh\necho "qs $*" >> "$HOME/appels"\nexit "${NC_TEST_QS:-0}"\n'
 FAUX_NOCTALIA = '#!/bin/sh\necho "noctalia $*" >> "$HOME/appels"\n'
 
 
 class ClicBatterie(unittest.TestCase):
-    def lancer(self, *args, ile=True, pointeur=None):
+    def lancer(self, *args, ile=True, pointeur=None, qs="0"):
         with tempfile.TemporaryDirectory(prefix="nc-clic-batterie-") as d:
             b = Path(d) / "bin"
             b.mkdir()
@@ -358,7 +377,7 @@ class ClicBatterie(unittest.TestCase):
                               ("hyprctl", hyprctl), ("pgrep", "#!/bin/sh\nexit 0\n")):
                 (b / nom).write_text(code)
                 (b / nom).chmod(0o755)
-            env = dict(HOME=d, PATH=str(b) + os.pathsep + "/usr/bin:/bin", NC_LANGUE="fr", NC_TEST_ILE="1" if ile else "0")
+            env = dict(HOME=d, PATH=str(b) + os.pathsep + "/usr/bin:/bin", NC_LANGUE="fr", NC_TEST_ILE="1" if ile else "0", NC_TEST_QS=qs)
             r = subprocess.run([str(REPO / "home/.local/bin/nc-shell-msg"), *args], env=env, capture_output=True, text=True, timeout=10)
             self.assertEqual(r.returncode, 0, r.stderr)
             return (Path(d) / "appels").read_text().splitlines()
@@ -370,6 +389,14 @@ class ClicBatterie(unittest.TestCase):
         self.assertEqual(self.lancer("ile", "charge", "systeme", ile=False), ["noctalia msg panel-toggle control-center system"])
         # Les autres icônes ne changent pas
         self.assertEqual(self.lancer("ile", "systeme"), ["qs -c nc-ile ipc call ile page systeme"])
+
+    def test_ile_lancee_mais_pas_prete_ouvre_le_repli(self):
+        """Audit : service actif mais île muette (juste après l'ouverture de session), le raccourci ne faisait rien."""
+        for args, attendu in ((("menu",), "noctalia msg panel-toggle nc/launcher:main"),
+                              (("control-center",), "noctalia msg panel-toggle nc/ile:centre"),
+                              (("ile", "charge", "systeme"), "noctalia msg panel-toggle control-center system")):
+            self.assertEqual(self.lancer(*args, qs="1")[-1], attendu)
+            self.assertNotIn(attendu, self.lancer(*args))
 
     def test_clic_natif_transmet_la_position_avec_le_repli(self):
         position = '{"x":-420,"y":850}'

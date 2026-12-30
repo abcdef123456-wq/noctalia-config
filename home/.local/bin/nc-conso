@@ -760,6 +760,7 @@ def faits_pourquoi():
     sortie["sur_batterie"] = True
     m = Mesureur()
     m.marquer_scripts = True
+    m.n = 1                                              # premier relevé muet : la carte NVIDIA n'est lue qu'au suivant
     m.mesurer(time.monotonic())
     time.sleep(nombre(os.environ.get("NC_CONSO_PAS")) or 1.0)
     m.n = 0                                              # l'état de la carte NVIDIA sur la mesure utilisée
@@ -1047,6 +1048,7 @@ def main():
             recus = sys.stdin.read(20001)
         return pourquoi("--ia" in a, recus if "--ia" in a else None)
     m = Mesureur()
+    m.n = 1                                      # premier relevé muet : la carte NVIDIA n'est lue qu'au suivant
     try:
         if not a:
             m.mesurer(time.monotonic())

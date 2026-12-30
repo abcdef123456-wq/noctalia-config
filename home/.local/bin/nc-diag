@@ -99,10 +99,11 @@ UNITES = {
     "xdg-desktop-portal-hyprland.service": ("le portail de Hyprland (partage d'écran)", "the Hyprland portal (screen sharing)"),
     "plasma-polkit-agent.service": ("l'agent des mots de passe (polkit)", "the password prompt agent (polkit)"),
 }
-# Pas de « demarrer » pour nc-pouls (coupé exprès par Super + Alt + M : arrêté n'est pas une panne) ni pour nc-couvercle
-# (inactif quand on n'a pas choisi « l'écran s'éteint, le PC continue ») : seulement les redémarrer s'ils sont en échec.
+# Pas de « demarrer » pour nc-pouls (coupé exprès par Super + Alt + M : arrêté n'est pas une panne), pour nc-couvercle
+# (inactif quand on n'a pas choisi « l'écran s'éteint, le PC continue ») ni pour nc-ecran-externe (il s'arrête de lui-même
+# quand la session utilise toutes les cartes) : seulement les redémarrer s'ils sont en échec.
 # Noctalia : « redemarrer » dès qu'elle ne répond pas ; la démarrer à côté d'une barre lancée hors de systemd en ferait deux
-SANS_DEMARRER = ("nc-pouls.service", "nc-couvercle.service", "noctalia.service")
+SANS_DEMARRER = ("nc-pouls.service", "nc-couvercle.service", "nc-ecran-externe.service", "noctalia.service")
 ID_UNITE = re.compile(r"(redemarrer|demarrer):[a-z0-9-]+\.(service|path)")
 NOMS_FIXES = ("ia_conf_prive",)
 # Casque Bluetooth : l'id porte la carte (bt_reconnecter:bluez_card.00_11_22_33_44_55), grammaire stricte ; l'entrée de la
@@ -443,12 +444,19 @@ def verifier(b, rapport=False):
     }
     if os.path.exists(os.path.join(HOME, ".config/systemd/user/nc-couvercle.service")):
         services["nc-couvercle.service"] = T("couvercle", "lid")
+    # Arrêtés sans échec : normal pour ceux-là
+    arret_normal = {"nc-couvercle.service": T("mise en veille normale", "normal sleep"),
+                    "nc-ecran-externe.service": T("rien à surveiller", "nothing to watch"),
+                    "nc-pouls.service": T("coupé (Super + Alt + M pour le remettre)", "off (Super + Alt + M to turn it back on)")}
     for s, nom in services.items():
         etat, _ = sortie(["systemctl", "--user", "is-active", s])
         if etat == "active":
             b.ok(f"{nom} ({s})")
-        elif s == "nc-couvercle.service" and etat == "inactive":
-            b.ok(T(f"{nom} : mise en veille normale", f"{nom}: normal sleep"))
+        elif etat == "inactive" and s in arret_normal:
+            b.ok(T(f"{nom} : {arret_normal[s]}", f"{nom}: {arret_normal[s]}"))
+        elif etat == "inactive" and sortie(["systemctl", "--user", "is-enabled", s])[0] in ("disabled", "masked"):
+            b.ok(T(f"{nom} : coupé exprès (systemctl --user enable --now {s} pour le remettre)",
+                   f"{nom}: turned off on purpose (systemctl --user enable --now {s} to turn it back on)"))
         elif etat == "failed":
             journal, _ = sortie(["journalctl", "--user", "-u", s, "-n", "3", "--no-pager", "-o", "cat"])
             n = len(journal.splitlines())

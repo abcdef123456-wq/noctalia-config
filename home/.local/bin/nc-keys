@@ -77,7 +77,8 @@ KEY_NAMES = {"Return": KEYCODES[36], "BackSpace": KEYCODES[22], "Escape": KEYCOD
 # Lettres (et ponctuation de lettres) qui changent de place par rapport au US : touche US -> ce qu'elle porte
 _AZERTY = {"A": "Q", "Q": "A", "W": "Z", "Z": "W", "M": ",", ";": "M", ",": ";", ".": ":"}
 _QWERTZ = {"Y": "Z", "Z": "Y"}
-DISPOSITIONS = {"fr": {**_AZERTY, "/": "!"}, "be": {**_AZERTY, "/": "="}, "ch": _QWERTZ, "de": _QWERTZ}
+DISPOSITIONS = {"fr": {**_AZERTY, "`": "²", "-": ")", "/": "!"}, "be": {**_AZERTY, "`": "²", "-": ")", "=": "-", "/": "="},
+                "ch": {**_QWERTZ, "`": "§", "-": "'", "=": "^", "/": "-"}, "de": {**_QWERTZ, "`": "^", "-": "ß", "=": "´", "/": "-"}}
 # Variantes qui changent tout (pas de table : noms US, comme avant)
 _VARIANTES_AUTRES = ("bepo", "dvorak", "colemak", "workman", "neo", "optimot", "ergol")
 
