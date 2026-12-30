@@ -30,6 +30,11 @@ local function meler(a, b, dose)
   a, b = rvb(a), rvb(b)
   return hexa(a[1] + (b[1] - a[1]) * dose, a[2] + (b[2] - a[2]) * dose, a[3] + (b[3] - a[3]) * dose)
 end
+local function clarte(c)
+  c = rvb(c)
+  for i, v in ipairs(c) do c[i] = v > 10 and ((v / 255 + .055) / 1.055) ^ 2.4 or v / 3295 end
+  return .2126 * c[1] + .7152 * c[2] + .0722 * c[3] + .05
+end
 -- L'encre de Solarized est pâle : la même teinte, plus foncée et plus vive (comme LanceurSolarizedClair.qml)
 local function foncer(c)
   c = rvb(c)
@@ -69,6 +74,9 @@ function M.svg(c)
   local k, r = c.couleurs, c.reglages
   local papier, doux, filet = k.mSurface or "#fdf6e3", k.mSurfaceVariant or "#eee8d5", k.mOutline or "#93a1a1"
   local vif, fort = k.mPrimary or "#268bd2", foncer(k.mOnSurface or "#586e75")
+  -- Le bleu vif suffit pour de si grands chiffres (3:1) ; l'accent pâle d'un autre fond d'écran est foncé
+  local a, b = clarte(vif), clarte(papier)
+  if math.max(a, b) / math.min(a, b) < 3 then vif = c.accentTexte or fort end
   local petite = r.VERROU_HORLOGE == "petite"
   local haut = petite and 286 or 230                   -- petite horloge : la page rétrécit par le haut, le champ ne bouge pas
   local bas = 706
