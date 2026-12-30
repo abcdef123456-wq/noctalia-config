@@ -34,7 +34,26 @@ Singleton {
         "cyberjaune": { lanceur: "LanceurCyberjaune.qml", banniere: "BanniereCyberjaune.qml" },
         "sakura": { lanceur: "LanceurSakura.qml", banniere: "BanniereSakura.qml" },
         "vaporwave": { lanceur: "LanceurVaporwave.qml", banniere: "BanniereVaporwave.qml" },
-        "papier": { lanceur: "LanceurPapier.qml", banniere: "BannierePapier.qml" }
+        "papier": { lanceur: "LanceurPapier.qml", banniere: "BannierePapier.qml" },
+        "apple": { lanceur: "LanceurApple.qml", banniere: "BanniereApple.qml" },
+        "brutaliste": { lanceur: "LanceurBrutaliste.qml", banniere: "BanniereBrutaliste.qml" },
+        "catppuccin": { lanceur: "LanceurCatppuccin.qml", banniere: "BanniereCatppuccin.qml" },
+        "clair-neutre": { lanceur: "LanceurClairNeutre.qml", banniere: "BanniereClairNeutre.qml" },
+        "dracula": { lanceur: "LanceurDracula.qml", banniere: "BanniereDracula.qml" },
+        "everforest": { lanceur: "LanceurEverforest.qml", banniere: "BanniereEverforest.qml" },
+        "gruvbox": { lanceur: "LanceurGruvbox.qml", banniere: "BanniereGruvbox.qml" },
+        "kanagawa": { lanceur: "LanceurKanagawa.qml", banniere: "BanniereKanagawa.qml" },
+        "matrice": { lanceur: "LanceurMatrice.qml", banniere: "BanniereMatrice.qml" },
+        "noctalia": { lanceur: "LanceurNoctalia.qml", banniere: "BanniereNoctalia.qml" },
+        "nord": { lanceur: "LanceurNord.qml", banniere: "BanniereNord.qml" },
+        "ocean": { lanceur: "LanceurOcean.qml", banniere: "BanniereOcean.qml" },
+        "oled": { lanceur: "LanceurOled.qml", banniere: "BanniereOled.qml" },
+        "pluie-verte": { lanceur: "LanceurPluieVerte.qml", banniere: "BannierePluieVerte.qml" },
+        "retro": { lanceur: "LanceurRetro.qml", banniere: "BanniereRetro.qml" },
+        "rose-aube": { lanceur: "LanceurRoseAube.qml", banniere: "BanniereRoseAube.qml" },
+        "solarized-clair": { lanceur: "LanceurSolarizedClair.qml", banniere: "BanniereSolarizedClair.qml" },
+        "synthwave": { lanceur: "LanceurSynthwave.qml", banniere: "BanniereSynthwave.qml" },
+        "tokyo": { lanceur: "LanceurTokyo.qml", banniere: "BanniereTokyo.qml" }
     })
     readonly property string lanceurPropre: presentation("lanceur")
     readonly property string bannierePropre: presentation("banniere")
