@@ -138,7 +138,7 @@ class Presentations(unittest.TestCase):
         self.assertEqual((r["nombre"], r["zones"], r["espace"]), (2, 2, "actions"))
 
     def test_lanceur_absent_ou_casse(self):
-        for contenu in (None, "import QtQuick\nItem { propriete inconnue }\n"):
+        for contenu in (None, "import QtQuick\nItem { propriete inconnue }\n", "import QtQuick\nItem { required property var absente }\n"):
             with self.subTest(contenu=contenu):
                 r = self.jouer("cyberjaune", LANCEUR, {"LanceurCyberjaune.qml": contenu})
                 self.assertFalse(r["propre"])
@@ -169,10 +169,12 @@ class Presentations(unittest.TestCase):
                 self.assertIsNone(r["partage"]["couche"], "écran partagé : retirée tout de suite")
 
     def test_notification_sans_presentation(self):
-        r = self.jouer("cyberjaune", NOTIFICATION, {"BanniereCyberjaune.qml": "import QtQuick\nItem { casse }\n"})
-        self.assertFalse(r["propre"])
-        self.assertIsNone(r["montree"]["couche"])
-        self.assertEqual(r["montree"]["ile"][0], 440)
+        for contenu in ("Item { casse }", "Item { required property var absente }"):
+            with self.subTest(contenu=contenu):
+                r = self.jouer("cyberjaune", NOTIFICATION, {"BanniereCyberjaune.qml": "import QtQuick\n" + contenu + "\n"})
+                self.assertFalse(r["propre"])
+                self.assertIsNone(r["montree"]["couche"])
+                self.assertEqual(r["montree"]["ile"][0], 440)
 
 
 # heure.luau exécuté en entier par lua, avec un faux Noctalia ; chaque rendu écrit « N images, opacités, taille »
@@ -266,6 +268,16 @@ class VerrouDuTheme(unittest.TestCase):
                     self.assertEqual([x[0] for x in rendu[1:]], ["glyph", "label", "label"])
 
     @unittest.skipUnless(LUA, "lua absent")
+    def test_echec_passager_sans_image_oubliee(self):
+        """Le dessin de la minute d'après échoue une fois : l'image déjà écrite est effacée au dessin suivant."""
+        self.style("essai")
+        self.places("essai")
+        (self.greffon / "verrou-essai.luau").write_text(THEME_LUA.replace("svg = function(c)", "svg = function(c) n = (n or 0) + 1 assert(n ~= 2)"))
+        premier, second = self.heure(1798462380)
+        self.assertEqual((premier[0], second[0]), (["640 280"], ["1000 560"]))
+        self.assertEqual(sorted((self.home / "run/nc-verrou").iterdir()), sorted(Path(x[2]) for x in second[1:]))
+
+    @unittest.skipUnless(LUA, "lua absent")
     def test_places_pas_posees_dessin_commun(self):
         """Le dessin du thème n'est pris qu'une fois ses places posées (Python sans tomllib, écran éteint, thème tout juste changé)."""
         self.style("essai")
@@ -354,8 +366,9 @@ box_width = 360.0
 [lockscreen_widgets.widget.m.settings]
 input_opacity = 0.35
 show_media = false
+show_caps_lock = true
 """
-        etat = config.replace("box_width = 640.0", "box_width = 640.0\ncx = 1.0\ncy = 1.0").replace("0.35", "0.5")
+        etat = config.replace("box_width = 640.0", "box_width = 640.0\ncx = 1.0\ncy = 1.0").replace("0.35", "0.5").replace("lock = true", "lock = false")
         (self.home / ".config/noctalia/config.toml").write_text(config)
         reglages = self.home / ".local/state/noctalia/settings.toml"
         reglages.write_text(etat)
@@ -370,9 +383,10 @@ show_media = false
         avant, _, mien = lancer("noctalia")
         self.assertNotIn("box_width", avant)
         self.assertEqual((mien["h"]["cx"], mien["h"]["cy"], mien["m"]["settings"]["input_opacity"]), (800.0, 300.0, 0.5), "ton réglage est gardé")
+        (self.greffon / "verrou-essai.luau").write_text(THEME_LUA)
         (self.greffon / "verrou-essai.json").write_text(json.dumps({
             "nc/verrou:heure": {"cx": 320, "cy": 440, "box_width": 340, "box_height": 880},
-            "login_box": {"cx": 320, "cy": 765, "settings": {"input_opacity": 0.0, "show_media": False}}}))
+            "login_box": {"cx": 320, "cy": 765, "box_width": 270, "settings": {"input_opacity": 0.0, "show_media": False}}}))
         _, pose, mien = lancer("essai")
         for ou in (pose, mien):
             self.assertEqual([ou["h"][c] for c in ("cx", "cy", "box_width", "box_height")], [320.0, 440.0, 340.0, 880.0])
@@ -380,6 +394,15 @@ show_media = false
         apres, _, mien = lancer("noctalia")
         self.assertEqual(apres, avant)
         self.assertEqual((mien["h"]["box_width"], mien["h"]["box_height"], mien["m"]["settings"]["input_opacity"]), (640.0, 280.0, 0.35))
+        self.assertFalse(mien["m"]["settings"]["show_caps_lock"], "ton réglage, que le thème ne touchait pas, est gardé")
+        # Dessin absent, ou écran où le champ de Noctalia (240 points au moins) déborderait du dessin : places communes
+        (self.greffon / "verrou-essai.luau").unlink()
+        self.assertEqual(lancer("essai")[0], avant)
+        (self.greffon / "verrou-essai.luau").write_text(THEME_LUA)
+        for ecran, tient in (("1920, \"height\": 1080, \"scale\": 1.25", True), ("1366, \"height\": 768, \"scale\": 1.0", False),
+                             ("1920, \"height\": 1080, \"scale\": 2.0", False)):
+            (self.home / "bin/hyprctl").write_text("#!/bin/sh\necho '[{\"name\": \"eDP-1\", \"width\": " + ecran + "}]'\n")
+            self.assertEqual("# Places du thème essai\n" in lancer("essai")[0], tient, ecran)
 
 
 if __name__ == "__main__":

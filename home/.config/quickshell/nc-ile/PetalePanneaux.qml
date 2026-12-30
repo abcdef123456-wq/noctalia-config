@@ -38,9 +38,10 @@ Singleton {
     })
     readonly property string lanceurPropre: presentation("lanceur")
     readonly property string bannierePropre: presentation("banniere")
+    property string enPanne: ""             // thème dont un dessin se lit mais ne se crée pas : dessin commun
     function presentation(genre) {
         const fichier = presentations[Couleurs.themeActif]?.[genre] ?? ""
-        return fichier !== "" && Qt.createComponent(fichier).status === Component.Ready ? fichier : ""
+        return enPanne !== Couleurs.themeActif && fichier !== "" && Qt.createComponent(fichier).status === Component.Ready ? fichier : ""
     }
     readonly property bool angulaire: retro || pluieVerte || matrice || cyberJaune || brut || gruvbox
     readonly property bool paletteEtendue: roseAube || angulaire || penombre || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord || oled || apple || noctalia || vapeur || synthwave || tokyo || soleil

@@ -36,7 +36,7 @@ Item {
     readonly property real echelle: Math.min(1, (lanceur.place.width - 12) / 744, lanceur.place.height / 444)
     readonly property real place: lanceur.place.height / echelle - tete - 96
     readonly property int hauteurReponse: lanceur.reponse === "" ? 0
-        : Math.min(texteReponse.implicitHeight + 66, place - (nombre > 0 ? ouverte + Math.min(2, nombre - 1) * pas : 0))
+        : Math.min(texteReponse.implicitHeight + 66, Math.max(120, place - (nombre > 0 ? ouverte + Math.min(2, nombre - 1) * pas : 0)))
     readonly property int rangs: Math.min(nombre, Math.max(5, lanceur.nbResultats), Math.floor((place - hauteurReponse - ouverte) / pas) + 1)
     property int hauteurFiches: 0            // tiroir ouvert de cette hauteur ; 0 : fermé
     property real hauteur: hauteurFiches

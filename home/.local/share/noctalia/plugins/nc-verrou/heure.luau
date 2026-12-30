@@ -158,6 +158,7 @@ local function image(svg, m, opacite)
   for i = 1, #svg do somme = (somme * 33 + string.byte(svg, i)) % 4294967296 end
   local chemin = string.format("%s/%08x.svg", DOSSIER, somme)
   if not ecrits[chemin] then assert(noctalia.writeFile(chemin, svg)) end    -- refusé : dessin commun
+  ecrits[chemin] = true                                          -- tout de suite : effacée même si la suite du dessin échoue
   return ui.image({ key = chemin, path = chemin, width = m.largeur, height = m.hauteur, fit = "contain", opacity = opacite }), chemin
 end
 

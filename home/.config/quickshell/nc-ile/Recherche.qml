@@ -1563,5 +1563,6 @@ Item {
         Component.onCompleted: if (PetalePanneaux.lanceurPropre) charger()
         // Thème changé pendant que le lanceur est encore chargé (il vient de se fermer, ou une appli démarre)
         Connections { target: PetalePanneaux; function onLanceurPropreChanged() { chargeurPresentation.charger() } }
+        onStatusChanged: if (status === Loader.Error) Qt.callLater(() => PetalePanneaux.enPanne = Couleurs.themeActif)    // pas en plein chargement
     }
 }

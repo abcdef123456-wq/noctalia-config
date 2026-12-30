@@ -36,18 +36,25 @@ HAUTEUR = {"nc/verrou:heure": 0.30, "nc/verrou:musique": 0.64, "login_box": 0.86
 # Verrou dessiné par un thème : verrou-<thème>.json, {type: {"cx", "cy"[, "box_width", "box_height", "settings"]}} dans un
 # cadre de 1600 × 1000 centré et agrandi sur l'écran. Un type absent garde sa place de HAUTEUR
 CADRE = (1600, 1000)
+# Le champ de Noctalia ne descend pas sous 240 points de large : quand sa place dans le dessin devient plus petite (8 points
+# de marge vide), il en déborderait
+CHAMP = 232
 MARQUE = "# Places du thème "
 THEMES = os.path.expanduser("~/.local/share/noctalia/plugins/nc-verrou")
 
 
-def places_du_theme():
+def places_du_theme(l, h):
+    """Le thème et ses places ; aucune (verrou commun) si son dessin est absent ou trop petit sur cet écran."""
     try:
         with open(os.path.expanduser("~/.config/nc/style.conf"), encoding="utf-8") as f:
             style = re.search(r"^STYLE=([\w-]+)$", f.read(), re.M)
-        with open(os.path.join(THEMES, f"verrou-{style[1] if style else ''}.json"), encoding="utf-8") as f:
-            return style[1], json.load(f)
+        fichier = os.path.join(THEMES, f"verrou-{style[1] if style else ''}")
+        with open(fichier + ".json", encoding="utf-8") as f:
+            places = json.load(f)
     except (OSError, ValueError):
         return "", {}
+    champ = places.get("login_box", {}).get("box_width", CADRE[0]) * min(l / CADRE[0], h / CADRE[1])
+    return (style[1], places) if champ >= CHAMP and os.path.exists(fichier + ".luau") else ("", {})
 
 
 def place(genre, l, h, places):
@@ -134,9 +141,10 @@ def verrou():
 
 
 @verrou()
-def recentrer_etat(nom_ecran, l, h, widgets, ordre, places, quitte):
+def recentrer_etat(nom_ecran, l, h, widgets, ordre, places, poses):
     """Mêmes positions dans l'état de Noctalia (édité ligne à ligne : le reste du fichier ne bouge pas). Vrai si changé.
-    quitte : le verrou d'un thème était posé, tailles et réglages de config.toml remis avant ceux du thème en cours."""
+    poses : ce que zx-verrou.toml donnait jusqu'ici, par type ; les tailles et réglages qu'un thème y avait mis (et eux
+    seuls) reprennent la valeur de config.toml avant ceux du thème en cours."""
     try:
         with open(ETAT, encoding="utf-8") as f:
             lignes = nettoyer_etat(f.read().split("\n"), widgets, ordre)
@@ -151,18 +159,21 @@ def recentrer_etat(nom_ecran, l, h, widgets, ordre, places, quitte):
             if debut is not None:
                 sections.append((debut, i))
             debut = i if re.match(r"\s*\[lockscreen_widgets\.widget\.(\"[^\"]*\"|[^.\]]+)(\.settings)?\s*\]\s*$", x) else None
-    config = {w.get("type"): w for w in widgets.values()} if quitte else {}
+    config = {w.get("type"): w for w in widgets.values()}
     genre = None
     for d, f in sections:
         if re.search(r"\.settings\s*\]\s*$", lignes[d]):
-            reglages = {**config.get(genre, {}).get("settings", {}), **places.get(genre, {}).get("settings", {})}
+            poses_ici = poses.get(genre, {}).get("settings", {})
+            reglages = {c: x for c, x in config.get(genre, {}).get("settings", {}).items() if c in poses_ici}
+            reglages.update(places.get(genre, {}).get("settings", {}))
             valeurs = {c: json.dumps(x) for c, x in reglages.items()} if genre in HAUTEUR else {}
         else:
             t = re.search(r'^\s*type\s*=\s*"([^"]*)"', "\n".join(lignes[d:f]), re.M)
             genre = t.group(1) if t else None
             if genre not in HAUTEUR:
                 continue
-            valeurs = {c: f"{config[genre][c]:.1f}" for c in ("box_width", "box_height") if c in config.get(genre, {})}
+            valeurs = {c: f"{config[genre][c]:.1f}" for c in ("box_width", "box_height")
+                       if c in config.get(genre, {}) and c in poses.get(genre, {})}
             valeurs.update(place(genre, l, h, places), output=json.dumps(nom_ecran), placement_width=f"{l:.1f}",
                            placement_height=f"{h:.1f}")
         for i in range(d + 1, f):
@@ -192,14 +203,15 @@ def main():
     if e.get("transform", 0) % 2:
         l, h = h, l
     texte = "# Écrit par nc-verrou-place : écran de verrouillage centré sur l'écran réel. Ne pas éditer.\n"
-    theme, places = places_du_theme()
+    theme, places = places_du_theme(l, h)
     if places:
         texte += f"{MARQUE}{theme}\n"
     try:
         with open(OUT, encoding="utf-8") as f:
             ancien = f.read()
-    except OSError:
-        ancien = ""
+        poses = {w.get("type"): w for w in tomllib.loads(ancien)["lockscreen_widgets"]["widget"].values()}
+    except (OSError, ValueError, KeyError):
+        ancien, poses = "", {}
     for nom, w in widgets.items():
         ou = place(w.get("type"), l, h, places)
         if ou is None:
@@ -211,7 +223,7 @@ def main():
         if reglages:
             texte += f"\n[lockscreen_widgets.widget.{cle}.settings]\n" + "".join(f"{c} = {json.dumps(x)}\n" for c, x in reglages.items())
     try:
-        change = recentrer_etat(e["name"], l, h, widgets, ordre, places, MARQUE in ancien)
+        change = recentrer_etat(e["name"], l, h, widgets, ordre, places, poses)
     except OSError:                                  # verrou ou écriture refusés : l'état reste tel quel
         change = False
     if ancien == texte and not change:
