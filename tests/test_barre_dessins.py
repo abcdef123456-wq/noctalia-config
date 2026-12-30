@@ -54,6 +54,7 @@ Item { objectName: "dessin-heure"; required property var widget; readonly proper
 """
 DESSINS = {"BarreCyberjaune.qml": PASTILLE, "BureauxCyberjaune.qml": BUREAUX, "HeureCyberjaune.qml": HEURE,
            "BatterieCyberjaune.qml": None, "FondBarreCyberjaune.qml": None}
+SANS_DESSIN = {"BarreNoctalia.qml": None, "BureauxNoctalia.qml": None}       # la pastille commune : Noctalia a aussi son dessin
 SHELL = """import QtQuick
 import QtQuick.Window
 import Quickshell
@@ -149,7 +150,7 @@ class BarreDessinee(unittest.TestCase):
 
     def test_dessins_du_theme(self):
         r = self.jouer("cyberjaune", DESSINS)
-        commun = self.jouer("noctalia", {})
+        commun = self.jouer("noctalia", SANS_DESSIN)
         self.assertEqual([p[:4] for p in r["pastilles"]], [["vide", "end", True, False], ["accueil", "end", True, False], ["b", "end", False, False], ["heure", "end", False, True]],
                          "la pastille vide ne compte pas comme voisine")
         self.assertTrue(all(p[6] for p in r["pastilles"]))
@@ -160,7 +161,7 @@ class BarreDessinee(unittest.TestCase):
         self.assertEqual((r["bureaux"], r["clics"]), ([True] * 3, [1, 2, 3]))
 
     def test_sans_dessin_la_pastille_commune(self):
-        commun = self.jouer("noctalia", {})
+        commun = self.jouer("noctalia", SANS_DESSIN)
         absents = dict.fromkeys(DESSINS)
         cas = {"absent": absents, "illisible": dict(absents, **{"BarreCyberjaune.qml": "import QtQuick\nItem { propriete inconnue }\n"}),
                "pas créé": dict(DESSINS, **{"BureauxCyberjaune.qml": "import QtQuick\nItem { required property var absente }\n"})}

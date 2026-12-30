@@ -48,7 +48,7 @@ class Regles(unittest.TestCase):
             b = barre(d)
             if b["position"] == "top" and b["margin_edge"] == 0 and d["reglages"].get("ILE_BANDE") != "oui":
                 with self.subTest(theme=nom):
-                    self.assertGreaterEqual(b["thickness"], 40)
+                    self.assertGreaterEqual(b["thickness"], 30, "l'île suit la barre (ILE_LIGNE) mais doit garder une ligne lisible")
 
     def test_barre_sans_pastilles_a_un_fond(self):
         for nom, d in themes().items():

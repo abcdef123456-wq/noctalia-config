@@ -14,8 +14,10 @@ from tests import test_themes as tt
 ENTETE = "# Écrit par nc-reglages (tes réglages de Noctalia). Ne pas éditer : nc-reglages.\n\n"
 APPLE = ENTETE + ('[lockscreen]\nblur_intensity = 0.35\ntransition = ["fade"]\n\n'
                   '[dock]\nposition = "bottom"\nenabled = true\nauto_hide = false\nmagnification = true\nicon_size = 56\nreserve_space = true\n\n'
-                  '[bar.default]\ncapsule = false\nbackground_opacity = 0.55\nposition = "top"\nmargin_edge = 0\nthickness = 40\n'
+                  '[bar.default]\ncapsule = false\nbackground_opacity = 0.72\nposition = "top"\nmargin_edge = 0\nthickness = 30\n'
+                  'capsule_thickness = 0.94\nfont_weight = 500\nwidget_spacing = 12\n'
                   'margin_ends = 0\nradius = 0\npadding = 12\n\n'
+                  '[widget.logo]\ncolor = "on_surface"\n\n'
                   '[widget.workspaces]\nstyle = "minimal"\nshow_labels = true\nlabel_source = "id"\nlabels_only_when_occupied = false\n'
                   'occupied_color = "on_surface_variant"\nempty_color = "outline"\n\n'
                   '[wallpaper]\ntransition = ["fade"]\ndirectory = "@FONDS@"\n\n'

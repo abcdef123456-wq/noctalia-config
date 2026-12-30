@@ -26,8 +26,8 @@
   "DOCK_AUTO=non",
   "ILE_FORME=encoche",
   "FENETRES_SEULE_CENTREE=16:10",
-  "ILE_Y=3",
-  "ILE_LIGNE=34"
+  "ILE_Y=1",
+  "ILE_LIGNE=28"
  ],
  "oled": [
   "ILE_CONTOUR_EPAISSEUR=0",
