@@ -15,7 +15,7 @@ function contraste(a, b) { const x = clarte(a), y = clarte(b); return (Math.max(
 function lisible(c, fond, sinon, seuil) { return contraste(c, fond) >= seuil ? c : sinon }
 
 function image(l, h, dedans) {
-    return "data:image/svg+xml," + `<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${h}" viewBox="0 0 ${l} ${h}">${dedans}</svg>`.replace(/#/g, "%23")
+    return "data:image/svg+xml," + `<svg xmlns="http://www.w3.org/2000/svg" width="${4 * l}" height="${4 * h}" viewBox="0 0 ${l} ${h}">${dedans}</svg>`.replace(/#/g, "%23")
 }
 const arrondi = v => +v.toFixed(2)
 function point(x, y, r) { const d = arrondi(2 * r); r = arrondi(r); return `M${arrondi(x - r)} ${arrondi(y)}a${r} ${r} 0 1 0 ${d} 0a${r} ${r} 0 1 0 ${-d} 0` }

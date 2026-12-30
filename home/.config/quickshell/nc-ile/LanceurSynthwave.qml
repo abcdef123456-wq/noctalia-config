@@ -124,7 +124,7 @@ Item {
                             const o = 310 + 118 * j
                             g += `M${s(-o, 188)} 0L${s(-o, 468)} 280`; d += `M${s(o, 188)} 0L${s(o, 468)} 280`
                         }
-                        return "data:image/svg+xml," + (`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 676 280"><defs><linearGradient id="c"><stop offset="0" stop-color="#fff" stop-opacity="0"/>`
+                        return "data:image/svg+xml," + (`<svg xmlns="http://www.w3.org/2000/svg" width="2704" height="1120" viewBox="0 0 676 280"><defs><linearGradient id="c"><stop offset="0" stop-color="#fff" stop-opacity="0"/>`
                             + `<stop offset=".05" stop-color="#fff" stop-opacity=".4"/><stop offset=".13" stop-color="#fff"/><stop offset=".87" stop-color="#fff"/><stop offset=".95" stop-color="#fff" stop-opacity=".4"/>`
                             + `<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="f" x2="0" y2="1"><stop offset=".55" stop-opacity="0"/><stop offset=".97"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop offset="0" stop-color="${n(c.melange(c.accent, .42, c.papier))}"/>`
                             + `<stop offset=".22" stop-color="${n(c.melange(c.papier, .88, c.ombre))}"/><stop offset="1" stop-color="${n(c.melange(c.papier, c.jour ? .82 : .66, c.ombre))}"/></linearGradient>`

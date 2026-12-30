@@ -31,6 +31,6 @@ function feuille(x, y, long, angle, couleur, goutte, t) {
 }
 // plantes : ["f", x, y, longueur, angle, "feuille" | "sombre", goutte] ou ["r", x, y, rayon, tour, "rose" | "rosePale" | "coeur"]
 function touffe(l, h, plantes, t) {
-    return "data:image/svg+xml," + (`<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${h}" viewBox="0 0 ${l} ${h}">`
+    return "data:image/svg+xml," + (`<svg xmlns="http://www.w3.org/2000/svg" width="${4 * l}" height="${4 * h}" viewBox="0 0 ${l} ${h}">`
         + plantes.map(p => p[0] === "f" ? feuille(p[1], p[2], p[3], p[4], t[p[5]], p[6], t) : rose(p[1], p[2], p[3], p[4], t[p[5]], t)).join("") + "</svg>").replace(/#/g, "%23")
 }

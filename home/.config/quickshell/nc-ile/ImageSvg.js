@@ -19,8 +19,10 @@ function lisible(couleur, fond, encre, seuil) {
     return String(encre)
 }
 
+// Le dessin se dit quatre fois plus grand qu'il n'est montré : Qt 6.12 réduit une image « data: » à sourceSize, mais ne l'agrandit
+// pas (floue sur un écran à l'échelle 1,6). Même règle partout où un « data:image/svg+xml » est écrit.
 function image(l, h, dedans, cadre) {
-    return "data:image/svg+xml," + `<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${h}" viewBox="${cadre || `0 0 ${l} ${h}`}">${dedans}</svg>`.replace(/#/g, "%23")
+    return "data:image/svg+xml," + `<svg xmlns="http://www.w3.org/2000/svg" width="${4 * l}" height="${4 * h}" viewBox="${cadre || `0 0 ${l} ${h}`}">${dedans}</svg>`.replace(/#/g, "%23")
 }
 function degrade(id, arrets, x1, y1, x2, y2) {     // arrets : [place, couleur, opacité]
     return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">`

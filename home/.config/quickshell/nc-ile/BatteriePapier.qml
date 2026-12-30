@@ -30,11 +30,11 @@ Row {
     Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 40; height: 16
-        Ticket { source: Svg.image(160, 64, `<path d="${jauge.ticket}" fill="${c.feuille}" stroke="${jauge.encre}" stroke-width="1.2"/>`, "0 0 40 16") }
+        Ticket { source: Svg.image(40, 16, `<path d="${jauge.ticket}" fill="${c.feuille}" stroke="${jauge.encre}" stroke-width="1.2"/>`) }
         Chiffre { color: jauge.encre }
         Item {
             width: 40 * jauge.widget.pourcent / 100; height: 16; clip: true
-            Ticket { source: Svg.image(160, 64, `<path d="${jauge.ticket}" fill="${jauge.encre}" stroke="${jauge.encre}" stroke-width="1.2"/>`, "0 0 40 16") }
+            Ticket { source: Svg.image(40, 16, `<path d="${jauge.ticket}" fill="${jauge.encre}" stroke="${jauge.encre}" stroke-width="1.2"/>`) }
             Chiffre { color: PetalePanneaux.papier }
         }
     }

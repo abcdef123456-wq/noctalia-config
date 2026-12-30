@@ -22,6 +22,5 @@ QtObject {
         return Svg.degrade("t", [[0, teintes[0]], [.4, teintes[1]], [1, teintes[2]]], 0, 2, 0, bas) + pattes
             + `<path d="${d}" transform="translate(0 1)" fill="${encre}" fill-opacity=".14"/><path d="${d}" fill="url(#t)"${trait ? ` stroke="${trait}"` : ""}/>`
     }
-    // Le SVG se dit quatre fois plus grand qu'il n'est montré : Qt 6.12 réduit une image « data: » à sourceSize, mais ne l'agrandit pas
-    function image(l, h, dedans) { return Svg.image(4 * l, 4 * h, dedans, `0 0 ${l} ${h}`) }
+    function image(l, h, dedans) { return Svg.image(l, h, dedans) }
 }

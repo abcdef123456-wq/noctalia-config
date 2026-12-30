@@ -18,7 +18,7 @@ Item {
         width: page.width; height: page.height
         mirrorVertically: page.bande.position === "bottom"
         sourceSize: Qt.size(Math.round(width * page.finesse), Math.round(height * page.finesse))
-        source: width > 0 ? Svg.image(4 * width, 4 * height, `<path d="${page.bord}" transform="translate(0 1.500)" fill="#000" fill-opacity=".16"/><path d="${page.bord}" fill="${PetalePanneaux.papier}"/>`
-                                      + `<path d="M0 0H${width}V3H0Z" fill="${c.reliure}"/>`, `0 0 ${width} ${height}`) : ""
+        source: width > 0 ? Svg.image(width, height, `<path d="${page.bord}" transform="translate(0 1.500)" fill="#000" fill-opacity=".16"/><path d="${page.bord}" fill="${PetalePanneaux.papier}"/>`
+                                      + `<path d="M0 0H${width}V3H0Z" fill="${c.reliure}"/>`) : ""
     }
 }
