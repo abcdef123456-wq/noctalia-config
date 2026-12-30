@@ -903,6 +903,19 @@ REGLAGES = [
         "Colors of the whole desktop (bar, apps, terminal, island) and a few matching tweaks. noctalia-config: "
         "wallpaper colors. Your other settings always take precedence over the style's."),
       lambda: choix_styles(), groupe="style"),
+    R("THEMES_JOUR_NUIT", "Apparence", L("Un thème pour le jour, un pour la nuit", "One theme for day, one for night"), "ouinon", "non",
+      L("Le style du bureau change tout seul, aux deux heures de la page Fonds d'écran (7 h et 19 h par défaut). Un style choisi "
+        "à la main reste jusqu'au changement suivant. Pendant un jeu, une présentation, un partage d'écran ou un plein écran, "
+        "rien ne bouge : le changement vient juste après. Avec « Un fond pour le jour, un pour la nuit », ce sont tes fonds "
+        "qui s'affichent, pas ceux du thème.",
+        "The desktop style changes by itself, at the two hours set on the Wallpapers page (7:00 and 19:00 by default). A style "
+        "you pick by hand stays until the next change. During a game, a presentation, screen sharing or full screen, nothing "
+        "moves: the change comes right after. With \"One wallpaper for day, one for night\", your wallpapers are shown, not the "
+        "theme's.")),
+    R("THEME_JOUR", "Apparence", L("Thème du jour", "Day theme"), "choix", "sakura",
+      L("Utile avec « Un thème pour le jour, un pour la nuit ».", "Used with \"One theme for day, one for night\"."), lambda: choix_styles()),
+    R("THEME_NUIT", "Apparence", L("Thème de la nuit", "Night theme"), "choix", "tokyo",
+      L("Utile avec « Un thème pour le jour, un pour la nuit ».", "Used with \"One theme for day, one for night\"."), lambda: choix_styles()),
     R("THEME_MODE", "Apparence", L("Thème", "Theme"), "choix", "dark",
       L("Version sombre ou claire des couleurs. D'où elles viennent : « Source des couleurs », page Île.",
         "Dark or light version of the colors. Where they come from: \"Color source\", Island page."),
@@ -2076,6 +2089,7 @@ MATERIEL = {
     "BAT_RELEVES": "batterie", "BAT_CLAVIER": "clavier-batterie", "BAT_RAPPEL_80": "batterie", "BAT_RAPPEL_SEUIL": "batterie",
     "VERROU_MUSIQUE": "verrou",
     "PAVE_PENDANT_FRAPPE": "pave", "PAVE_CLIC_MILIEU": "pave", "PARTAGE_DISCRET": "ile", "NPD_AUTO": "ile",
+    "THEMES_JOUR_NUIT": "ile", "THEME_JOUR": "ile", "THEME_NUIT": "ile",
     "ILE_RESUME_REVEIL": "ile", "GARMIN_RESUME_MATIN": "ile", "ILE_CONCENTRATION": "ile", "ILE_SAKURA_VARIANTE": "ile",
     "ILE_ROSE_AUBE_VARIANTE": "ile",
     "ILE_RETRO_VARIANTE": "ile",
