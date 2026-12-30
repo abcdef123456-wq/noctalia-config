@@ -94,3 +94,8 @@ function cadre(l, h, biseau) {
     const x = l - .5, y = h - .5, b = biseau
     return ligne([[.5, b + 3], [b + .5, 3.5], [b * 1.65, 6.5], [b * 2.85, .5], [b * 4.25, 5.5], [b * 5.2, 3.5], [x - b, 3.5], [x, b + 3], [x, y - b * .65], [x - b, y], [b + .5, y], [.5, y - b * .65]]) + "Z"
 }
+// La même sans crête, pour les petites pastilles de la barre
+function dalle(l, h, biseau) {
+    const x = l - .5, y = h - .5, b = biseau
+    return ligne([[.5, b + 3], [b + .5, 3.5], [x - b, 3.5], [x, b + 3], [x, y - b * .65], [x - b, y], [b + .5, y], [.5, y - b * .65]]) + "Z"
+}

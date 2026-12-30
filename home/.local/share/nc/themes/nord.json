@@ -42,7 +42,8 @@
     "bar.default": {
       "position": "bottom",
       "margin_edge": 8,
-      "thickness": 44,
+      "thickness": 34,
+      "capsule_thickness": 1.0,
       "background_opacity": 0.0,
       "capsule": true,
       "capsule_fill": "surface_variant",
