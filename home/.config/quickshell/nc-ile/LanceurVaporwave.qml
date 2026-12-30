@@ -302,6 +302,7 @@ Item {
                     }
                     Titre {
                         id: grand
+                        objectName: "nc-spotlight-apercu-titre"
                         readonly property bool tient: mesure.advanceWidth <= 204 * 33 / 23      // sinon sur deux lignes
                         x: 22; y: tient ? 138 - height : 94; width: 216
                         text: p.montre ? p.montre.titre : p.lanceur.titreReponse

@@ -5,7 +5,7 @@
   Banniere.qml ; le partage d'écran la retire tout de suite ;
 - fichier absent ou en erreur : le dessin commun, comme avant ;
 - verrou du thème (nc-verrou : verrou-<thème>.luau et .json) : image et place, puis tout revient au thème suivant.
-Chaque présentation d'essai est écrite dans la copie : ce test ne dépend d'aucun thème, sauf le lanceur Cyberjaune."""
+Chaque présentation d'essai est écrite dans la copie : ce test ne dépend d'aucun thème, sauf les lanceurs Cyberjaune et Vaporwave."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
 import importlib.util
 import json
@@ -45,6 +45,8 @@ LANCEUR = OUTILS + """
         r.propre = !!(l && l.presentation)
         r.focus = champ.activeFocus
         r.nombre = l ? l.resultats.length : -1
+        var fond = chercher(f.cible, "nc-spotlight-regie-video")
+        r.fond = !!fond && fond.visible
         r.zones = 0
         function compter(item) { if (item.objectName === "nc-spotlight-zone" && item.visible) r.zones++; for (var n = 0; n < item.children.length; n++) compter(item.children[n]) }
         compter(f.cible)
@@ -142,6 +144,13 @@ class Presentations(unittest.TestCase):
                 self.assertFalse(r["propre"])
                 self.assertIsNone(r["ouvert"]["couche"])
                 self.assertEqual((r["ouvert"]["ile"][0], r["ouvert"]["opacite"], r["nombre"], r["zones"]), (348, 1, 2, 2))
+
+    def test_fond_de_l_ancien_lanceur(self):
+        """Vaporwave avait déjà un lanceur à lui dans Recherche.qml : son fond ne reste pas derrière le nouveau."""
+        for fichiers, propre in (({}, True), ({"LanceurVaporwave.qml": None}, False)):
+            with self.subTest(propre=propre):
+                r = self.jouer("vaporwave", LANCEUR, fichiers)
+                self.assertEqual((r["propre"], r["fond"]), (propre, not propre))
 
     def test_notification_du_theme(self):
         for style, nom in (("cyberjaune", "Cyberjaune"), ("vaporwave", "Vaporwave")):
