@@ -133,8 +133,9 @@ Item {
                 Flow {                       // au-delà de trois boutons, aucun ne passe avant les autres
                     id: boutons
                     readonly property bool serres: j.banniere.boutons.length > 3
+                    readonly property bool six: j.banniere.boutons.length > 5       // une capture : tous sur une rangée
                     visible: j.banniere.boutons.length > 0
-                    x: serres ? 0 : 50; y: 51; width: 348 - x; spacing: 6
+                    x: serres ? 0 : 50; y: 51; width: 348 - x; spacing: six ? 4 : 6
                     Repeater {
                         model: j.banniere.boutons
                         Arche {
@@ -142,10 +143,10 @@ Item {
                             required property var modelData
                             required property int index
                             readonly property bool premier: index === 0 && !boutons.serres
-                            width: Math.min(boutons.width, Math.round(nom.implicitWidth) + (boutons.serres ? 19 : 30)); height: 26
+                            width: Math.min(boutons.width, Math.round(nom.implicitWidth) + (boutons.six ? 13 : boutons.serres ? 19 : 30)); height: 26
                             fond: premier ? c.accent : zone.containsMouse ? c.melange(c.rose, .5, c.papier) : c.papier; trait: c.accent
-                            Mot { id: nom; anchors.horizontalCenter: parent.horizontalCenter; y: 5; width: Math.min(implicitWidth, parent.width - 14); text: bouton.modelData.text
-                                  font.pixelSize: 13; font.weight: Font.DemiBold; color: bouton.premier ? PetalePanneaux.surAccent : c.encre }
+                            Mot { id: nom; anchors.horizontalCenter: parent.horizontalCenter; y: boutons.six ? 6 : 5; width: Math.min(implicitWidth, parent.width - 11); text: bouton.modelData.text
+                                  font.pixelSize: boutons.six ? 12 : 13; font.weight: Font.DemiBold; color: bouton.premier ? PetalePanneaux.surAccent : c.encre }
                             MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: j.banniere.agir(bouton.modelData) }
                         }
                     }
