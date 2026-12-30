@@ -43,12 +43,12 @@
   "noctalia": {
     "bar.default": {
       "position": "top",
-      "margin_edge": 6,
-      "margin_ends": 16,
-      "thickness": 40,
+      "margin_edge": 8,
+      "margin_ends": 14,
+      "thickness": 34,
       "capsule": true,
       "background_opacity": 0.0,
-      "capsule_thickness": 0.74,
+      "capsule_thickness": 1.0,
       "widget_spacing": 12,
       "font_weight": 600,
       "capsule_group": [
@@ -58,48 +58,48 @@
             "logo",
             "workspaces"
           ],
-          "fill": "#a7c080",
-          "foreground": "#2d353b",
-          "padding": 12
+          "fill": "#48453c",
+          "foreground": "#ece6d1",
+          "padding": 9
         },
         {
           "id": "fenetre",
           "members": [
             "nc/fenetres:titre"
           ],
-          "fill": "#475258",
-          "foreground": "#d3c6aa",
-          "padding": 12
+          "fill": "#48453c",
+          "foreground": "#ece6d1",
+          "padding": 9
         },
         {
           "id": "plateau",
           "members": [
             "tray"
           ],
-          "fill": "#475258",
-          "foreground": "#d3c6aa",
-          "padding": 12
+          "fill": "#48453c",
+          "foreground": "#ece6d1",
+          "padding": 9
         },
         {
           "id": "jour",
           "members": [
             "t-date"
           ],
-          "fill": "#dbbc7f",
-          "foreground": "#2d353b",
-          "padding": 12
+          "fill": "#e8d8b3",
+          "foreground": "#242f2a",
+          "padding": 9
         },
         {
           "id": "status",
-          "fill": "#2f4a46",
-          "foreground": "#d3c6aa",
-          "padding": 12
+          "fill": "#48453c",
+          "foreground": "#ece6d1",
+          "padding": 9
         },
         {
           "id": "sys",
-          "fill": "#475258",
-          "foreground": "#d3c6aa",
-          "padding": 12
+          "fill": "#48453c",
+          "foreground": "#ece6d1",
+          "padding": 9
         }
       ],
       "start": [
@@ -114,16 +114,16 @@
       ]
     },
     "widget.logo": {
-      "color": "#2d353b"
+      "color": "#b6ca8b"
     },
     "widget.workspaces": {
       "style": "minimal",
       "show_labels": true,
       "label_source": "id",
       "labels_only_when_occupied": false,
-      "focused_color": "#1e2326",
-      "occupied_color": "#3d4744",
-      "empty_color": "#7a8478"
+      "focused_color": "#f5efd9",
+      "occupied_color": "#cbd2b8",
+      "empty_color": "#9da08c"
     },
     "widget.t-date": {
       "type": "clock",
