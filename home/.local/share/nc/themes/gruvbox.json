@@ -48,7 +48,7 @@
       "thickness": 40,
       "capsule": false,
       "background_opacity": 1.0,
-      "widget_spacing": 14,
+      "widget_spacing": 11,
       "font_weight": 700,
       "start": [
         "workspaces",
@@ -63,10 +63,10 @@
         "t-date"
       ],
       "radius": 0,
-      "padding": 12
+      "padding": 22
     },
     "widget.workspaces": {
-      "style": "focus_hint",
+      "style": "regular",
       "show_labels": true,
       "label_source": "id",
       "labels_only_when_occupied": false
