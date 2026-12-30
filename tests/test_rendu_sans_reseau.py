@@ -75,7 +75,7 @@ QtObject {
  property string saisie:""; property bool recherche:true; property bool nuit:false
  readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
  signal validerRecherche()
- function faire(c){} function fermer(){} function aller(p){} function basculer(e,c){}
+ function faire(c){} function fermer(){} function aller(p){} function basculer(e,c){} function estPageControle(n) { return false }
 }'''
 
 

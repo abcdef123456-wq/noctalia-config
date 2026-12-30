@@ -1,5 +1,5 @@
 pragma Singleton
-// Google Agenda pour la page Calendrier, par JARVIS (nc-jarvis requete, op google.calendar : le gateway lit l'API avec
+// Google Agenda pour l'agenda du Centre, par JARVIS (nc-jarvis requete, op google.calendar : le gateway lit l'API avec
 // le jeton Google déjà relié à JARVIS, jamais renvoyé ici). Un mois à la fois, gardé 5 minutes ; rien n'est demandé
 // avant l'ouverture de la page. Cache : « AAAA-MM » → { t, events, calendars } ; erreur : message, par mois.
 import QtQuick

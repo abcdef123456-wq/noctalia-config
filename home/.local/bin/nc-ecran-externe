@@ -14,11 +14,22 @@ case "${AQ_DRM_DEVICES:-}" in ""|*:*) exit 0 ;; esac   # session sur toutes les 
 utilisee="$(basename "$AQ_DRM_DEVICES")"
 SYS="${NC_SYSFS:-/sys}"
 dernier=0
+declare -A vu=()                              # par carte : 1 si un écran y était branché au dernier événement
 # Constructeur d'une carte DRM (0x10de = NVIDIA). Session sur la NVIDIA seule = mode carte dédiée.
 fabricant() { cat "$SYS/class/drm/$1/device/vendor" 2>/dev/null; }
 dediee=0; [ "$(fabricant "$utilisee")" = 0x10de ] && dediee=1
 
-prevenir() {
+# Un écran (hors écran interne) est-il branché sur cette carte ?
+ecran_branche() {
+  local s
+  for s in "$SYS"/class/drm/"$1"-*/status; do
+    case "$s" in *eDP*) continue ;; esac
+    [ "$(cat "$s" 2>/dev/null)" = connected ] && return 0
+  done
+  return 1
+}
+
+prevenir() {   # carte
   local choix
   if [ "$dediee" = 1 ]; then
     choix="$(timeout 3600 notify-send -a "$(t "Écrans" "Displays")" -i video-display -t 0 \
@@ -32,7 +43,14 @@ prevenir() {
       "$(t "Cette prise n'est utilisable qu'après avoir rouvert la session (le bureau tourne sur la carte intégrée pour économiser la batterie)." "This port only works after you log out and back in (the desktop runs on the integrated GPU to save battery).")" 2>/dev/null)"
   fi
   case "$choix" in
-    session) uwsm stop 2>/dev/null || hyprctl dispatch 'hl.dsp.exit()' ;;
+    session)
+      # La notification attend jusqu'à une heure : l'écran a pu être débranché depuis, la session reste alors ouverte
+      if ! ecran_branche "$1"; then
+        notify-send -a "$(t "Écrans" "Displays")" -i video-display "$(t "Écran débranché" "Display disconnected")" \
+          "$(t "La session n'a pas été fermée." "Your session was left open.")"
+        return
+      fi
+      uwsm stop 2>/dev/null || hyprctl dispatch 'hl.dsp.exit()' ;;
     toujours)
       mkdir -p "$HOME/.config/uwsm" && echo both > "$HOME/.config/uwsm/gpu-mode"
       notify-send -a "$(t "Écrans" "Displays")" "$(t "Carte NVIDIA toujours utilisée" "NVIDIA GPU always on")" "$(t "À partir de la prochaine session, les écrans se branchent à tout moment. Retour : supprimer ~/.config/uwsm/gpu-mode." "From your next session on, displays can be plugged in at any time. To undo: delete ~/.config/uwsm/gpu-mode.")" ;;
@@ -45,15 +63,13 @@ flux | while read -r _ _ action chemin _; do
   carte="$(basename "$chemin")"
   case "$carte" in card[0-9]*) ;; *) continue ;; esac
   [ "$carte" = "$utilisee" ] && continue
-  branche=0
-  for s in "$SYS"/class/drm/"$carte"-*/status; do
-    case "$s" in *eDP*) continue ;; esac
-    [ "$(cat "$s" 2>/dev/null)" = connected ] && branche=1
-  done
+  branche=0; ecran_branche "$carte" && branche=1
+  avant=${vu[$carte]:-0}; vu[$carte]=$branche
+  [ "$branche" = 1 ] && [ "$avant" = 0 ] || continue      # toujours le même écran : déjà dit
   maintenant="$(date +%s)"
-  if [ "$branche" = 1 ] && [ $((maintenant - dernier)) -gt 20 ]; then
+  if [ $((maintenant - dernier)) -gt 20 ]; then
     dernier="$maintenant"
-    prevenir &
+    prevenir "$carte" &
   fi
 done
 # Fin du flux udevadm (udevadm arrêté, absent, tué) : échec, tout de suite (sans attendre une notification restée sans

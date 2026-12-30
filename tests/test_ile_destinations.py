@@ -185,13 +185,6 @@ class Destinations(unittest.TestCase):
         self.assertTrue(any(a.startswith("hyprctl dispatch") and "pid:4242" in a for a in appels), appels)
         self.assertEqual(n["repos"], ["", True, True])                       # rien en cours : le lanceur, comme avant
 
-    def test_un_clic_garde_la_page_de_l_ile_si_elle_est_activee(self):
-        n, _, _ = self.jouer("""
-            Etat.lancerMinuteur(5); f.clicPilule()
-            note("minuteur", [Etat.controleOuvert, Etat.ecranOuvert === ecran, Etat.vueActive, Etat.recherche])
-        """, reglages="ILE_PAGE_MINUTEUR=oui\n", style="mon-theme")
-        self.assertEqual(n["minuteur"], [False, True, "minuteur", False])
-
     def test_spotlight_trouve_et_ouvre_les_pages_du_centre(self):
         n, _, _ = self.jouer("""
             Etat.chercher(ecran)

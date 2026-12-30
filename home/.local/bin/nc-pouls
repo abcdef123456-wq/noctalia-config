@@ -257,6 +257,10 @@ def service():
         log(T("cava introuvable : le halo ne peut pas écouter la musique (installe le paquet cava)",
               "cava not found: the glow cannot listen to the music (install the cava package)"))
         return                                     # rien à faire sans cava : on sort proprement (code 0), pas de relance
+    if not shutil.which("playerctl"):
+        log(T("playerctl introuvable : le halo ne peut pas savoir si la musique joue (installe le paquet playerctl)",
+              "playerctl not found: the glow cannot tell if music is playing (install the playerctl package)"))
+        return
     # Entrée son de cava : PipeWire, sinon PulseAudio (cava sans PipeWire, comme sur certaines distributions)
     methodes, m = ["pipewire", "pulse"], 0
     cava, niveau, envoye, prochain_test, depart = None, 0.0, -1.0, 0.0, 0.0

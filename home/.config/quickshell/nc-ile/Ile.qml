@@ -6,6 +6,7 @@
 // Seule la forme de l'île capte la souris ; un clic ailleurs, Échap, Super + C ou un clic sur la pilule la referment.
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
@@ -304,7 +305,7 @@ PanelWindow {
     // faite de son émail (surface de la pilule, accent pour le filet).
     // Envoyée hors ressort et seulement quand elle change ; nc-plugin-sync la redemande (forcer) après un chargement.
     // Toujours la taille au repos, jamais l'île agrandie au survol.
-    // Plugin absent : hyprctl répond une erreur, ignorée.
+    // Plugin absent : hyprctl répond « unknown request », et l'île n'insiste pas.
     property string _ancreGestes: ""
     function hexGestes(c) { return "#" + [c.r, c.g, c.b].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("") }
     readonly property string couleursGestes: hexGestes(capsule.item?.papier ?? Couleurs.fond)
@@ -315,9 +316,13 @@ PanelWindow {
         const h = Couleurs.forme === "point" ? 10 : hauteurPilule
         const a = [modelData.name, Math.round(gaucheIle(l)),
                    Math.round(hautRepos(h)), Math.round(l), h].map(String).concat(couleursGestes.split(" "))
-        if (!forcer && a.join(" ") === _ancreGestes) return
+        if (!forcer && (Etat.gestesAbsents || a.join(" ") === _ancreGestes)) return
         _ancreGestes = a.join(" ")
-        Quickshell.execDetached(["hyprctl", "nc-gestes", "anchor"].concat(a))
+        lanceurGestes.exec(["hyprctl", "nc-gestes", "anchor"].concat(a))
+    }
+    Process {
+        id: lanceurGestes
+        stdout: StdioCollector { onStreamFinished: Etat.gestesAbsents = text.trim() === "unknown request" }
     }
     Component.onCompleted: synchroniserEmpriseStable()
     onEmpriseEnMouvementChanged: if (!empriseEnMouvement) synchroniserEmpriseStable()
@@ -531,18 +536,16 @@ PanelWindow {
     // Taille de chaque page
     function adaptee(nom, mini) { return Qt.size(432, Math.max(mini, Math.min(580, (Etat.hauteurs[nom] || mini) + 32))) }
     readonly property var tailles: ({
-        musique: Qt.size(430, 214), minuteur: Qt.size(430, Etat.minuteurFin > 0 ? 150 : 334), charge: adaptee("charge", 140),
-        centre: adaptee("centre", 494), son: adaptee("son", 300), reseau: adaptee("reseau", 260),
-        bluetooth: adaptee("bluetooth", 220), notifications: adaptee("notifications", 200), systeme: Qt.size(432, 600), sante: adaptee("sante", 300), calendrier: adaptee("calendrier", 410),
-        claude: adaptee("claude", 180), assistant: Qt.size(Math.min(480, modelData.width - 32), Math.min(620, modelData.height - 80)), meteo: Qt.size(432, 330), presse: adaptee("presse", 200),
-        fenetres: adaptee("fenetres", 160), appel: adaptee("appel", 150), terminal: adaptee("terminal", 150), resume: adaptee("resume", 170), concentration: adaptee("concentration", 260)
+        musique: Qt.size(430, 214), notifications: adaptee("notifications", 200), sante: adaptee("sante", 300), presse: adaptee("presse", 200),
+        claude: adaptee("claude", 180), assistant: Qt.size(Math.min(480, modelData.width - 32), Math.min(620, modelData.height - 80)),
+        appel: adaptee("appel", 150), terminal: adaptee("terminal", 150), resume: adaptee("resume", 170), concentration: adaptee("concentration", 260)
     })
     // À part de « taille » : la cible de l'île la lit directement à l'ouverture du Spotlight (voir cibleLargeur)
     readonly property size tailleRecherche: Qt.size(largeurRecherche,
         Math.min(spot.hauteurVoulue, Math.max(1, modelData.height - margeIle - (synthwave || soleil ? margeIle : 5))))
     readonly property size taille: recherche ? tailleRecherche
         : capsule.item ? Qt.size(capsule.item.implicitWidth, capsule.item.implicitHeight)
-        : (tailles[Etat.vueActive] || tailles.centre)
+        : (tailles[Etat.vueActive] || tailles.notifications)
     readonly property bool points: Etat.vues.length > 1 && !recherche
     // Notification en cours : l'île fermée s'étire en bannière (sur l'écran actif seulement)
     // Confirmation du mode graphique (ModeGraphique.qml, ConfirmationGpu.qml) : c'est toi qui l'as demandée, elle passe
@@ -977,16 +980,6 @@ PanelWindow {
             property: "integrerAgents"
             value: !fen.agentsEnSatelliteForce
             when: capsule.item !== null && ("integrerAgents" in capsule.item)
-        }
-        Component {
-            id: capsuleAtlas
-            IleAtlas {
-                prefixe: "nc-brut-"
-                variante: fen.variante
-                page: ""
-                hauteurRepos: fen.hauteurAtlas
-                largeurMax: fen.largeurCapsuleMax
-            }
         }
         Component {
             id: piluleKanagawa
@@ -1500,7 +1493,7 @@ PanelWindow {
                 readonly property var contenu: chargeur.item
                 required property string modelData
                 required property int index
-                readonly property size t: fen.tailles[modelData] || fen.tailles.centre
+                readonly property size t: fen.tailles[modelData] || fen.tailles.notifications
                 readonly property bool active: modelData === Etat.vueActive
                 // Une page visitée reste prête tant que l'île est ouverte, et les deux voisines de la page affichée sont
                 // préparées à l'avance, sans bloquer (asynchrone) : glisser vers elles ne fige plus l'île le temps de les
@@ -1535,10 +1528,9 @@ PanelWindow {
                     // (volume…) : la page était construite puis jetée à chaque fois
                     active: !fen.capsuleActive && (pageIle.visible || (pageIle.active && (fen.ouverte || !PetalePanneaux.actif))
                                                    || (fen.ouverte && (pageIle.dejaVue || pageIle.voisine)))
-                    sourceComponent: ({ concentration: pConcentration, musique: pMusique, minuteur: pMinuteur, charge: pCharge, centre: pCentre,
-                                        son: pSon, notifications: pNotifs, reseau: pReseau, bluetooth: pBluetooth, systeme: pSysteme,
-                                        sante: pSante, calendrier: pCalendrier, claude: pClaude, assistant: pAssistant, meteo: pMeteo, presse: pPresse, fenetres: pFenetres,
-                                        appel: pAppel, terminal: pTerminal, resume: pResume })[pageIle.modelData] || pCentre
+                    sourceComponent: ({ concentration: pConcentration, musique: pMusique, sante: pSante, claude: pClaude,
+                                        assistant: pAssistant, presse: pPresse, appel: pAppel, terminal: pTerminal,
+                                        resume: pResume })[pageIle.modelData] || pNotifs
                 }
             }
         }
@@ -1547,21 +1539,11 @@ PanelWindow {
         Component { id: pResume; PageResume {} }
         Component { id: pConcentration; PageConcentration {} }
         Component { id: pMusique; Musique {} }
-        Component { id: pMinuteur; Minuteur {} }
-        Component { id: pCharge; Charge {} }
-        Component { id: pCentre; Centre {} }
-        Component { id: pSon; Son {} }
         Component { id: pNotifs; PageNotifs {} }
-        Component { id: pReseau; PageListe { mode: "wifi" } }
-        Component { id: pBluetooth; PageListe { mode: "bluetooth" } }
-        Component { id: pSysteme; Systeme {} }
         Component { id: pSante; Sante {} }
-        Component { id: pCalendrier; Calendrier {} }
         Component { id: pClaude; Claude {} }
         Component { id: pAssistant; Assistant {} }
-        Component { id: pMeteo; Meteo {} }
         Component { id: pPresse; Presse {} }
-        Component { id: pFenetres; Fenetres {} }
 
         // Points de page et ⚙ : ils apparaissent avec la page (pageMontree), en fondu ; dessinés dès l'ouverture, ils
         // tombaient sur la pilule, la bannière ou le lanceur qui s'étiraient encore. Partis tout de suite à la fermeture

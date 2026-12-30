@@ -53,6 +53,26 @@ class ExecArgv(unittest.TestCase):
         self.assertEqual(self.argv("prog '' %z"), ["prog", "", "%z"])      # vide d'origine : gardé ; code inconnu : laissé
 
 
+class Icone(unittest.TestCase):
+    def test_identifiant_entier_d_abord(self):
+        """Audit : « org.mozilla.firefox » était réduit à « org », la première appli org.* donnait son icône."""
+        with tempfile.TemporaryDirectory(prefix="nc-apps-icone-") as d:
+            applis = Path(d) / "applications"
+            applis.mkdir()
+            for ident, exe in (("org.gnome.Nautilus", "nautilus"), ("org.mozilla.firefox", "firefox"), ("vlc", "vlc")):
+                (Path(d) / (exe + ".png")).write_text("x")
+                (applis / (ident + ".desktop")).write_text(f"[Desktop Entry]\nType=Application\nName={exe}\nExec={exe}\nIcon={d}/{exe}.png\n")
+            with mock.patch.dict(os.environ, HOME=d, XDG_DATA_HOME=d, XDG_DATA_DIRS=d):
+                m = charger()
+                for nom, attendu in (("org.mozilla.firefox", "firefox"), ("org.mozilla.firefox.instance_1_23", "firefox"),
+                                     ("firefox.instance_1_23", "firefox"), ("org.videolan.vlc", "vlc"), ("vlc.instance7", "vlc"),
+                                     ("org.gnome.nautilus", "nautilus")):
+                    sortie = io.StringIO()
+                    with contextlib.redirect_stdout(sortie):
+                        m.cmd_icon(nom)
+                    self.assertEqual(sortie.getvalue().strip(), f"{d}/{attendu}.png", nom)
+
+
 class RechercheFichiers(unittest.TestCase):
     """nc-apps files : arrêt à MAX_TROUVES, dossiers lourds exclus, jamais plus de 4 résultats, option « -- »."""
 

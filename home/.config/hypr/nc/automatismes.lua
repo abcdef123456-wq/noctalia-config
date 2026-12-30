@@ -1,7 +1,7 @@
 -- Automatismes : le bureau réagit tout seul.
 --   Barre             : réaffichée quand une fenêtre sort du plein écran
 --   Halo musical      : le halo de la fenêtre active pulse sur les basses de la musique (nc-pouls appelle nc.halo)
---   Mode jeu auto     : un jeu s'ouvre -> mode jeu + profil Performance ; le dernier jeu fermé -> tout revient
+--   Mode jeu auto     : un jeu s'ouvre -> mode jeu ; le dernier jeu fermé -> tout revient
 --   Marque-pages      : Super + Ctrl + 1…4 attache la fenêtre active à la touche, puis la ramène d'où que tu sois
 --   Fenêtres flottantes : chaque appli flottante se rouvre à la taille et à la place où tu l'as laissée
 -- L'état qui doit survivre aux rechargements de la config est gardé dans des fichiers (session ou ~/.local/state).
@@ -113,10 +113,10 @@ end
 
 -- ── Mode jeu automatique ────────────────────────────────────────────────────
 -- Jeux reconnus : Steam / Proton (steam_app_…), gamescope, jeux Windows (….exe), sauf Roblox et Roblox Studio, qui
--- restent ouverts pendant le travail et garderaient le profil Performance. Le profil d'avant est noté dans
--- un fichier (1re ligne) : il est remis à la fermeture du dernier jeu. La 2e ligne « jeu » dit que le mode jeu a été mis
--- par ici : lui seul est coupé à la fin, et seulement s'il est toujours en place (un mode jeu mis ou changé à la main,
--- Super + Alt + G, n'est jamais défait par un automatisme).
+-- restent ouverts pendant le travail et garderaient le mode jeu. Le profil d'énergie est l'affaire de nc.mode_jeu
+-- (energie.lua). Un fichier note qu'un jeu est ouvert ; « jeu » dedans dit que le mode jeu a été mis par ici : lui seul est
+-- coupé à la fin, et seulement s'il est toujours en place (un mode jeu mis ou changé à la main, Super + Alt + G, n'est
+-- jamais défait par un automatisme).
 local JEU_AUTO = RUN .. "nc-jeu-auto"
 local MARQUE_JEU = RUN .. "nc-mode-jeu"
 
@@ -133,26 +133,23 @@ local function un_jeu_ouvert(sauf)
     return false
 end
 
--- Dernier jeu fermé : profil d'avant, et mode jeu coupé seulement si on l'a mis et qu'il est toujours là (l'utilisateur
--- l'a peut-être déjà coupé)
+-- Dernier jeu fermé : mode jeu coupé seulement si on l'a mis et qu'il est toujours là (l'utilisateur l'a peut-être déjà
+-- coupé)
 local function revenir(note)
     os.remove(JEU_AUTO)
-    local avant, par_ici = note:match("^([^\n]*)(.*)")
-    hl.exec_cmd("noctalia msg power-set " .. (avant ~= "" and avant or "balanced"))
-    if par_ici:find("jeu", 1, true) and nc.jeu and lire(MARQUE_JEU) then nc.mode_jeu() end
+    if note:find("jeu", 1, true) and nc.jeu and lire(MARQUE_JEU) then nc.mode_jeu() end
 end
 
 hl.on("window.open", function(w)
     if not est_jeu(w) or lire(JEU_AUTO) then return end
     local par_ici = not nc.jeu and not lire(MARQUE_JEU)   -- pas de mode jeu en place : c'est nous qui le mettons
-    ecrire(JEU_AUTO, (nc.profil.profil or "balanced") .. (par_ici and "\njeu" or ""))
-    hl.exec_cmd("noctalia msg power-set performance")
+    ecrire(JEU_AUTO, par_ici and "jeu" or "")
     if par_ici then nc.mode_jeu() end
 end)
 
 -- Toute fenêtre qui se ferme, pas seulement un jeu : une note sans aucun jeu ouvert ne se refermerait jamais (fenêtre qui
--- n'est plus reconnue comme un jeu, jeu disparu sans window.close). Elle garderait le profil Performance, et empêcherait
--- le prochain jeu de se déclarer.
+-- n'est plus reconnue comme un jeu, jeu disparu sans window.close). Elle garderait le mode jeu, et empêcherait le prochain
+-- jeu de se déclarer.
 hl.on("window.close", function(w)
     local note = lire(JEU_AUTO)
     if not note or un_jeu_ouvert(w and w.address) then return end   -- un autre jeu tourne encore

@@ -339,7 +339,7 @@ def ecrire(chemin, texte):
         return
     if chemin.is_symlink():
         chemin.unlink()
-    tmp = chemin.with_suffix(chemin.suffix + ".tmp")
+    tmp = chemin.with_name(f"{chemin.name}.{os.getpid()}.tmp")
     tmp.write_text(texte)
     os.replace(tmp, chemin)
 

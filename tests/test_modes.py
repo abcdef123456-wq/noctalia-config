@@ -63,7 +63,7 @@ FAUX_REGLAGES = """#!/usr/bin/env python3
 import os, re, sys
 d = os.environ["FAUX_ETAT"]
 open(d + "/journal", "a").write("nc-reglages " + " ".join(sys.argv[1:]) + "\\n")
-f = os.environ["XDG_CONFIG_HOME"] + "/nc/reglages.conf"
+f = os.environ["HOME"] + "/.config/nc/reglages.conf"
 try: l = [x for x in open(f).read().splitlines() if not x.startswith(sys.argv[2] + "=")]
 except OSError: l = []
 if sys.argv[1] == "set": l.append(sys.argv[2] + "=" + sys.argv[3])
@@ -86,7 +86,7 @@ class Base(unittest.TestCase):
         self.env = dict(os.environ, HOME=str(r / "home"), XDG_CONFIG_HOME=str(r / "config"), XDG_STATE_HOME=str(r / "state"),
                         XDG_DATA_HOME=str(r / "data"), XDG_CACHE_HOME=str(r / "cache"), XDG_RUNTIME_DIR=str(r / "run"),
                         TMPDIR=str(r / "tmp"), NC_MODES_OUTILS=str(r / "outils"), FAUX_ETAT=str(r / "faux"), NC_LANGUE="fr")
-        self.conf = r / "config/nc/reglages.conf"
+        self.conf = r / "home/.config/nc/reglages.conf"                  # comme nc-reglages : jamais sous XDG_CONFIG_HOME
         self.modes = r / "config/nc/modes.json"
         self.etat = r / "state/nc/modes-etat.json"
 
@@ -327,6 +327,85 @@ class Appliquer(Base):
         self.assertEqual(self.journal(), [])
 
 
+class Echecs(Base):
+    """Un outil qui échoue : rien n'est oublié, rien n'est annoncé à tort."""
+
+    def casser(self, nom, corps):
+        f = self.r / "outils" / nom
+        bon = f.read_text()
+        f.write_text("#!/bin/sh\n" + corps)
+        self.addCleanup(f.write_text, bon)
+        return lambda: f.write_text(bon)
+
+    def tout(self, energie=""):
+        self.reglages(FONDS_JOUR_NUIT="oui", NOTIFS_IA="non")
+        return self.creer("Travail", dnd="oui", energie=energie, fond="nuit", notifs_ia="oui")
+
+    def test_restauration_ratee_gardee_puis_reessayee(self):
+        i = self.tout("calme")
+        self.nc("activer", i, "--dnd", "non")
+        reparer = [self.casser(n, "exit 1\n") for n in ("nc-fond-jour-nuit", "nc-reglages")]
+        r, code = self.nc("sortir", "--dnd", "oui")
+        self.assertEqual((code, r["ok"], r["actif"], r["dnd"]), (1, False, i, "non"))
+        self.assertIn("Travail", r["erreur"])
+        self.assertIn("le fond d'écran et l'IA sur les notifications", r["erreur"])
+        e = json.loads(self.etat.read_text())
+        self.assertEqual((e["actif"], e["dnd"], e["energie"], e["fond"], e["notifs_ia"]),
+                         (i, None, None, {"avant": "", "pose": "nuit"}, {"avant": "non", "pose": "oui"}))
+        autre = self.creer("Autre")                                       # changer de mode n'oublie rien non plus
+        r, code = self.nc("activer", autre, "--dnd", "non")
+        self.assertEqual((code, r["actif"], self.nc("etat")[0]["actif"]), (1, i, i))
+        for f in reparer:
+            f()
+        r, code = self.nc("sortir", "--dnd", "non")
+        self.assertEqual((code, r["ok"], r["actif"], r["dnd"]), (0, True, None, None))
+        self.assertEqual((self.impose(), self.faux_etat("actif")), ("", ""))
+        self.assertIn("NOTIFS_IA=non", self.conf.read_text())
+        self.assertFalse(self.etat.exists())
+
+    def test_reglage_du_fond_coupe_pendant_le_mode(self):
+        i = self.tout()
+        self.nc("activer", i, "--dnd", "non")
+        e = json.loads(self.etat.read_text())
+        self.etat.write_text(json.dumps(dict(e, fond={"avant": "jour", "pose": "nuit"})))
+        self.reglages(FONDS_JOUR_NUIT="non", NOTIFS_IA="oui")
+        self.assertTrue(self.nc("sortir", "--dnd", "oui")[0]["ok"])
+        self.assertIn("nc-fond-jour-nuit imposer aucun", self.journal())    # « jour » serait refusé sans fin
+
+    def test_energie_coupee_en_route_defaite_a_la_sortie(self):
+        """nc-energie arrêté après une partie des étapes : il se dit actif avec des changements restants."""
+        i = self.creer("Travail", energie="calme")
+        reparer = self.casser("nc-energie", 'case "$1" in\n'
+                              'liste) if [ -e "$FAUX_ETAT/actif" ]; then echo \'{"actif": "calme"}\'; else echo \'{"actif": null}\'; fi ;;\n'
+                              'appliquer) cp "$XDG_STATE_HOME/nc/modes-etat.json" "$FAUX_ETAT/pendant"; printf calme > "$FAUX_ETAT/actif"; kill -9 $$ ;;\nesac\n')
+        r, _ = self.nc("activer", i, "--dnd", "non")
+        self.assertTrue(any("non appliqué" in m for m in r["messages"]))
+        attendu = {"pose": "calme", "avant_actif": None, "partiel": True}
+        self.assertEqual(json.loads((self.r / "faux/pendant").read_text())["energie"], attendu)      # noté AVANT l'appel
+        self.assertEqual(json.loads(self.etat.read_text())["energie"], attendu)
+        reparer()
+        self.nc("sortir", "--dnd", "non")
+        self.assertIn("nc-energie revenir --json", self.journal())
+        self.assertEqual(self.faux_etat("actif"), "")
+
+    def test_energie_refusee_rien_a_defaire(self):
+        i = self.creer("Travail", energie="calme")
+        self.casser("nc-energie", 'case "$1" in liste) echo \'{"actif": null}\' ;; *) echo \'{"erreur": "refus"}\'; exit 1 ;; esac\n')
+        r, _ = self.nc("activer", i, "--dnd", "non")
+        self.assertEqual(r["messages"], ["Profil d'énergie non appliqué : refus"])
+        self.assertIsNone(json.loads(self.etat.read_text())["energie"])
+
+    def test_fond_et_ia_refuses_a_l_entree_sont_dits(self):
+        i = self.tout()
+        for n in ("nc-fond-jour-nuit", "nc-reglages"):
+            self.casser(n, "exit 1\n")
+        r, code = self.nc("activer", i, "--dnd", "non")
+        self.assertEqual((code, r["ok"]), (0, True))
+        self.assertEqual(r["messages"], ["Fond d'écran non changé.", "IA sur les notifications non changée."])
+        e = json.loads(self.etat.read_text())
+        self.assertEqual((e["fond"], e["notifs_ia"]), (None, None))
+
+
 class MainsLibres(Base):
     """Cas 1 : ce que l'utilisateur change à la main pendant le mode n'est pas écrasé à la sortie."""
 
@@ -417,7 +496,7 @@ class FondImpose(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="nf-", dir=_isolation.dossier_court())
         self.addCleanup(self.tmp.cleanup)
         r = Path(self.tmp.name)
-        for s in ("home", "config/nc", "state", "run", "tmp"):
+        for s in ("home/.config/nc", "config", "state", "run", "tmp"):
             (r / s).mkdir(parents=True)
         (r / "run/nc-ecran-eteint").write_text("")
         self.r = r
@@ -432,7 +511,7 @@ class FondImpose(unittest.TestCase):
         f = self.r / "state/nc/fond-impose"
         self.assertEqual(self.lancer("imposer", "nuit"), 1)               # réglage coupé : refusé
         self.assertFalse(f.exists())
-        (self.r / "config/nc/reglages.conf").write_text("FONDS_JOUR_NUIT=oui\n")
+        (self.r / "home/.config/nc/reglages.conf").write_text("FONDS_JOUR_NUIT=oui\n")
         self.assertEqual(self.lancer("imposer", "nuit"), 0)
         self.assertEqual(f.read_text(), "nuit\n")
         self.assertEqual(self.lancer("imposer", "jour"), 0)
@@ -443,7 +522,7 @@ class FondImpose(unittest.TestCase):
         self.assertEqual(self.lancer("imposer", "aucun"), 0)
         self.assertFalse(f.exists())
         self.assertEqual([p.name for p in f.parent.iterdir()], [])
-        (self.r / "config/nc/reglages.conf").write_text("FONDS_JOUR_NUIT=non\n")
+        (self.r / "home/.config/nc/reglages.conf").write_text("FONDS_JOUR_NUIT=non\n")
         self.assertEqual(self.lancer("imposer", "aucun"), 0)              # « aucun » marche toujours (rendre la main)
 
 
@@ -466,7 +545,7 @@ class Reglage(unittest.TestCase):
         self.assertIn('Modes.pagePossible ? ["concentration"] : []', sans("Etat.qml"))
         self.assertIn("concentration: pConcentration", sans("Ile.qml"))
         self.assertIn("Component { id: pConcentration; PageConcentration {} }", sans("Ile.qml"))
-        self.assertIn("Modes.ouvrirPage()", sans("Centre.qml"))
+        self.assertIn("Modes.ouvrirPage(Etat.controleEcran)", sans("ControleOutils.qml"))
         self.assertIn("visible: Modes.pastille", sans("Compact.qml"))
         self.assertIn("Modes.nomVisible", sans("Compact.qml"))
         self.assertIn("Partage.silence ? \"\" : actifNom", sans("Modes.qml"))
@@ -477,7 +556,7 @@ class Reglage(unittest.TestCase):
         self.assertNotRegex(code, r"(?m)^\s*Text \{|RichText|StyledText|AutoText")
         self.assertIn("maximumLength: 24", sans("PageConcentration.qml"))
         # Pas de nouveau component inline dans un fichier existant
-        for n in ("Etat.qml", "Ile.qml", "Centre.qml", "Compact.qml"):
+        for n in ("Etat.qml", "Ile.qml", "Compact.qml"):
             neuf = subprocess.run(["git", "diff", "-U0", "HEAD", "--", str(qml / n)], cwd=REPO, capture_output=True, text=True).stdout
             self.assertNotRegex("\n".join(l for l in neuf.splitlines() if l.startswith("+")), r"\bcomponent\s+\w+\s*:")
 

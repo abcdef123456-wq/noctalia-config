@@ -181,13 +181,6 @@ def appel_en_cours(carte):
     return False
 
 
-def meilleur_a2dp(profils):
-    for p in ("a2dp-sink-aac", "a2dp-sink-sbc_xq", "a2dp-sink"):
-        if p in profils:
-            return p
-    return None
-
-
 class Evenements:
     """pactl subscribe (et, si possible, journalctl -k) dans une file, lus par un seul consommateur."""
 
@@ -232,7 +225,7 @@ def journal_lisible():
 
 def reconnecter(carte, ev, appel_connu=None):
     """disconnect, pause, connect, attente de la carte, puis headset-head-unit si un appel est en cours. Renvoie un mot :
-    « fait », « sans-appel » (reconnecté, WirePlumber décide) ou « echec »."""
+    « fait » (le profil d'appel est vraiment revenu), « sans-appel » (reconnecté, WirePlumber décide) ou « echec »."""
     mac = mac_de(carte)
     if not mac:
         return "echec"
@@ -260,9 +253,13 @@ def reconnecter(carte, ev, appel_connu=None):
         return "sans-appel"
     time.sleep(CALME)
     c = cartes().get(carte)
-    if c and APPEL in c["profils"]:
-        lancer(["pactl", "set-card-profile", carte, APPEL])
-    return "fait"
+    if not c or APPEL not in c["profils"] or lancer(["pactl", "set-card-profile", carte, APPEL])[0]:
+        return "echec"
+    for _ in range(10):                      # le changement de profil arrive un peu après la réponse de pactl
+        if cartes().get(carte, {}).get("profil") == APPEL:
+            return "fait"
+        time.sleep(CALME / 4)
+    return "echec"
 
 
 def notifier(mac):

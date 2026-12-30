@@ -274,6 +274,7 @@ CapsuleIle {
                                 font.features: ({ "tnum": 1 })
                             }
                         }
+                        TemoinsIle { anchors.verticalCenter: parent.verticalCenter; visible: presents && !ile.etroite }
                     }
                 }
                 Bouton {

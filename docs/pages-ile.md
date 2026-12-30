@@ -32,7 +32,9 @@ Les **Réglages** gardent leur propre fenêtre (`Super + Alt + ,`). Une action q
 continue d’afficher un statut discret.
 
 Dans `nc-settings` (ou `nc-reglages`), **Pages de l’île** (île Quickshell seulement : le plugin Noctalia n'a pas ces
-pages) permet d’activer ou masquer chaque page de l’île. Les choix sont conservés
+pages) permet d’activer ou masquer chaque page de l’île : Musique, Notifications, Santé, Presse-papiers, Agents IA,
+JARVIS, Appel et Terminal. Le son, le réseau, Bluetooth, la batterie, le système, l’agenda, la météo, le minuteur et les
+fenêtres sont au Centre de contrôle (`Super + C`), qui les ouvre aussi depuis la barre et le Spotlight. Les choix sont conservés
 dans `~/.config/nc/reglages.conf` et relus sans redémarrage. Un « oui » déjà réglé est gardé. Exemple :
 
 ```sh
@@ -41,8 +43,7 @@ nc-settings set ILE_PAGE_MUSIQUE non
 nc-settings reset ILE_PAGE_ASSISTANT
 ```
 
-Désactiver une page masque son accès sur l’île. Les réglages rapides restent disponibles dans le panneau Centre de
-contrôle (`Super + C`). Si la page ouverte est désactivée, l’île choisit une page encore disponible. Si elles sont
+Désactiver une page masque son accès sur l’île. Si la page ouverte est désactivée, l’île choisit une page encore disponible. Si elles sont
 toutes désactivées, elle se referme et reste en pilule ; le Spotlight reste disponible.
 Les onglets défilent si nécessaire et suivent la page active. Les flèches et la molette changent de page ; les
 thèmes à navigation horizontale ajoutent un raccourci par points si plus de quatre pages sont disponibles.
@@ -335,24 +336,16 @@ Le Centre de contrôle, les Réglages et les autres panneaux gardent la palette 
 La page Agents affiche seulement les sessions non terminées. Les transitions de fin et leur notification sont
 conservées ; une session qui reprend son travail réapparaît. Aucun fichier d’historique n’est supprimé.
 
-La page Météo : position estimée par ipwho.is d'après ton IP (ville vide ou « auto »), météo par Open-Meteo.
-Une ville saisie n'envoie que son nom à Open-Meteo. Ville introuvable : message dans la page, aucun appel à ipwho.is.
+La météo du Centre de contrôle : position estimée par ipwho.is d'après ton IP (ville vide ou « auto »), météo par Open-Meteo.
+Une ville saisie n'envoie que son nom à Open-Meteo. Ville introuvable : message dans le tiroir, aucun appel à ipwho.is.
 
 Validation isolée : `python3 -B -m unittest tests.test_island_pages tests.test_assistant_page -q`.
 Les essais QML nécessitent Quickshell et QtTest (dépendance de test uniquement).
 
-## Ancienne page Centre de contrôle (optionnelle)
+## Modes Concentration
 
-Dans cette page réactivable depuis les réglages de l’île, le crayon en haut à droite ouvre le mode édition.
-Chaque module (connexions, musique, nuit, mode jeu, luminosité, volume, énergie) montre un œil (masquer) et
-deux flèches (monter, descendre) ; les modules masqués
-sont listés en dessous, un clic les remontre ; « Réinitialiser » rend la disposition de départ, « Terminer » ferme le
-mode. Au moins un module reste visible. Clavier : ↑ ↓ choisissent un module, Maj + ↑ ↓ le déplacent, Espace ou Entrée
-le masquent ou le remontrent, Échap termine ; les boutons portent un nom d’accessibilité et une infobulle s’affiche
-en bas pendant le survol. Les modules se rangent en lignes de 168 points (deux pastilles s’empilent, les glissières se
-partagent le reste de la ligne, l’énergie prend un bandeau) : sans changement, la disposition est exactement celle
-d’avant. L’ordre et les modules masqués sont gardés dans `~/.local/state/nc/ile/centre.json` (`nc-ile-memo`, fichier
-privé écrit d’un bloc) et relus au démarrage de l’île.
+Centre de contrôle → Concentration → **Créer et régler mes modes** ouvre la page des modes dans l’île : créer, régler,
+renommer, supprimer. Un clic sur un mode, là ou dans le Centre, l’active ou le quitte.
 
 ## Notifications
 

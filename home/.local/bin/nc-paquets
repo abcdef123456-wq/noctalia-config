@@ -98,9 +98,10 @@ details() {   # source<TAB>paquet<TAB>version actuelle<TAB>nouvelle ; « local �
   elif [ "$pm" = zypper ]; then
     # openSUSE : sans root, zypper ne rafraîchit pas les dépôts ; la liste vient de leur cache (rafraîchi par la mise à
     # jour elle-même, ou par le service de rafraîchissement de la distribution). Sortie XML : indépendante de la langue.
-    # Codes 100 et plus : des informations (mises à jour, redémarrage), pas des échecs
+    # Codes 100 à 103 : des informations (mises à jour, redémarrage), pas des échecs ; 104 et plus, une liste
+    # incomplète ou un zypper interrompu (105, 137…)
     sortie="$(zypper --non-interactive --no-refresh --xmlout list-updates 2>/dev/null)"; c=$?
-    [ "$c" = 0 ] || [ "$c" -ge 100 ] || echec depot
+    case "$c" in 0|10[0-3]) ;; *) echec depot ;; esac
     printf '%s\n' "$sortie" | grep '<update ' | grep 'kind="package"' |
       while IFS= read -r l; do
         n="$(sed -n 's/.* name="\([^"]*\)".*/\1/p' <<<"$l")"; v="$(sed -n 's/.* edition="\([^"]*\)".*/\1/p' <<<"$l")"
@@ -540,19 +541,21 @@ attente_arch() {
   return "$err"
 }
 
-# dnf (et Nobara), zypper, après la synchronisation : le nombre de paquets à mettre à jour, ou « ? » si on n'a pas pu
+# dnf (et Nobara), apt, zypper, après la synchronisation : le nombre de paquets à mettre à jour, ou « ? » si on n'a pas pu
 # le savoir (l'instantané, par prudence). dnf en root (sudo -n, juste après « sudo dnf makecache --refresh » : le mot
 # de passe est encore en mémoire, rien n'est redemandé) : sans root, dnf5 lit le cache de l'utilisateur
 # (~/.cache/libdnf5), même expiré, pas celui de root que makecache vient de rafraîchir, et un vieux cache qui dit 0
 # sautait l'instantané. sudo -n refusé : compte inconnu
-attente_rpm() {
+attente_depots() {
   local s c
   if [ "$pm" = dnf ]; then
     s="$(sudo -n dnf -q check-update -C 2>/dev/null)"; c=$?
     case "$c" in 0) echo 0 ;; 100) printf '%s\n' "$s" | awk 'NF == 3 && $1 ~ /\./' | grep -c . ;; *) echo "?" ;; esac
+  elif [ "$pm" = apt ]; then
+    if s="$(LC_ALL=C apt list --upgradable 2>/dev/null)"; then printf '%s\n' "$s" | grep -c 'upgradable from'; else echo "?"; fi
   else
     s="$(zypper --non-interactive --no-refresh --xmlout list-updates 2>/dev/null)"; c=$?
-    if [ "$c" = 0 ] || [ "$c" -ge 100 ]; then printf '%s\n' "$s" | grep '<update ' | grep -c 'kind="package"'; else echo "?"; fi
+    case "$c" in 0|10[0-3]) printf '%s\n' "$s" | grep '<update ' | grep -c 'kind="package"' ;; *) echo "?" ;; esac
   fi
 }
 
@@ -698,7 +701,7 @@ case "$action" in
     elif [ "$pm" = dnf ]; then
       # dnf et Nobara : la synchronisation d'abord, pour décider de l'instantané sur un compte à jour
       if etape sudo dnf makecache --refresh; then
-        attente="$(attente_rpm)"
+        attente="$(attente_depots)"
         if command -v nobara-sync >/dev/null; then
           # Nobara : son outil fait la mise à jour et ses corrections (dnf seul est déconseillé par Nobara)
           if [ "$attente" = 0 ] || instantane; then etape nobara-sync cli || noter $?; else annule=1; fi
@@ -713,7 +716,7 @@ case "$action" in
       # apt : la synchronisation d'abord, puis l'instantané seulement s'il y a quelque chose à mettre à jour
       if etape sudo apt update; then
         synchro_faite
-        if [ "$(LC_ALL=C apt list --upgradable 2>/dev/null | grep -c 'upgradable from')" = 0 ] || instantane; then
+        if [ "$(attente_depots)" = 0 ] || instantane; then
           etape sudo apt full-upgrade || noter $?
         else annule=1; fi
       else noter $?; fi
@@ -724,7 +727,7 @@ case "$action" in
       case "$os_id" in opensuse-leap|sles|sled) zyp=up ;; *) zyp=dup ;; esac
       if etape sudo zypper refresh; then
         synchro_faite
-        if [ "$(attente_rpm)" = 0 ] || instantane; then etape sudo zypper "$zyp" || noter $?; else annule=1; fi
+        if [ "$(attente_depots)" = 0 ] || instantane; then etape sudo zypper "$zyp" || noter $?; else annule=1; fi
       else noter $?; fi
     elif command -v flatpak >/dev/null; then
       # Flatpak seul (Silverblue, une distribution que nc-paquets ne connaît pas) : pas un échec

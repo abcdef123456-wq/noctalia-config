@@ -49,22 +49,22 @@ SCENARIO = """
             if (debut >= 0 && r[cle] < 0 && !p.visible) r[cle] = t - debut
         })
     }
-    // 1. Fermée, Super + C puis une page (comme « ipc call ile page systeme ») : un même tour, la page Système
-    Etat.basculer(nom, true); Etat.aller("systeme")
-    ouverture("systeme", "page")
+    // 1. Fermée, Super + C puis une page (comme « ipc call ile page presse ») : un même tour, la page Presse-papiers
+    Etat.basculer(nom, true); Etat.aller("presse")
+    ouverture("presse", "page")
     plus(900, function() {
         r.commandesApres = reglages().visible && points().visible
-        // d'une page montrée à la précédente (Son), la page glisse toujours
+        // d'une page montrée à la précédente (Notifications), la page glisse toujours
         Etat.changerVue(-1)
         r.glisse = page(Etat.vueActive).y
     })
-    plus(1700, function() { Etat.aller("son") })
-    // 2. Super + R sur la page Son
-    plus(2500, function() { Etat.chercher(nom); fondu("son", "fonduSpot") })
-    // 3. Du Spotlight vers une page (résultat « Système ») : l'île est déjà large
-    plus(3300, function() { Etat.aller("systeme"); ouverture("systeme", "spotPage") })
+    plus(1700, function() { Etat.aller("notifications") })
+    // 2. Super + R sur la page Notifications
+    plus(2500, function() { Etat.chercher(nom); fondu("notifications", "fonduSpot") })
+    // 3. Du Spotlight vers une page (résultat « Presse-papiers ») : l'île est déjà large
+    plus(3300, function() { Etat.aller("presse"); ouverture("presse", "spotPage") })
     // 4. Fermeture
-    plus(4200, function() { Etat.fermer(); fondu("systeme", "fonduFermeture") })
+    plus(4200, function() { Etat.fermer(); fondu("presse", "fonduFermeture") })
     // 5. Survol de la pilule fermée : la loupe reste invisible tant que l'île n'a pas gagné 20 px (largeurRepos : la
     //    pilule au repos, celle du thème s'il en dessine une)
     plus(5000, function() {
@@ -88,7 +88,7 @@ def charger_rendu():
 
 # Thème (STYLE) : défaut, pilule dessinée par le thème, île sans thème (un nom inconnu)
 STYLES = ("noctalia", "kanagawa", "sans-theme")
-PAGES = "ILE_PAGE_SON=oui\nILE_PAGE_SYSTEME=oui\n"
+PAGES = "ILE_PAGE_PRESSE=oui\n"
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")

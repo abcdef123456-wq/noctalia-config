@@ -1,19 +1,16 @@
 import QtQuick
 
-// Une fenêtre bornée autour de la page active, même sur Recharge (140 px).
+// Une fenêtre bornée autour de la page active, même sur une page basse (150 px).
 Item {
     id: navigation
     property var pages: []
     property int courant: 0
     signal choisir(string nom)
-    // Nom lu par un lecteur d'écran : le libellé traduit de la page, pas son identifiant (« fenetres »)
+    // Nom lu par un lecteur d'écran : le libellé traduit de la page, pas son identifiant (« presse »)
     function libelle(nom) {
         var l = ({
-            musique: ["Musique", "Music"], claude: ["Claude", "Claude"], minuteur: ["Minuteur", "Timer"], charge: ["Batterie", "Battery"],
-            centre: ["Centre de contrôle", "Control Center"], assistant: ["Assistant", "Assistant"],
-            notifications: ["Notifications", "Notifications"], son: ["Son", "Sound"], reseau: ["Réseau", "Network"],
-            bluetooth: ["Bluetooth", "Bluetooth"], systeme: ["Système", "System"], sante: ["Santé", "Health"], calendrier: ["Calendrier", "Calendar"],
-            meteo: ["Météo", "Weather"], presse: ["Presse-papiers", "Clipboard"], fenetres: ["Fenêtres", "Windows"],
+            musique: ["Musique", "Music"], claude: ["Claude", "Claude"], assistant: ["Assistant", "Assistant"],
+            notifications: ["Notifications", "Notifications"], sante: ["Santé", "Health"], presse: ["Presse-papiers", "Clipboard"],
             appel: ["Appel", "Call"], terminal: ["Terminal", "Terminal"], resume: ["Résumé", "Summary"], concentration: ["Concentration", "Focus"]
         })[nom]
         return l ? Reglages.t(l[0], l[1]) : nom

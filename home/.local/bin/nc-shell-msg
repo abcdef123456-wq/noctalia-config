@@ -42,14 +42,14 @@ sans_flou() {
 
 case "${1:-}" in
   menu)                                       # recherche : Spotlight de l'île Quickshell, sinon lanceur Noctalia
-    ile_prete && exec qs -c nc-ile ipc call ile recherche
+    ile_prete && qs -c nc-ile ipc call ile recherche && exit 0       # île lancée mais pas encore prête : le repli
     nmsg panel-toggle nc/launcher:main ;;
   session)         nmsg session lock-and-suspend ;;
   lock)            nmsg session lock ;;
   power-cycle)     nmsg power-cycle ;;
   control-center)                             # panneau Centre de contrôle dédié : ouverture, ou fermeture
     # Centre de contrôle Quickshell (panneau dédié), sinon île du plugin Noctalia
-    ile_prete && exec qs -c nc-ile ipc call ile controle
+    ile_prete && qs -c nc-ile ipc call ile controle && exit 0
     if noctalia msg status 2>/dev/null | grep -q '"activePanelId": *"nc/ile:centre"'; then
       nmsg plugin nc/ile:centre all fermer
     fi
@@ -59,11 +59,11 @@ case "${1:-}" in
     page="${2:-centre}"; repli="${3:-}"
     if ile_prete; then
       if pointeur=$(hyprctl -j cursorpos 2>/dev/null) && [ -n "$pointeur" ]; then
-        exec qs -c nc-ile ipc call ile controleWidget "$page" "$repli" "$pointeur"
-      fi
-      [ "$page" = centre ] && exec qs -c nc-ile ipc call ile controle
-      [ -n "$repli" ] && exec qs -c nc-ile ipc call ile pageOu "$page" "$repli"
-      exec qs -c nc-ile ipc call ile page "$page"
+        set -- controleWidget "$page" "$repli" "$pointeur"
+      elif [ "$page" = centre ]; then set -- controle
+      elif [ -n "$repli" ]; then set -- pageOu "$page" "$repli"
+      else set -- page "$page"; fi
+      qs -c nc-ile ipc call ile "$@" && exit 0
     fi
     [ -n "$repli" ] && page="$repli"
     case "$page" in

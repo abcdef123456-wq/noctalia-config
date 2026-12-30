@@ -182,7 +182,7 @@ if(etape===1){attente++;if(attente<8)return
 
 
 class FichiersIle(unittest.TestCase):
-    """La carte est câblée : fonction ipc de shell.qml, île étirée en carte (Ile.qml), bouton de la page Système ; la
+    """La carte est câblée : fonction ipc de shell.qml, île étirée en carte (Ile.qml), bouton du tiroir Système du Centre ; la
     carte est un fichier à part (le rechargement à chaud ne connaît pas les nouveaux composants internes)."""
     def test_cablage(self):
         shell = (QML / "shell.qml").read_text()
@@ -190,7 +190,7 @@ class FichiersIle(unittest.TestCase):
         ile = (QML / "Ile.qml").read_text()
         self.assertIn("sourceComponent: ConfirmationGpu {", ile)
         self.assertIn("ModeGraphique.demande", ile)
-        systeme = (QML / "Systeme.qml").read_text()
+        systeme = (QML / "ControleOutils.qml").read_text()
         self.assertIn('objectName: "nc-mode-graphique"', systeme)
         self.assertIn("visible: ModeGraphique.possible", systeme)
         for f in ("ConfirmationGpu.qml", "ModeGraphique.qml"):

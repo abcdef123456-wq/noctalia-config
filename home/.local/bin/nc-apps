@@ -431,8 +431,11 @@ def chercher_icone(icone):
 
 def cmd_icon(nom):
     """Icône d'une appli à partir du nom de son lecteur ou de sa fenêtre (firefox, spotify, discord…)."""
-    n = nom.lower().split(".")[0]
-    candidats = []
+    n = nom.lower().split(".instance")[0]          # firefox.instance_1_23 : un lecteur MPRIS parmi plusieurs
+    morceaux = n.split(".")
+    # org.mozilla.firefox : l'identifiant entier, puis sa fin (« org » seul prenait la première appli org.*)
+    noms = [n, morceaux[-1]] if len(morceaux) > 2 else [morceaux[0]]
+    candidats = {x: [] for x in noms}
     for app_id, path in entries().items():
         e = parse(path)
         if not e:
@@ -440,16 +443,17 @@ def cmd_icon(nom):
         argv = exec_argv(e)
         exe = os.path.basename(argv[0]).lower() if argv else ""
         ids = {app_id.lower(), app_id.lower().split(".")[-1], e.get("StartupWMClass", "").lower(), exe}
-        if n in ids:
-            candidats.insert(0, e)
-        elif app_id.lower().startswith(n):
-            candidats.append(e)
-    for e in candidats:
-        f = chercher_icone(e.get("Icon", ""))
+        for x in noms:
+            if x in ids:
+                candidats[x].insert(0, e)
+            elif app_id.lower().startswith(x):
+                candidats[x].append(e)
+    for icone in [e.get("Icon", "") for x in noms for e in candidats[x]] + noms:
+        f = chercher_icone(icone)
         if f:
             print(f)
             return
-    print(chercher_icone(n))
+    print()
 
 
 if __name__ == "__main__":

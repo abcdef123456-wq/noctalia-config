@@ -550,6 +550,50 @@ class Appliquer(Energie):
             self.assertTrue(module.revenir()["ok"])
         defaire.assert_called_once_with([("luminosite", "75")])
 
+    def test_appliquer_relit_l_etat_apres_la_question(self):
+        self.sauver_profils([dict(self.profil, reglages={"luminosite": "40"})])
+        chargeur = importlib.machinery.SourceFileLoader("nc_energie_test_question", str(SCRIPT))
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader(chargeur.name, chargeur))
+        with patch.dict(os.environ, self.env):
+            chargeur.exec_module(module)
+
+            def repondre(_question):
+                (self.etat / "lum").write_text("90\n")          # l'écran a été réglé pendant la question
+                return True
+
+            with patch.object(module, "demander", repondre):
+                self.assertTrue(module.appliquer("cours-bureautique", interactif=True)["applique"])
+        self.assertEqual(json.loads((self.tmp / "state/nc/energie-avant.json").read_text())["avant"], {"luminosite": "90"})
+        self.json("revenir")
+        self.assertEqual((self.etat / "lum").read_text().strip(), "90")
+
+    def test_appareils_aux_valeurs_differentes_laisses_tels_quels(self):
+        """Le retour n'aurait qu'une valeur pour tous : une clé qui mélange plusieurs valeurs n'est pas changée."""
+        ecrire(self.sys / "devices/system/cpu/cpufreq/policy1/energy_performance_preference", "performance")
+        ecrire(self.sys / "devices/system/cpu/cpufreq/policy1/scaling_max_freq", "3200000")
+        (self.sys / "class/net/wlan1/wireless").mkdir(parents=True)
+        self.outil("iw", 'case "$*" in "dev wlan0 get"*) echo "Power save: on" ;; *get*) echo "Power save: off" ;; esac\n')
+        self.sauver_profils([dict(self.profil, reglages={"cpu_epp": "power", "cpu_freq_max": "60", "wifi_power_save": "on",
+                                                         "luminosite": "40"})])
+        a = self.json("apercu", "cours-bureautique")
+        self.assertEqual([c["cle"] for c in a["changements"]], ["luminosite"])
+        self.assertEqual(len([x for x in a["avertissements"] if "laissé tel quel" in x]), 3, a["avertissements"])
+        avant = self.etat_materiel()
+        self.assertTrue(self.json("appliquer", "cours-bureautique", "--oui")["applique"])
+        self.assertEqual(self.etat_materiel(), dict(avant, lum="40"))
+        self.assertTrue(self.json("revenir")["ok"])
+
+    def test_etat_d_avant_inconnu_dit_une_seule_fois(self):
+        """Une valeur d'avant inconnue ne sera jamais connue : « revenir » le dit, puis n'y reste pas bloqué."""
+        fichier = self.tmp / "state/nc/energie-avant.json"
+        fichier.parent.mkdir(exist_ok=True)
+        fichier.write_text(json.dumps({"profil": "cours-bureautique", "avant": {"usb_autosuspend": None, "luminosite": "80"}}))
+        r = self.json("revenir", code=1)
+        self.assertIn("usb_autosuspend", r["message"])
+        self.assertEqual((self.etat / "lum").read_text().strip(), "80")
+        self.assertFalse(fichier.exists())
+        self.assertIsNone(self.json("liste")["actif"])
+
     def test_le_profil_logiciel_passe_avant_le_profil_de_la_plateforme(self):
         """Un service (tlp-pd, power-profiles-daemon) réécrit le profil de la plateforme en changeant de profil : celui-ci
         est donc posé APRÈS le profil du service, sinon il serait aussitôt remplacé."""

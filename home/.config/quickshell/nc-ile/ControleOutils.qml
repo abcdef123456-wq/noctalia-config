@@ -41,6 +41,7 @@ Item {
     property var conso: ({})
     readonly property var bat: conso.batterie || null
     readonly property var niveauBat: bat ? bat.pct : Etat.aBatterie ? Etat.pourcent : undefined
+    readonly property var santeBat: conso.sante || ({})
     readonly property bool chargeReelle: bat ? bat.statut === "Charging" : Etat.enCharge
     readonly property bool secteur: bat ? bat.statut !== "Discharging" : Etat.branche
     readonly property var profils: [
@@ -81,6 +82,12 @@ Item {
     }
 
     function pct(n) { return n !== undefined && n !== "" ? n + pc : eq }
+    function nb(x) { const s = Number(x).toFixed(1); return Reglages.en ? s : s.replace(".", ",") }
+    function gourmand(p) {
+        if (typeof p.watts === "number") return Reglages.t("environ ", "about ") + nb(p.watts) + " W"
+        if (typeof p.pct !== "number") return ""
+        return (p.pct < 0.1 ? "< " + nb(0.1) : nb(p.pct)) + Reglages.t(" % du processeur", "% of CPU")
+    }
     function deg(n) { return n !== undefined && n !== "" ? n + " °C" : eq }
     function go(n) { return n !== undefined && n !== "" ? n + Reglages.t(" Go", " GB") : "" }
     function capteur(n) {
@@ -96,6 +103,15 @@ Item {
         const m = Math.ceil(secondes / 60)
         return m < 60 ? m + " min" : Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0")
     }
+    // nc-meteo écrit le ciel en français : en anglais, il vient du code de l'OMM
+    readonly property var ciel: ({
+        0: "Clear", 1: "Mostly Clear", 2: "Partly Cloudy", 3: "Cloudy", 45: "Fog", 48: "Freezing Fog",
+        51: "Light Drizzle", 53: "Drizzle", 55: "Heavy Drizzle", 56: "Freezing Drizzle", 57: "Freezing Drizzle",
+        61: "Light Rain", 63: "Rain", 65: "Heavy Rain", 66: "Freezing Rain", 67: "Freezing Rain",
+        71: "Light Snow", 73: "Snow", 75: "Heavy Snow", 77: "Snow Grains", 80: "Showers", 81: "Showers",
+        82: "Heavy Showers", 85: "Snow Showers", 86: "Snow Showers", 95: "Thunderstorm", 96: "Thunderstorm with Hail",
+        99: "Thunderstorm with Hail" })
+    readonly property string texteCiel: (Reglages.en ? ciel[Etat.meteo.code] : Etat.meteo.texte) || ""
     function lancerMinuteur(minutes) {
         if (Etat.pomodoro) Etat.arreterMinuteur()
         Etat.lancerMinuteur(minutes)
@@ -111,6 +127,7 @@ Item {
     readonly property string cleMois: GoogleAgenda.cle(premier)
     readonly property var agenda: agendaActif && section === "calendrier" ? GoogleAgenda.cache[cleMois] || null : null
     readonly property var evenementsJour: evenements(jourAffiche)
+    readonly property var prochain: agendaActif && section === "calendrier" && GoogleAgenda.cache ? GoogleAgenda.prochain(Etat.minute) : null
     readonly property bool calendrierOuvert: actif && section === "calendrier" && agendaActif
     onCalendrierOuvertChanged: if (calendrierOuvert) chargerAgenda(false)
     onCleMoisChanged: if (calendrierOuvert) chargerAgenda(false)
@@ -121,27 +138,34 @@ Item {
         if (!agenda) return []
         const d = GoogleAgenda.iso(dateMois(jour))
         return agenda.events.filter(e => e.journee && e.fin ? e.debut <= d && d < e.fin : e.debut.slice(0, 10) === d)
+            .sort((a, b) => a.journee !== b.journee ? (a.journee ? -1 : 1) : a.debut < b.debut ? -1 : a.debut > b.debut ? 1 : 0)
     }
     function heureAgenda(e) {
         return e.journee ? Reglages.t("Toute la journée", "All day")
             : e.debut.slice(11, 16) + (e.fin ? " – " + e.fin.slice(11, 16) : "")
     }
-    function ouvrirFenetre(t) {
+    // Demande prête à compléter dans le chat JARVIS (le jour choisi)
+    function creerEvenement() {
+        const j = GoogleAgenda.iso(dateMois(jourAffiche))
+        AssistantEtat.brouillon = Reglages.t("Crée un événement dans mon Google Agenda le " + j + " : ", "Create an event in my Google Calendar on " + j + ": ")
+        fermerPanneau()
+        Quickshell.execDetached([Etat.bin + "nc-jarvis", "chat"])
+    }
+    function fenetre(action, t) {
         if (masque || !t || !t.address) return
         const adresse = String(t.address)
-        Quickshell.execDetached([Etat.bin + "nc-fenetre", "aller", adresse.startsWith("0x") ? adresse : "0x" + adresse])
-        fermerPanneau()
+        Quickshell.execDetached([Etat.bin + "nc-fenetre", action, adresse.startsWith("0x") ? adresse : "0x" + adresse])
+        if (action === "aller") fermerPanneau()
     }
-    onSectionChanged: {
-        if (defilement) defilement.contentY = 0
+    function masquee(t) { return !!t.workspace && t.workspace.name === "special:reduites" }
+    function preparer() {
         if (section === "presse" && PressePapiers.active && !masque) PressePapiers.purger()
         if (section === "fenetres" && !masque) Hyprland.refreshToplevels()
+        if (section === "systeme") ModeGraphique.lire()
     }
+    onSectionChanged: { if (defilement) defilement.contentY = 0; preparer() }
     onMasqueChanged: if (!masque && section === "presse" && PressePapiers.active) PressePapiers.purger()
-    Component.onCompleted: {
-        if (section === "presse" && PressePapiers.active && !masque) PressePapiers.purger()
-        if (section === "fenetres" && !masque) Hyprland.refreshToplevels()
-    }
+    Component.onCompleted: preparer()
 
     component CarteBloc: Rectangle {
         default property alias contenu: colBloc.data
@@ -292,6 +316,20 @@ Item {
                 Valeur { libelle: Reglages.t("Température du processeur", "CPU temperature"); valeur: vue.deg(vue.systeme.temperature) }
                 Valeur { visible: !!vue.systeme.allume; libelle: Reglages.t("Allumé depuis", "Uptime"); valeur: vue.systeme.allume || "" }
                 Valeur { libelle: Reglages.t("Thème actif", "Active theme"); valeur: Couleurs.nomThemeAffiche; teinte: vue.accent }
+                // Portable à MUX : ouvre la carte de confirmation dans l'île (le changement redémarre le PC)
+                Bouton {
+                    objectName: "nc-mode-graphique"
+                    visible: ModeGraphique.possible
+                    glyphe: "developer_board"; choisi: ModeGraphique.mode === "dediee"
+                    text: Reglages.t("Mode graphique : ", "Graphics mode: ") + ModeGraphique.nom(ModeGraphique.mode)
+                    onClicked: { vue.fermerPanneau(); ModeGraphique.demander("") }
+                }
+                Bouton {
+                    objectName: "nc-controle-disposition"
+                    visible: Number(vue.systeme.clavier_nb) > 1
+                    glyphe: "keyboard"; text: Reglages.t("Disposition du clavier : ", "Keyboard layout: ") + (vue.systeme.clavier_disposition || "")
+                    onClicked: Etat.faire([Etat.bin + "nc-touches", "disposition"])
+                }
             }
 
             CarteBloc {
@@ -307,7 +345,7 @@ Item {
                 Valeur {
                     visible: typeof (vue.bat && vue.bat.watts) === "number"
                     libelle: vue.chargeReelle ? Reglages.t("Puissance de charge", "Charging power") : Reglages.t("Consommation", "Power use")
-                    valeur: visible ? vue.bat.watts + " W" : ""
+                    valeur: visible ? vue.nb(vue.bat.watts) + " W" : ""
                 }
                 Valeur {
                     readonly property real restant: vue.bat && vue.bat.restant > 0 ? vue.bat.restant
@@ -316,7 +354,60 @@ Item {
                     libelle: vue.chargeReelle ? Reglages.t("Pleine dans", "Full in") : Reglages.t("Autonomie restante", "Time remaining")
                     valeur: vue.duree(restant)
                 }
+                Valeur {
+                    objectName: "garde"
+                    visible: typeof vue.santeBat.garde === "number"
+                    libelle: Reglages.t("Capacité d'origine gardée", "Original capacity kept"); valeur: vue.pct(vue.santeBat.garde)
+                }
+                Valeur {
+                    objectName: "cycles"
+                    visible: vue.santeBat.cycles > 0
+                    libelle: Reglages.t("Cycles de charge", "Charge cycles"); valeur: String(vue.santeBat.cycles)
+                }
+                Valeur {
+                    objectName: "limite"
+                    readonly property var lim: vue.santeBat.limite || null
+                    visible: lim !== null
+                    libelle: Reglages.t("Limite de charge", "Charge limit")
+                    valeur: !lim ? "" : !lim.active ? vue.pct(100) : lim.seuil ? vue.pct(lim.seuil) : Reglages.t("Activée", "On")
+                }
+                // Seulement si l'utilitaire est installé ; son chemin, validé au démarrage, est revérifié avant sudo
+                Bouton {
+                    objectName: "nc-controle-protection"
+                    readonly property var mesure: Etat.mesureDe("protection")
+                    readonly property bool allume: Etat.valeur("protection", mesure) === "1"
+                    visible: mesure === "0" || mesure === "1"
+                    glyphe: "battery_saver"; choisi: allume
+                    text: Reglages.t("Protéger la batterie (vers 80 %) · ", "Protect battery (around 80%) · ")
+                        + (allume ? Reglages.t("Activé", "On") : Reglages.t("Désactivé", "Off"))
+                    onClicked: if (/^\/[A-Za-z0-9._\/-]+\/nc-limite-charge$/.test(Etat.limiteBin))
+                        Etat.inverser("protection", ["sudo", "-n", Etat.limiteBin, allume ? "off" : "on"])
+                }
                 ChoixProfil {}
+            }
+            CarteBloc {
+                visible: vue.section === "charge" && !vue.masque && (programmes.count > 0 || !!vue.conso.rtx)
+                Entete { visible: programmes.count > 0; text: Reglages.t("Programmes les plus gourmands (30 s)", "Busiest apps (last 30 s)") }
+                Repeater {
+                    id: programmes
+                    model: vue.section === "charge" && !vue.masque ? vue.conso.top || [] : []
+                    Valeur {
+                        required property var modelData
+                        objectName: "programme"
+                        libelle: modelData.nom || "?"; valeur: vue.gourmand(modelData)
+                    }
+                }
+                Note {
+                    objectName: "rtx"
+                    readonly property var rtx: vue.conso.rtx || null
+                    visible: rtx !== null
+                    text: !rtx ? "" : rtx.etat === "endormie" ? Reglages.t("Carte NVIDIA : endormie (0 W)", "NVIDIA GPU: asleep (0 W)")
+                        : Reglages.t("Carte NVIDIA : allumée", "NVIDIA GPU: on") + (rtx.cause ? " — " + rtx.cause : "")
+                }
+            }
+            Pourquoi {
+                width: parent.width
+                actif: vue.actif && vue.section === "charge" && !vue.masque && !!vue.bat && vue.bat.statut === "Discharging"
             }
 
             CarteBloc {
@@ -387,6 +478,12 @@ Item {
                 }
                 Note { visible: Modes.reglage && !vue.masque && Modes.message !== ""; text: visible ? Modes.message : "" }
                 Bouton {
+                    objectName: "nc-controle-modes"
+                    visible: Modes.reglage && !vue.masque
+                    glyphe: "tune"; text: Reglages.t("Créer et régler mes modes", "Create and edit my modes")
+                    onClicked: Modes.ouvrirPage(Etat.controleEcran)
+                }
+                Bouton {
                     id: pomodoro
                     glyphe: "timer"; text: Reglages.t("Démarrer un Pomodoro", "Start Pomodoro")
                     enabled: !Etat.pomodoro
@@ -418,9 +515,12 @@ Item {
                     Ico { anchors.verticalCenter: parent.verticalCenter; nom: Etat.meteo.icone || "cloud"; taille: 34; color: vue.accent }
                     Column {
                         width: parent.width - 46; spacing: 3
-                        Entete { text: !vue.masque && Etat.meteo.ville ? Etat.meteo.ville : Reglages.t("Météo locale", "Local weather") }
+                        Entete {
+                            text: !vue.masque && Etat.meteo.ville ? Etat.meteo.ville + (Etat.meteo.estimee ? Reglages.t(" (estimée)", " (estimated)") : "")
+                                : Reglages.t("Météo locale", "Local weather")
+                        }
                         Libelle { text: vue.deg(Etat.meteo.temp); color: vue.accent; font.pixelSize: 27; font.weight: Font.Bold }
-                        Note { visible: !Reglages.en && !!Etat.meteo.texte; text: Etat.meteo.texte || "" }
+                        Note { visible: vue.texteCiel !== ""; text: vue.texteCiel }
                         Note { text: Reglages.t("Ressenti ", "Feels like ") + vue.deg(Etat.meteo.ressenti) + " · " + vue.deg(Etat.meteo.min) + " / " + vue.deg(Etat.meteo.max) }
                     }
                 }
@@ -429,6 +529,15 @@ Item {
                     text: Etat.meteoErreur ? Reglages.t("Ville introuvable.", "City not found.")
                         : Etat.meteo.perime ? Reglages.t("Hors ligne · météo ancienne", "Offline · stale weather")
                         : Reglages.t("Aucune prévision disponible.", "No forecast available.")
+                }
+                Bouton {
+                    objectName: "nc-controle-ville"
+                    visible: vue.meteoActive && !vue.masque && (!!Etat.meteo.estimee || Etat.meteoErreur !== "")
+                    glyphe: "location_on"; text: Reglages.t("Choisir ma ville", "Choose my city")
+                    onClicked: {
+                        vue.fermerPanneau()
+                        Quickshell.execDetached(["qs", "-c", "nc-ile", "ipc", "call", "ile", "reglagesChercher", Reglages.t("Ville de la météo", "Weather city")])
+                    }
                 }
                 Row {
                     id: previsions
@@ -454,6 +563,7 @@ Item {
                             ? ({ "lun.": "Mon", "mar.": "Tue", "mer.": "Wed", "jeu.": "Thu", "ven.": "Fri", "sam.": "Sat", "dim.": "Sun" })[modelData.jour] || modelData.jour
                             : modelData.jour
                         valeur: modelData.min + "° / " + modelData.max + "°"
+                        Ico { x: 48; anchors.verticalCenter: parent.verticalCenter; nom: modelData.icone || ""; taille: 15; color: vue.texte }
                     }
                 }
             }
@@ -480,10 +590,23 @@ Item {
                         onClicked: vue.changerMois(1)
                     }
                     Bouton {
+                        objectName: "nc-cal-actualiser"
                         visible: vue.agendaActif; width: 32; glyphe: "refresh"; nomAccessible: Reglages.t("Actualiser Google Agenda", "Refresh Google Calendar")
                         enabled: GoogleAgenda.enCours !== vue.cleMois
                         onClicked: vue.chargerAgenda(true)
                     }
+                    Bouton {
+                        objectName: "nc-cal-plus"
+                        visible: vue.agendaActif && !Reglages.iaCoupee; width: 32; glyphe: "add"
+                        nomAccessible: Reglages.t("Créer un événement avec JARVIS", "Create an event with JARVIS")
+                        onClicked: vue.creerEvenement()
+                    }
+                }
+                Note {
+                    objectName: "nc-cal-prochain"
+                    visible: vue.prochain !== null
+                    text: vue.prochain ? Reglages.t("Prochain : ", "Next: ") + vue.heureAgenda(vue.prochain) + " · " + vue.prochain.titre + " ("
+                        + new Date(vue.prochain.debut.slice(0, 4), vue.prochain.debut.slice(5, 7) - 1, vue.prochain.debut.slice(8, 10)).toLocaleDateString(Reglages.locale, "ddd d") + ")" : ""
                 }
                 Grid {
                     width: parent.width; columns: 7; spacing: 2
@@ -593,13 +716,20 @@ Item {
                 Grid {
                     width: parent.width; columns: 3; spacing: 6
                     Repeater {
-                        model: [1, 5, 10, 15, 25, 45]
+                        model: [1, 3, 5, 10, 15, 25, 30, 45, 60]
                         Bouton {
                             required property int modelData
                             width: (parent.width - 12) / 3; text: modelData + " min"
                             onClicked: vue.lancerMinuteur(modelData)
                         }
                     }
+                }
+                Bouton {
+                    objectName: "nc-controle-pomodoro"
+                    glyphe: Etat.pomodoro ? "skip_next" : "psychology"
+                    text: !Etat.pomodoro ? Reglages.t("Pomodoro : 25 min de travail, 5 de pause", "Pomodoro: 25 min focus, 5 min break")
+                        : Etat.pomoPause ? Reglages.t("Passer au travail", "Skip to focus") : Reglages.t("Passer à la pause", "Skip to break")
+                    onClicked: Etat.pomodoro ? Etat.etapePomodoro() : Etat.lancerPomodoro()
                 }
             }
 
@@ -611,12 +741,41 @@ Item {
                 Repeater {
                     id: fenetres
                     model: vue.section === "fenetres" && !vue.masque ? Hyprland.toplevels.values : []
-                    Bouton {
+                    Row {
+                        id: ligneFenetre
                         required property var modelData
-                        glyphe: modelData.workspace && modelData.workspace.name === "special:reduites" ? "visibility_off" : "web_asset"
-                        text: modelData.title || (modelData.lastIpcObject || {}).class || Reglages.t("Fenêtre", "Window")
-                        choisi: Hyprland.activeToplevel === modelData
-                        onClicked: vue.ouvrirFenetre(modelData)
+                        readonly property bool masquee: vue.masquee(modelData)
+                        width: parent.width; spacing: 4
+                        Bouton {
+                            width: parent.width - 68
+                            glyphe: ligneFenetre.masquee ? "visibility_off" : "web_asset"
+                            text: ligneFenetre.modelData.title || (ligneFenetre.modelData.lastIpcObject || {}).class || Reglages.t("Fenêtre", "Window")
+                            choisi: Hyprland.activeToplevel === ligneFenetre.modelData
+                            onClicked: vue.fenetre("aller", ligneFenetre.modelData)
+                        }
+                        Bouton {
+                            width: 30; glyphe: ligneFenetre.masquee ? "visibility" : "visibility_off"
+                            nomAccessible: ligneFenetre.masquee ? Reglages.t("Ramener la fenêtre", "Show window") : Reglages.t("Masquer la fenêtre", "Hide window")
+                            onClicked: vue.fenetre("basculer", ligneFenetre.modelData)
+                        }
+                        Bouton {
+                            width: 30; glyphe: "close"; critique: true
+                            nomAccessible: Reglages.t("Fermer la fenêtre", "Close window")
+                            onClicked: vue.fenetre("fermer", ligneFenetre.modelData)
+                        }
+                    }
+                }
+                Row {
+                    visible: fenetres.count > 0; width: parent.width; spacing: 6
+                    Bouton {
+                        width: (parent.width - 6) / 2; text: Reglages.t("Tout masquer", "Hide all")
+                        enabled: fenetres.model.some(t => !vue.masquee(t))
+                        onClicked: Quickshell.execDetached([Etat.bin + "nc-fenetre", "tout-masquer"])
+                    }
+                    Bouton {
+                        width: (parent.width - 6) / 2; text: Reglages.t("Tout afficher", "Show all")
+                        enabled: fenetres.model.some(t => vue.masquee(t))
+                        onClicked: Quickshell.execDetached([Etat.bin + "nc-fenetre", "tout-afficher"])
                     }
                 }
             }

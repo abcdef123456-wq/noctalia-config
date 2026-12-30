@@ -82,7 +82,7 @@ sante() {
   jour=$(date +%F)
   if ! grep -q "^$jour " "$f" 2>/dev/null; then
     mkdir -p "$(dirname "$f")"
-    { tail -n 59 "$f" 2>/dev/null; echo "$jour $pl $or"; } > "$f.tmp" && mv "$f.tmp" "$f"
+    { tail -n 59 "$f" 2>/dev/null; echo "$jour $pl $or"; } > "$f.$$.tmp" && mv "$f.$$.tmp" "$f"
   fi
   # Médiane (sort puis awk : marche avec tous les awk, mawk de Debian compris)
   tail -n 30 "$f" | awk '{ printf "%.4f\n", $2 * 100 / $3 }' | sort -n | awk -v cy="${cy:-}" '{ v[NR] = $1 } END {

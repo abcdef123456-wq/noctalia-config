@@ -5,7 +5,7 @@
 
 ETAT : fermee (pilule au repos), musique (lecteur factice dans la pilule), survol (pilule agrandie sans ouvrir de page),
 volume (affichage temporaire du volume), notifications (page Notifications ouverte), lecteur (page Musique ouverte),
-page (Système), recherche (Spotlight),
+page (Presse-papiers), recherche (Spotlight),
 themes (carrousel), epinglee (image épinglée), agent (pilule d'un agent factice). Un PNG par état : DOSSIER/ETAT.png.
 --polices : dossier de polices lu en plus, en lecture seule (défaut : $XDG_DATA_HOME/fonts ou ~/.local/share/fonts).
 --echelle N : 1 (défaut), 2 ou 3 ; l'image est N fois plus grande, dessinée à cette taille (pas agrandie après coup).
@@ -73,7 +73,7 @@ ACTIONS = {
     "volume": 'Etat.pret = true; Etat.activite("volume", 60000)',
     "notifications": 'ouvrirPage(nom, "notifications")',
     "lecteur": 'ouvrirPage(nom, "musique")',
-    "page": 'ouvrirPage(nom, "systeme")',
+    "page": 'PressePapiers.ajouter({ genre: "texte", texte: "Un texte copié" }); PressePapiers.ajouter({ genre: "texte", texte: "Un autre" }); ouvrirPage(nom, "presse")',
     "recherche": 'Etat.saisie = "fir"; Etat.chercher(nom)',
     "themes": "racine.themesOuvert = true",
     "epinglee": 'racine.epingler(racine.epingleDossier + "/EssaiEpi10.png")',
