@@ -85,10 +85,10 @@ function M.svg(c)
   texte(295, haut + 387, 20, sec, 'font-style="italic"', c.tr("semaine ", "week ") .. c.semaine .. c.tr(", jour ", ", day ") .. c.t.yday)
   for i, l in ipairs(message) do texte(295, haut + 394 + 30 * i, 20, encre, 'font-style="italic"', l) end
 
-  -- La ligne du mot de passe
-  p('<path d="M116 550h358" stroke="%s" stroke-width="1.5"/>', encre)
-  texte(116, 599, 20, sec, 'font-style="italic" style="text-anchor:start"', c.tr("Mot de passe", "Password"))
-  p('<path d="M116 665h358" stroke="%s" stroke-width="1.5" stroke-dasharray="1.5 5"/></svg>', encre)
+  -- La place du mot de passe. Le champ de Noctalia dit déjà « Mot de passe » quand il est vide ; il garde 38 px, et son
+  -- « Échec de l'authentification » s'écrit 61 px plus haut, quelle que soit l'échelle : rien d'autre entre ces deux traits
+  p('<path d="M116 540h358" stroke="%s" stroke-width="1.5"/>', encre)
+  p('<path d="M116 679h358" stroke="%s" stroke-width="1.5" stroke-dasharray="1.5 5"/></svg>', encre)
   return table.concat(s)
 end
 return M
