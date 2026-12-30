@@ -116,18 +116,22 @@ Item {
         }
         Column {                             // une rangée ; deux si les noms sont trop longs
             id: boutons
-            readonly property real large: Math.max(...rangees.map(r => r.reduce((s, b) => s + largeur(b.text) + 4, -4)), 0)
+            readonly property int noms: p.banniere.boutons.length
+            readonly property bool serre: noms > 5             // une capture en a six : lettres de 11 px, moins d'espace
+            readonly property int taille: serre ? 11 : 12
+            readonly property int espace: serre ? 3 : 4
+            readonly property real large: Math.max(...rangees.map(r => r.reduce((s, b) => s + largeur(b.text) + espace, -espace)), 0)
             readonly property var rangees: {
                 const l = []
                 let place = 0
                 for (const b of p.banniere.boutons) {
-                    if (l.length === 0 || place + 4 + largeur(b.text) > 316) { l.push([]); place = -4 }
-                    l[l.length - 1].push(b); place += 4 + largeur(b.text)
+                    if (l.length === 0 || place + espace + largeur(b.text) > 324) { l.push([]); place = -espace }
+                    l[l.length - 1].push(b); place += espace + largeur(b.text)
                 }
                 return l
             }
-            function largeur(t) { return Math.min(300, Math.ceil(t.length * lettre.advanceWidth) + (p.banniere.boutons.length > 3 ? 10 : 22)) }
-            TextMetrics { id: lettre; font.family: PetalePanneaux.mono; font.pixelSize: 12; font.weight: Font.Medium; text: "M" }
+            function largeur(t) { return Math.min(300, Math.ceil(t.length * lettre.advanceWidth) + (serre ? 8 : noms > 3 ? 10 : 22)) }
+            TextMetrics { id: lettre; font.family: PetalePanneaux.mono; font.pixelSize: boutons.taille; font.weight: Font.Medium; text: "M" }
             x: Math.round(200 - width / 2); y: p.bloc - height; width: large; spacing: 4
             visible: rangees.length > 0
             Repeater {
@@ -137,7 +141,7 @@ Item {
                     required property var modelData
                     required property int index
                     anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 4
+                    spacing: boutons.espace
                     Repeater {
                         model: rangee.modelData
                         Rectangle {
@@ -149,9 +153,9 @@ Item {
                             width: boutons.largeur(modelData.text); height: 24
                             color: plein ? p.accent : p.papier; border.width: 1; border.color: p.accent
                             Mono {
-                                anchors.fill: parent; anchors.leftMargin: 4; anchors.rightMargin: 4
+                                anchors.fill: parent; anchors.leftMargin: 3; anchors.rightMargin: 3
                                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                text: bouton.modelData.text; font.weight: Font.Medium; font.capitalization: Font.AllUppercase
+                                text: bouton.modelData.text; font.pixelSize: boutons.taille; font.weight: Font.Medium; font.capitalization: Font.AllUppercase
                                 color: bouton.plein ? PetalePanneaux.surAccent : p.encre
                             }
                             MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: p.banniere.agir(bouton.modelData) }
