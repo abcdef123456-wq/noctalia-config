@@ -136,7 +136,7 @@ function M.svg(c)
     end
   end
   vifs = vifs .. '<rect x="-6.5" y="34" width="13" height="13" rx="2"/><rect x="-6.5" y="75" width="13" height="13" rx="2"/>'
-  p('<g transform="translate(800 %d) scale(%s) translate(0 59) skewX(%d) translate(0 -59)" fill="%s"><g opacity=".5" filter="url(#lc)">%s</g><g opacity=".08">%s</g>%s</g>',
+  p('<g transform="translate(800 %.2f) scale(%s) translate(0 59) skewX(%d) translate(0 -59)" fill="%s"><g opacity=".5" filter="url(#lc)">%s</g><g opacity=".08">%s</g>%s</g>',
     haut + (1 - ech) * 59, ech, c.police and 0 or -7, gauche, vifs, morts, vifs)
 
   -- Le jour, puis ton message
