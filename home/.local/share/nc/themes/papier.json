@@ -83,8 +83,8 @@
           "members": [
             "tray"
           ],
-          "fill": "surface",
-          "foreground": "on_surface",
+          "fill": "on_surface",
+          "foreground": "surface",
           "border": "on_surface",
           "border_width": 2,
           "padding": 8,
