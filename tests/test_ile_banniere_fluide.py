@@ -82,6 +82,11 @@ def progression(s, debut, fin, k):
     return (s[k] - debut[k]) / (fin[k] - debut[k]) if abs(fin[k] - debut[k]) > 0.5 else 1
 
 
+# Rayon : px au plus entre deux images. Au plus vite il fait 2,2 px dans une image de 60 Hz (moitié de la hauteur, animée en
+# temps réel) ; le saut d'avant en faisait 7
+SAUT = 3
+
+
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
 class BanniereFluide(unittest.TestCase):
     @classmethod
@@ -129,7 +134,7 @@ class BanniereFluide(unittest.TestCase):
                     for a, b in zip(s, s[1:]):
                         self.assertGreaterEqual(sens * (b[1] - a[1]), -1, f"la largeur recule à {b[0]} ms")
                         self.assertGreaterEqual(sens * (b[2] - a[2]), -1, f"la hauteur recule à {b[0]} ms")
-                        self.assertLessEqual(abs(b[3] - a[3]), 2, f"le rayon saute de {a[3]:.1f} à {b[3]:.1f} px à {b[0]} ms")
+                        self.assertLessEqual(abs(b[3] - a[3]), SAUT, f"le rayon saute de {a[3]:.1f} à {b[3]:.1f} px à {b[0]} ms")
 
     def test_heure_de_la_pilule_partie_vite(self):
         for cas, cle in ARRIVEES:
@@ -282,7 +287,7 @@ class PendantUneBanniere(unittest.TestCase):
                     self.assertGreaterEqual(min(x[4] for x in s), plancher, "le contenu s'efface pendant le changement")
                     self.assertGreater(s[-1][4], 0.99, "contenu absent à la fin")
                     for a, b in zip(s, s[1:]):
-                        self.assertLessEqual(abs(b[3] - a[3]), 2, f"le rayon saute de {a[3]:.1f} à {b[3]:.1f} px à {b[0]} ms")
+                        self.assertLessEqual(abs(b[3] - a[3]), SAUT, f"le rayon saute de {a[3]:.1f} à {b[3]:.1f} px à {b[0]} ms")
                         self.assertLessEqual(abs(b[5] - a[5]), 0.1, f"l'échelle du contenu saute à {b[0]} ms")
 
     def test_ni_clic_ni_survol_pendant_la_garde(self):
