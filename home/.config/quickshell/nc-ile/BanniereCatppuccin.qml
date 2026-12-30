@@ -16,7 +16,7 @@ Item {
     PaletteCatppuccin { id: c }
     readonly property color encre: c.melange(c.noir, .94, c.confiture)
     readonly property color sec: c.melange(encre, .80, c.pate)
-    readonly property bool long: texte.lineCount > 1        // deux lignes de texte : l'appli passe à droite du titre, la taille ne change pas
+    readonly property bool long: texte.lineCount > 1        // deux lignes de texte : l'appli prend la place de l'heure, la taille ne change pas
 
     // ── Mouvement : 330 ms pour sortir, 200 pour rentrer ──
     function part(v, debut, fin) { return Math.max(0, Math.min(1, (v - debut) / (fin - debut))) }
@@ -138,23 +138,23 @@ Item {
                 Item {
                     id: textes
                     x: 72; y: 9; width: 290
-                    height: Math.max(48, titre.y + titre.height + (texte.visible ? texte.height : 0))
+                    height: 48
                     Mot {
                         id: appli
-                        x: s.long ? quand.x - width : 0; y: s.long ? 1.5 : 0
-                        width: Math.min(implicitWidth, s.long ? 120 : quand.x - 10); height: 15
-                        text: s.banniere.appli + (s.long && quand.text ? " · " : "")
+                        x: s.long ? parent.width - width : 0; y: s.long ? 1.5 : 0
+                        width: Math.min(implicitWidth, s.long ? 96 : quand.x - 10); height: 15
+                        text: s.banniere.appli
                         font.weight: Font.ExtraBold; color: c.melange(c.confitureFond, .7, s.encre)
                     }
-                    Mot { id: quand; anchors.right: parent.right; y: appli.y; height: 15; text: s.banniere.quand }
+                    Mot { id: quand; anchors.right: parent.right; y: appli.y; height: 15; text: s.banniere.quand; visible: !s.long }
                     Mot {
                         id: titre
-                        y: s.long ? 0 : texte.visible ? 14 : 18; width: s.long ? appli.x - 10 : parent.width; height: 18
+                        y: s.long ? 0 : texte.visible ? 14 : 18; width: s.long ? appli.x - 10 : parent.width; height: 17
                         text: s.banniere.titre; font.pixelSize: 14; font.weight: Font.ExtraBold; color: s.encre
                     }
                     Mot {
                         id: texte
-                        y: titre.y + 18; width: parent.width; visible: text !== ""
+                        y: titre.y + 17; width: parent.width; visible: text !== ""; lineHeightMode: Text.FixedHeight; lineHeight: s.long ? 15.5 : 17
                         text: s.banniere.texte; font.pixelSize: s.long ? 12 : 13; wrapMode: Text.Wrap; maximumLineCount: 2
                     }
                 }
