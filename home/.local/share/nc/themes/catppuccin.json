@@ -46,7 +46,7 @@
       "thickness": 36,
       "capsule": true,
       "capsule_thickness": 0.84,
-      "capsule_padding": 14,
+      "capsule_padding": 12,
       "widget_spacing": 14,
       "capsule_group": [
         {
