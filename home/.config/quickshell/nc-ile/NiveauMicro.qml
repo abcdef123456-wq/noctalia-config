@@ -1,6 +1,6 @@
 // Niveau du micro pendant un appel (Appel.qml) : PwNodePeakMonitor de Quickshell mesure la crête du signal de la source
 // (un chiffre par image, jamais le son : rien n'est enregistré ni gardé). Ouvert seulement pendant que le niveau
-// s'affiche (actif), lu à 30 images par seconde (Pas.qml), à 0 dès l'arrêt. Sans source : la source par défaut.
+// s'affiche (actif), lu au rythme de Pas.qml, à 0 dès l'arrêt. Sans source : la source par défaut.
 import QtQuick
 import Quickshell.Services.Pipewire
 
