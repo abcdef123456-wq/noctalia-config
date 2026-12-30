@@ -150,13 +150,13 @@ function M.svg(c)
       end
     end
     if fin then
-      local rang, y, premier = sorte > .88 and 3 or sorte > .5 and 2 or 1, fin, arrete
+      local rang, y, premier = sorte > .88 and 3 or sorte > .5 and 2 or 1, math.floor(fin), arrete
       while y > -HAUT do
-        local long = (premier and 150 or 110) + hasard() * 210
+        local long = (premier and 150 or 110) + math.floor(hasard() * 210)
         local fort = hasard()
         table.insert(sortes[rang * 2 - ((premier or fort > .5) and 0 or 1)],
           string.format('<path d="M%.1f %dh%sv%dh-%sz"/>', x, y - long, rang == 3 and "1.6" or "1.2", long, rang == 3 and "1.6" or "1.2"))
-        y, premier = y - long - 14 - hasard() * 70, false
+        y, premier = y - long - 14 - math.floor(hasard() * 70), false
       end
     end
   end
