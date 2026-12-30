@@ -1,0 +1,3 @@
+Polices du thème Nord : versions réduites et renommées d'une police libre (licence OFL.txt, copyright dans chaque fichier).
+nc-fjord.ttf, nc-fjord-demi-gras.ttf, nc-fjord-etroit.ttf, nc-fjord-etroit-demi-gras.ttf, nc-fjord-fine.ttf : d'après IBM Plex Sans
+3.201 (IBM, github.com/IBM/plex), figée aux graisses 400 et 600, aux largeurs 100 et 82, et 300 (chiffres seuls), lettres latines.
