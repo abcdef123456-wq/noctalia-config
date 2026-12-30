@@ -36,12 +36,12 @@ Item {
     // Le rendu logiciel de Qt ne coupe pas une forme entièrement hors du cadre : éteinte tant qu’un rouleau la cache
     function vu(x, l) { return x < 181 + demi && x + l > 219 - demi ? 1 : 0 }
 
-    readonly property int hauteurFeuille: Math.max(66, contenu.height + (boutons.visible ? 14 : 6))
+    readonly property int hauteurFeuille: boutons.visible ? contenu.height + 11 : 66
     // Là où l’on écrit : pas de lenticelle dessous
     readonly property var zones: {
         const y = contenu.y, z = [[23, y + textes.height / 2 - 24, 56, 48], [73, y, Math.ceil(appli.contentWidth / 10) * 10, 15],
                                   [347 - Math.ceil(quand.contentWidth / 10) * 10, y, 70, 15], [73, y + 15, Math.ceil(titre.contentWidth / 10) * 10, 18]]
-        if (corps.visible) z.push([73, y + 32, Math.ceil(corps.contentWidth / 10) * 10, corps.height])
+        if (corps.text !== "") z.push([73, y + 32, Math.ceil(corps.contentWidth / 10) * 10, corps.lineCount * 14 + 2])
         if (boutons.visible) z.push([73 + boutons.x, y + boutons.y - 2, Math.min(boutons.besoin, boutons.width), boutons.height + 3])
         return z
     }
@@ -133,7 +133,7 @@ Item {
                         }
                         Column {
                             id: contenu
-                            x: 90; y: (p.hauteurFeuille - height) / 2; width: 266
+                            x: 90; y: (p.hauteurFeuille - height) / 2 - 1; width: 266
                             transform: Translate { y: 4 }
                             Column {
                                 id: textes
@@ -145,15 +145,13 @@ Item {
                                 }
                                 Mot { id: titre; width: parent.width; height: 18; verticalAlignment: Text.AlignVCenter
                                       text: p.banniere.titre; font.pixelSize: 14; font.weight: Font.Bold }
-                                Mot {
-                                    id: corps
-                                    visible: text !== ""
-                                    width: parent.width; text: p.banniere.texte
-                                    lineHeightMode: Text.FixedHeight; lineHeight: 14
-                                    wrapMode: Text.Wrap; maximumLineCount: 2
+                                Item {                       // Qt compte 3 px de plus sous la dernière ligne
+                                    width: parent.width; height: corps.lineCount * 14; visible: p.banniere.texte !== ""
+                                    Mot { id: corps; width: parent.width; text: p.banniere.texte
+                                          lineHeightMode: Text.FixedHeight; lineHeight: 14; wrapMode: Text.Wrap; maximumLineCount: 2 }
                                 }
                             }
-                            Item { width: 1; height: 5; visible: boutons.visible }
+                            Item { width: 1; height: 6; visible: boutons.visible }
                             Flow {
                                 id: boutons
                                 // Une rangée trop longue pour la colonne du texte commence au bord de la feuille
