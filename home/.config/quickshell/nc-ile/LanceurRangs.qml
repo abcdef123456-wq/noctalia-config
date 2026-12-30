@@ -88,7 +88,7 @@ Item {
     readonly property real rangChoix: (choix - tete - hauteurReponse) / ligne - .5
     property real eclat: nombre > 0 ? 1 : 0
     Behavior on eclat { enabled: base.pose; Glisse {} }
-    // Un résultat : son opacité (à l'ouverture, une ligne après l'autre ; ensuite, quand le panneau est assez grand pour lui)
+    // L'opacité d'un résultat : à l'ouverture, une ligne après l'autre ; ensuite, selon la place qu'il a (le panneau grandit, la liste défile)
     function paru(rang) {
         return Math.min(bout(t, .22 + .06 * rang, .52 + .06 * rang), bout(hauteur - tete - hauteurReponse, rang * ligne + 14, (rang + 1) * ligne))
     }

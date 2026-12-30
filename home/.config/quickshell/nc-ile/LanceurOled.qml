@@ -187,7 +187,7 @@ LanceurRangs {
                         readonly property color encre: choisi ? "#ffffff" : p.encre
                         y: index * p.ligne; width: p.largeur; height: p.ligne
                         visible: index > p.defile - 1 && index < p.defile + p.rangs
-                        opacity: p.paru(index - p.premier)
+                        opacity: p.paru(index - p.defile)
 
                         LanceurZone { id: zone; x: 8; width: p.largeur - 16; height: p.ligne; lanceur: p.lanceur; rang: rangee.index }
 

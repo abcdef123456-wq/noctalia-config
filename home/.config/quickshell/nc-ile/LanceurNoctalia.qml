@@ -224,11 +224,10 @@ LanceurRangs {
                         readonly property bool choisi: index === p.lanceur.sel
                         readonly property bool confirme: index === p.lanceur.confirmer
                         readonly property string consigne: p.consigne(modelData)
-                        readonly property int rang: index - p.premier
                         readonly property real loin: Math.min(4, Math.abs(index - p.defile - p.rangChoix))
                         y: index * p.ligne; width: p.largeur; height: p.ligne
                         visible: index > p.defile - 1 && index < p.defile + p.rangs
-                        opacity: p.paru(rang)
+                        opacity: p.paru(index - p.defile)
 
                         LanceurZone { id: zone; x: 8; width: p.largeur - 16; height: p.ligne; lanceur: p.lanceur; rang: rangee.index }
 
