@@ -52,7 +52,7 @@ Item {
                 color: Qt.alpha(PetalePanneaux.papier.hslLightness < .5 ? "black" : f.encre, .018 * Math.exp(-bord * bord / 450))
             }
         }
-        Rectangle { anchors.fill: parent; color: PetalePanneaux.papier; border.width: 1; border.color: PetalePanneaux.filet }
+        Rectangle { objectName: "nc-papier-banniere-feuillet"; anchors.fill: parent; color: PetalePanneaux.papier; border.width: 1; border.color: PetalePanneaux.filet }
         Rectangle { width: 448; height: 10; color: f.accent }
 
         // ── En-tête ──
