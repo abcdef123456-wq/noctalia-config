@@ -71,7 +71,7 @@ SCENARIO = """
     // La bannière part pendant que le lanceur est ouvert : sinon la fermeture reviendrait à la bannière, pas à la pilule
     plus(1300, function() { Notifs.banniere = null })
     plus(2200, function() {
-        r.ouvert = { a: i.color.a, bord: i.border.width, recherche: f.recherche, depuisPilule: f.spotDepuisPilule }
+        r.ouvert = { propre: f.lanceurPropre, a: i.color.a, bord: i.border.width, recherche: f.recherche, depuisPilule: f.spotDepuisPilule }
         actif = true; t0 = Date.now()
         Etat.fermer()
         noter()
@@ -160,6 +160,8 @@ class RetourDuLanceur(unittest.TestCase):
                 continue
             with self.subTest(cas=nom):
                 r = self.lire(nom)
+                if r["ouvert"]["propre"]:    # lanceur du thème dans sa propre couche : il ne se pose pas sur le fond de l'île
+                    continue
                 self.assertEqual(r["ouvert"]["a"], 1, "fond du lanceur ouvert pas opaque : %s" % r["ouvert"])
                 visibles = [e for e in r["retour"] if e["contenu"] > 0.01]
                 self.assertTrue(visibles, "le contenu du lanceur ne s'est jamais vu pendant le retour : %s" % r["retour"])

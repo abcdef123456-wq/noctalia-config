@@ -1333,7 +1333,7 @@ PanelWindow {
                 sourceComponent: TracePlanCoupe { progression: fen.fonduSpot }
             }
             Repeater {
-                model: (fen.dracula || fen.catppuccin) && fen.recherche && fen.fonduSpot < 1 ? 2 : 0
+                model: (fen.dracula || fen.catppuccin) && !fen.lanceurPropre && fen.recherche && fen.fonduSpot < 1 ? 2 : 0
                 Rectangle {
                     required property int index
                     readonly property real demi: Math.max(0, (spot.width - 4) / 2)
