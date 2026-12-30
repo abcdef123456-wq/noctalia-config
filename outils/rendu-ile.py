@@ -7,6 +7,9 @@ ETAT : fermee (pilule au repos), musique (lecteur factice dans la pilule), survo
 volume (affichage temporaire du volume), notifications (page Notifications ouverte), lecteur (page Musique ouverte),
 page (Presse-papiers), recherche (Spotlight),
 themes (carrousel), epinglee (image épinglée), agent (pilule d'un agent factice). Un PNG par état : DOSSIER/ETAT.png.
+cartes : la pilule de chaque thème pour les cartes de ChoixTheme.qml, DOSSIER/THEME.png, seulement celles qui ne sont plus
+à jour dans nc-ile/assets/iles (à y copier ensuite). Heure figée et sans date : l'image est la même en français et en anglais.
+Elles prennent les polices installées ici : les refaire sur une machine qui a celles des thèmes.
 --polices : dossier de polices lu en plus, en lecture seule (défaut : $XDG_DATA_HOME/fonts ou ~/.local/share/fonts).
 --echelle N : 1 (défaut), 2 ou 3 ; l'image est N fois plus grande, dessinée à cette taille (pas agrandie après coup).
 Le système est factice (Processeur, 8 cœurs, 16 Go, 45 °C, disque 40 %, batterie 80 %, ni Wi-Fi ni météo ni musique réels) :
@@ -19,9 +22,11 @@ layer-shell devient une fenêtre ordinaire, un petit pilote ajouté à la copie 
 posent, capture la fenêtre en PNG et quitte. Seule la copie est modifiée. Le qs lancé est arrêté par son pid, jamais par nom.
 Python 3.8 compatible."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -32,7 +37,16 @@ import json
 
 DEPOT = Path(__file__).resolve().parents[1]
 QML = DEPOT / "home/.config/quickshell/nc-ile"
-ETATS = ("fermee", "musique", "survol", "volume", "notifications", "lecteur", "page", "recherche", "themes", "epinglee", "agent", "agent-panneau")
+ETATS = ("fermee", "musique", "survol", "volume", "notifications", "lecteur", "page", "recherche", "themes", "epinglee", "agent", "agent-panneau", "cartes")
+CARTES = QML / "assets/iles"
+# Ce qui dessine la pilule au repos de chaque thème : une retouche de ces fichiers demande de refaire son image
+PILULES = {"apple": "IleApple", "brutaliste": "IleBrut", "catppuccin": "IleCatppuccin", "clair-neutre": "IleNeutre",
+           "cyberjaune": "IleCyberJaune", "dracula": "IleDracula", "everforest": "IleForet", "gruvbox": "IleGruvbox CadreGruvbox",
+           "kanagawa": "PiluleKanagawa CadreKanagawa", "matrice": "IleMatrice", "noctalia": "IleNoctalia", "nord": "IleNord",
+           "ocean": "IleOcean", "oled": "IleOled", "papier": "IlePapier", "pluie-verte": "IlePluieVerte", "retro": "IleRetro",
+           "rose-aube": "IleRoseAube", "sakura": "IleSakura", "solarized-clair": "IleSoleil", "synthwave": "IleSynthwave",
+           "tokyo": "IleTokyo", "vaporwave": "IleVapeur"}
+PILULES_COMMUN = "PetalePanneaux Couleurs CapsuleIle ControleAction Texte Ico"
 MUSIQUE = {"musique", "survol", "volume", "lecteur"}    # états avec le faux lecteur
 ATTENTE = 3000                     # ms laissées aux ressorts (ouverture, fondus) avant la capture
 LIMITE = 40                        # s : au-delà, qs est arrêté
@@ -66,8 +80,10 @@ FAUX_LECTEUR = """readonly property var lecteurs: [fauxLecteur]
 
 # Ce que fait le pilote pour chaque état (« etat » est le singleton de l'île).
 MARGE = 24
+MARGE_CARTE = 1
 ACTIONS = {
     "fermee": "",
+    "carte": "",
     "musique": "",
     "survol": "vs.instances[0].survolTenu = true",
     "volume": 'Etat.pret = true; Etat.activite("volume", 60000)',
@@ -229,6 +245,16 @@ def preparer(root, etat, reglages, palette):
         (root / "home/.config/noctalia/palettes").symlink_to(DEPOT / "home/.config/noctalia/palettes")
         (root / "home/Pictures").mkdir(parents=True, exist_ok=True)
         (root / "home/Pictures/Wallpapers").symlink_to(DEPOT / "home/Pictures/Wallpapers")
+    if etat == "carte":
+        f = ile / "Etat.qml"
+        t, n = re.subn(r"var d = new Date\(\); maintenant = d", "var d = new Date(2026, 0, 1, 12, 30); maintenant = d", f.read_text())
+        # Un rectangle opaque aux coins droits fait sortir Qt software en RGB (coins noirs) : à peine transparent, il garde l'alpha
+        g = ile / "Ile.qml"
+        u, m = re.subn(r"opacity: fen\.pilCachee \? 0 : 1\b", "opacity: fen.pilCachee ? 0 : 0.9999", g.read_text())
+        if (n, m) != (1, 1):
+            raise SystemExit("rendu-ile : l'heure d'Etat.qml ou l'opacité d'Ile.qml a changé, l'image des cartes ne se fait plus")
+        f.write_text(t)
+        g.write_text(u)
     if etat == "epinglee":
         # image d'essai (dégradé 1200 x 700, plus grande que la borne de 40 % de l'écran factice) au nom que l'île accepte ;
         # le ménage du démarrage est retiré de la copie, sinon il l'effacerait avant l'épinglage
@@ -324,16 +350,17 @@ def lire_png(chemin):
     return w, h, bpp, lignes
 
 
-def ecrire_png(chemin, w, h, bpp, lignes):
+def ecrire_png(chemin, w, h, bpp, lignes, commentaire=""):
     def bloc(k, c):
         return struct.pack(">I", len(c)) + k + c + struct.pack(">I", zlib.crc32(k + c) & 0xffffffff)
     brut = b"".join(b"\0" + l for l in lignes)
     Path(chemin).write_bytes(b"\x89PNG\r\n\x1a\n" + bloc(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2 if bpp == 3 else 6, 0, 0, 0))
+                             + (bloc(b"tEXt", b"Comment\0" + commentaire.encode("latin-1")) if commentaire else b"")
                              + bloc(b"IDAT", zlib.compress(brut)) + bloc(b"IEND", b""))
 
 
-def recadrer(png, cadre, forcer_alpha=False):
-    """Ne garde de la fenêtre que l'île et MARGE px autour (contour, lueur) ; hors fenêtre : noir.
+def recadrer(png, cadre, forcer_alpha=False, marge=MARGE):
+    """Ne garde de la fenêtre que l'île et « marge » px autour (contour, lueur) ; hors fenêtre : noir.
     forcer_alpha : si Qt a écrit du RGB (le transparent est devenu noir), rend du RGBA : opaque dans le cadre de l'île, transparent autour."""
     x, y, ew, eh, pw, ph = cadre
     w, h, bpp, lignes = lire_png(png)
@@ -343,8 +370,8 @@ def recadrer(png, cadre, forcer_alpha=False):
         lignes = [b"".join(l[i:i + 3] + (b"\xff" if gauche <= i // 3 < droite and haut <= j < bas else b"\0")
                            for i in range(0, w * 3, 3)) for j, l in enumerate(lignes)]
         bpp = 4
-    x0, y0 = int(round((x - MARGE) * e)), int(round((y - MARGE) * e))
-    lw, lh = int(round((ew + 2 * MARGE) * e)), int(round((eh + 2 * MARGE) * e))
+    x0, y0 = int(round((x - marge) * e)), int(round((y - marge) * e))
+    lw, lh = int(round((ew + 2 * marge) * e)), int(round((eh + 2 * marge) * e))
     noir = bytes(bpp) * lw
     sortie = []
     for j in range(y0, y0 + lh):
@@ -402,10 +429,47 @@ def essai(etat, sortie, reglages, palette, polices, echelle, forcer_alpha=False)
         m = re.search(r"CADRE (\[.*?\])", journal or "")
         if not (png.exists() and "RENDU ok" in (journal or "") and m):
             return None, journal or ""
-        recadrer(png, json.loads(m.group(1)), forcer_alpha)
+        recadrer(png, json.loads(m.group(1)), forcer_alpha, MARGE_CARTE if etat == "carte" else MARGE)
         return png, journal
     finally:
         shutil.rmtree(str(racine), ignore_errors=True)
+
+
+def cartes_a_refaire():
+    """{thème: (réglages de sa pilule, empreinte)} des cartes absentes ou plus à jour. L'empreinte (réglages de l'île du thème
+    et fichiers qui la dessinent) est écrite dans le PNG : elle ne peut pas être à jour sans que l'image soit refaite."""
+    with tempfile.TemporaryDirectory(prefix="nci-", dir="/tmp") as d:
+        charger = runpy.run_path(str(DEPOT / "outils/schema-theme.py"))["charger_reglages"]
+        reglages, themes, _ = charger(DEPOT / "home/.local/share/nc/themes", Path(d))
+    sortie = {}
+    for nom, fichiers in PILULES.items():
+        t = themes[nom]
+        conf = "STYLE=%s\nILE_DATE=non\nILE_LIGNE=%d\n" % (nom, reglages.ile_ligne(t))
+        conf += "".join("%s=%s\n" % kv for kv in sorted(t["reglages"].items()) if kv[0].startswith("ILE_"))
+        h = hashlib.sha256(conf.encode())
+        for f in (PILULES_COMMUN + " " + fichiers).split():
+            h.update((QML / (f + ".qml")).read_bytes())
+        png = CARTES / (nom + ".png")
+        if not png.is_file() or h.hexdigest().encode() not in png.read_bytes():
+            sortie[nom] = (conf, h.hexdigest())
+    return sortie
+
+
+def rendre_cartes(sortie, polices):
+    """DOSSIER/THEME.png, deux fois la taille de l'île, pour chaque carte à refaire ; retourne le nombre d'échecs."""
+    echecs = 0
+    for nom, (conf, empreinte) in cartes_a_refaire().items():
+        with tempfile.TemporaryDirectory(prefix="nci-", dir="/tmp") as d:
+            reglages = Path(d) / "reglages.conf"
+            reglages.write_text(conf)
+            png, journal = rendre("carte", d, reglages, None, polices, 2)
+            if png:
+                ecrire_png(Path(sortie) / (nom + ".png"), *lire_png(png), commentaire=empreinte)
+                print(Path(sortie) / (nom + ".png"))
+            else:
+                echecs += 1
+                print("rendu-ile : échec pour la carte « %s »\n%s" % (nom, journal[-1500:]), file=sys.stderr)
+    return echecs
 
 
 def main(argv=None):
@@ -437,6 +501,9 @@ def main(argv=None):
     os.makedirs(o.sortie, exist_ok=True)
     code = 0
     for etat in o.etats:
+        if etat == "cartes":
+            code = 1 if rendre_cartes(o.sortie, polices) else code
+            continue
         png, journal = rendre(etat, o.sortie, o.reglages, o.palette, polices, o.echelle)
         if png:
             print(png)
