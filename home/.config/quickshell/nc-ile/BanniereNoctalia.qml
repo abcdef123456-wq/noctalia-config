@@ -144,9 +144,11 @@ Item {
         Flow {
             id: rangees
             objectName: "nc-banniere-boutons"
-            readonly property real longueur: f.banniere.boutons.reduce((l, b) => l + Math.ceil(mesure.advanceWidth(b.text)) + 26, -6)
+            readonly property bool serre: f.banniere.boutons.length > 5     // les six d'une capture tiennent sur une rangée
+            readonly property int marges: serre ? 14 : 20
+            readonly property real longueur: f.banniere.boutons.reduce((l, b) => l + Math.ceil(mesure.advanceWidth(b.text)) + marges + spacing, -spacing)
             x: longueur <= f.largeur - 78 ? 64 : 14          // sous le texte, ou sur toute la largeur s'ils sont nombreux
-            y: 62; width: f.largeur - x - 14; spacing: 6
+            y: 62; width: f.largeur - x - 14; spacing: serre ? 4 : 6
             visible: f.banniere.boutons.length > 0
             Repeater {
                 model: f.banniere.boutons
@@ -154,12 +156,12 @@ Item {
                     id: bouton
                     required property var modelData
                     required property int index
-                    // Un seul allumé, le premier, tant qu'ils sont peu nombreux (parmi cinq, rien ne dit lequel compte)
+                    // Un seul allumé, le premier, tant qu'ils sont peu nombreux (parmi six, rien ne dit lequel compte)
                     readonly property bool allume: index === 0 && f.banniere.boutons.length < 4
-                    width: Math.min(rangees.width, Math.ceil(mesure.advanceWidth(modelData.text)) + 20); height: 26; radius: 13
+                    width: Math.min(rangees.width, Math.ceil(mesure.advanceWidth(modelData.text)) + rangees.marges); height: 26; radius: 13
                     color: allume ? f.accent : "transparent"
                     border.width: allume ? 0 : 1; border.color: Qt.tint(f.papier, Qt.alpha(f.sec, .45))
-                    Mot { anchors.fill: parent; anchors.leftMargin: 9; anchors.rightMargin: 9; horizontalAlignment: Text.AlignHCenter
+                    Mot { anchors.fill: parent; anchors.leftMargin: rangees.marges / 2 - 1; anchors.rightMargin: anchors.leftMargin; horizontalAlignment: Text.AlignHCenter
                           text: bouton.modelData.text; font.weight: Font.DemiBold; color: bouton.allume ? f.surAccent : f.encre }
                     Rectangle { anchors.fill: parent; radius: 13; color: f.encre; opacity: zone.pressed ? .22 : zone.containsMouse ? .10 : 0 }
                     MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: f.banniere.agir(bouton.modelData) }

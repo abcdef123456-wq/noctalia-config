@@ -1,4 +1,4 @@
-"""Thème Noctalia : tailles de la recherche et de la notification, les cinq boutons d'une capture sur une rangée, et la lune
+"""Thème Noctalia : tailles de la recherche et de la notification, les six boutons d'une capture sur une rangée, et la lune
 du verrou, qui montre la vraie phase du jour."""
 import calendar
 import shutil
@@ -14,8 +14,9 @@ TAILLES = P.OUTILS + """
     function montrer(boutons) { Notifs.montrer({ id: "essai" + boutons.length, synthetique: true, appName: "Capture d’écran", summary: "Capture enregistrée", body: "Copiée : Ctrl + V. Clic : annoter.", image: "", appIcon: "",
         desktopEntry: "", urgency: 1, actions: boutons.map(function(t) { return { identifier: t, text: t, invoke: function() {} } }), resident: false, hasInlineReply: false, hints: {} }) }
     function mesure() { var p = chercher(f.cible, "nc-ile-banniere").presentation, ys = {}, b = chercher(p, "nc-banniere-boutons")
-        for (var n = 0; n < b.children.length; n++) if (b.children[n].modelData) ys[b.children[n].y] = 1
-        return { taille: etat().couche.slice(0, 2), rangees: Object.keys(ys).length, coupes: coupes(p) } }
+        var hauts = [], textes = []
+        for (var n = 0; n < b.children.length; n++) if (b.children[n].modelData) { ys[b.children[n].y] = 1; hauts.push(b.children[n].height); textes.push(b.children[n].children[0].font.pixelSize) }
+        return { taille: etat().couche.slice(0, 2), rangees: Object.keys(ys).length, coupes: coupes(p), bouton: Math.min.apply(null, hauts), texte: Math.min.apply(null, textes), nombre: hauts.length } }
     plus(500, function() { Etat.saisie = "fir"; Etat.chercher(nom) })
     plus(1500, function() {
         for (var x = chercher(f.cible, "nc-spotlight-champ"); x && !l; x = x.parent) if (x.resultats !== undefined && x.valider) l = x
@@ -25,7 +26,7 @@ TAILLES = P.OUTILS + """
     })
     plus(2000, function() { r.propre = !!l.presentation; r.lanceur = etat().couche.slice(0, 2); r.coupes = coupes(l.presentation); l.sel = 3; l.valider(3, false); r.choisie = choisie; Etat.fermer() })
     plus(2500, function() { montrer([]) })
-    plus(3000, function() { r.simple = mesure(); montrer(["Supprimer", "Dossier", "IA", "Habiller", "Épingler"]) })
+    plus(3000, function() { r.simple = mesure(); montrer(["Supprimer", "Dossier", "IA", "Cloud", "Habiller", "Épingler"]) })
     plus(3500, function() { r.capture = mesure(); montrer(["Répondre maintenant", "Marquer comme lu", "Supprimer la conversation"]) })
     plus(4000, function() { r.longs = mesure(); console.log("PRESENTATION " + JSON.stringify(r)) })
 """
@@ -46,6 +47,9 @@ class Tailles:
                 self.assertLessEqual(r[cas]["taille"][0], 400)
                 self.assertLessEqual(r[cas]["taille"][1], haut)
                 self.assertEqual((r[cas]["rangees"], r[cas]["coupes"]), (rangees, []))
+        self.assertEqual(r["capture"]["nombre"], 6)
+        self.assertGreaterEqual(r["capture"]["bouton"], 22)
+        self.assertGreaterEqual(r["capture"]["texte"], 11)
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")

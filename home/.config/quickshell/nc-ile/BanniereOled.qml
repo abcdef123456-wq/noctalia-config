@@ -117,9 +117,11 @@ Item {
         Flow {
             id: rangees
             objectName: "nc-banniere-boutons"
-            readonly property real longueur: f.banniere.boutons.reduce((l, b) => l + Math.ceil(mesure.advanceWidth(b.text)) + 28, -6)
+            readonly property bool serre: f.banniere.boutons.length > 5     // les six d'une capture tiennent sur une rangée
+            readonly property int marges: serre ? 16 : 22
+            readonly property real longueur: f.banniere.boutons.reduce((l, b) => l + Math.ceil(mesure.advanceWidth(b.text)) + marges + spacing, -spacing)
             x: longueur <= f.width - 74 ? 60 : 14            // sous le texte, ou sur toute la largeur s'ils sont nombreux
-            y: 68; width: f.width - x - 14; spacing: 6
+            y: 68; width: f.width - x - 14; spacing: serre ? 5 : 6
             visible: f.banniere.boutons.length > 0
             Repeater {
                 model: f.banniere.boutons
@@ -127,12 +129,12 @@ Item {
                     id: bouton
                     required property var modelData
                     required property int index
-                    // Un seul allumé, le premier, tant qu'ils sont peu nombreux (parmi cinq, rien ne dit lequel compte)
+                    // Un seul allumé, le premier, tant qu'ils sont peu nombreux (parmi six, rien ne dit lequel compte)
                     readonly property bool allume: index === 0 && f.banniere.boutons.length < 4
-                    width: Math.min(rangees.width, Math.ceil(mesure.advanceWidth(modelData.text)) + 22); height: 28; radius: 5
+                    width: Math.min(rangees.width, Math.ceil(mesure.advanceWidth(modelData.text)) + rangees.marges); height: 28; radius: 5
                     color: allume ? f.encre : f.noir
                     border.width: allume ? 0 : 1; border.color: Qt.tint(f.noir, Qt.alpha(f.sec, .62))
-                    Mot { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; horizontalAlignment: Text.AlignHCenter
+                    Mot { anchors.fill: parent; anchors.leftMargin: rangees.marges / 2 - 1; anchors.rightMargin: anchors.leftMargin; horizontalAlignment: Text.AlignHCenter
                           text: bouton.modelData.text; font.weight: Font.DemiBold; color: bouton.allume ? f.noir : f.encre }
                     Rectangle { anchors.fill: parent; radius: 5; color: bouton.allume ? f.noir : f.encre; opacity: zone.pressed ? .3 : zone.containsMouse ? .16 : 0 }
                     MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: f.banniere.agir(bouton.modelData) }

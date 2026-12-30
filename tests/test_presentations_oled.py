@@ -1,4 +1,4 @@
-"""Thème Noir pur : tailles de la recherche et de la notification, les cinq boutons d'une capture sur une rangée, et le verrou :
+"""Thème Noir pur : tailles de la recherche et de la notification, les six boutons d'une capture sur une rangée, et le verrou :
 un écran éteint, où l'heure est découpée de bord à bord."""
 import re
 import shutil
