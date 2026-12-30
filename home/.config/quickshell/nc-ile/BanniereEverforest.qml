@@ -7,6 +7,7 @@ import "DessinEverforest.js" as Dessin
 
 Item {
     id: p
+    objectName: "nc-foret-banniere"
     required property var banniere
 
     // ── Ce que lit Banniere.qml ; l’origine est au bas de la pilule ──

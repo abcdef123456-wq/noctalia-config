@@ -48,8 +48,9 @@ SCENARIO = r'''
                 etape++
                 break
             case 1:
-                if (!element("banniere-branche")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#242f2a"), "pop-up sans fond mousse")) return
+                const lettre = element("banniere")               // notification dessinée par le thème : une écorce toujours claire
+                if (!lettre?.visible) return
+                if (!verifier(lettre.blanc.hslLightness > .8, "pop-up sans écorce claire")) return
                 Notifs.banniere = null
                 Etat.pret = true
                 etape++
