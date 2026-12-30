@@ -158,6 +158,10 @@ update(); egal(LECTURES, l + 1, "au rallumage : relu tout de suite"); egal(#text
             subprocess.run(["luac", "-p", str(PLUGIN / "vpn.luau")], check=True)
 
 
+# zy-reglages.toml quand rien n'est réglé : seule la couleur des bureaux vides (son nom dépend de la version de Noctalia)
+SANS_REGLAGE = {"widget": {"workspaces": {"empty_color": "outline"}}}
+
+
 class Configuration(unittest.TestCase):
     def test_manifeste_et_plugin_active_et_exporte(self):
         m = tomllib.loads((PLUGIN / "plugin.toml").read_text())
@@ -178,7 +182,7 @@ class Configuration(unittest.TestCase):
         with patch.dict(os.environ, env), warnings.catch_warnings():
             warnings.simplefilter("ignore", ResourceWarning)
             nc = runpy.run_path(str(NC_REGLAGES))
-        nc["appliquer_noctalia"].__globals__["subprocess"] = type("S", (), {"run": staticmethod(lambda *a, **k: None)})
+        nc["appliquer_noctalia"].__globals__["subprocess"] = type("S", (), {"run": staticmethod(lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))})
         return nc, home / ".config/noctalia/zy-reglages.toml"
 
     def test_reglages_dans_le_catalogue_section_ile_defauts_non(self):
@@ -199,7 +203,7 @@ class Configuration(unittest.TestCase):
             conf = sortie.parent / "config.toml"
             conf.write_text(re.sub(r"@[A-Z0-9_]+@", "0", conf.read_text().replace("@ILE_CENTRE@", "").replace("@NOTIF_WIDGET@", "").replace("@PLUGIN_ILE@", "")))
             appliquer({})
-            self.assertFalse(sortie.exists(), "rien de demandé : rien d'écrit")
+            self.assertEqual(tomllib.loads(sortie.read_text()), SANS_REGLAGE, "rien de demandé : rien d'écrit")
             appliquer({"VPN_PILULE_BARRE": "oui"})
             fin = tomllib.loads(sortie.read_text())["bar"]["default"]["end"]
             self.assertEqual(fin, ["group:sys", "tray", "nc/vpn:vpn", "power_profile", "group:status"])
@@ -207,7 +211,7 @@ class Configuration(unittest.TestCase):
             appliquer({"VPN_PILULE_BARRE": "oui", "BARRE_SYSTEME": "non"})
             self.assertEqual(tomllib.loads(sortie.read_text())["bar"]["default"]["end"], ["tray", "nc/vpn:vpn", "power_profile", "group:status"])
             appliquer({"VPN_PILULE_BARRE": "non"})
-            self.assertFalse(sortie.exists(), "coupé : la barre redevient celle de l'installation")
+            self.assertEqual(tomllib.loads(sortie.read_text()), SANS_REGLAGE, "coupé : la barre redevient celle de l'installation")
 
     def test_masquer_tray_ecrit_la_liste_hidden_et_la_retire(self):
         with tempfile.TemporaryDirectory(prefix="nc-vpn-barre-") as d:
@@ -220,7 +224,7 @@ class Configuration(unittest.TestCase):
                 self.assertIn(ident, cache)
             self.assertNotIn("pinned", t["widget"]["tray"])
             appliquer({"VPN_MASQUER_TRAY": "non"})
-            self.assertFalse(sortie.exists(), "réglage coupé : liste retirée, rien n'est désinstallé")
+            self.assertEqual(tomllib.loads(sortie.read_text()), SANS_REGLAGE, "réglage coupé : liste retirée, rien n'est désinstallé")
 
     def test_bouclier_wifi_oui_par_defaut_non_ecrit_vpn_status_hidden(self):
         with tempfile.TemporaryDirectory(prefix="nc-vpn-barre-") as d:
@@ -229,14 +233,14 @@ class Configuration(unittest.TestCase):
             self.assertEqual((r.section, r.genre, r.defaut, r.groupe), ("Île", "ouinon", "oui", "noctalia"))
             appliquer = nc["appliquer_noctalia"]
             appliquer({"VPN_BOUCLIER_WIFI": "oui"})
-            self.assertFalse(sortie.exists(), "oui (le défaut de Noctalia, replace) : rien d'écrit")
+            self.assertEqual(tomllib.loads(sortie.read_text()), SANS_REGLAGE, "oui (le défaut de Noctalia, replace) : rien d'écrit")
             appliquer({"VPN_BOUCLIER_WIFI": "non"})
             self.assertEqual(tomllib.loads(sortie.read_text())["widget"]["network"], {"vpn_status": "hidden"})
             self.assertEqual(sortie.name, "zy-reglages.toml")
             conf = (Path(d) / ".config/noctalia/config.toml").read_text()
             self.assertEqual(conf, CONFIG.read_text(), "config.toml (à marqueurs) n'est jamais réécrit")
             appliquer({})
-            self.assertFalse(sortie.exists(), "remis à oui : retiré")
+            self.assertEqual(tomllib.loads(sortie.read_text()), SANS_REGLAGE, "remis à oui : retiré")
 
     def test_un_seul_indicateur_regle_les_4_d_un_coup(self):
         with tempfile.TemporaryDirectory(prefix="nc-vpn-barre-") as d:
