@@ -47,10 +47,12 @@ CapsuleIle {
     }
     Row {
         id: ligne
-        x: (ile.largeurRepos - implicitWidth) / 2
+        // Survol sur un écran étroit : l'île ne peut pas s'élargir, le contenu laisse la place de la loupe
+        readonly property real disponible: Math.max(0, Math.min(ile.width, ile.largeurRepos, ile.largeurMax - (ile.agrandie ? 38 : 0)))
+        x: (disponible - implicitWidth) / 2
         height: ile.hauteurRepos
         spacing: ile.ecume ? 8 : 0
-        scale: Math.min(1, Math.max(0, Math.min(ile.width, ile.largeurRepos) / Math.max(1, implicitWidth)))
+        scale: Math.min(1, disponible / Math.max(1, implicitWidth))
 
         Item {
             width: horloge.width + 2 * ile.marge; height: ligne.height

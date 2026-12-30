@@ -3,7 +3,8 @@
 - la page demandée (barre, Super + C puis une page, Spotlight vers une page) est déjà à sa place quand elle apparaît, au
   lieu de remonter depuis la place de la dernière page vue ; d'une page montrée à l'autre, le glissement reste ;
 - Super + R sur une page ouverte, ou la fermeture : la page s'efface en 80 ms, pas en 200 sous le Spotlight ;
-- survol : la loupe apparaît dans la place que l'île gagne, pas sur la fin du contenu de la pilule (« déc. »).
+- survol : la loupe apparaît dans la place que l'île gagne, pas sur la fin du contenu de la pilule (« déc. ») ;
+  sur un écran où la pilule remplit déjà toute la largeur, elle apparaît quand même, dans la place que laisse le contenu.
 L'île est échantillonnée toutes les 5 ms pendant chaque transition ; aucune vraie session n'est touchée.
 Trois allures : le thème par défaut (Noctalia), un thème à pilule dessinée (Kanagawa) et l'île sans thème. Les pages Son
 et Système, coupées par défaut dans l'île, sont réactivées pour le scénario."""
@@ -15,6 +16,8 @@ import re
 import shutil
 import tempfile
 import unittest
+
+from tests.test_ile_penombre import lancer
 
 DEPOT = Path(__file__).resolve().parents[1]
 
@@ -147,6 +150,59 @@ class Ouverture(unittest.TestCase):
                 self.assertTrue(self.r[style]["survolee"], "l'île n'est pas survolée : rien à vérifier")
                 self.assertEqual(self.r[style]["loupeSurContenu"], 0, "loupe visible avant que l'île ait gagné 20 px")
                 self.assertEqual(self.r[style]["loupeApres"], 1, "loupe absente une fois l'île agrandie")
+
+
+# Écran un peu plus étroit que la pilule du thème : elle le remplit déjà, le survol ne peut plus l'élargir. Sa largeur
+# dépend des polices installées : elle est lue sur un écran de 800 px, puis l'écran se resserre
+ETROIT = r'''
+    id: test
+    property bool survol: false
+    property int largeur: 800
+    function droite(item, max, cadre) {
+        for (const e of item.children) {
+            if (!e.visible) continue
+            if (e.contentItem !== undefined && e.clicked !== undefined && e.width > 0)
+                max = Math.max(max, e.mapToItem(cadre, e.width, 0).x)
+            max = droite(e, max, cadre)
+        }
+        return max
+    }
+    TestCase { id: souris; when: false }
+    Ile { id: fen; visible: true; modelData: ({ name: "ETROIT", width: test.largeur, height: 680 }) }
+    Timer { interval: 700; running: true; repeat: true; onTriggered: {
+        const loupe = trouver(fen.contentItem, "nc-ile-loupe"), cadre = trouver(fen.contentItem, "nc-ile-fond-compact")
+        if (!test.survol) {
+            if (!Notifs.revenues.length) {
+                Notifs.revenues = [{ id: "a", appName: "A", summary: "S", body: "b", actions: [], synthetique: true }]
+                Etat.meteo = { temp: 14, icone: "clear_day" }; Etat.pret = true
+                return
+            }
+            if (test.largeur === 800) { test.largeur = Math.floor(fen.largeurRepos) - 10; return }
+            if (!verifier(cadre.width === test.largeur && fen.largeurRepos === test.largeur && loupe.parent.opacity === 0, "pilule pleine largeur, loupe absente au repos")) return
+            fen.survolTenu = true; test.survol = true
+            return
+        }
+        // 29 : la loupe (17) et sa marge (12) au bout de la ligne
+        if (!verifier(loupe.visible && loupe.parent.opacity === 1, "loupe absente au survol")) return
+        const fin = droite(cadre, 0, cadre)
+        if (!verifier(fin > cadre.width / 2 && fin <= cadre.width - 29 + 3, "la loupe tombe sur le contenu : " + fin)) return
+        souris.mouseClick(loupe, loupe.width / 2, loupe.height / 2)
+        if (!verifier(fen.recherche, "la loupe n'ouvre pas la recherche")) return
+        console.log("ETROIT_OK"); Qt.quit()
+    } }
+}
+'''
+
+
+@unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
+class EcranEtroit(unittest.TestCase):
+    def test_loupe_quand_l_ile_ne_peut_pas_s_elargir(self):
+        for style in ("noctalia", "kanagawa", "nord"):
+            with self.subTest(style=style), tempfile.TemporaryDirectory(prefix="nct-etroit-") as d:
+                r = lancer(Path(d), ETROIT, theme=style)
+                journal = r.stdout + r.stderr
+                self.assertEqual(r.returncode, 0, journal)
+                self.assertIn("ETROIT_OK", journal)
 
 
 if __name__ == "__main__":

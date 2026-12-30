@@ -1269,6 +1269,7 @@ PanelWindow {
             onChercher: Etat.chercher(fen.modelData.name)
             mouv: fen.mouv
             largeurRepos: fen.largeurRepos
+            largeurMax: fen.largeurDisponible
         }
 
         // Régie vidéo : dévoiler l'écran à sa taille finale derrière un filet, sans fondu ni zoom.

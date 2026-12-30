@@ -80,7 +80,8 @@ class Rendu(unittest.TestCase):
     @classmethod
     def rendre(cls, dossier, etat, forme="pilule"):
         conf = dossier / "reglages.conf"
-        conf.write_text("ILE_FORME=%s\nEFFETS=aucun\n" % forme)
+        # Un nom de thème inconnu : l'île sans capsule dessinée, celle que ILE_FORME change (les thèmes fournis ont la leur)
+        conf.write_text("STYLE=sans-theme\nILE_FORME=%s\nEFFETS=aucun\n" % forme)
         png, journal = cls.outil.rendre(etat, str(dossier), str(conf), None)
         if png is None:
             raise AssertionError(journal)

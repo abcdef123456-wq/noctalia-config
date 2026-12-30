@@ -1587,8 +1587,8 @@ class CodeDistance(ServeurDistant):
 
 class CommandeTotp(Base):
     """nc-noeud totp creer | verifier | retirer : le secret reste sur ce PC."""
-    def totp(self, *args):
-        return subprocess.run([sys.executable, str(self.bin / "nc-noeud"), "totp", *args], env=self.env,
+    def totp(self, *args, **env):
+        return subprocess.run([sys.executable, str(self.bin / "nc-noeud"), "totp", *args], env=dict(self.env, **env),
                               capture_output=True, text=True, timeout=20)
 
     def test_creer_verifier_retirer(self):
@@ -1601,7 +1601,7 @@ class CommandeTotp(Base):
         self.assertEqual(f.read_text(), avant)
         f.chmod(0o644)
         self.assertEqual(self.totp("creer").returncode, 1, "mauvais droits : pas remplacé non plus")
-        r = self.totp("creer", "--remplacer")
+        r = self.totp("creer", "--remplacer", PATH=str(self.bin))      # sans /usr/bin : qrencode y est peut-être installé
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
         v = json.loads(f.read_text())
