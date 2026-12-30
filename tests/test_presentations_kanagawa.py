@@ -51,6 +51,7 @@ NOTIFICATION = P.OUTILS + """
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
 class PresentationsKanagawa(unittest.TestCase):
     THEME = "kanagawa"
+    PREMIER = 3                  # neuf résultats, le huitième choisi : le premier affiché
     jouer = P.Presentations.jouer
 
     def test_lanceur(self):
@@ -59,7 +60,7 @@ class PresentationsKanagawa(unittest.TestCase):
         for etat in ("couche", "vide"):
             self.assertLessEqual(r[etat][0], 680)
             self.assertLessEqual(r[etat][1], 400)
-        self.assertEqual(r["premier"], 3, "le résultat choisi reste à l'écran")
+        self.assertEqual(r["premier"], self.PREMIER, "le résultat choisi reste à l'écran")
 
     def test_notification(self):
         r = self.jouer(self.THEME, NOTIFICATION, {})
