@@ -123,7 +123,12 @@ Item {
         // ── Les boutons de la notification : un nuage chacun ──
         Flow {
             id: boutons
+            // les six boutons d'une capture : les nuages se serrent plutôt que de passer à la ligne
+            readonly property bool serres: rangee(false) > 368 && rangee(true) <= 368
+            function rangee(serres) { return p.banniere.boutons.reduce((s, b) => s + 3 + largeur(b.text, serres), -3) }
+            function largeur(t, serres) { return Math.min(368, Math.max(serres ? 30 : 40, Math.ceil((serres ? lettres.advanceWidth(t) + 12 : lettres.advanceWidth(t) * 13 / 12 + 17) / 5) * 5)) }
             x: 8; y: 68; width: 368; spacing: 3
+            FontMetrics { id: lettres; font.family: p.police; font.weight: Font.DemiBold; font.pixelSize: 12 }
             Repeater {
                 model: p.banniere.boutons
                 Nuage {
@@ -132,15 +137,15 @@ Item {
                     required property int index
                     forme: [6, 9, 3, 7, 4][index % 5]; cote: index < p.banniere.boutons.length / 2 ? -1 : 1
                     teinte: index % 2 ? p.bois.clair : p.bois.accent
-                    width: Math.min(368, Math.max(40, Math.ceil((nom.implicitWidth + 17) / 5) * 5)); height: 28
+                    width: boutons.largeur(modelData.text, boutons.serres); height: 28
                     Planche {                // sous la souris : l'écume
                         anchors.fill: parent; visible: zone.containsMouse
                         source: Estampe.image(width, height, Estampe.trace(Estampe.nuage(width, height, bouton.forme), p.bois.ecume))
                     }
                     Mot {
                         id: nom
-                        x: 7; y: 1; width: parent.width - 14; height: parent.height; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                        text: bouton.modelData.text; font.pixelSize: 13
+                        x: 5; y: 1; width: parent.width - 10; height: parent.height; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        text: bouton.modelData.text; font.pixelSize: boutons.serres ? 12 : 13
                         color: Estampe.encreSur(zone.containsMouse ? p.bois.ecume : bouton.teinte, p.bois.nuit, p.bois.ecume)
                     }
                     MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: p.banniere.agir(bouton.modelData) }

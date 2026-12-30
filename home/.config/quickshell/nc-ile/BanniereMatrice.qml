@@ -48,8 +48,11 @@ Item {
     // ── Les boutons : une rangée de pilules de toute la largeur, deux s'ils sont trop longs ; le dernier est le principal ──
     Flow {
         id: boutons
-        readonly property real reste: 380 - 4 * (p.banniere.boutons.length - 1) - p.banniere.boutons.reduce((s, b) => s + naturelle(b.text), 0)
-        function naturelle(t) { return t.length * lettre.advanceWidth + 16 }
+        readonly property real mots: p.banniere.boutons.reduce((s, b) => s + b.text.length, 0) * lettre.advanceWidth + 4 * (p.banniere.boutons.length - 1)
+        // les six boutons d'une capture : les marges se serrent plutôt que de passer à la ligne
+        readonly property int marge: mots + 16 * p.banniere.boutons.length > 380 && mots + 12 * p.banniere.boutons.length <= 380 ? 12 : 16
+        readonly property real reste: 380 - mots - marge * p.banniere.boutons.length
+        function naturelle(t) { return t.length * lettre.advanceWidth + marge }
         x: 10; y: 73; width: 380.5; spacing: 4
         opacity: p.sorti
         transform: Translate { y: -30 * (1 - p.sorti) }
@@ -64,7 +67,7 @@ Item {
                 width: Math.min(380, boutons.naturelle(modelData.text) + Math.max(0, boutons.reste) / p.banniere.boutons.length); height: 28; radius: 14
                 color: principal ? p.accent : p.papier; border.width: principal && !zone.containsMouse ? 0 : 1; border.color: zone.containsMouse ? p.encre : PetalePanneaux.filet
                 Mono {
-                    anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6
+                    anchors.fill: parent; anchors.leftMargin: 5; anchors.rightMargin: 5
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                     text: bouton.modelData.text; font.weight: Font.Bold; font.capitalization: Font.AllUppercase
                     color: bouton.principal ? Points.lisible(String(p.papier), String(p.accent), Points.clarte(p.accent) > .18 ? "#000000" : "#ffffff", 4.5) : p.encre

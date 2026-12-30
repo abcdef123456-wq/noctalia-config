@@ -1,5 +1,5 @@
 """Kanagawa. Lanceur « La Grande Vague » et notification : taille tenue (680 × 400 ; 400 × 76, 112 avec une rangée de boutons), cinq
-résultats à la fois, les cinq boutons d'une capture sur une rangée et cliquables. Verrou : dessin court (Noctalia n'accorde que 25 ms
+résultats à la fois, les six boutons d'une capture sur une rangée et cliquables. Verrou : dessin court (Noctalia n'accorde que 25 ms
 à un greffon), message sur deux lignes, police choisie entre guillemets."""
 import re
 import shutil
@@ -29,18 +29,18 @@ NOTIFICATION = P.OUTILS + """
     var T = Qt.createQmlObject('import QtTest; TestCase { when: false }', f.cible), agi = []
     function bouton(t) { return { identifier: t, text: t, invoke: function() { agi.push(t) } } }
     function montrer(id, titre, textes) {
-        Notifs.montrer({ id: id, synthetique: true, appName: "Capture", summary: titre, body: "Collable partout, et rangée dans Images", image: "",
+        Notifs.montrer({ id: id, synthetique: true, appName: "Capture", summary: titre, body: "Copiée : Ctrl + V. Clic : annoter.", image: "",
                          appIcon: "", desktopEntry: "", urgency: 1, actions: textes.map(bouton), resident: false, hasInlineReply: false, hints: {} })
     }
     function mots(item, liste) { if (item.text !== undefined && item.visible && liste.indexOf(item.text) >= 0) trouves.push(item); for (var i = 0; i < item.children.length; i++) mots(item.children[i], liste) }
-    var CINQ = ["Supprimer", "Dossier", "IA", "Habiller", "Épingler"], trouves = []
+    var SIX = ["Supprimer", "Dossier", "IA", "Cloud", "Habiller", "Épingler"], trouves = []
     plus(500, function() { montrer("a", "Capture copiée", []) })
-    plus(1300, function() { r.sans = etat().couche; montrer("b", "Capture copiée", CINQ) })
+    plus(1300, function() { r.sans = etat().couche; montrer("b", "Capture copiée", SIX) })
     plus(2200, function() {
         r.propre = !!chercher(f.cible, "nc-kanagawa-banniere") || !!chercher(f.cible, "nc-matrice-banniere")
-        r.cinq = etat().couche
-        mots(f.couche, CINQ)
-        r.places = trouves.map(function(x) { var q = x.mapToItem(f.couche, 0, 0); return [x.text, Math.round(q.x), Math.round(q.y), Math.round(q.x + x.width), !!x.truncated] })
+        r.six = etat().couche
+        mots(f.couche, SIX)
+        r.places = trouves.map(function(x) { var q = x.mapToItem(f.couche, 0, 0); return [x.text, Math.round(q.x), Math.round(q.y), Math.round(q.x + x.width), !!x.truncated, x.font.pixelSize, x.parent.height] })
         T.mouseClick(trouves[2], trouves[2].width / 2, trouves[2].height / 2)
         r.agi = agi
         console.log("PRESENTATION " + JSON.stringify(r))
@@ -67,11 +67,12 @@ class PresentationsKanagawa(unittest.TestCase):
         self.assertTrue(r["propre"])
         self.assertLessEqual(r["sans"][0], 400)
         self.assertLessEqual(r["sans"][1], 76)
-        self.assertLessEqual(r["cinq"][0], 400)
-        self.assertLessEqual(r["cinq"][1], 112)
-        self.assertEqual([x[0] for x in r["places"]], ["Supprimer", "Dossier", "IA", "Habiller", "Épingler"])
+        self.assertLessEqual(r["six"][0], 400)
+        self.assertLessEqual(r["six"][1], 112)
+        self.assertEqual([x[0] for x in r["places"]], ["Supprimer", "Dossier", "IA", "Cloud", "Habiller", "Épingler"])
         self.assertEqual(len({x[2] for x in r["places"]}), 1, "une seule rangée")
         self.assertFalse(any(x[4] for x in r["places"]), "aucun nom coupé")
+        self.assertTrue(all(x[5] >= 11 and x[6] >= 22 for x in r["places"]), "lisible et facile à viser")
         for avant, apres in zip(r["places"], r["places"][1:]):
             self.assertLess(avant[3], apres[1])
         self.assertEqual(r["agi"], ["IA"])
