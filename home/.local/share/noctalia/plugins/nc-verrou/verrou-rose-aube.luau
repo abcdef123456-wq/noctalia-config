@@ -184,7 +184,7 @@ function M.svg(c)
   for i, n in ipairs({ string.sub(c.heure, 1, 1), string.sub(c.heure, 2, 2), string.sub(c.minute, 1, 1), string.sub(c.minute, 2, 2) }) do
     local X, Y = px(i - 1) + pw / 2 - 50 * ech, yp + 115 - 80 * ech
     if c.police then                                     -- ta police, en grosses lettres dans la buée
-      traits = traits .. string.format('<text x="%.2f" y="%d" font-size="%d" text-anchor="middle" stroke-width="%s">%s</text>', X + 50 * ech, yp + 115 + 58 * ech, 160 * ech, trait == 14 and 0 or 5, n)
+      traits = traits .. string.format('<text x="%.2f" y="%.1f" font-size="%.0f" text-anchor="middle" stroke-width="%s">%s</text>', X + 50 * ech, yp + 115 + 58 * ech, 160 * ech, trait == 14 and 0 or 5, n)
     else
       traits = traits .. string.format('<path transform="translate(%.2f %.2f) scale(%s) rotate(%s 50 80)" stroke-width="%.2f" d="%s"/>', X, Y, ech, ({ -1.5, 1, -1, 2 })[i], trait / ech, DOIGT[n][1])
       -- L'eau redescend du trait, plus claire que lui, et s'arrête en goutte
