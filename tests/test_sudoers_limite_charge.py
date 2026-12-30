@@ -36,6 +36,13 @@ class RegleSudo(unittest.TestCase):
         self.assertRegex(source, r"on\|1\)")
         self.assertRegex(source, r"off\|0\)")
 
+    def test_langue_du_systeme(self):
+        for lang, attendu in (("fr_FR.UTF-8", "Usage : "), ("en_US.UTF-8", "Usage: ")):
+            r = subprocess.run(["bash", str(REPO / "system/nc-limite-charge"), "inconnu"], env={"LANG": lang},
+                               capture_output=True, text=True, timeout=20)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn(attendu, r.stderr)
+
     @unittest.skipUnless(shutil.which("visudo"), "visudo requis")
     def test_syntaxe_validee_par_visudo(self):
         ligne, _ = regle()

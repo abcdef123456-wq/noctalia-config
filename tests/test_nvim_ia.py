@@ -176,7 +176,7 @@ R.historique = recu
 
     # --- Faire la tâche ---
 
-    def tache(self, touche):
+    def tache(self, touche, pendant=""):
         (self.faux / "sortie").write_text("```c\n  for (int i = 1; i <= 3; i++)\n    printf(\"%d\\n\", i);\n```\n")
         return self.nvim(f"""
 touches("2GV<Esc>")
@@ -185,6 +185,7 @@ attendre(function() return nb_fen() == 2 end)
 R.apercu = lignes()
 R.apercu_ft = vim.bo.filetype
 R.fichier_pendant = vim.api.nvim_buf_get_lines(vim.fn.bufnr("main.c"), 0, -1, false)
+{pendant}
 touches("{touche}")
 vim.wait(100)
 R.fen = nb_fen()
@@ -219,6 +220,15 @@ R.presse = _G.PP["+"]
         r = self.tache("y")
         self.assertEqual(r["presse"], ["  for (int i = 1; i <= 3; i++)", '    printf("%d\\n", i);'])
         self.assertEqual(len(r["fichier"]), 4)
+
+    def test_faire_fichier_change_entre_temps(self):
+        """Deux lignes ajoutées au-dessus pendant la réponse : les numéros de ligne ne valent plus, rien n'est écrit."""
+        for touche in ("r", "a"):
+            with self.subTest(touche):
+                r = self.tache(touche, 'vim.api.nvim_buf_set_lines(vim.fn.bufnr("main.c"), 0, 0, false, { "// un", "// deux" })')
+                self.assertEqual(r["fichier"], ["// un", "// deux"] + r["fichier_pendant"])
+                self.assertEqual(r["fen"], 2, "l'aperçu reste ouvert, pour copier")
+                self.assertIn("Le fichier a changé", r["notes"][-1]["m"])
 
     # --- Échec de nc-ia : rien n'est touché ---
 

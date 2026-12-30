@@ -214,6 +214,16 @@ trace = {}; PAS(); dire("apres", #trace)
         self.assertEqual(sorties[1], '10s\tactif false|exec qs -c nc-ile ipc call ile aimant "" 0 0 0 0')
         self.assertEqual(sorties[2], "apres\t0", "plus rien après l'arrêt du garde-fou")
 
+    def test_glisser_de_plus_de_dix_secondes_range_au_relachement(self):
+        sorties = lua(self.ECRAN + '''
+CURSEUR = { x = 900, y = 500 }; WIN = { floating = true }
+AIMANT.presse(); TEMPS = 12; PAS(); CURSEUR = { x = 0, y = 500 }; trace = {}
+AIMANT.relache(); dire(table.concat(trace, "|"))
+trace = {}; AIMANT.relache(); dire("fin", #trace)
+''')
+        self.assertIn("taille 945 1060|place 10 10", sorties[0])
+        self.assertEqual(sorties[1], "fin\t0", "un seul rangement par appui")
+
     def test_super_lache_avant_le_bouton_depose_dans_la_zone(self):
         sorties = lua(self.ECRAN + '''
 KEYS = { Super_L = true }

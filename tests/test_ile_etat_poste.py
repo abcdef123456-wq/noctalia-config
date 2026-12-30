@@ -103,10 +103,10 @@ class IleEtatPoste(unittest.TestCase):
         self.assertIn('"nc-ile-etat", "profils"]', etat)
         self.assertIn('etat.profilsAbsents = text.trim() === "ppd=0"', etat)
         self.assertIn("!Etat.profilsAbsents", (ile / "EnergieProfils.qml").read_text())
-        self.assertIn("!Etat.profilsAbsents", (ile / "Systeme.qml").read_text())
-        centre = (ile / "Centre.qml").read_text()
-        self.assertIn('id === "energie" && Etat.profilsAbsents', centre)
-        self.assertIn('centre.filaire ? { cle: "filaire", icone: "lan", nom: "Ethernet", page: "" }', centre)
+        self.assertIn("!Etat.profilsAbsents", (ile / "ControleOutils.qml").read_text())
+        centre = (ile / "PanneauControle.qml").read_text()
+        self.assertIn("!Etat.profilsAbsents", centre)
+        self.assertIn("filaire ? s.filaire", centre)
 
 
 if __name__ == "__main__":

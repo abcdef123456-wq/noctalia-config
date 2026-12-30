@@ -142,7 +142,7 @@ def jouer(nom):
                 f.write_text(t)
         (ile / "CoucheFactice.qml").write_text(COUCHE)
         (ile / "test_shell.qml").write_text(SHELL)
-        (root / "home/.config/nc/reglages.conf").write_text(CAS[nom] + "ILE_RESUME_REVEIL=non\nILE_PAGE_SYSTEME=oui\n")
+        (root / "home/.config/nc/reglages.conf").write_text(CAS[nom] + "ILE_RESUME_REVEIL=non\nILE_PAGE_PRESSE=oui\n")
         env = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "LC_ALL")}
         env.update(HOME=str(root / "home"), XDG_CONFIG_HOME=str(root / "config"), XDG_DATA_HOME=str(root / "data"),
                    XDG_CACHE_HOME=str(root / "cache"), XDG_STATE_HOME=str(root / "state"), XDG_RUNTIME_DIR=str(root / "run"),

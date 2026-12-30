@@ -67,10 +67,13 @@ if [ -z "$sources" ]; then
 fi
 
 # 2. Réactiver ses micros ; 3. le premier « Audio/Source » (celui que voient les applis) devient le micro par défaut
-defaut=""
+defaut=""; ok=1
 while IFS=$'\t' read -r id classe; do
-  wpctl set-mute "$id" 0
+  if ! wpctl set-mute "$id" 0 && [ "$classe" = Audio/Source ]; then ok=0; fi
   [ -z "$defaut" ] && [ "$classe" = Audio/Source ] && defaut="$id"
 done <<< "$sources"
-[ -n "$defaut" ] && wpctl set-default "$defaut"
+if [ "$ok" = 0 ] || [ -z "$defaut" ] || ! wpctl set-default "$defaut"; then
+  echo "$(t "Le micro du casque n'a pas pu être réactivé ou choisi par défaut : déconnecte-le puis reconnecte-le." "The headset microphone could not be unmuted or set as default: disconnect and reconnect it.")"
+  exit 1
+fi
 echo "$(t "Micro du casque réactivé et choisi par défaut." "Headset microphone unmuted and set as default.")"

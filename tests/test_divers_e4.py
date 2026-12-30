@@ -90,6 +90,48 @@ FIN
             self.assertEqual(len(appels), 1)
             self.assertIn("'synps/2-synaptics-touchpad'", appels[0])      # le pavé PS/2 courant, avec « / »
             self.assertFalse(any("os.execute" in a or "it's" in a for a in appels))
+            self.assertTrue((run / "nc-pave-coupe").exists())
+
+    def test_refus_de_hyprland_pas_annonce(self):
+        """Audit : le pavé était dit coupé (et noté comme tel) même quand Hyprland refusait."""
+        for refus in ("echo 'error: x'", "exit 1"):
+            with tempfile.TemporaryDirectory(prefix="nc-touches-") as d:
+                d = Path(d); fb = d / "fb"; fb.mkdir(); run = d / "run"; run.mkdir()
+                faux(fb, "hyprctl", f"""case "$*" in *devices*) echo '{{"mice": [{{"name": "touchpad"}}]}}' ;; *) {refus} ;; esac\n""")
+                faux(fb, "notify-send", f'echo "$*" >> {d}/notifs\n')
+                env = dict(os.environ, HOME=str(d), XDG_RUNTIME_DIR=str(run), PATH=f"{fb}:{os.environ['PATH']}", NC_LANGUE="fr")
+                r = subprocess.run([str(BIN / "nc-touches"), "pave", "off"], env=env, capture_output=True, timeout=10)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("inchangé", (d / "notifs").read_text())
+                self.assertEqual(list(run.iterdir()), [])
+
+
+class FondDeDemarrage(unittest.TestCase):
+    def test_garde_tant_que_noctalia_n_est_pas_la(self):
+        """Audit : le fond de démarrage était retiré au bout de 20 s même sans Noctalia : écran noir."""
+        for couches, arrete in (("noctalia-wallpaper-eDP-1", True), ("autre", False)):
+            with tempfile.TemporaryDirectory(prefix="nc-boot-") as d:
+                d = Path(d); fb = d / "fb"; fb.mkdir()
+                (d / ".cache/nc").mkdir(parents=True); (d / ".cache/nc/wallpaper-boot.jpg").write_text("x")
+                faux(fb, "swaybg", f"echo $$ > {d}/pid; PATH=/usr/bin:/bin exec sleep 20\n")
+                faux(fb, "hyprctl", f"""until [ -s {d}/pid ]; do :; done; echo '{{"namespace": "{couches}"}}'\n""")
+                faux(fb, "sleep", "exit 0\n")
+                env = dict(os.environ, HOME=str(d), PATH=f"{fb}:{os.environ['PATH']}")
+                r = subprocess.run([str(BIN / "nc-boot-wallpaper")], env=env, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, timeout=30)
+                self.assertEqual(r.returncode, 0)
+                etat = Path(f"/proc/{(d / 'pid').read_text().strip()}/stat")
+                for _ in range(30 if arrete else 1):        # l'arrêt demandé prend un instant
+                    try:
+                        vivant = etat.read_text().rpartition(")")[2].split()[0] != "Z"
+                    except OSError:
+                        vivant = False
+                    if not vivant:
+                        break
+                    time.sleep(0.1)
+                if vivant:
+                    os.kill(int(etat.parent.name), 15)
+                self.assertEqual(vivant, not arrete, couches)
 
 
 class Launch(unittest.TestCase):

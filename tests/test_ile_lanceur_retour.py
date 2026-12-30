@@ -64,7 +64,7 @@ SCENARIO = """
     fenetre.w.frameSwapped.connect(noter)
     r.trouve = { survol: !!survol, appui: !!appui, loupe: !!loupe }
     if (activite === "minuteur") Etat.lancerMinuteur(5)
-    if (depart === "page") ouvrirPage(nom, "systeme")
+    if (depart === "page") ouvrirPage(nom, "presse")
     if (depart === "banniere") Notifs.montrer(notif("lanceur"))
     plus(700, function() { ouvrant = true; t0 = Date.now(); Etat.saisie = "fir"; Etat.chercher(nom); noter() })
     plus(1300, function() { ouvrant = false })
@@ -94,16 +94,16 @@ CAS = {
     "dracula": ("STYLE=dracula\n" + ANIM, "pilule"),
     "gruvbox": ("STYLE=gruvbox\n" + ANIM, "pilule"),
     "catppuccin": ("STYLE=catppuccin\n" + ANIM, "pilule"),
-    "kanagawa-page": ("STYLE=kanagawa\nILE_PAGE_SYSTEME=oui\n" + ANIM, "page"),
-    "gruvbox-page": ("STYLE=gruvbox\nILE_PAGE_SYSTEME=oui\n" + ANIM, "page"),
+    "kanagawa-page": ("STYLE=kanagawa\nILE_PAGE_PRESSE=oui\n" + ANIM, "page"),
+    "gruvbox-page": ("STYLE=gruvbox\nILE_PAGE_PRESSE=oui\n" + ANIM, "page"),
     "dracula-banniere": ("STYLE=dracula\n" + ANIM, "banniere"),
     "dracula-velours": ("STYLE=dracula\nILE_DRACULA_VARIANTE=velours\n" + ANIM, "pilule"),
     "catppuccin-confettis": ("STYLE=catppuccin\nILE_CATPPUCCIN_VARIANTE=confettis\n" + ANIM, "pilule"),
     "gruvbox-sans-effets": ("STYLE=gruvbox\nEFFETS=aucun\n", "pilule"),
     "dracula-velours-sans-effets": ("STYLE=dracula\nILE_DRACULA_VARIANTE=velours\nEFFETS=aucun\n", "pilule"),
     # Un minuteur tourne : la pilule est le décompte (Compact), pas la capsule de repos du thème
-    "gruvbox-page-minuteur": ("STYLE=gruvbox\nILE_PAGE_SYSTEME=oui\n" + ANIM, "page+minuteur"),
-    "kanagawa-page-minuteur": ("STYLE=kanagawa\nILE_PAGE_SYSTEME=oui\n" + ANIM, "page+minuteur"),
+    "gruvbox-page-minuteur": ("STYLE=gruvbox\nILE_PAGE_PRESSE=oui\n" + ANIM, "page+minuteur"),
+    "kanagawa-page-minuteur": ("STYLE=kanagawa\nILE_PAGE_PRESSE=oui\n" + ANIM, "page+minuteur"),
     "gruvbox-minuteur": ("STYLE=gruvbox\n" + ANIM, "pilule+minuteur"),
     "dracula-minuteur": ("STYLE=dracula\n" + ANIM, "pilule+minuteur"),
 }

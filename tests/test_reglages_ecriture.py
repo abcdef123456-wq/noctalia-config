@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from unittest.mock import patch
 import warnings
 
@@ -118,6 +119,53 @@ class Ecriture(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0, r.stdout)
         self.assertIn("reglages.conf", r.stderr)
         self.assertEqual(self.conf.read_bytes(), avant)
+
+    def test_dossier_des_fonds_jamais_auto(self):
+        r = self.nc("set", "FONDS_DOSSIER", "auto")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn("ou auto", r.stderr)
+        self.assertEqual(self.nc("set", "CAPTURES_DOSSIER", "auto").returncode, 0)
+
+    def test_texte_a_defaut_vide_se_vide(self):
+        for cle, valeur in (("HORLOGES_VILLES", "Tokyo"), ("PANNES_IGNORER", "cups.service"), ("VERROU_POLICE", "Inter")):
+            with self.subTest(cle=cle):
+                self.assertEqual(self.nc("set", cle, valeur).returncode, 0)
+                r = self.nc("set", cle, "")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertNotIn(cle, self.conf.read_text())
+        self.assertNotEqual(self.nc("set", "METEO_VILLE", "").returncode, 0, "défaut non vide : toujours refusé")
+
+    def test_echec_dit_en_quittant_l_ecran_texte(self):
+        with mock.patch.object(self.mod.curses, "wrapper", return_value=["hypr"]), \
+                mock.patch.object(self.mod, "sortie", return_value=""), mock.patch.object(self.mod.signal, "signal"), \
+                self.assertRaises(SystemExit) as e:
+            self.mod.tui()
+        self.assertIn("pas appliqué : hypr", str(e.exception))
+        ecran = self.mod.Ecran.__new__(self.mod.Ecran)
+        ecran.e, ecran.focus, ecran.vals, ecran.attente = mock.Mock(), "sections", {}, {"hypr"}
+        ecran.derniere = float("inf")                       # rien n'est appliqué avant de quitter
+        ecran.dessiner, ecran.e.get_wch.return_value = mock.Mock(), "q"
+        with mock.patch.object(self.mod, "appliquer", return_value=["hypr"]):
+            self.assertEqual(ecran.boucle(), ["hypr"])
+
+    def test_service_refuse_dit_pas_applique(self):
+        faux = self.home / "bin"
+        faux.mkdir()
+        (faux / "systemctl").write_text('#!/bin/sh\ncase "$*" in *"restart "*) exit 5 ;; esac\n')
+        (faux / "systemctl").chmod(0o755)
+        self.env["PATH"] = f"{faux}:{self.env['PATH']}"
+        for session in (True, False):
+            if session:
+                self.env["HYPRLAND_INSTANCE_SIGNATURE"] = "essai"
+            else:
+                del self.env["HYPRLAND_INSTANCE_SIGNATURE"]
+            for cle, valeur, groupe in (("COUVERCLE", "ecran", "couvercle"), ("BT_APPEL_REPARE", "non", "bt-appel"),
+                                        ("VEILLE_VERROU", "9", "veille")):
+                with self.subTest(cle=cle, session=session):
+                    r = self.nc("set", cle, valeur)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    attendu = session or groupe != "veille"      # hypridle n'existe que dans la session
+                    self.assertEqual(f"pas appliqué : {groupe}" in r.stdout, attendu, r.stdout)
 
     def test_application_refusee_mais_reglage_enregistre(self):
         faux = self.home / "bin"

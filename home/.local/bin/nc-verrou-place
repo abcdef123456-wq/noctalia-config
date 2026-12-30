@@ -9,6 +9,8 @@ Noctalia recopie aussi ces positions dans son état (~/.local/state/noctalia/set
 depuis ses réglages ou une mise à jour), qui passe avant la config : elles y sont recentrées de la même façon (sinon,
 chez certains, l'heure restait en bas à droite pour toujours).
 """
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -94,6 +96,16 @@ def nettoyer_etat(lignes, widgets, ordre):
     return sortie
 
 
+@contextlib.contextmanager
+def verrou():
+    """Le verrou de nc-dock, qui réécrit aussi settings.toml (nc-noctalia-avant le prend de même) : chacun relit le fichier
+    sous ce verrou, sinon le dernier remettrait ce que l'autre vient de changer."""
+    with open(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or DIR, "nc-dock.verrou"), "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+@verrou()
 def recentrer_etat(nom_ecran, l, h, widgets, ordre):
     """Mêmes positions dans l'état de Noctalia (édité ligne à ligne : le reste du fichier ne bouge pas). Vrai si changé."""
     try:
@@ -152,7 +164,10 @@ def main():
         cle = nom if nom.replace("-", "").replace("_", "").isalnum() else json.dumps(nom)
         texte += (f"\n[lockscreen_widgets.widget.{cle}]\ntype = {json.dumps(w['type'])}\noutput = {json.dumps(e['name'])}\n"
                   f"cx = {l / 2:.1f}\ncy = {h * part:.1f}\n")
-    change = recentrer_etat(e["name"], l, h, widgets, ordre)
+    try:
+        change = recentrer_etat(e["name"], l, h, widgets, ordre)
+    except OSError:                                  # verrou ou écriture refusés : l'état reste tel quel
+        change = False
     try:
         if open(OUT, encoding="utf-8").read() == texte and not change:
             return

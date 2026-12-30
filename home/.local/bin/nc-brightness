@@ -53,7 +53,15 @@ if [ -z "$dev" ]; then
     done
   done
 fi
-[ -n "$dev" ] || exit 0
+# Rien à régler : muet et sans erreur (PC fixe : hypridle appelle dim et get sans vérifier), sauf « set », qui échoue :
+# nc-energie croirait la luminosité appliquée
+sans_reglage() {
+  [ "${1:-}" = set ] || exit 0
+  . "$HOME/.local/bin/nc-langue" 2>/dev/null || t() { printf '%s' "$1"; }
+  { t "nc-brightness : aucun écran réglable." "nc-brightness: no adjustable screen."; echo; } >&2
+  exit 1
+}
+[ -n "$dev" ] || sans_reglage "${1:-}"
 # Le rétroéclairage choisi (nc-profile-sync s'en sert : le même que les touches et l'île)
 [ "${1:-}" = appareil ] || [ "${1:-}" = device ] && { echo "$dev"; exit 0; }
 if [ "${1:-}" = up ] || [ "${1:-}" = down ]; then      # le pas ne sert qu'à eux (get : trois processus de moins)
@@ -69,8 +77,7 @@ ecrire() {
   [ -n "$err" ] && printf '%s\n' "$err" >&2
   return "$code"
 }
-# Sans brightnessctl (hypridle appelle dim et get sans vérifier) : rien à régler, et pas d'erreur de plus
-case "${1:-}" in up|down|dim|restore|get|set) command -v brightnessctl >/dev/null 2>&1 || exit 0 ;; esac
+case "${1:-}" in up|down|dim|restore|get|set) command -v brightnessctl >/dev/null 2>&1 || sans_reglage "$1" ;; esac
 case "${1:-}" in
   up)      ecrire -d "$dev" -e2 -n2 set "$pas%+"; exit ;;
   down)    ecrire -d "$dev" -e2 -n2 set "$pas%-"; exit ;;

@@ -19,6 +19,8 @@ gauche/droite/haut/bas. Les lettres suivent la disposition active du clavier ; l
 Tout est gardé dans ~/.config/nc/raccourcis.conf, que les mises à jour ne touchent jamais ; tes raccourcis
 apparaissent dans la fiche Super + / (section « Mes raccourcis »). Une combinaison déjà prise est refusée.
 """
+import contextlib
+import fcntl
 import importlib.machinery
 import importlib.util
 import json
@@ -26,6 +28,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unicodedata
 
 # Langue (nc-reglages → Apparence → Langue : auto, fr, en) : T("texte français", "English text")
@@ -255,30 +258,65 @@ def read_conf():
         return []
 
 
-def write_conf(entries):
+@contextlib.contextmanager
+def verrou():
+    """Un seul changement à la fois, de la lecture du fichier au rechargement ou au retour en arrière : sinon le dernier
+    remet la liste d'avant l'autre."""
     os.makedirs(os.path.dirname(CONF), exist_ok=True)
-    tmp = CONF + ".nc-new"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write("# Tes raccourcis (commande nc-raccourci). Gardé tel quel par les mises à jour.\n"
-                "# change MASQUE:TOUCHE NOUVELLES_TOUCHES (nom) · aucun MASQUE:TOUCHE (nom) · ajout TOUCHES TYPE VALEUR NOM\n")
-        for e in entries:
-            f.write("\t".join(re.sub(r"[\t\r\n]", " ", x) for x in e) + "\n")
-    os.replace(tmp, CONF)
+    with open(CONF + ".lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def poser(chemin, texte):
+    """Le fichier entier d'un coup, par un temporaire à lui."""
+    fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(chemin) + ".", dir=os.path.dirname(chemin))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(texte)
+        os.replace(tmp, chemin)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def write_conf(entries):
+    poser(CONF, "# Tes raccourcis (commande nc-raccourci). Gardé tel quel par les mises à jour.\n"
+                "# change MASQUE:TOUCHE NOUVELLES_TOUCHES (nom) · aucun MASQUE:TOUCHE (nom) · ajout TOUCHES TYPE VALEUR NOM\n"
+          + "".join("\t".join(re.sub(r"[\t\r\n]", " ", x) for x in e) + "\n" for e in entries))
+
+
+def hyprctl(commande):
+    """La réponse de Hyprland ; Refus s'il ne répond pas (« Ajouté » serait faux)."""
+    try:
+        r = subprocess.run(["hyprctl", commande], capture_output=True, text=True, timeout=10)
+        if r.returncode == 0:
+            return r.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    raise Refus(T("Hyprland ne répond pas, rien n'a été modifié", "Hyprland does not answer, nothing was modified"))
 
 
 def config_errors():
-    err = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True).stdout.strip()
+    err = hyprctl("configerrors")
     return "" if err == "ok" else err
 
 
 def reload_or_rollback(old_entries, avant=""):
     """Recharge ; refuse seulement si les erreurs ont changé depuis `avant` (celles d'avant le changement, d'un
     perso.lua ou d'un vieux raccourci : elles ne sont pas la faute du changement)."""
-    subprocess.run(["hyprctl", "reload"], capture_output=True)
-    err = config_errors()
-    if err and err != avant:
+    def remettre():
         write_conf(old_entries)
-        subprocess.run(["hyprctl", "reload"], capture_output=True)
+        with contextlib.suppress(Refus):
+            hyprctl("reload")
+    try:
+        hyprctl("reload")
+        err = config_errors()
+    except Refus:
+        remettre()
+        raise
+    if err and err != avant:
+        remettre()
         nouvelles = [l for l in err.splitlines() if l not in avant.splitlines()]
         raise Refus(T("Hyprland a refusé ce changement, rien n'a été modifié :\n", "Hyprland refused this change, nothing was modified:\n")
                     + "\n".join(nouvelles or err.splitlines()))
@@ -403,6 +441,7 @@ def cmd_add(keys, cible, nom=""):
     return ajouter(keys, typ, val, nom)
 
 
+@verrou()
 def ajouter(keys, typ, val, nom):
     """Nouveau raccourci : TYPE commande, appli (id du .desktop), bureau (numéro) ou ile (page)."""
     bind, mask, key, codes = parse_keys(keys)
@@ -436,6 +475,7 @@ def find_config_bind(keys):
     return b, None
 
 
+@verrou()
 def cmd_change(old_keys, new_keys):
     b, mine = find_config_bind(old_keys)
     nbind, mask, key, codes = parse_keys(new_keys)
@@ -454,6 +494,7 @@ def cmd_change(old_keys, new_keys):
     return T(f"{desc_text(b['desc'])} : {human(nbind)}", f"{desc_text(b['desc'])}: {human(nbind)}")
 
 
+@verrou()
 def cmd_disable(keys):
     b, mine = find_config_bind(keys)
     if mine:
@@ -486,6 +527,7 @@ def changer_id(live_id, new_keys):
     return cmd_change(texte_de_id(live_id), new_keys)
 
 
+@verrou()
 def desactiver_ids(live_ids, nom):
     old = read_conf()
     origs = [original_id(i, old) for i in live_ids]
@@ -494,6 +536,7 @@ def desactiver_ids(live_ids, nom):
     return T(f"Désactivé : {nom}", f"Disabled: {nom}")
 
 
+@verrou()
 def retablir_ids(orig_ids):
     old = read_conf()
     new = [e for e in old if not (e[0] in ("change", "aucun") and e[1] in orig_ids)]
@@ -501,6 +544,7 @@ def retablir_ids(orig_ids):
     return T("Rétabli comme dans la config", "Restored as in the config")
 
 
+@verrou()
 def retirer_ajout(bind):
     old = read_conf()
     new = [e for e in old if not (e[0] == "ajout" and e[1] == bind)]
@@ -508,6 +552,7 @@ def retirer_ajout(bind):
     return T("Retiré", "Removed")
 
 
+@verrou()
 def renommer_ajout(bind, nom):
     """Le nom affiché d'un de tes raccourcis (fiche Super + /, mode Modifier)."""
     nom = re.sub(r"[\t\n\r]", " ", str(nom)).strip()[:80]
@@ -521,6 +566,7 @@ def renommer_ajout(bind, nom):
     return T(f"Renommé : {nom}", f"Renamed: {nom}")
 
 
+@verrou()
 def cmd_restore(keys):
     old = read_conf()
     if keys in ("tout", "tous", "all"):
@@ -538,6 +584,7 @@ def cmd_restore(keys):
     return T("Rétabli : ", "Restored: ") + ", ".join(f"{(e[3] if e[0] == 'change' else e[2]) if len(e) > 2 else ''} ({human(e[1])})" for e in hit)
 
 
+@verrou()
 def cmd_remove(keys):
     bind, mask, key, codes = parse_keys(keys)
     old = read_conf()
@@ -556,8 +603,7 @@ def cmd_remove(keys):
     if len(kept) == len(lines):
         raise Refus(T(f"{keys} n'est pas un de tes raccourcis (liste : nc-raccourci liste)",
                       f"{keys} is not one of your shortcuts (list: nc-shortcut list)"))
-    with open(PERSO, "w", encoding="utf-8") as f:
-        f.write("\n".join(kept) + "\n")
+    poser(os.path.realpath(PERSO), "\n".join(kept) + "\n")
     subprocess.run(["hyprctl", "reload"], capture_output=True)
     return T(f"Retiré : {keys}", f"Removed: {keys}")
 

@@ -26,6 +26,7 @@ rouvre-le. Sans Firefox ni profil : rien n'est fait, code 1. Noms anglais accept
 colors, status, extension.
 """
 import configparser
+import contextlib
 import hashlib
 import json
 import os
@@ -41,7 +42,7 @@ import zipfile
 
 HOME = Path.home()
 SOURCE = Path(os.environ.get("NC_FIREFOX_SOURCE") or HOME / ".local/share/nc/firefox")
-PALETTE = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "nc/palette-ile.json"
+PALETTE = HOME / ".config/nc/palette-ile.json"         # écrit là par nc-theme-sync, même avec XDG_CONFIG_HOME
 MARQUE = "nc-firefox"
 FICHIERS = ("user.js", "chrome/userChrome.css", "chrome/userContent.css")
 EXTENSION_ID = "nc-couleurs@noctalia-config"
@@ -126,16 +127,27 @@ def profil():
     return max(enumerate(trouves), key=lambda e: (derniere_utilisation(e[1]), -e[0]))[1]
 
 
-def ecrire_atomique(f, texte):
-    """Écrit dans un fichier temporaire du même dossier puis le renomme : Firefox (ou une coupure) ne voit jamais un
-    fichier à moitié écrit."""
+@contextlib.contextmanager
+def temporaire(f):
+    """Un fichier temporaire du même dossier, renommé en f une fois écrit : Firefox (ou une coupure) ne voit jamais un
+    fichier à moitié écrit, et une sauvegarde coupée n'existe pas."""
     tmp = f.with_name(f".{f.name}.nc-tmp{os.getpid()}")
     try:
-        tmp.write_text(texte, encoding="utf-8")
+        yield tmp
         os.replace(tmp, f)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
+
+
+def ecrire_atomique(f, texte):
+    with temporaire(f) as tmp:
+        tmp.write_text(texte, encoding="utf-8")
+
+
+def copier_atomique(src, f):
+    with temporaire(f) as tmp:
+        shutil.copy2(src, tmp)
 
 
 def pose_par_nc(f):
@@ -147,7 +159,7 @@ def pose_par_nc(f):
 
 def reglage(cle, defaut):
     try:
-        for l in (Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "nc/reglages.conf").read_text(encoding="utf-8", errors="replace").splitlines():
+        for l in (HOME / ".config/nc/reglages.conf").read_text(encoding="utf-8", errors="replace").splitlines():
             if l.startswith(cle + "="):
                 return l.split("=", 1)[1].strip().strip('"') or defaut
     except OSError:
@@ -246,7 +258,7 @@ def garder_avant(p, rel, empreintes):
     if not pose_par_nc(f):
         sauve = f.with_name(f.name + ".avant-nc")
         if not sauve.exists():
-            shutil.copy2(f, sauve)
+            copier_atomique(f, sauve)
             print(f"ton {rel} est gardé en {sauve}")
     elif empreintes.get(rel) and empreinte(f) != empreintes[rel]:
         # Une sauvegarde par version retouchée : une deuxième retouche n'écrase jamais la première
@@ -257,7 +269,7 @@ def garder_avant(p, rel, empreintes):
         while sauve.exists():
             sauve = f.with_name(f"{f.name}.retouche-nc.{time.strftime('%Y%m%d-%H%M%S')}" + (f"-{n}" if n > 1 else ""))
             n += 1
-        shutil.copy2(f, sauve)
+        copier_atomique(f, sauve)
         print(f"tes retouches de {rel} sont gardées en {sauve}")
 
 
@@ -277,7 +289,7 @@ def installer(p):
     for rel in FICHIERS:
         garder_avant(p, rel, empreintes)
     for rel in FICHIERS[1:]:
-        shutil.copyfile(SOURCE / rel, p / rel)
+        ecrire_atomique(p / rel, (SOURCE / rel).read_text(encoding="utf-8"))
     ecrire_user_js(p)
     couleurs(p)
     noter_empreintes(p)
@@ -437,7 +449,7 @@ def extension_installer(p):
         return 1
     (p / "extensions").mkdir(exist_ok=True)
     xpi = p / "extensions" / (EXTENSION_ID + ".xpi")
-    with zipfile.ZipFile(xpi, "w", zipfile.ZIP_DEFLATED) as z:
+    with temporaire(xpi) as tmp, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(src.iterdir()):
             if f.is_file():
                 z.write(f, f.name)

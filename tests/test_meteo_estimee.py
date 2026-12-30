@@ -90,6 +90,16 @@ class MeteoEstimee(unittest.TestCase):
             (d / "meteo.json").write_text(json.dumps({"t": 1, "demande": "Choisieville", "ville": "Ancienne", "temp": 3}))
         m = json.loads(self.lancer("Choisieville", extra={"NC_TEST_NULL": "1"}, avant=vieux_cache))
         self.assertEqual(m["ville"], "Ancienne")
+        self.assertTrue(m.get("perime"), "audit : une vieille météo ressortait sans être marquée")
+
+    def test_cache_qui_n_est_pas_un_objet(self):
+        """Audit : un cache « [] » arrêtait la commande avant la requête."""
+        for contenu in ("[]", "null", '{"t": "hier"}'):
+            def cache(d):
+                d.mkdir(parents=True)
+                (d / "meteo.json").write_text(contenu)
+            self.assertEqual(json.loads(self.lancer("Choisieville", avant=cache))["ville"], "Choisieville")
+            self.assertIn("erreur", json.loads(self.lancer("Choisieville", avant=cache, extra={"NC_TEST_HORS": "1"})))
 
     def test_cache_non_inscriptible_la_meteo_s_affiche(self):
         def ferme(d):
@@ -153,9 +163,9 @@ class MeteoEstimee(unittest.TestCase):
         etat = (REPO / "home/.config/quickshell/nc-ile/Etat.qml").read_text()
         self.assertRegex(etat, r'running: etat\.ecranVu && Reglages\.val\("ILE_METEO"')
         self.assertIn("ville introuvable", etat)
-        page = (REPO / "home/.config/quickshell/nc-ile/Meteo.qml").read_text()
+        page = (REPO / "home/.config/quickshell/nc-ile/ControleOutils.qml").read_text()
         self.assertIn("Etat.meteoErreur", page)
-        self.assertIn("p.m.perime", page)
+        self.assertIn("Etat.meteo.perime", page)
 
 
 if __name__ == "__main__":

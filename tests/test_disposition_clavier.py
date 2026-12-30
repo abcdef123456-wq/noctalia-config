@@ -1,4 +1,4 @@
-"""Issue 28 : nc-touches disposition (bascule de tous les claviers + bulle), nc-ile-etat clavier_disposition, ligne de l'île."""
+"""Issue 28 : nc-touches disposition (bascule de tous les claviers + bulle), nc-ile-etat clavier_disposition, bouton du Centre (tiroir Système)."""
 import json
 import os
 from pathlib import Path
@@ -10,7 +10,7 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 BIN = REPO / "home/.local/bin"
-SYSTEME = REPO / "home/.config/quickshell/nc-ile/Systeme.qml"
+TIROIR = REPO / "home/.config/quickshell/nc-ile/ControleOutils.qml"
 
 
 class Disposition(unittest.TestCase):
@@ -97,13 +97,12 @@ esac
         self.assertEqual(c.get("clavier_disposition"), "Anglais (US)")
         self.assertEqual(c.get("clavier_nb"), "2")
 
-    def test_ligne_de_l_ile(self):
-        src = SYSTEME.read_text()
-        ligne = next(l for l in src.splitlines() if "Switch Keyboard Layout" in l)
-        self.assertIn('[Etat.bin + "nc-touches", "disposition"]', ligne)
-        self.assertIn("sous: Etat.sys.clavier_disposition", ligne)
+    def test_bouton_du_centre(self):
+        src = TIROIR.read_text()
+        bloc = src[src.index('objectName: "nc-controle-disposition"'):][:500]
+        self.assertIn('[Etat.bin + "nc-touches", "disposition"]', bloc)
+        self.assertIn("vue.systeme.clavier_disposition", bloc)
         self.assertNotIn("keyboard-layout-cycle", src)
-        self.assertRegex(src, r'titre: modelData\.titre; sous: modelData\.sous')
 
 
 if __name__ == "__main__":

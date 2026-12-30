@@ -14,10 +14,9 @@ img="$HOME/.cache/nc/wallpaper-boot.jpg"
 
 swaybg -m fill -i "$img" &
 pid=$!
-# Attend la couche « noctalia-wallpaper » (20 s au plus), puis laisse finir son fondu d'apparition.
+# Attend la couche « noctalia-wallpaper » (20 s au plus), puis laisse finir son fondu d'apparition. Noctalia n'est pas
+# venu : swaybg reste (pas d'écran noir), le fond de Noctalia se posera par-dessus.
 for _ in $(seq 100); do
-  hyprctl layers -j 2>/dev/null | grep -q '"noctalia-wallpaper-' && break
+  hyprctl layers -j 2>/dev/null | grep -q '"noctalia-wallpaper-' && { sleep 2.5; kill "$pid" 2>/dev/null; exit; }
   sleep 0.2
 done
-sleep 2.5
-kill "$pid" 2>/dev/null

@@ -124,14 +124,16 @@ class TestPouls(unittest.TestCase):
         p.wait(timeout=5)
         self.assertFalse([x for x in c.cmds if x != "eval nc.halo(0.00)"], c.cmds)
 
-    def test_sans_cava_sort_proprement_avec_0(self):
-        c = Cadre(CAVA_OK)
-        self.addCleanup(c.ferme)
-        (c.t / "bin/cava").unlink()
-        env = dict(c.env, PATH=str(c.t / "bin"))
-        r = subprocess.run([sys.executable, str(BIN)], env=env, capture_output=True, text=True, timeout=10)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("cava introuvable", r.stderr)
+    def test_sans_cava_ou_playerctl_sort_proprement_avec_0(self):
+        for outil in ("cava", "playerctl"):
+            with self.subTest(outil=outil):
+                c = Cadre(CAVA_OK)
+                self.addCleanup(c.ferme)
+                (c.t / "bin" / outil).unlink()
+                env = dict(c.env, PATH=str(c.t / "bin"))
+                r = subprocess.run([sys.executable, str(BIN)], env=env, capture_output=True, text=True, timeout=10)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(outil + " introuvable", r.stderr)
 
     def test_cava_arrete_est_recupere_meme_s_il_ignore_sigterm(self):
         c = Cadre("#!/bin/sh\ntrap '' TERM\necho $$ > \"$FAKE/cava-pid\"\n"

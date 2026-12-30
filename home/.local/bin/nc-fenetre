@@ -122,6 +122,8 @@ sortir_du_cache() {
 plein_masquer() {
   local p="$1" ws instantane lot cibles a notees=""
   plein_rendre "$p"                                     # reste d'un masquage précédent : d'abord tout remis
+  # Celles qui n'ont pas pu être remises restent dans la liste
+  [ -s "$plein" ] && notees="$(sed -n "s/^$p [0-9]*//p" "$plein")"
   ws="$(clients | jq -r --arg a "$p" '.[] | select(.address == $a and .workspace.id > 0) | .workspace.id' | head -1)"
   [[ "$ws" =~ ^[1-9][0-9]*$ ]] || return 0              # absente ou déjà masquée : rien à faire
   cibles="$(clients | jq -r --arg a "$p" --argjson w "$ws" \
@@ -145,7 +147,7 @@ plein_masquer() {
 
 # Plein écran qui masque : remet sur leur bureau d'origine les fenêtres de $1 encore masquées ; retire sa ligne.
 plein_rendre() {
-  local p="$1" ligne ws a statut=0 reste
+  local p="$1" ligne ws a statut=0 reste rates=""
   [ -s "$plein" ] || return 0
   ligne="$(grep -m1 "^$p " "$plein")" || return 0
   { grep -v "^$p " "$plein"; true; } > "$plein.tmp" 2>/dev/null && mv -f "$plein.tmp" "$plein"
@@ -156,8 +158,9 @@ plein_rendre() {
     [[ "$a" =~ ^0x[0-9a-fA-F]+$ ]] || continue          # une valeur lue n'est jamais collée sans contrôle
     # Fermée pendant le masquage, ou déjà rappelée à la main : rien à faire, sans erreur
     [ "$(bureau_de "$a")" = "$CACHE" ] || continue
-    sortir_du_cache "$a" "$ws" false || statut=1
+    sortir_du_cache "$a" "$ws" false || { statut=1; rates="$rates $a"; }
   done
+  [ -z "$rates" ] || echo "$p $ws$rates" >> "$plein"    # encore cachées : notées pour le prochain essai
   return "$statut"
 }
 

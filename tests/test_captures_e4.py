@@ -183,8 +183,34 @@ class Capture(Base):
         self.assertEqual(r.returncode, 1)
         self.assertEqual(list(self.dossier.iterdir()), [])
 
-    def test_swappy_sans_config_pose_les_reglages_de_depart(self):
+    def annoter(self):
+        """La config de Swappy n'est réglée qu'au moment de l'ouvrir."""
+        self.faux_prog("slurp", 'echo "0,0 100x100"')
+        self.faux_prog("swappy", 'echo "swappy $*" >> "$JOURNAL"')
+        self.capturer("retouche")
+        self.assertIn("swappy -f", self.journal.read_text())
+
+    def test_capture_coupee_ne_laisse_pas_un_png_partiel(self):
+        """Audit : grim qui échoue en cours d'écriture laissait un PNG coupé dans « Captures »."""
+        self.faux_prog("grim", 'for a; do f="$a"; done; printf png > "$f"; exit 1')
+        r = subprocess.run([shutil.which("bash"), str(BIN / "nc-capture"), "ecran"], env=self.env(),
+                           capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(list(self.dossier.iterdir()), [])
+
+    def test_swappy_config_intacte_si_awk_echoue_et_sans_annotation(self):
+        """Audit : chaque capture réécrivait la config de Swappy, même quand awk n'en avait sorti qu'un bout."""
+        self.conf.parent.mkdir(parents=True)
+        self.conf.write_text("[Default]\nline_size=7\n")
         self.capturer()
+        self.assertEqual(self.conf.read_text(), "[Default]\nline_size=7\n")
+        self.faux_prog("awk", "echo '[Default]'; exit 2")
+        self.annoter()
+        self.assertEqual(self.conf.read_text(), "[Default]\nline_size=7\n")
+        self.assertEqual([p.name for p in self.conf.parent.iterdir()], ["config"])
+
+    def test_swappy_sans_config_pose_les_reglages_de_depart(self):
+        self.annoter()
         self.assertEqual(self.conf.read_text(), "[Default]\nsave_dir=%s\nsave_filename_format=Capture annotée du "
                          "%%Y-%%m-%%d à %%H.%%M.%%S.png\nshow_panel=true\nearly_exit=true\n" % self.dossier)
 
@@ -192,7 +218,7 @@ class Capture(Base):
         self.conf.parent.mkdir(parents=True)
         self.conf.write_text("# ma config\n[Default]\nline_size=7\nsave_dir=/ailleurs\nshow_panel=false\n"
                              "text_font=Fira Sans\n\n[Autre]\nsave_dir=garde\n")
-        self.capturer()
+        self.annoter()
         texte = self.conf.read_text().splitlines()
         self.assertIn("# ma config", texte)
         self.assertIn("line_size=7", texte)
@@ -204,13 +230,13 @@ class Capture(Base):
         self.assertIn("save_dir=garde", texte)                   # une autre section n'est pas touchée
         self.assertEqual(texte.count("[Default]"), 1)
         avant = self.conf.read_text()
-        self.capturer()                                          # 2e passage : plus rien à changer
+        self.annoter()                                           # 2e passage : plus rien à changer
         self.assertEqual(self.conf.read_text(), avant)
 
     def test_swappy_sans_section_default_l_ajoute(self):
         self.conf.parent.mkdir(parents=True)
         self.conf.write_text("[Autre]\nx=1\n")
-        self.capturer()
+        self.annoter()
         texte = self.conf.read_text()
         self.assertTrue(texte.startswith("[Autre]\nx=1\n"), texte)
         self.assertIn("[Default]\nsave_dir=%s\n" % self.dossier, texte)

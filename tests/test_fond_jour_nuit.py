@@ -5,6 +5,7 @@
 - Vérifié : période et prochaine échéance, fond choisi dans le bon sous-dossier, rien écran éteint ou verrouillé, un seul
   minuteur (l'ancien est retiré), pas de nouveau changement dans la même période, rattrapage, arrêt ; le réglage passe devant la
   rotation de Noctalia ; la source QML n'a ni minuteur ni sondage."""
+import contextlib
 import datetime
 import io
 import os
@@ -199,7 +200,7 @@ class Bascule(Base):
         a = self.appels()
         self.assertEqual(len([x for x in a if x.startswith("noctalia ")]), 2, a)
         self.assertIn("systemctl --user stop nc-fond-jn-202610281900.timer", a)
-        self.assertRegex(a[-1], r"--on-calendar=2026-10-29 07:00:00")
+        self.assertRegex(a[-2], r"--on-calendar=2026-10-29 07:00:00")      # la nouvelle d'abord, l'ancienne retirée ensuite
 
     def test_un_fond_par_jour_a_tour_de_role(self):
         self.lancer(D(2026, 10, 28, 10, 0))
@@ -259,6 +260,75 @@ class Bascule(Base):
         self.reglages(FONDS_JOUR_NUIT="oui", FONDS_DOSSIER=str(autre))
         self.lancer(D(2026, 10, 28, 10, 0))
         self.assertTrue(self.appels()[0].endswith("autres/jour/z.jpg"))
+
+
+    def test_autre_dossier_dans_la_meme_periode(self):
+        self.lancer(D(2026, 10, 28, 10, 0))
+        autre = self.r / "autres"
+        (autre / "jour").mkdir(parents=True)
+        (autre / "jour/z.jpg").write_bytes(b"x")
+        self.reglages(FONDS_JOUR_NUIT="oui", FONDS_DOSSIER=str(autre))
+        for _ in range(2):
+            self.lancer(D(2026, 10, 28, 11, 0))
+        a = [x for x in self.appels() if x.startswith("noctalia ")]
+        self.assertEqual(len(a), 2, a)
+        self.assertTrue(a[1].endswith("autres/jour/z.jpg"))
+
+    def test_reglages_lus_la_ou_nc_reglages_les_ecrit(self):
+        self.env["XDG_CONFIG_HOME"] = str(self.r / "ailleurs")
+        self.lancer(D(2026, 10, 28, 10, 0))
+        self.assertTrue(any(x.startswith("noctalia ") for x in self.appels()))
+
+
+class Refus(Base):
+    """Un outil qui refuse : l'échéance d'avant reste armée, et « imposer » ne se dit pas réussi."""
+
+    def refuser(self, nom, refuse=True):
+        (self.r / "bin" / nom).write_text('#!/bin/sh\necho "%s $*" >> "%s"\nexit %d\n' % (nom, self.journal, refuse))
+
+    def impose(self):
+        f = self.home / ".local/state/nc/fond-impose"
+        return f.read_text().strip() if f.exists() else ""
+
+    def imposer(self, quoi, quand=D(2026, 10, 28, 10, 0)):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            return self.lancer(quand, "imposer", quoi), bool(err.getvalue())
+
+    def test_minuterie_refusee_l_ancienne_reste_armee(self):
+        self.lancer(D(2026, 10, 28, 10, 0))
+        self.refuser("systemd-run")
+        self.lancer(D(2026, 10, 28, 19, 0))
+        self.assertFalse(any(x.startswith("systemctl") for x in self.appels()), self.appels())
+        self.refuser("systemd-run", False)
+        self.lancer(D(2026, 10, 28, 19, 5))
+        self.assertEqual(self.appels()[-1], "systemctl --user stop nc-fond-jn-202610281900.timer")
+
+    def test_imposer_refuse_par_noctalia(self):
+        self.refuser("noctalia")
+        self.assertEqual(self.imposer("nuit"), (1, True))
+        self.assertEqual(self.impose(), "")
+        self.refuser("noctalia", False)
+        self.assertEqual(self.imposer("nuit"), (0, False))
+        self.refuser("noctalia")
+        self.assertEqual(self.imposer("aucun"), (1, True))
+        self.assertEqual(self.impose(), "nuit")                 # le fond de la nuit est toujours là : à réessayer
+        self.refuser("noctalia", False)
+        self.assertEqual(self.imposer("aucun"), (0, False))
+        self.assertEqual(self.impose(), "")
+
+    def test_imposer_sans_image(self):
+        (self.home / "Pictures/Wallpapers/nuit/n.webp").unlink()
+        self.assertEqual(self.imposer("nuit"), (1, True))
+        self.assertEqual(self.impose(), "")
+        self.assertEqual(self.imposer("jour"), (0, False))
+        self.assertEqual(self.imposer("aucun", D(2026, 10, 28, 22, 0)), (0, False))       # rien à poser la nuit : main rendue
+        self.assertEqual(self.impose(), "")
+
+    def test_ecran_eteint_en_attente(self):
+        (self.r / "run/nc-ecran-eteint").write_text("")
+        self.refuser("noctalia")
+        self.assertEqual(self.imposer("nuit"), (0, False))
+        self.assertEqual(self.impose(), "nuit")
 
 
 class Rotation(Base):

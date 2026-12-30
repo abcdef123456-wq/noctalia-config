@@ -1,4 +1,4 @@
-// « Pourquoi ça se vide ? » de la page Charge (Charge.qml) : un bouton, seulement quand le PC est sur batterie en
+// « Pourquoi ça se vide ? » du tiroir Batterie du Centre (ControleOutils.qml) : un bouton, seulement quand le PC est sur batterie en
 // décharge (propriété `actif`, donnée par la page ; sans batterie ou sur secteur, rien n'existe, pas même la place).
 // Au clic : nc-conso pourquoi --json (les faits, tout de suite : 2 ou 3 phrases fixes et au plus 3 actions), puis
 // nc-conso pourquoi --ia --faits - (les faits affichés, donnés sur l'entrée standard et non dans l'argv, racontés par nc-ia, si l'IA est permise ; rien n'est remesuré et
@@ -7,7 +7,7 @@
 // Chaque action est un bouton qui dit ce qui va changer ; un clic ouvre une confirmation, et rien n'est lancé avant
 // « Confirmer ». La commande lancée est celle de la liste de nc-conso (argv fixe), jamais un texte reconstruit ici.
 // Après une action, les faits sont relus ; la mesure de la page (nc-conso suivre, toutes les 2 s) se rafraîchit seule.
-// Fichier à part (pas un composant interne de Charge.qml) : le rechargement à chaud de Quickshell ne connaît pas les
+// Fichier à part (pas un composant interne de ControleOutils.qml) : le rechargement à chaud de Quickshell ne connaît pas les
 // nouveaux composants internes d'un fichier déjà chargé.
 import QtQuick
 import Quickshell.Io
@@ -28,8 +28,18 @@ Module {
     property string choix: ""                        // l'id de l'action qui attend sa confirmation
     property string etatAction: ""                   // "", encours, fait, echec
 
+    // Couleurs du Centre de contrôle (celles du panneau pour un thème à palette)
+    readonly property bool petale: PetalePanneaux.actif
+    readonly property color texte: petale ? PetalePanneaux.encre : Couleurs.texte
+    readonly property color secondaire: petale ? PetalePanneaux.secondaire : Couleurs.texteSec
+    readonly property color appui: petale ? PetalePanneaux.rose : Couleurs.accentDoux
+    readonly property color filet: petale ? PetalePanneaux.filet : Couleurs.bordureSubtile
+    readonly property string police: petale ? PetalePanneaux.corps : Couleurs.police
+
     visible: actif
-    radius: Couleurs.rayon(18, width, height)
+    color: petale ? PetalePanneaux.fondDoux : Couleurs.surfaceDouce
+    border.width: 1; border.color: filet
+    radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBloc, width, height)
     height: col.implicitHeight + 24
     clip: true
 
@@ -156,9 +166,10 @@ Module {
             Ico {
                 id: icoQ
                 anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                nom: "help"; taille: 20; color: Couleurs.texteSec
+                nom: "help"; taille: 18; color: p.secondaire
             }
             Texte {
+                color: p.texte; font.family: p.police
                 anchors.left: icoQ.right; anchors.leftMargin: 10; anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: Reglages.t("Pourquoi ça se vide ?", "Why is it draining?")
@@ -174,13 +185,14 @@ Module {
 
         // La réponse
         Texte {
+            font.family: p.police
             objectName: "pourquoi-texte"
             visible: p.ouvert
             width: parent.width
             textFormat: Text.PlainText
             wrapMode: Text.Wrap; maximumLineCount: 5; elide: Text.ElideRight
             text: p.res ? p.res.phrases : Reglages.t("Je regarde ce qui consomme…", "Checking what uses power…")
-            color: p.res ? Couleurs.texte : Couleurs.texteSec
+            color: p.res ? p.texte : p.secondaire
         }
 
         // Une action : un bouton qui dit ce qui va changer ; au clic, la confirmation prend sa place
@@ -195,8 +207,9 @@ Module {
                 height: confirmation ? conf.implicitHeight + 20 : bouton.implicitHeight + 16
                 Rectangle {
                     id: fond
-                    anchors.fill: parent; radius: Couleurs.rayon(16, width, height)
-                    color: a.confirmation ? Couleurs.gris3 : (zone.containsMouse ? Couleurs.gris3 : Couleurs.gris2)
+                    anchors.fill: parent; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                    color: a.confirmation || zone.containsMouse ? p.appui : "transparent"
+                    border.width: 1; border.color: p.filet
                     opacity: p.etatAction === "encours" ? 0.5 : 1
                     Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
                 }
@@ -205,12 +218,14 @@ Module {
                     visible: !a.confirmation
                     x: 14; y: 8; width: parent.width - 28; spacing: 1
                     Texte {
+                        color: p.texte; font.family: p.police
                         width: parent.width; text: a.modelData.libelle
                         font.weight: Font.DemiBold; font.pixelSize: 13; textFormat: Text.PlainText
                     }
                     Texte {
+                        color: p.secondaire; font.family: p.police
                         width: parent.width; text: a.modelData.detail; visible: text !== ""
-                        secondaire: true; font.pixelSize: 12; textFormat: Text.PlainText
+                        font.pixelSize: 12; textFormat: Text.PlainText
                         wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                     }
                 }
@@ -227,13 +242,15 @@ Module {
                     visible: a.confirmation
                     x: 14; y: 10; width: parent.width - 28; spacing: 6
                     Texte {
+                        color: p.texte; font.family: p.police
                         width: parent.width; text: a.modelData.libelle + " ?"
                         font.weight: Font.DemiBold; font.pixelSize: 13; textFormat: Text.PlainText
                         wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                     }
                     Texte {
+                        font.family: p.police
                         width: parent.width; text: a.modelData.detail; visible: text !== ""
-                        color: Couleurs.texteDoux; font.pixelSize: 12; textFormat: Text.PlainText
+                        color: p.secondaire; font.pixelSize: 12; textFormat: Text.PlainText
                         wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                     }
                     Row {
@@ -245,16 +262,18 @@ Module {
                                 id: b
                                 required property var modelData
                                 objectName: modelData.nom
-                                width: Math.max(88, lb.implicitWidth + 28); height: 32; radius: Couleurs.rayon(16, width, height)
-                                color: modelData.principal ? (zb.containsMouse ? Couleurs.texteDoux : Couleurs.texte)
-                                                           : (zb.containsMouse ? Couleurs.gris4 : Couleurs.gris3)
+                                width: Math.max(88, lb.implicitWidth + 28); height: 32; radius: PetalePanneaux.angulaire ? 2 : Couleurs.rayon(Couleurs.rayonBouton, width, height)
+                                color: modelData.principal ? p.texte : (zb.containsMouse ? p.filet : "transparent")
+                                opacity: modelData.principal && zb.containsMouse ? 0.85 : 1
+                                border.width: 1; border.color: modelData.principal ? p.texte : p.filet
                                 scale: zb.pressed ? 0.95 : 1
                                 Behavior on scale { enabled: !Reglages.sobre; SpringAnimation { spring: 6; damping: 0.45 } }
                                 Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
                                 Texte {
+                                    font.family: p.police
                                     id: lb; anchors.centerIn: parent; text: b.modelData.texte
                                     font.pixelSize: 13; font.weight: Font.DemiBold
-                                    color: b.modelData.principal ? Couleurs.fond : Couleurs.texte
+                                    color: b.modelData.principal ? (p.petale ? PetalePanneaux.papier : Couleurs.fond) : p.texte
                                 }
                                 MouseArea {
                                     id: zb; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -271,10 +290,11 @@ Module {
 
         // Le résultat de la dernière action
         Texte {
+            color: p.secondaire; font.family: p.police
             objectName: "pourquoi-etat"
             visible: p.ouvert && p.etatAction !== "" && p.choix === ""        // masquée pendant une confirmation
             width: parent.width; textFormat: Text.PlainText
-            secondaire: true; font.pixelSize: 12
+            font.pixelSize: 12
             text: p.etatAction === "encours" ? Reglages.t("En cours…", "Working…")
                   : p.etatAction === "fait" ? Reglages.t("C'est fait.", "Done.")
                   : p.derniereAction === "rtx_relancer"
@@ -287,8 +307,9 @@ Module {
             visible: p.ouvert
             width: parent.width; height: 24
             Texte {
+                color: p.secondaire; font.family: p.police
                 anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                text: Reglages.t("Fermer", "Close"); secondaire: true; font.pixelSize: 12
+                text: Reglages.t("Fermer", "Close"); font.pixelSize: 12
             }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: p.fermer() }
             Accessible.role: Accessible.Button

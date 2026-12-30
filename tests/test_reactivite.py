@@ -187,16 +187,14 @@ class Branchement(unittest.TestCase):
         self.assertIn("reac.confirmer()", s)
 
     def test_les_interrupteurs_passent_par_le_mecanisme(self):
-        for nom, attendus in (("Centre.qml", ['Etat.valeur(modelData.cle, centre.s[modelData.cle])', 'Etat.inverser(lc.modelData.cle']),
-                              ("PageListe.qml", ['Etat.valeur(cle, Etat.sys[cle])', 'Etat.inverser(p.cle']),
-                              ("Systeme.qml", ['Etat.valeur("protection", protection.v)', 'Etat.inverser("protection"', 'Etat.inverser("halo"', 'Etat.valeur("halo", Etat.sys.halo)']),
+        for nom, attendus in (("PanneauControle.qml", ['Etat.valeur("wifi", s.wifi)', 'Etat.inverser("wifi"', 'Etat.valeur("bluetooth", s.bluetooth)', 'Etat.inverser("bluetooth"']),
+                              ("ControleReseau.qml", ['Etat.valeur("wifi", s.wifi)', 'Etat.inverser("wifi"']),
+                              ("ControleBluetooth.qml", ['Etat.valeur("bluetooth", s.bluetooth)', 'Etat.inverser("bluetooth"']),
+                              ("ControleOutils.qml", ['Etat.valeur("protection", mesure)', 'Etat.inverser("protection"']),
                               ("Recherche.qml", ['Etat.inverser("wifi"', 'Etat.inverser("bluetooth"'])):
             s = self.lire(nom)
             for a in attendus:
                 self.assertIn(a, s, nom)
-        # plus aucun interrupteur lié à la seule mesure
-        self.assertNotIn('Etat.faire(["noctalia", "msg", p.wifi', self.lire("PageListe.qml"))
-        self.assertNotIn("attente", self.lire("Systeme.qml").split("Protection de la batterie")[1].split("Modes d'énergie")[0])
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
@@ -219,9 +217,6 @@ class EtatReel(unittest.TestCase):
             for f in b.iterdir():
                 f.chmod(0o755)
             (root / "wifi").write_text("on\n")
-            # La page Réseau de l'île est coupée par défaut ; l'activer dans le HOME du test.
-            (root / ".config/nc").mkdir(parents=True)
-            (root / ".config/nc/reglages.conf").write_text("ILE_PAGE_RESEAU=oui\n")
             if casse:
                 (root / "casse").write_text("")
             (q / "shell.qml").write_text(textwrap.dedent('''\
@@ -234,7 +229,7 @@ class EtatReel(unittest.TestCase):
                     function verifier(ok, m) { if (!ok) { console.error("ECHEC " + m); Qt.exit(2); throw new Error(m) } }
                     function affiche() { return Etat.valeur("wifi", Etat.sys.wifi) }
                     readonly property var pas: [
-                        { d: 100, f: function () { Etat.vueNom = "reseau"; Etat.ecranOuvert = "T"; t.verifier(Etat.pageSys, "page Wi-Fi : " + Etat.vueActive); Etat.lire() } },
+                        { d: 100, f: function () { Etat.ouvrirControle("T", "reseau"); t.verifier(Etat.pageSys, "tiroir Wi-Fi : " + Etat.controleSection) } },
                         { d: 800, f: function () { t.verifier(Etat.sys.wifi === "on", "mesure lue : " + JSON.stringify(Etat.sys)) } },
                         { d: 0, f: function () { Etat.inverser("wifi", ["noctalia", "msg", "wifi-toggle"]); t.verifier(t.affiche() === "off", "bascule immédiate") } },
                         { d: 100, f: function () { t.verifier(Etat.sys.wifi === "on" && t.affiche() === "off", "la mesure contraire n inverse pas le bouton") } },
@@ -245,7 +240,6 @@ class EtatReel(unittest.TestCase):
                         interval: 25; running: true; repeat: true
                         onTriggered: {
                             if (t.etape >= t.pas.length) { console.log("FINI"); Qt.quit(); return }
-                            if (t.etape === 0 && Reglages.val("ILE_PAGE_RESEAU", "non") !== "oui") return
                             if (Date.now() - t.depuis < t.pas[t.etape].d) return
                             var f = t.pas[t.etape].f; t.etape++; t.depuis = Date.now(); f()
                         }

@@ -133,23 +133,19 @@ Singleton {
         if (Appel.enCours) a.push("appel")                                 // appel en cours (Appel.qml)
         if (aMusique) a.push("musique")
         if (Agents.aPage || Agents.demande !== null) a.push("claude")      // Claude Code (nc-claude)
-        if (minuteurFin > 0) a.push("minuteur")
-        if (enCharge) a.push("charge")
         if (Terminal.enCours) a.push("terminal")                           // commande longue dans le terminal (Terminal.qml)
         if (Resume.actif) a.push("resume")                                 // « Bonjour » au réveil (Resume.qml)
         return a
     }
-    // Page Batterie (Charge.qml) juste après le centre, seulement sur un PC qui a une batterie ; pendant une recharge,
-    // elle est déjà en tête parmi les activités : jamais deux fois
-    // Page Santé (Sante.qml) après Système, seulement si la machine a des capteurs (températures, ventilateurs : vu une
+    // Page Santé (Sante.qml) seulement si la machine a des capteurs (températures, ventilateurs : vu une
     // fois au démarrage par Chaleur.qml, nc-ile-etat capteurs) ; machine virtuelle ou tour sans capteur : pas de page
     property bool capteursSante: false
-    readonly property var vues: Reglages.filtrerPages(activites.concat(["notifications", "centre"],
-                                                 batteriePc && activites.indexOf("charge") < 0 ? ["charge"] : [],
-                                                 ["assistant"], Modes.pagePossible ? ["concentration"] : [],
-                                                 ["son", "reseau", "bluetooth", "systeme"], capteursSante ? ["sante"] : [], ["calendrier"],
-                                                 (meteo.temp !== undefined || meteoErreur !== "") ? ["meteo"] : [], ["presse", "fenetres"],
-                                                 minuteurFin > 0 ? [] : ["minuteur"]))
+    readonly property var vues: {
+        const v = Reglages.filtrerPages(activites.concat(["notifications", "assistant"], Modes.pagePossible ? ["concentration"] : [],
+                                                         capteursSante ? ["sante"] : [], ["presse"]))
+        // Demandée depuis le Centre (Modes.ouvrirPage) : seul endroit où régler un mode, elle s'ouvre même coupée ou sans mode
+        return Modes.pageOuverte && v.indexOf("concentration") < 0 ? v.concat(["concentration"]) : v
+    }
     property string vueNom: "notifications"
     readonly property int vue: Math.max(0, vues.indexOf(vueNom))
     readonly property string vueActive: vues[vue] || ""
@@ -158,13 +154,10 @@ Singleton {
     onVuesChanged: {
         if (vues.indexOf(vueNom) < 0) {
             vueNom = vues[0] || ""
-            if (ecranOuvert !== "" && !recherche) {
-                if (!vues.length) fermer()
-                else Qt.callLater(lirePage)
-            }
+            if (ecranOuvert !== "" && !recherche && !vues.length) fermer()
         }
     }
-    // Hauteur du contenu annoncée par les pages à liste (Son, Wi-Fi, Bluetooth) : l'île s'y ajuste
+    // Hauteur du contenu annoncée par les pages à liste (Notifications, Santé…) : l'île s'y ajuste
     property var hauteurs: ({})
     function annoncerHauteur(nom, h) {
         if (hauteurs[nom] === Math.round(h)) return
@@ -173,8 +166,7 @@ Singleton {
     function changerVue(d) { aller(vues[Math.max(0, Math.min(vues.length - 1, vue + d))]) }
     // La page voulue si elle est affichable, sinon le repli (clic sur la batterie de la barre : Batterie, sinon Système)
     function pageOu(nom, repli) {
-        // Une préférence de l'île absente ne désactive pas son tiroir dédié ; un refus explicite garde le repli de la barre.
-        if (nom === "charge" && (!batteriePc || Reglages.val("ILE_PAGE_CHARGE", "oui") === "non")) return repli
+        if (nom === "charge" && !batteriePc) return repli
         if (nom === "sante" && !capteursSante) return repli
         return estPageControle(nom) || vues.indexOf(nom) >= 0 ? nom : repli
     }
@@ -182,7 +174,6 @@ Singleton {
         if (vues.indexOf(nom) < 0) return
         recherche = false
         vueNom = nom
-        lirePage()
     }
     // L'île ouverte directement sur une page si elle est affichable (clic sur une activité de la pilule, Ile.qml), sans
     // bascule : un second clic la laisse ouverte sur cette page. Faux sinon (page coupée ou sans contenu), l'île reste fermée
@@ -193,10 +184,8 @@ Singleton {
         if (ecranOuvert !== ecran) {
             ecranOuvert = ecran
             activiteType = ""
-            lire()
             lireLuminosite(false)
         }
-        lirePage()
         return true
     }
 
@@ -213,27 +202,24 @@ Singleton {
     function ouvrirContexte(ecran, nom) {
         if (!vues.includes(nom)) return
         fermerControle()
-        // Choisir la vue avant d'ouvrir : pas d'étape intermédiaire dans l'ancien Centre.
+        // Choisir la vue avant d'ouvrir : pas d'étape intermédiaire sur une autre page.
         vueNom = nom
         recherche = false
         ecranOuvert = ecran
     }
 
-    // versCentre : ouvrir directement l'ancienne page Centre plutôt que l'activité en cours.
-    function basculer(ecran, versCentre) {
+    // versNotifs : ouvrir directement les notifications plutôt que l'activité en cours.
+    function basculer(ecran, versNotifs) {
         fermerControle()
         if (ecranOuvert === ecran) { fermer(); return }
         if (!vues.length) return
         recherche = false
         var disponibles = Reglages.filtrerPages(activites)
-        vueNom = versCentre && vues.includes("centre") ? "centre"
-            : !versCentre && disponibles.length ? disponibles[0]
+        vueNom = !versNotifs && disponibles.length ? disponibles[0]
             : vues.includes("notifications") ? "notifications" : vues[0]
         ecranOuvert = ecran
         activiteType = ""
-        lire()
         lireLuminosite(false)
-        lirePage()
     }
     function fermer() { ecranOuvert = ""; recherche = false }
 
@@ -313,17 +299,28 @@ Singleton {
     function lancerMinuteur(minutes) {
         minuteurDuree = minutes * 60000
         minuteurFin = Date.now() + minuteurDuree
-        vueNom = "minuteur"
     }
     function ajouterMinute() { if (minuteurFin > 0) { minuteurFin += 60000; minuteurDuree += 60000 } }
     function arreterMinuteur() {
-        minuteurFin = 0; if (vueNom === "minuteur") vueNom = vues.includes("notifications") ? "notifications" : (vues[0] || "")
+        minuteurFin = 0
         if (pomodoro) { pomodoro = false; concentrationPomodoro(false) }
     }
     // Pomodoro : 25 min de travail (Ne pas déranger), 5 min de pause, 15 toutes les 4 séances ; enchaîne tout seul
     property bool pomodoro: false
     property bool pomoPause: false
     property int pomoSeance: 1
+    // Gardé d'une session à l'autre : l'île redémarre à chaque mise à jour, le décompte continue
+    property bool minuteurLu: false
+    readonly property var minuteurGarde: ({ fin: minuteurFin, duree: minuteurDuree, pomodoro: pomodoro, pause: pomoPause, seance: pomoSeance, dndAvant: dndAvantPomo })
+    onMinuteurGardeChanged: if (minuteurLu) Memo.ecrire("minuteur", minuteurGarde)
+    function reprendreMinuteur(v) {
+        if (v && typeof v.fin === "number" && v.fin > Date.now() && minuteurFin === 0) {     // fini pendant l'arrêt : rien à reprendre
+            minuteurDuree = Number(v.duree) || 0; pomodoro = v.pomodoro === true; pomoPause = v.pause === true; pomoSeance = v.seance > 0 ? v.seance : 1
+            minuteurFin = v.fin
+            if (pomodoro && !pomoPause) { concentrationPomodoro(true); dndAvantPomo = v.dndAvant === true }
+        }
+        minuteurLu = true
+    }
     property bool dndAvantPomo: false
     function concentrationPomodoro(actif) {
         if (Reglages.val("POMODORO_CONCENTRATION", "oui") === "non") return
@@ -380,7 +377,7 @@ Singleton {
         return (h > 0 ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(x).padStart(2, "0")
     }
 
-    // ── Météo (nc-meteo : Open-Meteo, gardée 20 min en cache) : pilule au repos et page Météo ──
+    // ── Météo (nc-meteo : Open-Meteo, gardée 20 min en cache) : pilule au repos et tiroir Météo ──
     property var meteo: ({})
     property string meteoErreur: ""
     readonly property bool meteoPilule: Reglages.val("ILE_METEO", "oui") !== "non" && meteo.temp !== undefined
@@ -396,7 +393,7 @@ Singleton {
     // Toutes les 10 min ; toutes les 30 min sur batterie (moins de réveils et de réseau, la météo change peu)
     Timer { interval: (UPower.onBattery ? 30 : 10) * 60000; repeat: true; running: etat.ecranVu && Reglages.val("ILE_METEO", "oui") !== "non"     // écran éteint : suspendu, un rafraîchissement dès le réveil
             triggeredOnStart: true; onTriggered: if (!lireMeteo.running) lireMeteo.running = true }
-    Connections { target: Reglages; function onValeursChanged() { if (!lireMeteo.running) lireMeteo.running = true } }
+    Connections { target: Reglages; function onValeursChanged() { if (Reglages.val("ILE_METEO", "oui") !== "non" && !lireMeteo.running) lireMeteo.running = true } }
 
     // ── Presse-papiers : voir PressePapiers.qml (gardé d'une session à l'autre, épinglés, limites) ──
     readonly property var presse: PressePapiers.liste
@@ -609,7 +606,7 @@ Singleton {
         // Heure du dernier départ / arrêt de lecture : l'écran de verrouillage (nc-verrou-media) montre une pause récente
         Quickshell.execDetached(["sh", "-c", "d=\"${XDG_CACHE_HOME:-$HOME/.cache}/nc\"; mkdir -p \"$d\" && date +%s > \"$d/derniere-lecture\""])
     }
-    Component.onCompleted: if (joue) dernierLecteur = lecteur
+    Component.onCompleted: { if (joue) dernierLecteur = lecteur; Memo.lire("minuteur", reprendreMinuteur) }
 
     // Navigateurs : sans métadonnées du site, MPRIS donne le titre de l'onglet (« Épisode 3 – Série – Crunchyroll ») ;
     // on le découpe : le site devient la source, le reste le titre. Préfixe « (3) » des notifications retiré.
@@ -663,7 +660,7 @@ Singleton {
     readonly property bool enCharge: aBatterie && batterie.state === UPowerDeviceState.Charging
     onBrancheChanged: { if (aBatterie) activite("charge"); if (branche) seuilAlerte = 100 }
     // Une vraie batterie du PC dans /sys (pas celle d'une souris : scope Device), lue une fois au démarrage par
-    // nc-conso (sans UPower aussi) : la page Batterie n'existe que là
+    // nc-conso (sans UPower aussi) : le tiroir Batterie n'existe que là
     property bool batteriePc: false
     Process {
         running: true
@@ -708,10 +705,11 @@ Singleton {
         delegate: FileView { required property string modelData; path: modelData; blockLoading: true; printErrors: false }
     }
     Timer {
-        interval: 5000; repeat: true; running: etat.ecranVu; triggeredOnStart: true     // écran éteint : suspendu, et un contrôle dès le réveil
+        interval: etat.fichiersCamera.length ? 5000 : 60000     // sans webcam : juste de quoi en voir une branchée plus tard
+        repeat: true; running: etat.ecranVu; triggeredOnStart: true     // écran éteint : suspendu, et un contrôle dès le réveil
         property int tours: 0
         onTriggered: {
-            if (++tours % 12 === 0 && !trouverCameras.running) trouverCameras.running = true
+            if ((++tours % 12 === 0 || !etat.fichiersCamera.length) && !trouverCameras.running) trouverCameras.running = true
             var allumee = false
             for (let i = 0; i < etatsCamera.count; i++) {
                 let f = etatsCamera.objectAt(i)
@@ -873,19 +871,17 @@ Singleton {
             reac.confirmer()
         }
     }
-    // Relever l'état seulement pour une page visible, y compris dans le Centre de contrôle dédié.
-    readonly property string vueSysActive: controleOuvert ? controleSection : vueActive
-    readonly property bool pageSys: (ecranOuvert !== "" && !recherche && ["centre", "systeme", "reseau", "bluetooth"].indexOf(vueActive) >= 0)
-                                    || (controleOuvert && ["accueil", "systeme", "reseau", "bluetooth", "charge"].indexOf(controleSection) >= 0)
+    // Relever l'état seulement pour un tiroir du Centre de contrôle qui le montre.
+    readonly property bool pageSys: controleOuvert && ["accueil", "systeme", "reseau", "bluetooth", "charge"].indexOf(controleSection) >= 0
     // Attendre la fin du changement de page et grouper les demandes faites au même moment.
     function lire() { if (pageSys) Qt.callLater(lireSiVisible) }
     function lireSiVisible() { if (pageSys) lecteurEtat.demander() }
     Timer { interval: 2000; repeat: true; running: etat.pageSys && etat.ecranVu; onTriggered: { etat.lire(); etat.lirePage() } }
-    // Page cachée (île fermée, Spotlight, page sans relevé comme Météo) : la demande en file pour l'ancienne page est
+    // Tiroir fermé ou sans relevé (Météo…) : la demande en file pour l'ancien est
     // oubliée (lecteurPage.actif la retire) et sa commande effacée, rien n'est relancé à la fin du relevé en cours
     onPageSysChanged: { lire(); if (!pageSys) lecteurPage.commande = [] }
 
-    // Listes des pages Wi-Fi, Bluetooth, et mesures de la page Système
+    // Listes des tiroirs Wi-Fi, Bluetooth, et mesures de Système (la protection de la batterie sert aussi à Batterie)
     property var liste: []
     LectureFile {
         id: lecteurPage
@@ -901,11 +897,11 @@ Singleton {
             reac.confirmer()
         }
     }
-    // Comme lire() : rien pour une page qui n'est pas affichée (île refermée avant la relecture qui suit une commande,
-    // fin d'une recherche Wi-Fi, Spotlight). Le relevé reprend à l'ouverture de la page et toutes les 2 s ensuite.
+    // Comme lire() : rien pour un tiroir qui n'est pas affiché (Centre refermé avant la relecture qui suit une commande,
+    // fin d'une recherche Wi-Fi). Le relevé reprend à l'ouverture du tiroir et toutes les 2 s ensuite.
     function lirePage() {
         if (!pageSys) return
-        var quoi = ({ reseau: "wifi", bluetooth: "bt", systeme: "systeme" })[vueSysActive]
+        var quoi = ({ reseau: "wifi", bluetooth: "bt", systeme: "systeme", charge: limiteBin ? "systeme" : "" })[controleSection]
         lecteurPage.commande = !quoi ? [] : quoi === "systeme" ? [bin + "nc-ile-etat", quoi, limiteBin] : [bin + "nc-ile-etat", quoi]
         lecteurPage.demander()
     }
@@ -922,7 +918,7 @@ Singleton {
     }
 
     // ── Interrupteurs réactifs (Voulu.qml) : le bouton bascule au clic, sans attendre la mesure ──
-    // Mesure d'une clé : Etat.sys (wifi, bluetooth, halo…) ou une ligne de la page Système (protection…)
+    // Mesure d'une clé : Etat.sys (wifi, bluetooth, halo…) ou une ligne du tiroir Système (protection…)
     function mesureDe(cle) {
         if (sys[cle] !== undefined) return sys[cle]
         for (let i = 0; i < liste.length; i++) if (liste[i].genre === cle) return liste[i].champs[0]
@@ -966,14 +962,18 @@ Singleton {
         finActivite.restart()
     }
 
+    // hyprctl a répondu que le plugin nc-gestes n'est pas chargé (Ile.qml) : plus d'appel avant que nc-plugin-sync le demande
+    property bool gestesAbsents: false
+
     // ── Onde sonore (page Musique) : basses lues par cava pendant la lecture ; si cava n'entend rien (son
     //    coupé, cava absent), une onde douce tourne quand même, pour ne pas laisser des barres à plat ──
     property var bandes: [0, 0, 0, 0, 0]
     // Économie ou sans effets : l'onde se pose sur une forme calme au lieu de rester figée au milieu d'un mouvement
     Connections { target: Reglages; function onSobreChanged() { if (Reglages.sobre) etat.bandes = [0.3, 0.45, 0.55, 0.45, 0.3] } }
-    // Barres réellement affichées : île ouverte sur la page Musique, hors Spotlight (la pilule n'a plus d'onde).
+    // Barres réellement affichées : île ouverte sur la page Musique d'un thème personnel (Musique.qml ; la carte des autres
+    // thèmes n'a pas d'onde), hors Spotlight.
     // Écran éteint ou session verrouillée : jamais.
-    readonly property bool barresAffichees: joue && ecranVu && ecranOuvert !== "" && !recherche && vueActive === "musique"
+    readonly property bool barresAffichees: joue && ecranVu && ecranOuvert !== "" && !recherche && vueActive === "musique" && !PetalePanneaux.actif
     property real dernierSon: 0
     // 30 images/s, sans animation entre deux pas (une animation de 70 ms à chaque pas faisait redessiner l'île à 165 Hz)
     Timer {

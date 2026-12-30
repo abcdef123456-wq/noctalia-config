@@ -634,11 +634,8 @@ PanelWindow {
                             couleur: PetalePanneaux.angulaire ? PetalePanneaux.accent : Couleurs.accent
                             onClic: {
                                 if (fen.cloudDispo) { fen.fermer(); CloudEtat.ouvrirPanneau() }
-                                else {
-                                    const nomEcran = Etat.controleEcran
-                                    Etat.saisie = Reglages.iaCoupee ? "" : "? "
-                                    Etat.chercher(nomEcran)
-                                }
+                                else if (Reglages.iaCoupee) { Etat.saisie = ""; Etat.chercher(Etat.controleEcran) }
+                                else { fen.fermer(); Quickshell.execDetached([Etat.bin + "nc-jarvis", "chat"]) }
                             }
                         }
                     }
@@ -660,6 +657,7 @@ PanelWindow {
                             Image {
                                 anchors.fill: parent
                                 source: Reglages.imagesLegeres ? "" : Etat.pochette
+                                sourceSize: Qt.size(88, 88)
                                 fillMode: Image.PreserveAspectCrop; visible: status === Image.Ready
                             }
                             Ico {

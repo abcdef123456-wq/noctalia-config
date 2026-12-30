@@ -30,6 +30,7 @@ BASE = ["python3", "bash", "sed", "find", "cmp", "awk", "timeout", "cat", "cp", 
 
 def outil(dossier, nom, corps):
     p = Path(dossier) / nom
+    p.unlink(missing_ok=True)       # un lien de BASE vers le vrai outil : ne jamais écrire à travers
     p.write_text("#!/bin/sh\n" + corps + "\n")
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
 
@@ -69,8 +70,8 @@ class Banc:
                 (self.bin / n).symlink_to(w)
 
     def lance(self, *args, tty=None, script=None, motif=rb"(Remplacer|Replace|On y va|Proceed)", env=None):
-        """tty : réponse (« o ») tapée aux questions qui contiennent motif, dans un vrai terminal (« n » aux autres) ;
-        sinon aucun terminal. script : une copie modifiée d'install.sh à lancer à la place du vrai."""
+        """tty : réponse (« o ») tapée aux questions qui contiennent motif, dans un vrai terminal (« n » aux autres), ou
+        une fonction question -> réponse ; sinon aucun terminal. script : une copie modifiée d'install.sh à lancer à la place du vrai."""
         env = {**self.env(), **(env or {})}
         cmd = ["bash", str(script or REPO / "install.sh"), *args]
         if tty is None:
@@ -91,7 +92,8 @@ class Banc:
                     break
                 sortie += bout
                 if re.search(rb"\[[oOyY]/[nN]\] $", sortie):
-                    rep = tty if re.search(motif + rb"[^\n]*$", sortie.rsplit(b"\n", 1)[-1]) else "n"
+                    question = sortie.rsplit(b"\n", 1)[-1]
+                    rep = tty(question.decode(errors="replace")) if callable(tty) else tty if re.search(motif + rb"[^\n]*$", question) else "n"
                     os.write(fd, (rep + "\n").encode())
         else:
             os.kill(pid, 9)
