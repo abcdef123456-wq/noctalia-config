@@ -93,7 +93,7 @@ function M.svg(c)
   -- un petit écran (208 × 38) : d'où cette largeur
   rect(24.5, 716.5, 291, 47, papier, string.format('rx="23.5" stroke="%s"', filet))
   if not c.photo then
-    p('<path fill="%s" fill-rule="evenodd" d="M38.5 737.5a2 2 0 0 1 2-2h.5v-2.500a4 4 0 0 1 8 0v2.500h.5a2 2 0 0 1 2 2v8.500a2 2 0 0 1 -2 2h-9a2 2 0 0 1 -2 -2zM43 735.500h4v-2.500a2 2 0 0 0 -4 0zM45 740a1.700 1.700 0 1 0 .01 0z"/>', accent)
+    p('<path fill="%s" fill-rule="evenodd" d="M38.5 737.5a2 2 0 0 1 2-2h.5v-2.500a4 4 0 0 1 8 0v2.500h.5a2 2 0 0 1 2 2v8.500a2 2 0 0 1 -2 2h-9a2 2 0 0 1 -2 -2zM43 735.500h4v-2.500a2 2 0 0 0 -4 0zM45 740a1.700 1.700 0 1 0 .01 0z"/>', c.accentTexte or accent)
   end
 
   -- La baguette du bas

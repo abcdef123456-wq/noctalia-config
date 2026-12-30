@@ -284,6 +284,29 @@ class VerrouDuTheme(unittest.TestCase):
         self.assertEqual(taille(), {"1000 560"})
 
     @unittest.skipUnless(LUA, "lua absent")
+    def test_accent_trop_pale(self):
+        """Palette d'un fond d'écran clair : l'accent (1,73:1 sur le papier) est foncé avant de servir à écrire ; un accent lisible reste tel quel."""
+        def lum(c):
+            v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            v = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in v]
+            return .2126 * v[0] + .7152 * v[1] + .0722 * v[2] + .05
+        couleurs = self.home / ".config/noctalia/colors.json"
+        (self.greffon / "verrou-essai.luau").write_text(THEME_LUA.replace("c.couleurs.mPrimary", "c.accentTexte"))
+        for accent, garde in (("#9ac322", False), ("#304400", True)):
+            couleurs.write_text(json.dumps({"mPrimary": accent, "mOnPrimary": "#474747", "mSurface": "#e9edde", "mOnSurface": "#1a1b18"}))
+            for nom in ["essai"] + sorted(f.stem[len("verrou-"):] for f in VERROU.glob("verrou-*.luau")):
+                self.style(nom)
+                self.places(nom)
+                svg = Path(self.heure(1798462380)[1][1][2]).read_text()
+                with self.subTest(theme=nom, accent=accent):
+                    if nom == "essai":
+                        ecrit = re.search('fill="(#[0-9a-f]{6})"', svg)[1]
+                        self.assertGreaterEqual(lum("#e9edde") / lum(ecrit), 4.45)
+                        self.assertEqual(ecrit == accent, garde)
+                    elif not garde:
+                        self.assertIsNone(re.search('<text[^>]*fill="' + accent, svg))
+
+    @unittest.skipUnless(LUA, "lua absent")
     def test_verrous_livres(self):
         """Chaque verrou-<thème>.luau du dépôt rend un SVG bien formé, avec l'heure et le message, et a sa place."""
         for f in sorted(VERROU.glob("verrou-*")):

@@ -27,30 +27,10 @@ local function enLignes(message)
   return l
 end
 
--- L'accent d'un fond clair peut être trop pâle pour se lire sur le papier : foncé vers l'encre jusqu'à 4,5 de contraste
-local function part(c, i) return tonumber(string.sub(c, 2 * i, 2 * i + 1), 16) end
-local function clarte(c)
-  local n = 0
-  for i, poids in ipairs({ .2126, .7152, .0722 }) do
-    local v = part(c, i) / 255
-    n = n + poids * (v <= .04045 and v / 12.92 or ((v + .055) / 1.055) ^ 2.4)
-  end
-  return n + .05
-end
-local function lisible(accent, encre, papier)
-  local c, fond = accent, clarte(papier)
-  for pas = 1, 10 do
-    if math.max(clarte(c), fond) / math.min(clarte(c), fond) >= 4.5 then return c end
-    c = "#"
-    for i = 1, 3 do c = c .. string.format("%02x", math.floor(part(accent, i) + (part(encre, i) - part(accent, i)) * pas / 10 + .5)) end
-  end
-  return c
-end
-
 function M.svg(c)
   local k, r = c.couleurs, c.reglages
   local papier, encre = k.mSurface or "#f5efdf", k.mOnSurface or "#1c1a17"
-  local accent = lisible(k.mPrimary or "#8b1a1a", encre, papier)
+  local accent = c.accentTexte or "#8b1a1a"
   local sec, filet = k.mOnSurfaceVariant or "#5c5548", k.mOutline or "#c9bf9f"
   local mienne = c.police and "'" .. c.police .. "', " or ""       -- entre guillemets : « 0xProto » serait refusé
   local corps = r.VERROU_HORLOGE == "petite" and 120 or c.police and 130 or 164        -- une autre police peut être plus large

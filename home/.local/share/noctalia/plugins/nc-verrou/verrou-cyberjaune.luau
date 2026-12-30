@@ -48,7 +48,7 @@ function M.svg(c)
   local cadre = string.format('fill="%s" stroke="%s" stroke-width="2"', papier, filet)
 
   -- Chiffres : VERROU_HORLOGE (grande, fine, petite), VERROU_COULEUR, VERROU_POLICE (souvent plus large : réduite)
-  local chiffres = c.reglages.VERROU_COULEUR == "blanc" and encre or accent
+  local chiffres = c.reglages.VERROU_COULEUR == "blanc" and encre or c.accentTexte or accent
   local taille = (c.police and 250 or 330) * (c.reglages.VERROU_HORLOGE == "petite" and 0.66 or 1)
   local trait = milieu .. ' letter-spacing="-.02em"' .. (c.police and string.format(" font-family=\"'%s', sans-serif\"", c.police) or "")
   if c.reglages.VERROU_HORLOGE == "fine" then trait = trait .. string.format(' stroke="%s" stroke-width="%g"', papier, taille * 0.045) end

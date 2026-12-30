@@ -94,7 +94,18 @@ local function couleurVerrou(reglage)
 end
 -- FIN couleur
 
--- DEBUT encre : fonction pure (Lua et Luau), testée avec lua dans tests/test_lisibilite.py
+-- DEBUT encre : fonctions pures (Lua et Luau), testées avec lua dans tests/test_lisibilite.py
+local function clarte(a, b, part)                                -- luminance de a, voilée par une part de b
+  local somme = 0
+  for i, poids in ipairs({ 0.2126, 0.7152, 0.0722 }) do
+    local va, vb = tonumber(string.sub(a, 2 * i, 2 * i + 1), 16), tonumber(string.sub(b, 2 * i, 2 * i + 1), 16)
+    local v = (va * (1 - part) + vb * part) / 255
+    somme = somme + poids * (v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4)
+  end
+  return somme
+end
+local function contraste(x, y) return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05) end
+
 -- La couleur demandée si elle se lit (3:1, grand texte) sur `fond`, sinon blanc, sinon une encre foncée. `fond` : couleur du
 -- fond d'écran derrière l'heure (nc-wallpaper-colors), sous le voile du verrou de Noctalia (30 % de mSurface) ; inconnue :
 -- la couleur demandée
@@ -103,19 +114,9 @@ local function lisibleSur(couleur, fond, json)
   fond = string.match(type(fond) == "string" and fond or "", "^#%x%x%x%x%x%x")
   if not fond then return couleur end
   local surface = string.match(type(json) == "string" and json or "", '"mSurface"%s*:%s*"(#%x%x%x%x%x%x)"') or fond
-  local function clarte(a, b, part)                              -- luminance de a, voilée par une part de b
-    local somme = 0
-    for i, poids in ipairs({ 0.2126, 0.7152, 0.0722 }) do
-      local va, vb = tonumber(string.sub(a, 2 * i, 2 * i + 1), 16), tonumber(string.sub(b, 2 * i, 2 * i + 1), 16)
-      local v = (va * (1 - part) + vb * part) / 255
-      somme = somme + poids * (v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4)
-    end
-    return somme
-  end
   local derriere = clarte(fond, surface, 0.3)
   for _, c in ipairs({ couleur, BLANC }) do
-    local devant = clarte(c, c, 0)
-    if (math.max(devant, derriere) + 0.05) / (math.min(devant, derriere) + 0.05) >= 3 then return c end
+    if contraste(clarte(c, c, 0), derriere) >= 3 then return c end
   end
   return ENCRE
 end
@@ -159,10 +160,28 @@ local function image(svg, m, opacite)
   if not ecrits[chemin] then assert(noctalia.writeFile(chemin, svg)) end    -- refusé : dessin commun
   return ui.image({ key = chemin, path = chemin, width = m.largeur, height = m.hauteur, fit = "contain", opacity = opacite }), chemin
 end
+
+-- L'accent d'un fond d'écran clair peut être trop pâle pour écrire sur le papier : mêlé d'encre jusqu'à 4,5:1
+local function accentTexte(k)
+  local accent, encre, papier = k.mPrimary, k.mOnSurface, k.mSurface
+  if not (accent and encre and papier) then return accent end
+  for dose = 0, 1, 0.1 do
+    if contraste(clarte(accent, encre, dose), clarte(papier, papier, 0)) >= 4.5 then
+      local c = "#"
+      for i = 2, 6, 2 do
+        c = c .. string.format("%02x", math.floor(tonumber(string.sub(accent, i, i + 1), 16) * (1 - dose) + tonumber(string.sub(encre, i, i + 1), 16) * dose + 0.5))
+      end
+      return c
+    end
+  end
+  return encre
+end
+
 -- c : ce que reçoit le thème. La minute suivante est chargée d'avance, invisible : une image qui change de fichier disparaît
 -- le temps de son chargement, l'heure clignoterait chaque minute
 local function dessinDuTheme(m, c)
   local enfants, gardes = {}, {}
+  c.accentTexte = accentTexte(c.couleurs)
   for i, quand in ipairs({ c.maintenant, c.maintenant + 60 }) do
     local t = os.date("*t", quand)
     c.t, c.heure, c.minute = t, string.format("%02d", t.hour), string.format("%02d", t.min)
