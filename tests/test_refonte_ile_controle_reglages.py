@@ -265,6 +265,13 @@ ShellRoot {
                 Etat.chercher("TEST")
                 test.wait(35)
                 const champ = trouver(fen.contentItem, "nc-spotlight-champ")
+                if (PetalePanneaux.lanceurPropre !== "") {      // dessiné par le thème, sur sa couche ; la pilule reste dessous
+                    const couche = fen.couche
+                    verifier(champ && couche?.width > 0 && fond.opacity === 0 && couche.y === fond.y
+                             && Math.abs(couche.x + couche.width / 2 - 400) <= 1, style + " : lanceur du thème absent ou mal placé")
+                    Etat.fermer()
+                    continue
+                }
                 verifier(champ?.font.pixelSize === 17, style + " : champ de recherche générique")
                 verifier(fond.width === largeur && fond.radius === rayon && fond.color.toString() === couleur,
                          style + " : dimensions ou palette du panneau incorrectes")

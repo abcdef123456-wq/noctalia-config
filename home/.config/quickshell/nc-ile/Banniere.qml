@@ -16,12 +16,27 @@ Item {
     readonly property var notif: Notifs.banniere
     onNotifChanged: if (notif) vue = notif
     Component.onCompleted: vue = notif                  // chargée à la demande : la notification est déjà là
+    // Ce que montre la bannière, pour le dessin commun et celui du thème
+    readonly property string appli: vue ? Notifs.nomAppli(vue) : ""
+    readonly property string quand: vue ? Notifs.quand(vue, Etat.minute.getTime()) : ""
+    readonly property string titre: vue ? vue.summary : ""
+    readonly property string texte: Notifs.corps(vue)
+    readonly property string icone: Notifs.icone(vue)
+    readonly property var boutons: Notifs.boutons(vue)
+    function agir(bouton) { Notifs.agir(vue, bouton) }
+    // Présentation propre au thème (PetalePanneaux.presentations), suspendue sous la pilule : elle dessine tout à la place du
+    // dessin commun ; les clics, le survol et la notification restent ici
+    property bool propre: false
+    readonly property Item presentation: chargeurPresentation.item
+    property real entree: 1              // arrivée, 0 à 1 à vitesse constante
+    property real sortie: 0              // départ, 0 à 1
+    property real largeurPilule: 0
 
     Rectangle {
         objectName: PetalePanneaux.brut ? "nc-brut-banniere-trait" : PetalePanneaux.neutre ? "nc-neutre-banniere-trait" : ""
         anchors.top: parent.top; anchors.topMargin: 1
         anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 24
-        visible: PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean && !PetalePanneaux.matrice && !PetalePanneaux.foret && !PetalePanneaux.cyberJaune
+        visible: !b.propre && PetalePanneaux.paletteEtendue && !PetalePanneaux.penombre && !PetalePanneaux.themePapier && !PetalePanneaux.ocean && !PetalePanneaux.matrice && !PetalePanneaux.foret && !PetalePanneaux.cyberJaune
         height: PetalePanneaux.brut ? 3 : PetalePanneaux.angulaire || PetalePanneaux.neutre || PetalePanneaux.kanagawa ? 1 : 2
         radius: PetalePanneaux.brut ? 0 : Math.floor(height / 2)
         color: PetalePanneaux.neutre || PetalePanneaux.kanagawa ? PetalePanneaux.filet : PetalePanneaux.terracotta
@@ -29,7 +44,7 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: PetalePanneaux.themePapier
+        active: PetalePanneaux.themePapier && !b.propre
         sourceComponent: Item {
             objectName: "nc-papier-banniere-feuillet"
             Shape {
@@ -130,7 +145,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: PetalePanneaux.cyberJaune
+        active: PetalePanneaux.cyberJaune && !b.propre
         sourceComponent: Shape {
             objectName: "nc-cyberjaune-banniere-trait"
             preferredRendererType: Shape.CurveRenderer
@@ -156,6 +171,7 @@ Item {
 
     Rectangle {
         id: image
+        visible: !b.propre
         anchors.left: parent.left; anchors.leftMargin: 16; anchors.verticalCenter: parent.verticalCenter
         width: 42; height: 42; radius: PetalePanneaux.angulaire ? 2 : b.petale ? 12 : Couleurs.rayon(11, width, height)
         color: b.petale ? PetalePanneaux.rose : img.status === Image.Ready ? "transparent" : Couleurs.gris2
@@ -167,7 +183,7 @@ Item {
             Image {
                 id: img
                 anchors.fill: parent
-                source: Notifs.icone(b.vue)
+                source: b.propre ? "" : b.icone
                 sourceSize: Qt.size(84, 84)
                 fillMode: Image.PreserveAspectCrop
             }
@@ -188,6 +204,7 @@ Item {
     }
 
     Column {
+        visible: !b.propre
         z: 2      // au-dessus de la zone de clic de la bannière (les textes laissent passer le clic, pas les boutons)
         anchors.left: image.right; anchors.leftMargin: 12
         anchors.right: parent.right; anchors.rightMargin: 18
@@ -196,26 +213,26 @@ Item {
         Item {
             width: parent.width; height: 16
             Texte {
-                text: b.vue ? Notifs.nomAppli(b.vue) : ""; font.pixelSize: 12; width: parent.width - 90
+                text: b.appli; font.pixelSize: 12; width: parent.width - 90
                 font.family: b.policeCorps
                 color: b.petale ? PetalePanneaux.accent : Couleurs.texteSec
             }
             Texte {
                 anchors.right: parent.right
-                text: b.vue ? Notifs.quand(b.vue, Etat.minute.getTime()) : ""
+                text: b.quand
                 color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteSec
                 font.pixelSize: 12
                 font.family: b.policeCorps
             }
         }
         Texte {
-            width: parent.width; text: b.vue ? b.vue.summary : ""; font.pixelSize: 14; font.weight: Font.DemiBold
+            width: parent.width; text: b.titre; font.pixelSize: 14; font.weight: Font.DemiBold
             font.family: b.petale ? PetalePanneaux.titre : Couleurs.police
             color: b.petale ? PetalePanneaux.encre : Couleurs.texte
         }
         Texte {
             width: parent.width
-            text: Notifs.corps(b.vue)
+            text: b.texte
             textFormat: Text.PlainText
             visible: text !== ""
             font.pixelSize: 13; color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteDoux
@@ -224,10 +241,10 @@ Item {
         }
         // Boutons d'action (Supprimer, Ouvrir le dossier…)
         Row {
-            visible: Notifs.boutons(b.vue).length > 0
+            visible: b.boutons.length > 0
             topPadding: 8; spacing: 8
             Repeater {
-                model: Notifs.boutons(b.vue)
+                model: b.boutons
                 Rectangle {
                     required property var modelData
                     width: lb.implicitWidth + 24; height: 28
@@ -244,19 +261,28 @@ Item {
                               : b.petale ? PetalePanneaux.accent : Couleurs.texte
                     }
                     HoverHandler { id: survolAction; enabled: b.actionSurvol }
-                    MouseArea { id: zb; anchors.fill: parent; onClicked: Notifs.agir(b.vue, parent.modelData) }
+                    MouseArea { id: zb; anchors.fill: parent; onClicked: b.agir(parent.modelData) }
                 }
             }
         }
     }
 
+    // La souris retient la notification, sur un bouton aussi : il prend le survol à la zone de clic, pas à toute la bannière.
+    // Bannière partie (Loader désactivé) : plus rien de suivi, alors que Qt livre le survol même à un élément désactivé
+    HoverHandler { id: souris }
+    readonly property bool survolee: enabled && souris.hovered
+    onSurvoleeChanged: Notifs.survol = survolee
     MouseArea {
         anchors.fill: parent
-        // Bannière partie (Loader désactivé) : plus de survol suivi. Qt livre le survol même à un élément désactivé :
-        // la souris passée sur une bannière qui s'efface retenait Notifs.survol
         hoverEnabled: b.enabled
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onContainsMouseChanged: Notifs.survol = containsMouse
         onClicked: e => e.button === Qt.RightButton ? Notifs.fermer(b.vue) : Notifs.ouvrir(b.vue)
+    }
+    Loader {
+        id: chargeurPresentation
+        z: 2                             // ses boutons, comme ceux du dessin commun, au-dessus de la zone de clic
+        anchors.fill: parent
+        Component.onCompleted: if (b.propre) setSource(PetalePanneaux.bannierePropre, { banniere: b })
+        onStatusChanged: if (status === Loader.Error) Qt.callLater(() => PetalePanneaux.enPanne = Couleurs.themeActif)    // pas en plein chargement
     }
 }

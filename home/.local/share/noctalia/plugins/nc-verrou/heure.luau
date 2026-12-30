@@ -94,7 +94,18 @@ local function couleurVerrou(reglage)
 end
 -- FIN couleur
 
--- DEBUT encre : fonction pure (Lua et Luau), testée avec lua dans tests/test_lisibilite.py
+-- DEBUT encre : fonctions pures (Lua et Luau), testées avec lua dans tests/test_lisibilite.py
+local function clarte(a, b, part)                                -- luminance de a, voilée par une part de b
+  local somme = 0
+  for i, poids in ipairs({ 0.2126, 0.7152, 0.0722 }) do
+    local va, vb = tonumber(string.sub(a, 2 * i, 2 * i + 1), 16), tonumber(string.sub(b, 2 * i, 2 * i + 1), 16)
+    local v = (va * (1 - part) + vb * part) / 255
+    somme = somme + poids * (v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4)
+  end
+  return somme
+end
+local function contraste(x, y) return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05) end
+
 -- La couleur demandée si elle se lit (3:1, grand texte) sur `fond`, sinon blanc, sinon une encre foncée. `fond` : couleur du
 -- fond d'écran derrière l'heure (nc-wallpaper-colors), sous le voile du verrou de Noctalia (30 % de mSurface) ; inconnue :
 -- la couleur demandée
@@ -103,19 +114,9 @@ local function lisibleSur(couleur, fond, json)
   fond = string.match(type(fond) == "string" and fond or "", "^#%x%x%x%x%x%x")
   if not fond then return couleur end
   local surface = string.match(type(json) == "string" and json or "", '"mSurface"%s*:%s*"(#%x%x%x%x%x%x)"') or fond
-  local function clarte(a, b, part)                              -- luminance de a, voilée par une part de b
-    local somme = 0
-    for i, poids in ipairs({ 0.2126, 0.7152, 0.0722 }) do
-      local va, vb = tonumber(string.sub(a, 2 * i, 2 * i + 1), 16), tonumber(string.sub(b, 2 * i, 2 * i + 1), 16)
-      local v = (va * (1 - part) + vb * part) / 255
-      somme = somme + poids * (v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4)
-    end
-    return somme
-  end
   local derriere = clarte(fond, surface, 0.3)
   for _, c in ipairs({ couleur, BLANC }) do
-    local devant = clarte(c, c, 0)
-    if (math.max(devant, derriere) + 0.05) / (math.min(devant, derriere) + 0.05) >= 3 then return c end
+    if contraste(clarte(c, c, 0), derriere) >= 3 then return c end
   end
   return ENCRE
 end
@@ -130,6 +131,80 @@ if noctalia.runAsync then
     derniere = ""                           -- redessin à la prochaine seconde
   end, 5000)
 end
+
+-- DEBUT theme : verrou dessiné par un thème (Lua et Luau), testé avec lua dans tests/test_presentations_themes.py
+-- verrou-<thème>.luau, à côté de ce fichier, rend { largeur, hauteur, svg = function(c) ... end [, photo = { x, y, taille }] } :
+-- une image SVG entière, heure comprise. Sa place à l'écran : verrou-<thème>.json, posée par nc-verrou-place dans
+-- zx-verrou.toml. Fichier absent, ou places de ce thème pas (encore) posées : dessin commun
+local function verrouDuTheme()
+  local style = string.match("\n" .. (noctalia.readFile(noctalia.expandPath("~/.config/nc/style.conf")) or ""), "\nSTYLE=([%w-]+)")
+  local config = env("NOCTALIA_CONFIG_HOME") or env("XDG_CONFIG_HOME") or noctalia.expandPath("~/.config")
+  local places = noctalia.readFile(config .. "/noctalia/zx-verrou.toml") or ""
+  if not style or not string.find(places, "\n# Places du thème " .. style .. "\n", 1, true) then return nil end
+  local ok, m = pcall(function() return require("./verrou-" .. style .. ".luau") end)
+  return ok and m or nil
+end
+local function xml(s)                                            -- texte à toi, sûr dans le SVG
+  return (string.gsub(string.gsub(s, "%c", " "), "[&<>\"']", { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;", ["'"] = "&#39;" }))
+end
+local DOSSIER, ecrits = nil, {}                                  -- images SVG : en mémoire (dossier de session), jamais gardées
+local function image(svg, m, opacite)
+  if not DOSSIER then
+    DOSSIER = (noctalia.getenv("XDG_RUNTIME_DIR") or noctalia.expandPath("~/.cache/nc")) .. "/nc-verrou"
+    noctalia.mkdirAll(DOSSIER)
+    for _, nom in ipairs(noctalia.listDir(DOSSIER) or {}) do noctalia.removeFile(DOSSIER .. "/" .. nom) end
+  end
+  local somme = 5381
+  for i = 1, #svg do somme = (somme * 33 + string.byte(svg, i)) % 4294967296 end
+  local chemin = string.format("%s/%08x.svg", DOSSIER, somme)
+  if not ecrits[chemin] then assert(noctalia.writeFile(chemin, svg)) end    -- refusé : dessin commun
+  ecrits[chemin] = true                                          -- tout de suite : effacée même si la suite du dessin échoue
+  return ui.image({ key = chemin, path = chemin, width = m.largeur, height = m.hauteur, fit = "contain", opacity = opacite }), chemin
+end
+
+-- L'accent d'un fond d'écran clair peut être trop pâle pour écrire sur le papier : mêlé d'encre jusqu'à 4,5:1
+local function accentTexte(k)
+  local accent, encre, papier = k.mPrimary, k.mOnSurface, k.mSurface
+  if not (accent and encre and papier) then return accent end
+  for dose = 0, 1, 0.1 do
+    if contraste(clarte(accent, encre, dose), clarte(papier, papier, 0)) >= 4.5 then
+      local c = "#"
+      for i = 2, 6, 2 do
+        c = c .. string.format("%02x", math.floor(tonumber(string.sub(accent, i, i + 1), 16) * (1 - dose) + tonumber(string.sub(encre, i, i + 1), 16) * dose + 0.5))
+      end
+      return c
+    end
+  end
+  return encre
+end
+
+-- c : ce que reçoit le thème. La minute suivante est chargée d'avance, invisible : une image qui change de fichier disparaît
+-- le temps de son chargement, l'heure clignoterait chaque minute
+local function dessinDuTheme(m, c)
+  local enfants, gardes = {}, {}
+  c.accentTexte = accentTexte(c.couleurs)
+  for i, quand in ipairs({ c.maintenant, c.maintenant + 60 }) do
+    local t = os.date("*t", quand)
+    c.t, c.heure, c.minute = t, string.format("%02d", t.hour), string.format("%02d", t.min)
+    c.jour, c.mois = tr(JOURS[t.wday], DAYS[t.wday]), tr(MOIS[t.month], MONTHS[t.month])
+    -- Semaine ISO : celle du jeudi, pris à midi (Luau n'a pas le « %V » de os.date)
+    local jeudi = os.date("*t", quand + (4 - (t.wday + 5) % 7 - 1) * 86400 + (12 - t.hour) * 3600)
+    c.semaine = math.floor((jeudi.yday - 1) / 7) + 1
+    local noeud, chemin = image(m.svg(c), m, i == 1 and 1 or 0)
+    table.insert(enfants, noeud)
+    gardes[chemin] = true
+  end
+  for chemin in pairs(ecrits) do
+    if not gardes[chemin] then noctalia.removeFile(chemin) end
+  end
+  ecrits = gardes
+  if c.photo and m.photo then
+    table.insert(enfants, ui.image({ path = c.photo, width = m.photo.taille, height = m.photo.taille, fit = "cover",
+      radius = m.photo.taille / 2, translateX = m.photo.x, translateY = m.photo.y - 2 * m.hauteur }))
+  end
+  return ui.column({ width = m.largeur, height = m.hauteur, align = "start", justify = "start", gap = 0 }, enfants)
+end
+-- FIN theme
 
 function rendre()
   EN = langue() == "en"                     -- relue chaque minute, comme les réglages
@@ -149,6 +224,14 @@ function rendre()
   local couleur = lisibleSur(couleurVerrou(r.VERROU_COULEUR or ""), fond, palette)
   local clair = lisibleSur(BLANC, fond, palette)                 -- cadenas et message : blancs, ou à l'encre eux aussi
   local police = polices and choisirPolice(r.VERROU_POLICE, polices)
+  local theme = verrouDuTheme()
+  if theme then
+    local couleurs = {}
+    for nom, c in string.gmatch(palette or "", '"(m%a+)"%s*:%s*"(#%x%x%x%x%x%x)"') do couleurs[nom] = c end
+    local ok, noeud = pcall(dessinDuTheme, theme, { maintenant = os.time(), tr = tr, couleurs = couleurs, reglages = r,
+      message = xml(message), photo = photo and PHOTO, police = police and xml(police) })
+    if ok then desktopWidget.render(noeud) return end
+  end
   local haut = photo and ui.image({ path = PHOTO, width = 56, height = 56, fit = "cover", radius = 28 })
     or ui.glyph({ name = "lock", size = 22, color = clair, opacity = 0.85 })
   local enfants = {

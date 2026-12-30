@@ -1,0 +1,10 @@
+Polices du thème Papier (lanceur, notification, écran de verrouillage), d'après Source Serif 4, version 4.004, d'Adobe :
+https://github.com/adobe-fonts/source-serif, licence SIL OFL 1.1 (OFL.txt, à côté). « Source » est un nom réservé : elles
+s'appellent « NC Papier » et « NC Papier Titre ». Graisses et corps optiques fixés, caractères réduits.
+
+nc-papier.ttf                  NC Papier, normal (graisse 400, corps 18), lettres latines
+nc-papier-demi-gras.ttf        NC Papier, demi-gras (600, corps 24), lettres latines
+nc-papier-italique.ttf         NC Papier, italique (400, corps 14), lettres latines
+nc-papier-titre.ttf            NC Papier Titre, normal (400, corps 60), chiffres de l'heure
+nc-papier-titre-demi-gras.ttf  NC Papier Titre, demi-gras (600, corps 60), chiffres de l'heure
+nc-papier-titre-gras.ttf       NC Papier Titre, gras (700, corps 44), capitales du jour

@@ -78,6 +78,9 @@ la palette de Pétale : fond ivoire rosé, texte prune et commandes actives fram
 leur disposition ; Santé Garmin garde sa rangée de jauges et ses cartes détaillées pleine largeur. Cet habillage dépend du thème Sakura,
 pas de la variante de l’île.
 
+Le lanceur montre les résultats sur des bandes de papier à vœux pendues à leur ficelle, une notification est une plaquette de
+sanctuaire pendue à la pilule et l’heure de l’écran verrouillé est peinte sur un rouleau suspendu.
+
 ### Rose Aube
 
 Dans **Réglages → Île et alertes → Île → Variante Rose Aube**, choisissez **Arche d’aube** (par défaut),
@@ -137,6 +140,9 @@ L’heure ouvre le Centre de contrôle ; les boutons d’activité ouvrent la ca
 La molette règle le volume. Le Centre, ses tiroirs, Cloud, VPN, Santé Garmin, les Réglages, les pop-up et la jauge de
 volume partagent la palette crème, encre et rouge de correction, indépendamment de la variante d’île.
 
+Le lanceur s’ouvre comme un tiroir de fiches à onglets, une notification est une note « Pendant ton absence »
+et l’écran verrouillé une page d’éphéméride.
+
 ### Océan
 
 Dans **Réglages → Île et alertes → Île → Variante Océan**, choisissez **Marée** (ligne de flottaison arrondie, par
@@ -179,6 +185,9 @@ côte à côte quand la largeur le permet). Exemple : `nc-settings set ILE_CYBER
 L’heure ouvre le Centre de contrôle et la molette règle le volume. La forme **Point** reste disponible.
 Le Centre, ses tiroirs, les Réglages, Cloud, VPN, Santé Garmin, les pop-up et la jauge de volume gardent la même
 palette noir et jaune signal dans les trois variantes.
+
+Le lanceur s’ouvre comme une porte de conteneur, une notification arrive en plaque codée (le nombre encadré est celui des
+notifications non lues de l’application, à partir de deux) et l’écran verrouillé porte un scellé.
 
 ### Neutre
 
@@ -297,7 +306,7 @@ Dans **Réglages → Île → Variante Vapeur**, choisissez :
 - **Prisme pastel** : un trapèze aux chants irisés, avec une grande pochette carrée et des commandes sous la progression.
 - **Arcade flottante** : deux capsules séparent l’heure des activités. Les cartes s’ouvrent en dessous sans déplacer l’heure.
 
-Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur **Régie vidéo** se déploie à partir d’une ligne, sans flash. Il affiche un aperçu de l’appli sélectionnée si la largeur le permet.
+Les variantes habillent l’île repliée, **Notifications** et **Musique**. Le lanceur est une étagère de vidéoclub, avec la jaquette de l’appli choisie. Une notification est une cassette qui sort de la pilule et l’écran verrouillé un viseur de caméscope.
 Un clic sur l’île repliée ouvre le Centre de contrôle, même pendant une commande longue. Les boutons Musique et Notifications gardent leur accès direct ; **Super + R** et la loupe ouvrent le lanceur.
 Le Centre de contrôle, les Réglages et les autres panneaux gardent le violet, le rose et le cyan quelle que soit la variante.
 

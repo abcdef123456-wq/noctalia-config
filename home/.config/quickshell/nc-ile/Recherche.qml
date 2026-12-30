@@ -50,11 +50,20 @@ Item {
     readonly property bool planDeCoupe: atlas && PetalePanneaux.soleil
     readonly property QtObject paletteAtlas: PetalePanneaux.paletteLanceur
     property bool ongletsEnLigne: false
+    // Présentation propre au thème (PetalePanneaux.presentations) : elle dessine tout à la place du dessin commun, avec ce
+    // qu'elle lit ici (resultats, sel, q, espace, confirmer, reponse…). Toute la logique et le champ restent dans ce fichier
+    readonly property Item presentation: chargeurPresentation.item
+    readonly property int largeurVoulue: presentation?.largeurVoulue ?? 0
+    property real avancement: 1          // entrée : 0 (la pilule) à 1 (en place), à vitesse constante ; à rebours à la fermeture
+    property bool anime: false           // animations permises (sinon tout est en place d'un coup)
+    property real largeurPilule: 0
+    property real hauteurPilule: 0
+    property size place: Qt.size(0, 0)   // ce que l'écran laisse au lanceur
     readonly property int hauteurLigne: atlas ? 29 : 42
     readonly property int marge: cour || salon || aluminium ? Math.min(17, width / 10) : atlas ? 10 : 18
     readonly property int espaceResultats: atlas ? 4 : 8
     readonly property int espaceReponse: atlas ? 6 : 10
-    readonly property int hauteurVoulue: barre.height + (ongletsEnLigne ? 0 : onglets.height)
+    readonly property int hauteurVoulue: presentation ? presentation.hauteurVoulue : barre.height + (ongletsEnLigne ? 0 : onglets.height)
                                          + (zoneReponse.visible ? zoneReponse.height + espaceReponse : 0)
                                          + (resultats.length > 0 ? espaceResultats + resultats.length * hauteurLigne
                                            + (resultats.length - 1) * liste.spacing + (atlas ? 5 : 11) : 0) + pied.height
@@ -1274,7 +1283,7 @@ Item {
     // ── Dessin ──
     Rectangle {
         objectName: r.planDeCoupe ? "nc-spotlight-plan-de-coupe" : r.pointDeFuite ? "nc-spotlight-point-de-fuite" : r.enseigne ? "nc-spotlight-enseigne" : r.regieVideo ? "nc-spotlight-regie-video" : PetalePanneaux.noctalia ? "nc-spotlight-profil-origine" : "nc-spotlight-horizon"
-        visible: r.atlas && (r.planDeCoupe || r.pointDeFuite || r.enseigne || r.regieVideo || PetalePanneaux.nord || PetalePanneaux.noctalia)
+        visible: !r.presentation && r.atlas && (r.planDeCoupe || r.pointDeFuite || r.enseigne || r.regieVideo || PetalePanneaux.nord || PetalePanneaux.noctalia)
         anchors.fill: parent
         radius: Math.min(r.planDeCoupe ? 3 : r.regieVideo ? 14 : PetalePanneaux.noctalia ? 15 : r.pointDeFuite ? 8 : 9, width / 2, height / 2)
         color: PetalePanneaux.papier
@@ -1302,6 +1311,7 @@ Item {
     // Les modèles éditoriaux et les consoles de l'atlas ouvrent la saisie comme une ligne de texte.
     Item {
         id: barre
+        visible: !r.presentation
         width: parent.width; height: r.atlas ? 40 : 64
         Rectangle {
             height: 2; gradient: PetalePanneaux.filetVideo
@@ -1355,15 +1365,19 @@ Item {
         TextInput {
             id: champ
             objectName: "nc-spotlight-champ"
-            anchors.left: loupe.right; anchors.leftMargin: r.atlas ? 5 : 18
-            anchors.right: r.ongletsEnLigne ? parent.right : echapTouche.left
-            anchors.rightMargin: r.ongletsEnLigne ? onglets.width + r.marge : r.atlas ? 8 : 12
+            parent: r.presentation?.placeChamp ?? barre
+            // pas d'ancres sur la loupe et Échap : elles ne sont plus ses voisines dans une présentation
+            x: r.presentation ? 0 : loupe.x + loupe.width + (r.atlas ? 5 : 18)
+            width: (r.presentation ? parent.width : r.ongletsEnLigne ? barre.width - onglets.width - r.marge : echapTouche.x - (r.atlas ? 8 : 12)) - x
             anchors.verticalCenter: parent.verticalCenter
             color: r.atlas ? r.paletteAtlas.encre : Couleurs.texte
             selectionColor: r.atlas ? r.paletteAtlas.rose : Couleurs.accent
             selectedTextColor: r.atlas ? r.paletteAtlas.encre : Couleurs.surAccent
-            font.family: r.atlas ? PetalePanneaux.titre : Couleurs.police
-            font.pixelSize: r.atlas ? 17 : 27; font.weight: Font.Medium
+            font.family: r.presentation?.policeChamp.family ?? (r.atlas ? PetalePanneaux.titre : Couleurs.police)
+            font.pixelSize: r.presentation?.policeChamp.pixelSize ?? (r.atlas ? 17 : 27)
+            font.weight: r.presentation?.policeChamp.weight ?? Font.Medium
+            font.capitalization: r.presentation?.policeChamp.capitalization ?? Font.MixedCase
+            cursorDelegate: r.presentation?.curseur ?? null
             clip: true
             cursorVisible: activeFocus
             Keys.onPressed: e => r.toucheDock(e)       // Alt + P : épingler au dock (ou retirer)
@@ -1382,8 +1396,10 @@ Item {
                 visible: champ.text === ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: Reglages.t("Rechercher", "Search"); secondaire: true
-                color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec
+                color: r.presentation?.encreInvite ?? (r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec)
                 font.family: champ.font.family; font.pixelSize: champ.font.pixelSize
+                font.weight: r.presentation ? champ.font.weight : Font.Normal
+                font.capitalization: r.presentation ? champ.font.capitalization : Couleurs.majuscules ? Font.AllUppercase : Font.MixedCase
             }
         }
         Rectangle {
@@ -1405,6 +1421,7 @@ Item {
     LanceurOnglets {
         id: onglets
         objectName: "nc-lanceur-onglets"
+        visible: !r.presentation
         anchors.top: r.ongletsEnLigne ? barre.top : barre.bottom
         anchors.topMargin: r.ongletsEnLigne ? barre.height - height : 0
         x: r.ongletsEnLigne ? parent.width - width - r.marge : 0
@@ -1416,19 +1433,22 @@ Item {
         onChoisir: nom => { r.changerEspace(nom); champ.forceActiveFocus() }
     }
     Rectangle {
-        visible: r.ongletsEnLigne
+        visible: r.ongletsEnLigne && !r.presentation
         anchors.bottom: onglets.bottom
         x: r.marge; width: Math.max(0, r.width - 2 * r.marge); height: 1
         color: r.paletteAtlas.filet; z: -1
     }
 
     // Réponse de l'aide (« ? … »), ou le résumé du bilan (« Que se passe-t-il ? », celui de nc-diag)
+    // Seulement dans les Actions : Tab vers Applis ou Fichiers la cache (la réponse reste pour le retour)
+    readonly property bool enDiag: modeDiag && q === diagPour && reponseAide === ""
+    readonly property string reponse: espace !== "actions" ? "" : reponseAide !== "" ? reponseAide : enDiag ? diag.resume : ""
+    readonly property string titreReponse: reponseAide !== "" ? Reglages.t("Aide de la config · ", "Config help · ") + titreAide
+        : enDiag ? Reglages.t("Bilan", "Check") : ""
     Rectangle {
         id: zoneReponse
         objectName: "nc-spotlight-reponse"
-        readonly property bool enDiag: r.modeDiag && r.q === r.diagPour && r.reponseAide === ""
-        // Seulement dans les Actions : Tab vers Applis ou Fichiers la cache (la réponse reste pour le retour)
-        visible: r.espace === "actions" && (r.reponseAide !== "" || (enDiag && diag.resume !== ""))
+        visible: r.reponse !== "" && !r.presentation
         anchors.top: onglets.bottom; anchors.topMargin: r.espaceReponse
         x: r.marge; width: parent.width - 2 * x
         radius: r.aluminium ? 11 : r.atlas ? (PetalePanneaux.angulaire || PetalePanneaux.themePapier ? 0 : 6) : Couleurs.rayon(16, width, height)
@@ -1440,7 +1460,7 @@ Item {
             x: 14; y: 12; spacing: 8
             Ico {
                 objectName: "nc-spotlight-bilan"
-                visible: zoneReponse.enDiag
+                visible: r.enDiag
                 anchors.verticalCenter: parent.verticalCenter; nom: "monitor_heart"; taille: 16
                 color: r.atlas ? r.paletteAtlas.accent : Couleurs.accent
             }
@@ -1448,13 +1468,13 @@ Item {
                     width: r.atlas ? zoneReponse.width - 2 * enTete.x - 16 - enTete.spacing : implicitWidth
                     font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police
                     color: r.atlas ? r.paletteAtlas.secondaire : Couleurs.texteSec
-                    text: r.reponseAide !== "" ? Reglages.t("Aide de la config · ", "Config help · ") + r.titreAide : zoneReponse.enDiag ? Reglages.t("Bilan", "Check") : "" }
+                    text: r.titreReponse }
         }
         Text {
             id: texteReponse
             anchors.top: enTete.bottom; anchors.topMargin: 6
             x: 14; width: parent.width - 28
-            text: r.reponseAide !== "" ? r.reponseAide : diag.resume
+            text: r.reponse
             color: r.atlas ? r.paletteAtlas.encre : Couleurs.texte
             font.family: r.atlas ? PetalePanneaux.corps : Couleurs.police; font.pixelSize: 14; wrapMode: Text.Wrap
             textFormat: Text.PlainText
@@ -1467,7 +1487,7 @@ Item {
         anchors.top: zoneReponse.visible ? zoneReponse.bottom : onglets.bottom; anchors.topMargin: r.espaceResultats
         x: r.marge + (r.chenal ? 8 : 0); width: Math.max(0, parent.width - x - r.marge - (apercuVideo.active ? apercuVideo.width + 6 : 0)); spacing: r.atlas ? 1 : 2
         Repeater {
-            model: r.resultats
+            model: r.presentation ? [] : r.resultats
             LanceurLigne {
                 width: liste.width; height: r.hauteurLigne
                 atlas: r.atlas
@@ -1483,7 +1503,7 @@ Item {
     }
     Loader {
         id: apercuVideo
-        active: r.regieVideo && r.width >= 340 && r.espace === "applis" && r.resultats.length > 0
+        active: r.regieVideo && !r.presentation && r.width >= 340 && r.espace === "applis" && r.resultats.length > 0
         readonly property var selection: active ? r.resultats[r.sel] : null
         anchors.top: liste.top; anchors.right: parent.right; anchors.rightMargin: r.marge
         width: active ? Math.floor(r.width * .35) : 0
@@ -1531,8 +1551,18 @@ Item {
     }
     LanceurPied {
         id: pied
+        visible: !r.presentation
         y: r.hauteurVoulue - height; width: parent.width; total: r.resultats.length
         atlas: r.atlas
         marge: r.marge
+    }
+    Loader {
+        id: chargeurPresentation
+        anchors.fill: parent
+        function charger() { setSource(PetalePanneaux.lanceurPropre, { lanceur: r }) }
+        Component.onCompleted: if (PetalePanneaux.lanceurPropre) charger()
+        // Thème changé pendant que le lanceur est encore chargé (il vient de se fermer, ou une appli démarre)
+        Connections { target: PetalePanneaux; function onLanceurPropreChanged() { chargeurPresentation.charger() } }
+        onStatusChanged: if (status === Loader.Error) Qt.callLater(() => PetalePanneaux.enPanne = Couleurs.themeActif)    // pas en plein chargement
     }
 }

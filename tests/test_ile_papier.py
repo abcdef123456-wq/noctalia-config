@@ -83,8 +83,9 @@ SCENARIO = r'''
                 } else etape = "ouvrir-notifs"
                 break
             case "pop-up":
-                if (!element("banniere-feuillet")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#f5efe0"), "pop-up sans fond Papier opaque")) return
+                const feuillet = element("banniere-feuillet")      // la notification du thème a son propre fond
+                if (!feuillet?.visible) return
+                if (!verifier(Qt.colorEqual(feuillet.color, "#f5efe0"), "pop-up sans fond Papier opaque")) return
                 Notifs.banniere = null
                 Etat.pret = true
                 etape = "molette"

@@ -1,4 +1,4 @@
-"""Vapeur : variantes, actions et déploiement du lanceur."""
+"""Vapeur : variantes, actions et lanceur « Étagère de vidéoclub »."""
 import os
 import time
 from pathlib import Path
@@ -14,7 +14,7 @@ from tests.test_refonte_ile_controle_reglages import ECHECS_QML, sans_couche
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class VapeurHorsEcran(unittest.TestCase):
-    def test_variantes_et_regie_video(self):
+    def test_variantes_et_etagere_de_videoclub(self):
         outil = runpy.run_path(str(H.REPO / "outils/rendu-ile.py"))
         with tempfile.TemporaryDirectory(prefix="nc-vapeur-") as dossier:
             root = Path(dossier)
@@ -52,8 +52,6 @@ SCENARIO = r'''
     property int etape: 0
     property bool etroit: false
     property point posHeure
-    property point placeSpot
-    property bool balayageVu: false
     Ile { id: fen; visible: true; modelData: ({ name: "TEST", width: test.etroit ? 208 : 800, height: 720 }) }
     Parametres { id: prefs; ileOuverte: fen.ouverte }
     PanneauControle { id: centre; visible: Etat.controleOuvert; implicitWidth: 900; implicitHeight: 650 }
@@ -61,6 +59,20 @@ SCENARIO = r'''
     Component.onCompleted: reglages()
     function reglages() { prefs.afficher("TEST"); prefs.allerSection("ile") }
     function chercher(nom) { return trouver(fen.contentItem, nom) }
+    function lanceur() { return fen.couche?.children[0]?.item }
+    function duTheme(nom) { return trouver(lanceur().presentation, nom) }      // le dessin commun, caché, a les mêmes noms
+    // Premier élément visible dont un bord sort de l'écran, perspective comprise. La fenêtre du test garde sa largeur de
+    // départ : l'écran étroit est la bande de modelData.width px en son milieu, où l'île se centre
+    function deborde(item) {
+        const gauche = (fen.contentItem.width - fen.modelData.width) / 2
+        if (!item.visible || item.opacity === 0) return ""
+        for (const [x, y] of [[0, 0], [item.width, 0], [0, item.height], [item.width, item.height]]) {
+            const p = pos(item, x, y)
+            if (p.x < gauche - .5 || p.x > gauche + fen.modelData.width + .5 || p.y < -.5 || p.y > fen.modelData.height + .5) return `${item} ${item.objectName} ${item.text ?? ""} ${p}`
+        }
+        for (const enfant of item.children) { const d = deborde(enfant); if (d) return d }
+        return ""
+    }
     function element(nom) { return chercher("nc-vapeur-" + nom) }
     function cliquer(item, fraction = .5) { souris.mouseClick(item, item.width * fraction, item.height / 2) }
     function pos(item, x = 0, y = 0) { return item.mapToItem(fen.contentItem, x, y) }
@@ -142,41 +154,33 @@ SCENARIO = r'''
                 }
                 fen.survolTenu = true
             } else if (test.etape === 8) {
+                // Sans police d'icônes, leurs noms écrits remplissent les 208 px de l'écran étroit : plus de place pour la loupe
+                test.etroit = false
                 const loupe = chercher("nc-ile-loupe"), morceau = element("ouvrir-musique")
                 if (!loupe?.visible) return
                 if (!verifier(pos(morceau, morceau.width).x <= pos(loupe).x, "la loupe chevauche la musique")) return
                 // Hors écran, le compositeur ne rend pas le clavier à l'île à la fermeture du Centre.
                 fen.contentItem.Window.window.requestActivate()
-                Reglages.valeurs = Object.assign({}, Reglages.valeurs, { ILE_ANIM_ECRANS: "TEST:doux" })
                 cliquer(loupe)
-                if (!verifier(fen.recherche && fen.fonduSpot < 1, "le lanceur n'a pas démarré par un balayage")) return
-                test.placeSpot = Qt.point(cadre.xEcran, cadre.yEcran)
+                if (!verifier(fen.recherche, "la loupe n'ouvre pas le lanceur")) return
             } else if (test.etape === 9) {
-                const masque = chercher("nc-spotlight-balayage-video"), fond = chercher("nc-spotlight-regie-video")
-                const champ = chercher("nc-spotlight-champ")
-                if (!fond?.visible) return
-                if (masque.height > 2 && masque.height < cadre.height) test.balayageVu = true
-                if (!verifier(fond.parent.opacity === 1 && fond.parent.scale === 1 && fond.height === cadre.height
-                    && cadre.xEcran === test.placeSpot.x && cadre.yEcran === test.placeSpot.y && cadre.width === 208,
-                    "le balayage a déplacé, redimensionné ou estompé le lanceur")) return
-                if (fen.fonduSpot < 1 || !champ?.activeFocus) return
-                if (!verifier(test.balayageVu && masque.height === cadre.height && Qt.colorEqual(fond.color, "#1a1033"),
-                    "balayage ou palette de la Régie vidéo")) return
-                champ.text = "fir"
+                if (!chercher("nc-spotlight-champ")?.activeFocus) return
+                if (!verifier(lanceur()?.presentation, "le lanceur n'est pas celui du thème")) return
+                for (const lettre of "fir") souris.keyClick(lettre)
             } else if (test.etape === 10) {
-                const fond = chercher("nc-spotlight-regie-video")
-                if (!fond.parent.resultats.length) return
-                if (!verifier(!chercher("nc-spotlight-apercu-video"), "l'aperçu empiète sur la liste étroite")) return
-                test.etroit = false
-            } else if (test.etape === 11) {
-                const titre = chercher("nc-spotlight-apercu-titre"), fond = chercher("nc-spotlight-regie-video")
-                if (!titre?.visible || fond.parent.resultats.length < 2) return
-                if (!verifier(titre.text === "Firefox", "aperçu de l'application sélectionnée")) return
+                const titre = duTheme("nc-spotlight-apercu-titre")
+                if (lanceur().q !== "fir" || lanceur().resultats.length < 2 || !titre?.visible) return
+                if (!verifier(titre.text === "Firefox", "jaquette de l'application choisie : " + titre.text)) return
                 souris.keyClick(Qt.Key_Down)
-                if (!verifier(titre.text === "Firmware", "l'aperçu ne suit pas le clavier")) return
-                cliquer(chercher("nc-lanceur-onglet-actions"))
-                if (!verifier(fond.parent.espace === "actions" && !chercher("nc-spotlight-apercu-video"),
-                    "l'aperçu ne doit pas déborder dans Actions")) return
+                if (!verifier(titre.text === "Firmware", "la jaquette ne suit pas le clavier : " + titre.text)) return
+                test.etroit = true
+            } else if (test.etape === 11) {
+                if (lanceur().place.width !== 208) return
+                const perdu = deborde(fen.couche)
+                if (!verifier(fen.couche.width > 150 && !perdu, "le lanceur sort de l'écran étroit : " + perdu)) return
+                cliquer(duTheme("nc-lanceur-onglet-actions"))
+                if (!verifier(lanceur().espace === "actions", "l'onglet Actions ne change pas d'espace")) return
+                test.etroit = false
                 Etat.fermer()
                 fen.survolTenu = false
                 Reglages.valeurs = Object.assign({}, Reglages.valeurs, { ILE_FORME: "point" })

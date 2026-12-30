@@ -1,5 +1,6 @@
 // nc-gestes : gestes d'ouverture de fenêtres de noctalia-config (la goutte de Rose Aube et 15 autres gestes de thème)
-// et transitions de bureau de thème (la page de Papier, la pluie de Matrice, le paravent de Sakura).
+// et transitions de bureau de thème (la page de Papier, la pluie de Matrice, le noren de Sakura,
+// le rail de Cyberjaune, le roulement de Vaporwave).
 
 #include "Bureau.hpp"
 #include "GestureTransformer.hpp"
@@ -52,7 +53,7 @@ namespace {
     }
 
     // Noms identiques aux valeurs de BUREAUX_TRANSITION (nc/apparence.lua), qui garde pour chacune un repli natif.
-    constexpr SGeste BUREAUX[] = {{"page", 1, 760}, {"pluie", 2, 560}, {"paravent", 3, 520}};
+    constexpr SGeste BUREAUX[] = {{"page", 1, 760}, {"pluie", 2, 560}, {"paravent", 3, 520}, {"noren", 14, 380}, {"rail", 15, 590}, {"vhs", 16, 380}};
 
     const SGeste* bureauNomme(std::string_view nom) {
         const auto IT = std::ranges::find(BUREAUX, nom, &SGeste::nom);
@@ -145,10 +146,24 @@ namespace {
             Animation::mgr()->requestTick();
     }
 
+    // u_mode (0 : native) et durée de la transition de bureau réglée
+    std::pair<int, std::chrono::milliseconds> transitionBureau() {
+        const auto B = bureauNomme(g_config.bureau);
+        if (!B || !g_config.enabled)
+            return {0, {}};
+        return {B->mode, std::chrono::milliseconds(sc<int>(B->dureeMs / std::max(g_config.speed, 0.1F)))};
+    }
+
+    void onRendu(const Event::SRenderStageEvent& ev) {
+        if (ev.stage == RENDER_PRE) {
+            const auto [MODE, DUREE] = transitionBureau();
+            bureauDoigt(ev.monitor, MODE, DUREE, g_couleurs);
+        }
+        bureauRendu(ev);
+    }
+
     void onBureau(PHLWORKSPACE ws) {
-        const auto B     = bureauNomme(g_config.bureau);
-        const int  MODE  = B && g_config.enabled ? B->mode : 0;
-        const auto DUREE = std::chrono::milliseconds(B ? sc<int>(B->dureeMs / std::max(g_config.speed, 0.1F)) : 0);
+        const auto [MODE, DUREE] = transitionBureau();
         bureauChange(ws, MODE, DUREE, g_couleurs);
         if (MODE > 0 && Animation::mgr())
             Animation::mgr()->requestTick();
@@ -295,7 +310,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     g_listeners.emplace_back(Event::bus()->m_events.tick.listen([] { onTick(); }));
     g_listeners.emplace_back(Event::bus()->m_events.workspace.active.listen([](PHLWORKSPACE ws) { onBureau(ws); }));
     g_listeners.emplace_back(Event::bus()->m_events.workspace.moveToMonitor.listen([](PHLWORKSPACE ws, PHLMONITOR) { bureauDeplace(ws); }));
-    g_listeners.emplace_back(Event::bus()->m_events.render.stage.listen([](const Event::SRenderStageEvent& ev) { bureauRendu(ev); }));
+    g_listeners.emplace_back(Event::bus()->m_events.render.stage.listen([](const Event::SRenderStageEvent& ev) { onRendu(ev); }));
     // Bureau actif de chaque écran au chargement : la première transition sait d'où elle part.
     for (auto const& mon : State::monitorState()->monitors())
         bureauChange(mon->m_activeWorkspace, 0, {}, g_couleurs);

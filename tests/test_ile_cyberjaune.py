@@ -12,8 +12,8 @@ from tests.test_refonte_ile_controle_reglages import ECHECS_QML
 class VolumeEtTransportHorsEcran(unittest.TestCase):
     def test_volume_et_transport_sur_ecran_etroit(self):
         for theme, prefixe, cle, debut, fin, fond in (
-            ("cyberjaune", "cyberjaune", "ILE_CYBERJAUNE_VARIANTE", "signal", "circuit", "#161616"),
-            ("clair-neutre", "neutre", "ILE_NEUTRE_VARIANTE", "ligne", "galerie", "#eef0f2"),
+            ("cyberjaune", "cyberjaune", "ILE_CYBERJAUNE_VARIANTE", "signal", "circuit", "#15150e"),
+            ("clair-neutre", "neutre", "ILE_NEUTRE_VARIANTE", "ligne", "galerie", "#fafbfc"),
         ):
             with self.subTest(theme=theme), tempfile.TemporaryDirectory(prefix="nc-volume-") as dossier:
                 scenario = (SCENARIO.replace("@prefixe@", prefixe).replace("@cle@", cle)
@@ -53,8 +53,9 @@ SCENARIO = r'''
                 etape++
                 break
             case 1:
-                if (!element("banniere-trait")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "@fond@"), "pop-up sans fond du thème")) return
+                const plaque = element("banniere")                  // notification dessinée par le thème : elle a son propre fond
+                if (!(plaque ?? element("banniere-trait"))?.visible) return
+                if (!verifier(fond.visible && Qt.colorEqual(plaque ? plaque.papier : fond.color, "@fond@"), "pop-up sans fond du thème")) return
                 Notifs.banniere = null
                 Etat.pret = true
                 etape++

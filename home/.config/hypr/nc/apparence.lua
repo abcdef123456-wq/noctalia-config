@@ -171,7 +171,6 @@ local transitions = {
     coupure      = { entree = "slide", courbe = { { 0.6, 0 }, { 1, 1 } }, duree = 0.6 },               -- brutaliste : file, s'arrête net
     voile        = { entree = "slidefade 20%", courbe = { { 0.25, 0.8 }, { 0.3, 1 } } },                -- catppuccin : un voile glisse
     fondu        = { entree = "fade", duree = 0.7 },                                                    -- clair-neutre : fondu court
-    rail         = { entree = "slide", courbe = { { 0.15, 0.95 }, { 0.2, 1.04 } }, duree = 0.8 },      -- cyberjaune : s'enclenche
     crepuscule   = { entree = "slidefadevert -25%", duree = 1.2 },                                      -- dracula : descend de la nuit
     feuillage    = { entree = "slidefade 35%", courbe = { { 0.2, 0.6 }, { 0.3, 1 } }, duree = 1.2 },   -- everforest
     volet        = { entree = "slide top", courbe = { { 0.4, 0.1 }, { 0.6, 0.9 } }, duree = 0.9 },     -- gruvbox : tombe d'en haut
@@ -185,11 +184,13 @@ local transitions = {
     planche      = { entree = "slidevert", courbe = { { 0.4, 0.1 }, { 0.6, 0.9 } }, duree = 0.9 },     -- solarized-clair
     vitesse      = { entree = "slidefade 60%", courbe = { { 0.2, 0.9 }, { 0.2, 1.08 } }, duree = 0.75 }, -- synthwave : élan, léger dépassement
     neon         = { entree = "slide bottom", duree = 0.85 },                                           -- tokyo : sort d'en bas
-    vhs          = { entree = "slidefadevert 60%", courbe = { { 0, 0 }, { 1, 1 } } },                   -- vaporwave : la bande défile
     -- Transitions du plugin nc-gestes (mêmes noms) : ici seulement leur repli, quand le plugin n'est pas chargé
     page         = { entree = "slide", sortie = "slidefade 8%", courbe = { { 0.25, 0.1 }, { 0.25, 1 } }, duree = 1.1, plugin = true }, -- papier : feuille posée sur la pile
     pluie        = { entree = "slide top", sortie = "slidefade bottom 40%", duree = 0.9, plugin = true }, -- matrice : tombe en pluie
-    paravent     = { entree = "slidefade right 25%", courbe = { { 0.2, 0.6 }, { 0.3, 1 } }, duree = 1.1, plugin = true }, -- sakura
+    paravent     = { entree = "slidefade right 25%", courbe = { { 0.2, 0.6 }, { 0.3, 1 } }, duree = 1.1, plugin = true }, -- au choix
+    noren        = { entree = "fade", sortie = "slide bottom", courbe = { { 0.4, 0.1 }, { 0.3, 1 } }, duree = 1.1, plugin = true }, -- sakura : l'ancien se lève
+    rail         = { entree = "slide", courbe = { { 0.15, 0.95 }, { 0.2, 1.04 } }, duree = 0.8, plugin = true }, -- cyberjaune : s'enclenche
+    vhs          = { entree = "slidefadevert 60%", courbe = { { 0, 0 }, { 1, 1 } }, plugin = true },    -- vaporwave : la bande défile
 }
 local transition = transitions[nc.reglage("BUREAUX_TRANSITION", "auto")]
 local ouverture = ({ popin = "popin 90%", slide = "slide", gnomed = "gnomed" })[nc.reglage("FENETRES_OUVERTURE", "popin")] or "popin 90%"
