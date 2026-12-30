@@ -195,7 +195,12 @@ ShellRoot {
             stop()
             const pilule = Etat.pilules["TEST"]
             const repos = Qt.size(fen.implicitWidth, fen.implicitHeight)
-            verifier(repos.width === 800 && repos.height === 56, "la surface au repos doit rester une bande de 800 × 56")
+            verifier(repos.width === fen.modelData.width && repos.height === 56,
+                     "la surface au repos doit rester une bande de la largeur de l’écran × 56 : " + repos)
+            // fen.mask est nul hors écran : la zone de clic (Region) est lue dans les ressources de la fenêtre
+            const zone = Array.from(fen.contentItem.resources).find(o => o.regions !== undefined && o.intersection !== undefined)
+            verifier(zone?.item && zone.item.width <= pilule.width && pilule.width < 800,
+                     "à côté de la pilule, la bande ne doit pas prendre les clics")
             souris.mouseMove(pilule, pilule.width / 2, pilule.height / 2)
             souris.wait(180)
             verifier(fen.survolee && !fen.ouverte && !fen.recherche && !Etat.controleOuvert,
@@ -204,6 +209,7 @@ ShellRoot {
             Etat.chercher("TEST")
             verifier(fen.recherche && fen.implicitWidth === fen.modelData.width && fen.implicitHeight === fen.modelData.height,
                      "le lanceur doit occuper l’écran pour capter les clics à l’extérieur")
+            verifier(zone.item.width === fen.modelData.width, "le lanceur doit prendre les clics de tout l’écran")
             souris.mouseMove(fen.contentItem, 0, 0)
             Etat.fermer()
             souris.wait(250)
