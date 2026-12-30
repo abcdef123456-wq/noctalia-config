@@ -108,6 +108,7 @@ Item {
                     clip: true
                     Item {
                         x: 191 - p.demi; width: 382; height: parent.height       // la feuille elle-même ne bouge pas
+                        layer.enabled: p.deroule < 1; layer.smooth: true         // en image le temps du mouvement
                         Shape {
                             x: 8; y: 4
                             preferredRendererType: Shape.CurveRenderer
