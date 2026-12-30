@@ -154,7 +154,7 @@ ShellRoot {
                 (q / (nom + ".qml")).write_text(code)
             (q / "Reglages.qml").write_text(STUBS["Reglages"].replace("property var v: ({})", 'property var v: ({"HORLOGES_VILLES": "Tokyo, Atlantide, Paris"})'))
             (q / "qmldir").write_text("\n".join(("singleton " if n in SINGLETONS else "") + n + " 1.0 " + n + ".qml" for n in NOMS)
-                                      + "\nsingleton CloudEtat 1.0 CloudEtat.qml\nsingleton Rappels 1.0 Rappels.qml")
+                                      + "\nsingleton CloudEtat 1.0 CloudEtat.qml\nsingleton Rappels 1.0 Rappels.qml\nsingleton PetalePanneaux 1.0 PetalePanneaux.qml")
             b = root / ".local/bin"
             b.mkdir(parents=True)
             faux = dict(FAUX_BIN)
