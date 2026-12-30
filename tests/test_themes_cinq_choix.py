@@ -3,20 +3,23 @@ dock, coins/bordure), calculés avec les défauts de nc-reglages et de config.to
 import itertools
 import json
 from pathlib import Path
+import re
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 THEMES = REPO / "home/.local/share/nc/themes"
+# {thème: fichier qui dessine sa barre} : deux barres de même épaisseur ne se ressemblent pas si leur dessin diffère
+DESSINS = dict(re.findall(r'"([\w-]+)": \{[^}]*\bbarre: "(\w+\.qml)"', (REPO / "home/.config/quickshell/nc-ile/PetalePanneaux.qml").read_text(encoding="utf-8")))
 
 
-def cinq_choix(t):
+def cinq_choix(nom, t):
     n = t.get("noctalia", {})
     r = t.get("reglages", {})
     bar = n.get("bar.default", {})
     ws = n.get("widget.workspaces", {})
     # Défauts de config.toml : barre en haut, flottante (margin_edge 6, épaisseur 36), capsules, bureaux « regular »
     barre = (bar.get("position", "top"), bar.get("margin_edge", 6) == 0, bar.get("capsule", True),
-             bar.get("thickness", 36))
+             bar.get("thickness", 36), DESSINS.get(nom, ""))
     # labels_only_when_occupied : tous les numéros, ou seulement ceux des bureaux occupés (config.toml : occupés seulement)
     bureaux = (ws.get("style", "regular"), ws.get("show_labels", True), ws.get("label_source", "id"),
                ws.get("labels_only_when_occupied", True))
@@ -31,7 +34,7 @@ def cinq_choix(t):
 class CinqChoix(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.t = {f.stem: cinq_choix(json.loads(f.read_text(encoding="utf-8"))) for f in sorted(THEMES.glob("*.json"))}
+        cls.t = {f.stem: cinq_choix(f.stem, json.loads(f.read_text(encoding="utf-8"))) for f in sorted(THEMES.glob("*.json"))}
 
     def test_chaque_theme_differe_de_noctalia(self):
         base = self.t["noctalia"]
