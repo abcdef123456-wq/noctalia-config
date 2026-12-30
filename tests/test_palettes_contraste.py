@@ -1,5 +1,5 @@
 """Contraste WCAG (au moins 4,5:1) de toutes les palettes du dépôt, côtés dark et light :
-texte sur surface, et texte sur couleur principale."""
+texte sur surface, texte sur couleur principale, et rouge d'erreur sur surface (messages d'échec)."""
 import json
 from pathlib import Path
 import unittest
@@ -30,7 +30,8 @@ class Contraste(unittest.TestCase):
                 if mode not in p:
                     continue
                 s = p[mode]
-                for nom, a, b in (("surface", "mOnSurface", "mSurface"), ("primaire", "mOnPrimary", "mPrimary")):
+                for nom, a, b in (("surface", "mOnSurface", "mSurface"), ("primaire", "mOnPrimary", "mPrimary"),
+                                   ("erreur", "mError", "mSurface")):
                     if (f.stem, mode, nom) in EXCEPTIONS:
                         continue
                     with self.subTest(palette=f.stem, mode=mode, paire=nom):
