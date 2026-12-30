@@ -101,7 +101,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: PetalePanneaux.ocean
+        active: PetalePanneaux.ocean && !b.propre
         sourceComponent: Item {
             objectName: "nc-ocean-banniere-maree"
             Shape {
@@ -132,7 +132,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: PetalePanneaux.matrice
+        active: PetalePanneaux.matrice && !b.propre
         sourceComponent: Item {
             objectName: "nc-matrice-banniere-trame"
             Row {
@@ -157,7 +157,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: PetalePanneaux.foret
+        active: PetalePanneaux.foret && !b.propre
         sourceComponent: Shape {
             objectName: "nc-foret-banniere-branche"
             preferredRendererType: Shape.CurveRenderer
@@ -187,7 +187,7 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: 24
         spacing: 3
         Repeater {
-            model: PetalePanneaux.pluieVerte ? [3, 6, 4, 2] : []
+            model: PetalePanneaux.pluieVerte && !b.propre ? [3, 6, 4, 2] : []
             Rectangle {
                 required property int modelData
                 width: 1; height: modelData; color: PetalePanneaux.sarcelle

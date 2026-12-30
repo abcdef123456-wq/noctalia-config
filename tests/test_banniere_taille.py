@@ -1,7 +1,7 @@
 """Taille des notifications, hors écran : 400 px de large au plus, 76 px de haut sans bouton et 112 avec une rangée, pour les
 quatre thèmes qui dessinent la leur et pour le dessin commun ; les six boutons d'une capture (« Cloud » compris) tiennent sur
 une rangée, en français et en anglais, et des noms trop longs passent à la suivante sans déborder. La pilule d'un thème à
-notification propre ne bouge pas à l'arrivée."""
+notification propre ne bouge pas à l'arrivée, et les décors du dessin commun n'y passent pas, même une image."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
 import shutil
 import unittest
@@ -37,6 +37,21 @@ SCENARIO = commun.OUTILS + """
     })
 """
 
+DECOR = commun.OUTILS + """
+    var suivi = Qt.createQmlObject("import QtQuick; FrameAnimation { running: true }", racine)
+    r.dessin = 0; r.decor = 0
+    suivi.triggered.connect(function() {
+        if (chercher(f.cible, "essai-presentation")) r.dessin++
+        if (chercher(f.cible, "%s")) r.decor++
+    })
+    plus(400, function() {
+        Notifs.montrer({ id: "essai", synthetique: true, appName: "Agenda", summary: "Réunion", body: "13:05", image: "", appIcon: "",
+                         desktopEntry: "", urgency: 1, actions: [], resident: false, hasInlineReply: false, hints: {} })
+    })
+    plus(1300, function() { Notifs.banniere = null })
+    plus(2200, function() { console.log("PRESENTATION " + JSON.stringify(r)) })
+"""
+
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
 class Taille(unittest.TestCase):
@@ -61,6 +76,17 @@ class Taille(unittest.TestCase):
                         self.assertLessEqual(r[cle]["taille"][1], 112, cle)
                 if not fichiers:
                     self.assertEqual(r["pilule"], [], "la pilule a bougé : le dessin commun y est passé un instant")
+
+    def test_decor_commun_absent_du_dessin_propre(self):
+        source = (commun.DEPOT / "home/.config/quickshell/nc-ile/Banniere.qml").read_text(encoding="utf-8")
+        for style, nom, decor in (("ocean", "Ocean", "nc-ocean-banniere-maree"), ("matrice", "Matrice", "nc-matrice-banniere-trame"),
+                                  ("everforest", "Everforest", "nc-foret-banniere-branche")):
+            with self.subTest(style=style):
+                self.assertIn(decor, source, "décor renommé : ce test ne verrait plus rien")
+                r, journal = commun.jouer(style, DECOR % decor, {"Banniere" + nom + ".qml": commun.BANNIERE})
+                self.assertIsNotNone(r, journal[-3000:])
+                self.assertGreater(r["dessin"], 5, "la notification du thème ne s'est pas affichée")
+                self.assertEqual(r["decor"], 0, "images où l'ancien décor était là")
 
 
 if __name__ == "__main__":
