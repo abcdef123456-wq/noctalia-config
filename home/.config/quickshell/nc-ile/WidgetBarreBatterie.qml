@@ -27,7 +27,7 @@ WidgetBarreLibelle {
     readonly property real watts: plugin && WidgetBarreSonde.wattsBatterie >= 0 ? WidgetBarreSonde.wattsBatterie
                                   : batterie ? Math.abs(batterie.changeRate) : 0
     readonly property real secondes: batterie ? (enCharge ? batterie.timeToFull : secteur ? 0 : batterie.timeToEmpty) : 0
-    readonly property bool propre: !barre.vertical && !!PetalePanneaux.barrePropre.Batterie      // dessinée par le thème (BatterieX.qml)
+    readonly property bool propre: barre.vertical === PetalePanneaux.matrice && !!PetalePanneaux.barrePropre.Batterie      // dessinée par le thème (BatterieX.qml)
     readonly property bool graphique: plugin || options.display_mode === "graphic"
     readonly property bool montrerChiffre: options.show_label !== false && !(graphique && barre.vertical && pourcent >= 100)
     readonly property int seuil: Etat.alerte1

@@ -6,7 +6,7 @@ WidgetBarreLibelle {
     readonly property string format: (barre.vertical ? options.vertical_format : "") || options.format
                                      || (barre.type === "date" ? "{:%a %d %b}" : "{:%H:%M}")
     readonly property date instant: /%-?[STX]/.test(format + (options.tooltip_format || "")) ? Etat.maintenant : Etat.minute
-    readonly property bool propre: !barre.vertical && !!PetalePanneaux.barrePropre.Heure          // dessinée par le thème (HeureX.qml)
+    readonly property bool propre: barre.vertical === PetalePanneaux.matrice && !!PetalePanneaux.barrePropre.Heure          // dessinée par le thème (HeureX.qml)
     readonly property string affichage: barre.vertical && !options.vertical_format ? formater(format).replace(/:/g, "\n") : formater(format)
     libelle: propre ? "" : affichage
     visuel: propre ? dessin : null
