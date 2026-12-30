@@ -45,7 +45,23 @@
       "margin_edge": 0,
       "margin_ends": 0,
       "thickness": 40,
-      "capsule": false,
+      "capsule": true,
+      "capsule_opacity": 0.0,
+      "capsule_thickness": 0.75,
+      "capsule_padding": 8,
+      "capsule_radius": 0,
+      "capsule_group": [
+        {
+          "id": "plateau",
+          "members": [
+            "tray"
+          ],
+          "fill": "on_surface",
+          "foreground": "surface",
+          "opacity": 1.0,
+          "radius": 2
+        }
+      ],
       "background_opacity": 0.97,
       "widget_spacing": 12,
       "start": [
@@ -53,7 +69,7 @@
       ],
       "center": [],
       "end": [
-        "tray",
+        "group:plateau",
         "group:status",
         "t-date"
       ],

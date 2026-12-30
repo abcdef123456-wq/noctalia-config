@@ -46,7 +46,7 @@ Item {
         if (i < 0) i = 0
         bureaux[(i + pas + bureaux.length) % bureaux.length].activate()
     }
-    DessinBarre { id: dessin; genre: w.barre.vertical ? "" : "Bureaux"; donnees: ({ bureaux: w }) }
+    DessinBarre { id: dessin; genre: w.barre.vertical !== PetalePanneaux.matrice ? "" : "Bureaux"; donnees: ({ bureaux: w }) }
     Grid {
         id: ligne
         columns: w.barre.vertical ? 1 : Math.max(1, w.bureaux.length)

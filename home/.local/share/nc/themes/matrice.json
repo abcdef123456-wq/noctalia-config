@@ -44,7 +44,8 @@
     "bar.default": {
       "position": "left",
       "margin_edge": 10,
-      "thickness": 52,
+      "thickness": 40,
+      "capsule_thickness": 0.88,
       "background_opacity": 0.0,
       "capsule": true,
       "capsule_padding": 10,
@@ -61,9 +62,9 @@
             "nc/batterie:batterie",
             "t-heure"
           ],
-          "fill": "#0d0d0d",
-          "foreground": "#f2f2f2",
-          "border": "#ffffff",
+          "fill": "surface",
+          "foreground": "on_surface",
+          "border": "outline",
           "border_width": 1
         }
       ],
@@ -74,7 +75,7 @@
       "end": []
     },
     "widget.workspaces": {
-      "style": "focus_hint",
+      "style": "minimal",
       "show_labels": true,
       "label_source": "id",
       "labels_only_when_occupied": false

@@ -50,7 +50,7 @@ var NEIGE = "M1160 182c1 8 2 10 4 5 3-7 13-9 22-5 5 2 5 3 5 8 0 3 0 5 0 6 0 1 0 
 // Un chemin par tache (« | » les sépare) : en un seul, la vague demande quatre fois plus de temps à dessiner
 function trace(d, couleur, plus) { return `<g fill="${couleur}" ${plus || ""}>` + d.split("|").map(x => `<path d="${x}"/>`).join("") + "</g>" }
 function image(l, h, dedans, x, y) {
-    return "data:image/svg+xml," + `<svg xmlns="http://www.w3.org/2000/svg" width="${l}" height="${h}" viewBox="${x || 0} ${y || 0} ${l} ${h}">${dedans}</svg>`.replace(/#/g, "%23")
+    return "data:image/svg+xml," + `<svg xmlns="http://www.w3.org/2000/svg" width="${4 * l}" height="${4 * h}" viewBox="${x || 0} ${y || 0} ${l} ${h}">${dedans}</svg>`.replace(/#/g, "%23")
 }
 function degrade(id, arrets, y1, y2) {
     return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${y1}" x2="0" y2="${y2}">`

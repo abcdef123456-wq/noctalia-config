@@ -50,8 +50,8 @@
       "thickness": 38,
       "capsule": true,
       "background_opacity": 0.0,
-      "capsule_padding": 14,
-      "widget_spacing": 10,
+      "capsule_padding": 13,
+      "widget_spacing": 8,
       "capsule_group": [
         {
           "id": "un",
@@ -79,7 +79,8 @@
     "widget.workspaces": {
       "style": "minimal",
       "show_labels": true,
-      "label_source": "name"
+      "label_source": "name",
+      "labels_only_when_occupied": false
     },
     "dock": {
       "margin_edge": 14,

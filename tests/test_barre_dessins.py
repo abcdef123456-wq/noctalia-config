@@ -1,7 +1,8 @@
 """Barre dessinée par un thème (PetalePanneaux.barrePropre, DessinBarre.qml), hors écran dans une copie de l'île :
 - le dessin de la pastille connaît son groupe, son côté, sa place, et ses marges s'ajoutent sans rogner le contenu ;
 - bureaux et heure du thème : mêmes clics (BureauZone.qml) et même texte ;
-- fichier absent ou en erreur, barre verticale, thème sans barre : la pastille commune, à la même taille.
+- fichier absent ou en erreur, thème sans barre : la pastille commune, à la même taille ;
+- un dessin ne sert que dans son sens : debout pour Matrice, couché pour les autres ; dans l'autre sens, la pastille commune.
 Les dessins d'essai sont écrits dans la copie ; les vrais (Barre*.qml du dépôt) sont ensuite tous chargés une fois, avec les mêmes clics."""
 from tests import _ile_hors_ecran as H
 import json
@@ -54,6 +55,7 @@ Item { objectName: "dessin-heure"; required property var widget; readonly proper
 """
 DESSINS = {"BarreCyberjaune.qml": PASTILLE, "BureauxCyberjaune.qml": BUREAUX, "HeureCyberjaune.qml": HEURE,
            "BatterieCyberjaune.qml": None, "FondBarreCyberjaune.qml": None}
+SANS_DESSIN = {"BarreNoctalia.qml": None, "BureauxNoctalia.qml": None}       # la pastille commune : Noctalia a aussi son dessin
 SHELL = """import QtQuick
 import QtQuick.Window
 import Quickshell
@@ -149,7 +151,7 @@ class BarreDessinee(unittest.TestCase):
 
     def test_dessins_du_theme(self):
         r = self.jouer("cyberjaune", DESSINS)
-        commun = self.jouer("noctalia", {})
+        commun = self.jouer("noctalia", SANS_DESSIN)
         self.assertEqual([p[:4] for p in r["pastilles"]], [["vide", "end", True, False], ["accueil", "end", True, False], ["b", "end", False, False], ["heure", "end", False, True]],
                          "la pastille vide ne compte pas comme voisine")
         self.assertTrue(all(p[6] for p in r["pastilles"]))
@@ -160,7 +162,7 @@ class BarreDessinee(unittest.TestCase):
         self.assertEqual((r["bureaux"], r["clics"]), ([True] * 3, [1, 2, 3]))
 
     def test_sans_dessin_la_pastille_commune(self):
-        commun = self.jouer("noctalia", {})
+        commun = self.jouer("noctalia", SANS_DESSIN)
         absents = dict.fromkeys(DESSINS)
         cas = {"absent": absents, "illisible": dict(absents, **{"BarreCyberjaune.qml": "import QtQuick\nItem { propriete inconnue }\n"}),
                "pas créé": dict(DESSINS, **{"BureauxCyberjaune.qml": "import QtQuick\nItem { required property var absente }\n"})}
@@ -171,13 +173,18 @@ class BarreDessinee(unittest.TestCase):
     def test_dessins_du_depot(self):
         themes = dict(re.findall(r'"([\w-]+)": \{[^}]*barre: "(\w+\.qml)"', (H.QML / "PetalePanneaux.qml").read_text()))
         self.assertIn("cyberjaune", themes)
+        commun = self.jouer("noctalia", {}, "right")
         for style, fichier in themes.items():
             if (H.QML / fichier).is_file():
                 with self.subTest(theme=style):
-                    r = self.jouer(style, {})
+                    debout = style == "matrice"
+                    r = self.jouer(style, {}, "left" if debout else "bottom")
                     self.assertEqual((r["fonds"], r["clics"]), (0, [1, 2, 3]))
                     self.assertEqual(r["bande"], (H.QML / ("Fond" + fichier)).is_file())
-                    self.assertTrue(all(p[5] <= 34 for p in r["pastilles"]), r["pastilles"])
+                    self.assertTrue(all(p[4 if debout else 5] <= 34 for p in r["pastilles"]), r["pastilles"])
+                    if not debout:         # le même thème, barre mise sur le côté
+                        r = self.jouer(style, {}, "right")
+                        self.assertEqual((r["pastilles"], r["fonds"], r["clics"]), (commun["pastilles"], commun["fonds"], [1, 2, 3]))
 
     def test_barre_verticale_dessin_commun(self):
         self.assertEqual(self.jouer("cyberjaune", DESSINS, "left"), self.jouer("noctalia", {}, "left"))

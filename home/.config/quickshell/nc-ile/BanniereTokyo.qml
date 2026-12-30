@@ -65,7 +65,7 @@ Item {
             source: {
                 let d = ""
                 for (let y = 2.5; y < 60; y += 3) d += `M2 ${y}H${ecran.width - 2}`
-                return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="${ecran.width}" height="60"><path d="${d}" stroke="%23${String(c.jour).slice(-6)}" stroke-opacity=".08" stroke-dasharray="1 2"/></svg>`
+                return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="${4 * ecran.width}" height="240" viewBox="0 0 ${ecran.width} 60"><path d="${d}" stroke="%23${String(c.jour).slice(-6)}" stroke-opacity=".08" stroke-dasharray="1 2"/></svg>`
             }
         }
     }

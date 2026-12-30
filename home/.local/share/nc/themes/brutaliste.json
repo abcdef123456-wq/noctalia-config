@@ -44,14 +44,14 @@
       "position": "top",
       "margin_edge": 0,
       "margin_ends": 0,
-      "thickness": 46,
+      "thickness": 40,
       "capsule": false,
       "background_opacity": 1.0,
       "capsule_fill": "hover",
       "capsule_opacity": 1.0,
-      "capsule_thickness": 1.0,
+      "capsule_thickness": 0.7,
       "capsule_padding": 14,
-      "widget_spacing": 4,
+      "widget_spacing": 11,
       "font_weight": 900,
       "capsule_group": [
         {
@@ -97,7 +97,8 @@
       "show_labels": true,
       "label_source": "id",
       "pill_scale": 1.0,
-      "active_pill_size": 2.4
+      "active_pill_size": 2.4,
+      "labels_only_when_occupied": false
     },
     "widget.t-date": {
       "type": "clock",

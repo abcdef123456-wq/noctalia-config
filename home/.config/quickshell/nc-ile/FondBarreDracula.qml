@@ -36,7 +36,7 @@ Item {
         scale: 1 / finesse; transformOrigin: Item.TopLeft
         fillMode: Image.TileHorizontally; horizontalAlignment: Image.AlignLeft
         sourceSize: Qt.size(Math.round(184 * finesse), Math.round(21 * finesse))
-        source: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 21"><path d="M6 1.5H34V8M62 10.5H88V4M104 17.5H140V11M150 3.5H172M20 14.5H40V20" fill="none" stroke="' + mur.filet + '" stroke-opacity=".55"/></svg>')
+        source: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="736" height="84" viewBox="0 0 184 21"><path d="M6 1.5H34V8M62 10.5H88V4M104 17.5H140V11M150 3.5H172M20 14.5H40V20" fill="none" stroke="' + mur.filet + '" stroke-opacity=".55"/></svg>')
     }
     Rectangle { y: mur.height - 3; width: mur.width; height: 3; color: Qt.darker(mur.bande.couleurFond, 1.35) }
 }

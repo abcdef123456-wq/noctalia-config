@@ -106,7 +106,7 @@ PanelWindow {
         color: dessin.fichier ? "transparent" : fen.couleurFond
         radius: fen.barre.radius ?? 12
 
-        DessinBarre { id: dessin; anchors.fill: parent; genre: fen.vertical ? "" : "FondBarre"; donnees: ({ bande: fen }) }
+        DessinBarre { id: dessin; anchors.fill: parent; genre: fen.vertical !== PetalePanneaux.matrice ? "" : "FondBarre"; donnees: ({ bande: fen }) }
 
         MouseArea {
             anchors.fill: parent

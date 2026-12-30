@@ -9,5 +9,5 @@ Image {
     x: cadre.x; y: cadre.y; width: cadre.width; height: cadre.height
     sourceSize: Qt.size(Math.ceil(cadre.width * finesse * Screen.devicePixelRatio), Math.ceil(cadre.height * finesse * Screen.devicePixelRatio))
     source: contenu === "" ? "" : "data:image/svg+xml," + encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${cadre.x} ${cadre.y} ${cadre.width} ${cadre.height}">${contenu}</svg>`)
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${4 * cadre.width}" height="${4 * cadre.height}" viewBox="${cadre.x} ${cadre.y} ${cadre.width} ${cadre.height}">${contenu}</svg>`)
 }
