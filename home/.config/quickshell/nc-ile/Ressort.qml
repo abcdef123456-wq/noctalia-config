@@ -15,7 +15,7 @@ FrameAnimation {
     property real vitesse: 0           // par seconde
     property real reste: 0             // ms avant le prochain pas
     property bool pret: false
-    function poser() { stop(); vitesse = 0; reste = 0; valeur = cible }
+    function poser() { vitesse = 0; reste = 0; valeur = cible; stop() }
     onCibleChanged: if (pret && anime) start(); else poser()
     Component.onCompleted: pret = true
     onTriggered: avancer(frameTime * 1000)

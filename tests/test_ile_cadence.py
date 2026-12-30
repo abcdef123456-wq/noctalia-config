@@ -44,8 +44,7 @@ class Horloge(unittest.TestCase):
 
     def test_plus_de_ressort_de_qt(self):
         for f in sorted(QML.glob("*.qml")):
-            # LanceurFondu.qml : le dernier, à convertir avec les lanceurs
-            if f.name not in ("Ressort.qml", "LanceurFondu.qml"):
+            if f.name != "Ressort.qml":
                 self.assertNotIn("SpringAnimation", f.read_text(), f.name + " : 62 positions par seconde au plus ; passe par Ressort.qml")
 
 
