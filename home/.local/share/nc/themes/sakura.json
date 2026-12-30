@@ -116,7 +116,7 @@
       "show_labels": true,
       "label_source": "name",
       "focused_color": "on_surface",
-      "occupied_color": "primary"
+      "occupied_color": "on_surface_variant"
     },
     "widget.t-date": {
       "type": "clock",
