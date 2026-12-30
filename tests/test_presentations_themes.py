@@ -214,6 +214,11 @@ class VerrouDuTheme(unittest.TestCase):
     def style(self, nom):
         (self.home / ".config/nc/style.conf").write_text("ILE_STYLE=noir\nSTYLE=" + nom + "\n")
 
+    def places(self, nom, dossier=".config/noctalia"):
+        """Ce que nc-verrou-place écrit quand il a posé le verrou d'un thème."""
+        (self.home / dossier).mkdir(parents=True, exist_ok=True)
+        (self.home / dossier / "zx-verrou.toml").write_text("# Écrit par nc-verrou-place\n# Places du thème " + nom + "\n\n[x]\n")
+
     def heure(self, quand, langue="fr", message=""):
         (self.home / ".config/nc/reglages.conf").write_text("VERROU_MESSAGE=" + message + "\n")
         (self.home / "faux.lua").write_text(NOCTALIA_LUA)
@@ -225,6 +230,7 @@ class VerrouDuTheme(unittest.TestCase):
     @unittest.skipUnless(LUA, "lua absent")
     def test_image_du_theme(self):
         self.style("essai")
+        self.places("essai")
         (self.greffon / "verrou-essai.luau").write_text(THEME_LUA)
         premier, second = self.heure(1798462380, message="<Léa> & co")          # lundi 28 décembre 2026, 12:53
         self.assertEqual(premier[0], ["1000 560"])
@@ -241,6 +247,7 @@ class VerrouDuTheme(unittest.TestCase):
     @unittest.skipUnless(LUA, "lua absent")
     def test_sans_fichier_ou_casse_dessin_commun(self):
         self.style("essai")
+        self.places("essai")
         for contenu in (None, "return 3", "return { largeur = 1, hauteur = 1, svg = function() error('x') end }", "syntaxe ("):
             if contenu:
                 (self.greffon / "verrou-essai.luau").write_text(contenu)
@@ -248,6 +255,33 @@ class VerrouDuTheme(unittest.TestCase):
                 for rendu in self.heure(1798462380):
                     self.assertEqual(rendu[0], ["640 280"])
                     self.assertEqual([x[0] for x in rendu[1:]], ["glyph", "label", "label"])
+
+    @unittest.skipUnless(LUA, "lua absent")
+    def test_places_pas_posees_dessin_commun(self):
+        """Le dessin du thème n'est pris qu'une fois ses places posées (Python sans tomllib, écran éteint, thème tout juste changé)."""
+        self.style("essai")
+        (self.greffon / "verrou-essai.luau").write_text(THEME_LUA)
+        toml = self.home / ".config/noctalia/zx-verrou.toml"
+
+        def taille():
+            return {rendu[0][0] for rendu in self.heure(1798462380)}
+        self.assertEqual(taille(), {"640 280"}, "aucun fichier de places")
+        toml.write_text("# Écrit par nc-verrou-place\n\n[lockscreen_widgets.widget.h]\n")
+        self.assertEqual(taille(), {"640 280"}, "places communes")
+        for autre in ("noctalia", "essai-nuit", "mon-essai"):
+            self.places(autre)
+            self.assertEqual(taille(), {"640 280"}, "places d'un autre thème : " + autre)
+        self.places("essai")
+        self.assertEqual(taille(), {"1000 560"})
+        # Même dossier que nc-verrou-place : NOCTALIA_CONFIG_HOME, puis XDG_CONFIG_HOME, puis ~/.config
+        self.env["XDG_CONFIG_HOME"] = str(self.home / "xdg")
+        self.assertEqual(taille(), {"640 280"}, "XDG_CONFIG_HOME sans places")
+        self.places("essai", "xdg/noctalia")
+        self.assertEqual(taille(), {"1000 560"})
+        self.env["NOCTALIA_CONFIG_HOME"] = str(self.home / "propre")
+        self.assertEqual(taille(), {"640 280"}, "NOCTALIA_CONFIG_HOME sans places")
+        self.places("essai", "propre/noctalia")
+        self.assertEqual(taille(), {"1000 560"})
 
     @unittest.skipUnless(LUA, "lua absent")
     def test_verrous_livres(self):
@@ -262,6 +296,7 @@ class VerrouDuTheme(unittest.TestCase):
                     self.assertTrue(0 <= p["cx"] <= 1600 and 0 <= p["cy"] <= 1000)
                     self.assertLessEqual(set(p), {"cx", "cy", "box_width", "box_height", "settings"})
                 self.style(nom)
+                self.places(nom)
                 for langue in ("fr", "en"):
                     for rendu in self.heure(1798462380, langue, "Un <mot> & 'deux'"):
                         self.assertEqual(rendu[1][0], "image", "dessin commun : le verrou du thème est en erreur")
