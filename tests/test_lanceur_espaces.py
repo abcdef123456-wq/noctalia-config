@@ -290,6 +290,23 @@ class EspacesHorsEcran(unittest.TestCase):
    verifier(champ.font.pixelSize === 27 && spot.hauteurLigne === 42, "profil non atlas laissé intact")
    Qt.quit() }'''))
 
+    def test_aide_de_la_ligne_choisie_lisible_en_entier(self):
+        """Le sous-titre et l'aide prennent la place qu'un titre court laisse ; un titre long garde la sienne."""
+        shell = GABARIT.replace("width: 438; height: 600; actif: ACTIF", "width: 404; height: 600; actif: true; atlas: true")
+        self.jouer(shell.replace("SCENARIO", '''
+  if (etape === 0) {
+   if (!attendre(champ.activeFocus && spot.applisLues, "champ prêt")) return
+   champ.text = "fire"; etape++; return }
+  if (etape === 1) {
+   var zone = trouver(spot, "nc-spotlight-zone")
+   if (!attendre(zone && titres()[0] === "Firefox", "Firefox en tête")) return
+   var textes = zone.parent.children.filter(x => x.visible && x.truncated !== undefined)
+   var titre = textes.find(x => x.text === "Firefox"), aide = textes.find(x => x.text.indexOf("↵") > 0)
+   verifier(!titre.truncated && !aide.truncated, "aide coupée : " + aide.text + " · " + aide.width + " sur " + aide.implicitWidth)
+   zone.parent.modelData = Object.assign({}, zone.parent.modelData, { titre: "Un titre bien trop long pour tenir sur une seule ligne du lanceur" })
+   verifier(titre.width >= zone.parent.width * .4 && titre.x + titre.width <= aide.x, "titre long : " + titre.width + " " + aide.x)
+   Qt.quit() }'''))
+
     def test_action_sans_prefixe_reste_dans_applis_jusqu_au_choix_manuel(self):
         self.scenario('''
   if (etape === 0) { if (!attendre(champ.activeFocus && spot.applisLues, "Applis ou focus absents")) return
