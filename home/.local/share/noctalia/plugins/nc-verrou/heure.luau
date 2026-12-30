@@ -133,9 +133,13 @@ end
 
 -- DEBUT theme : verrou dessiné par un thème (Lua et Luau), testé avec lua dans tests/test_presentations_themes.py
 -- verrou-<thème>.luau, à côté de ce fichier, rend { largeur, hauteur, svg = function(c) ... end [, photo = { x, y, taille }] } :
--- une image SVG entière, heure comprise. Sa place à l'écran : verrou-<thème>.json (nc-verrou-place). Absent : dessin commun
+-- une image SVG entière, heure comprise. Sa place à l'écran : verrou-<thème>.json, posée par nc-verrou-place dans
+-- zx-verrou.toml. Fichier absent, ou places de ce thème pas (encore) posées : dessin commun
 local function verrouDuTheme()
   local style = string.match("\n" .. (noctalia.readFile(noctalia.expandPath("~/.config/nc/style.conf")) or ""), "\nSTYLE=([%w-]+)")
+  local config = env("NOCTALIA_CONFIG_HOME") or env("XDG_CONFIG_HOME") or noctalia.expandPath("~/.config")
+  local places = noctalia.readFile(config .. "/noctalia/zx-verrou.toml") or ""
+  if not style or not string.find(places, "\n# Places du thème " .. style .. "\n", 1, true) then return nil end
   local ok, m = pcall(function() return require("./verrou-" .. style .. ".luau") end)
   return ok and m or nil
 end
