@@ -1283,7 +1283,7 @@ Item {
     // ── Dessin ──
     Rectangle {
         objectName: r.planDeCoupe ? "nc-spotlight-plan-de-coupe" : r.pointDeFuite ? "nc-spotlight-point-de-fuite" : r.enseigne ? "nc-spotlight-enseigne" : r.regieVideo ? "nc-spotlight-regie-video" : PetalePanneaux.noctalia ? "nc-spotlight-profil-origine" : "nc-spotlight-horizon"
-        visible: r.atlas && (r.planDeCoupe || r.pointDeFuite || r.enseigne || r.regieVideo || PetalePanneaux.nord || PetalePanneaux.noctalia)
+        visible: !r.presentation && r.atlas && (r.planDeCoupe || r.pointDeFuite || r.enseigne || r.regieVideo || PetalePanneaux.nord || PetalePanneaux.noctalia)
         anchors.fill: parent
         radius: Math.min(r.planDeCoupe ? 3 : r.regieVideo ? 14 : PetalePanneaux.noctalia ? 15 : r.pointDeFuite ? 8 : 9, width / 2, height / 2)
         color: PetalePanneaux.papier
