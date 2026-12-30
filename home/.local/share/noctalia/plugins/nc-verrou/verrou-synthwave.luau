@@ -141,7 +141,8 @@ function M.svg(c)
 
   -- Le jour, puis ton message
   local jourDate = c.tr((c.t.day == 1 and "1er" or c.t.day) .. " " .. c.mois, c.mois .. " " .. c.t.day)
-  p('<text x="800" y="%d" font-size="21" font-weight="700" text-anchor="middle" fill="%s"><tspan font-style="italic" fill="%s">%s</tspan>%s%s</text>', haut + 148, clair, accent, c.jour,
+  p('<text x="800" y="%d" font-size="21" font-weight="700" text-anchor="middle" fill="%s"><tspan%s fill="%s">%s</tspan>%s%s</text>', haut + 148, clair,
+    c.police and "" or ' font-family="NC Inter Italique, Inter, Noto Sans, sans-serif" font-style="italic"', accent, c.jour,
     c.tr(" ", ", "), jourDate)
   for i, l in ipairs(lignes) do
     p('<text x="800" y="%d" font-size="%d" font-weight="500" text-anchor="middle" fill="%s">%s</text>', haut + 153 + i * (corps == 17 and 25 or 21), corps, clair, l)
