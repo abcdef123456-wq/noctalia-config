@@ -17,7 +17,7 @@ Item {
     Connections {
         target: c.scene
         // L'image en cours part quand même : seules les suivantes attendent
-        function onAfterAnimating() { if (c.seule || Cadence.bat) c.fenetre.updatesEnabled = false }
+        function onAfterAnimating() { if (c.fenetre && (c.seule || Cadence.bat)) c.fenetre.updatesEnabled = false }
     }
     Connections { target: Cadence; enabled: !c.seule; function onImage() { c.image() } }
 }

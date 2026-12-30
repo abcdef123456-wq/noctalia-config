@@ -58,7 +58,7 @@ class FicheEditable(unittest.TestCase):
         sous charge) ; ia : le corps d'un faux nc-ia (None : nc-ia n'est pas installé) ; ia_coupee : IA_MODE=non."""
         with tempfile.TemporaryDirectory(prefix="nc-fiche-") as d:
             root = Path(d); q = root / "qml"; q.mkdir(); (root / "runtime").mkdir(mode=0o700)
-            for nom in ("Raccourcis.qml", "Couleurs.qml", "Texte.qml", "Ico.qml", "Gabarit.qml", "Defilement.qml", "GroupeTouches.qml"):
+            for nom in ("Raccourcis.qml", "Couleurs.qml", "Texte.qml", "Ico.qml", "Gabarit.qml", "Defilement.qml", "GroupeTouches.qml", "Cadence.qml", "CadenceFenetre.qml", "Ressort.qml"):
                 shutil.copy2(QML / nom, q / nom)
             source = (QML / "Fiche.qml").read_text()
             # Hors Hyprland : une fenêtre ordinaire de 1600 x 1000 à la place du calque Wayland

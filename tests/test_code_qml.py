@@ -84,7 +84,7 @@ class EspaceDeCode(unittest.TestCase):
     def executer(self, scenario, agents=None, attendus=None, fondu=False, carte=None, projets_plus=None, readme=None, github=None, partage=0):
         with tempfile.TemporaryDirectory(prefix="nc-code-qml-") as d:
             root = Path(d); q = root / "qml"; q.mkdir(); (root / "runtime").mkdir(mode=0o700)
-            for nom in ("CodeProjet.qml", "CodeApercu.qml", "CodeAgent.qml", "CodeAction.qml", "CodeAide.qml", "CodeChoixNouveau.qml", "CodeDepot.qml", "CodeReglages.qml", "CodeReglageLigne.qml", "CodeModeles.qml", "PastilleChoix.qml", "Couleurs.qml", "Mouvement.qml", "Texte.qml", "Ico.qml", "LanceurFondu.qml"):
+            for nom in ("CodeProjet.qml", "CodeApercu.qml", "CodeAgent.qml", "CodeAction.qml", "CodeAide.qml", "CodeChoixNouveau.qml", "CodeDepot.qml", "CodeReglages.qml", "CodeReglageLigne.qml", "CodeModeles.qml", "PastilleChoix.qml", "Couleurs.qml", "Mouvement.qml", "Texte.qml", "Ico.qml", "LanceurFondu.qml", "Cadence.qml", "CadenceFenetre.qml", "Ressort.qml"):
                 shutil.copy2(QML / nom, q / nom)
             source = (QML / "Code.qml").read_text()
             # Hors Hyprland : une fenêtre ordinaire de 1600 x 1000 à la place du calque Wayland
