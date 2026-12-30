@@ -4,6 +4,7 @@ dupliquer (aperçu compris) ; aperçu (grim sous la barre, à la taille exacte d
 SESSIONS_CAPTURE, sans grim : le schéma seul ; plus de tranches inclinées ni d'ImageMagick) ; ouvrir et ses
 étapes (fond, profil, Ne pas déranger, noms des bureaux, fermer les autres), chacune sautée sans son outil.
 Tout se passe dans un faux HOME ; chaque faux outil prend ce dossier à partir de son propre chemin et note ses appels."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -124,8 +125,8 @@ class Base(unittest.TestCase):
     def ecrans(self, l=ECRANS):
         (self.home / "monitors.json").write_text(json.dumps(l))
 
-    def lancer(self, *a, timeout=30):
-        env = dict(HOME=str(self.home), PATH=self.path, NC_LANGUE="fr", NC_SESSION_DELAI="2", NC_SESSION_CALME="0.5",
+    def lancer(self, *a, timeout=30, delai="2"):
+        env = dict(HOME=str(self.home), PATH=self.path, NC_LANGUE="fr", NC_SESSION_DELAI=delai, NC_SESSION_CALME="0.5",
                    XDG_RUNTIME_DIR=str(self.home))
         return subprocess.run([str(SCRIPT), *a], env=env, capture_output=True, text=True, timeout=timeout)
 
@@ -350,6 +351,43 @@ class RenommerDupliquer(Base):
             self.assertEqual(r.returncode, 1, a)
             self.assertTrue(r.stderr.strip(), a)
         self.assertEqual(sorted(f.name for f in self.sessions.iterdir()), ["Copie.json", "Projet.json"])
+
+    def test_modifications_en_meme_temps_toutes_gardees(self):
+        """Audit : deux commandes lisaient la même version, la dernière annulait l'autre (et partageait son .tmp)."""
+        self.v1()
+        cles = [("icone", "code"), ("couleur", "primary"), ("npd", "oui"), ("fermer_autres", "oui"), ("profil", "balanced"),
+                ("bureau.1.nom", "Un"), ("bureau.2.nom", "Deux"), ("bureau.3.nom", "Trois"), ("fenetre.2.inclure", "non")]
+        with ThreadPoolExecutor(len(cles)) as p:
+            codes = [r.returncode for r in p.map(lambda c: self.lancer("modifier", "Dev", *c), cles)]
+        self.assertEqual(codes, [0] * len(cles))
+        s = self.session()
+        self.assertEqual((s["icone"], s["couleur"], s["npd"], s["fermer_autres"], s["profil"], s["bureaux_noms"], s["nb_fenetres"]),
+                         ("code", "primary", True, "oui", "balanced", {"1": "Un", "2": "Deux", "3": "Trois"}, 2))
+        self.assertEqual([f.name for f in self.sessions.glob(".*.tmp")], [])
+
+    def test_renommer_garde_l_ancien_nom_si_le_raccourci_ne_suit_pas(self):
+        """Audit : la session changeait de nom, son raccourci ouvrait toujours l'ancien, sans un mot."""
+        self.v1()
+        self.assertEqual(self.lancer("modifier", "Dev", "raccourci", "Super+Alt+1").returncode, 0)
+        (self.bin / "nc-raccourci").write_text(JOURNAL_SH + 'case "$4" in *Projet*) echo "refusé" >&2; exit 1 ;; esac\n')
+        self.oublier()
+        r = self.lancer("renommer", "Dev", "Projet")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("refusé", r.stderr)
+        self.assertEqual([x["nom"] for x in self.json()["sessions"]], ["Dev"])
+        self.assertTrue(self.appels().strip().endswith("nc-raccourci ajoute Super+Alt+1 nc-session ouvrir Dev Session « Dev »"), self.appels())
+
+    def test_appli_introuvable_pas_attendue(self):
+        """Audit : une appli qui ne peut pas être lancée faisait quand même attendre tout le délai (30 s)."""
+        f = self.v1()
+        d = json.loads(f.read_text())
+        d["fenetres"] = [{"classe": "Absente", "bureau": 1, "commande": ["/opt/absente/bin"]}]
+        f.write_text(json.dumps(d))
+        debut = time.monotonic()
+        r = self.lancer("ouvrir", "Dev", delai="20")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("0 fenêtre(s)", r.stdout)
+        self.assertLess(time.monotonic() - debut, 10)
 
     def test_supprimer_efface_l_apercu_et_le_raccourci(self):
         self.v1()

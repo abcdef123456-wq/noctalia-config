@@ -176,7 +176,7 @@ class MajLot(unittest.TestCase):
         src = (REPO / "install.sh").read_text()
         i = src.index("La barre et l'île vont se relancer quelques secondes.")
         self.assertIn("The bar and the island will restart for a few seconds.", src[i:i + 300])
-        self.assertLess(i, src.index("systemctl --user restart noctalia.service nc-profile-sync.service"))
+        self.assertLess(i, src.index('systemctl --user restart "${A_RELANCER[@]}"'))
 
 
 if __name__ == "__main__":

@@ -116,6 +116,9 @@ class PiloterVpn(BaseVpn):
         d = json.loads(self.vpn("ip-publique").stdout)
         self.assertEqual(d["ip"], "")
         self.assertIn("https", d["erreur"])
+        (cfg / "reglages.conf").write_text('VPN_IP_PUBLIQUE="oui"\nVPN_IP_SERVICE="https://[::1/ip"\n')      # illisible
+        r = self.vpn("ip-publique")
+        self.assertIn("https", json.loads(r.stdout)["erreur"], r.stderr)
 
 
 class Installation(unittest.TestCase):

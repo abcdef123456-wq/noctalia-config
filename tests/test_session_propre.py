@@ -56,7 +56,7 @@ class SessionPropre(unittest.TestCase):
         self.unites_sys.mkdir()
         self.env = dict(os.environ, HOME=str(self.home), NC_PROC=str(self.proc), NC_TEST_PIDS=str(self.pidsf),
                         NC_TEST_UNITES=str(self.unites), NC_TEST_SYSTEMCTL=str(self.appels), NC_TEST_NOTIFS=str(self.notifs),
-                        NC_AUTOSTART_SYS=str(self.sys), NC_UNITES_SYS=str(self.unites_sys),
+                        NC_AUTOSTART_SYS=str(self.sys), NC_UNITES_SYS=str(self.unites_sys), WAYLAND_DISPLAY="wayland-1",
                         PATH=f"{t / 'bin'}:{os.environ['PATH']}")
         # Les tests de blocage (mask, Hidden=true) demandent le réglage ; sans lui (défaut), rien n'est bloqué
         self.regler_bloquer("oui")
@@ -66,7 +66,7 @@ class SessionPropre(unittest.TestCase):
         conf.parent.mkdir(parents=True, exist_ok=True)
         conf.write_text("" if valeur is None else f"SESSION_BLOQUER={valeur}\n")
 
-    def lance(self, unite, prog="waybar", mainpid=None, frag=None, argv=None, mort=False):
+    def lance(self, unite, prog="waybar", mainpid=None, frag=None, argv=None, mort=False, environ=("WAYLAND_DISPLAY=wayland-1",)):
         """Lance un sleep, le déclare comme « prog » vivant dans « unite » ; renvoie (stop/mask notés, sleep tué ?)."""
         p = subprocess.Popen(["sleep", "60"])
         try:
@@ -76,6 +76,8 @@ class SessionPropre(unittest.TestCase):
             d = self.proc / str(p.pid)
             d.mkdir()
             (d / "cmdline").write_bytes("".join(a + "\0" for a in (argv or [prog])).encode())
+            if environ is not None:
+                (d / "environ").write_bytes("".join(v + "\0" for v in ("A=1", *environ, "Z=2")).encode())
             (d / "cgroup").write_text(f"0::/user.slice/user@1000.service/session.slice/{unite}\n")
             self.pidsf.write_text(f"{p.pid}\n")
             if mainpid is not None:
@@ -104,6 +106,13 @@ class SessionPropre(unittest.TestCase):
         appels, tue = self.lance(unite, **kw)
         self.assertEqual(appels, [], "aucun stop ni mask attendu")
         self.assertTrue(tue, "le processus de la barre doit être arrêté")
+
+    def test_barre_d_un_autre_bureau_ouvert_laissee(self):
+        """Audit : ouvrir cette config à côté d'un autre bureau du même compte arrêtait la barre de l'autre."""
+        for environ in (("WAYLAND_DISPLAY=wayland-0",), ("WAYLAND_DISPLAY=wayland-10",), ("DISPLAY=:0",), None):
+            appels, tue = self.lance("app-foo.scope", environ=environ)
+            self.assertEqual((appels, tue), ([], False), environ)
+        self.assertFalse(self.notifs.exists())
 
     # --- cas qui ne doivent JAMAIS toucher à l'unité
     def test_compositeur_uwsm(self):

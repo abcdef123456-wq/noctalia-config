@@ -105,7 +105,7 @@ say()  { nc_ui_n_etape "$*"; printf '\n\033[1;35m==\033[0m \033[1m%s\033[0m\n' "
 info() { nc_ui_txt info "$*"; printf '   %s\n' "$*"; }
 ok()   { nc_ui_txt ok "$*"; printf '   \033[32m✓\033[0m %s\n' "$*"; }
 warn() { nc_ui_txt avert "$*"; printf '   \033[33m! %s\033[0m\n' "$*"; }
-die()  { nc_ui_txt erreur "$(t 'Erreur : ' 'Error: ')$*"; printf '\033[31m%s%s\033[0m\n' "$(t 'Erreur : ' 'Error: ')" "$*" >&2; exit 1; }
+die()  { nc_ui_txt erreur "$(t 'Erreur : ' 'Error: ')$*"; printf '\033[31m%s%s\033[0m\n' "$(t 'Erreur : ' 'Error: ')" "$*" >&2; DIT=1; exit 1; }
 nc_ui_n_etape() { [ "${NC_UI:-0}" = 1 ] || return 0; NC_UI_N=$((NC_UI_N + 1)); nc_json_echappe "$1"; nc_ui_ev "{\"type\":\"etape\",\"n\":$NC_UI_N,\"titre\":\"$NC_J\"}"; }
 # Pas de terminal utilisable (CI, ssh sans tty, tâche de fond) : le même test pour ask(), choisir() et les options de
 # pacman. Les réponses viennent alors des valeurs par défaut.
@@ -1078,12 +1078,20 @@ if [ "$MODE" = restore ]; then
   done
   rmdir -- "$ECARTE" 2>/dev/null ||      # vide : rien n'a été mis de côté
     info "$(t "$ecartes élément(s) mis de côté (pas supprimés) : $ECARTE" "$ecartes item(s) moved aside (not deleted): $ECARTE")"
-  for bk in "${SAUVEGARDES[@]}"; do
-    if [ -f "$bk/silencieux/resume.txt" ]; then
-      info "$(t "Services et réglages du bureau (pas des fichiers) : pour les remettre aussi, suis $bk/silencieux/resume.txt" "Services and desktop settings (not files): to put them back too, follow $bk/silencieux/resume.txt")"
-      break   # la plus ancienne : les valeurs d'avant l'installation
-    fi
+  # Anciennes barre et notifications masquées, réglages gsettings : remis, en finissant par la plus ancienne sauvegarde (les
+  # valeurs d'avant l'installation)
+  resume=""
+  for ((i = ${#SAUVEGARDES[@]} - 1; i >= 0; i--)); do
+    bk="${SAUVEGARDES[i]}/silencieux"
+    [ ! -f "$bk/gsettings-avant.sh" ] || ! have gsettings || sh "$bk/gsettings-avant.sh" >/dev/null 2>&1 || true
+    [ -f "$bk/resume.txt" ] || continue
+    resume="$bk/resume.txt"
+    while read -r s; do
+      if systemctl --user unmask "$s" >/dev/null 2>&1; then ok "$(t "$s réactivé." "$s enabled again.")"
+      else warn "$(t "$s encore bloqué. Dans ta session : systemctl --user unmask $s" "$s still blocked. In your session: systemctl --user unmask $s")"; fi
+    done < <({ grep -oE 'systemctl --user unmask [a-z]+\.service' "$resume" || true; } | awk '{ print $4 }' | sort -u)
   done
+  [ -z "$resume" ] || info "$(t "Le reste de ce que l'installation avait changé sans question, et comment revenir : $resume" "What else the install had changed without asking, and how to undo it: $resume")"
   for bk in "${SAUVEGARDES[@]}"; do
     [ ! -d "$bk/system" ] || warn "$(t "Fichiers système sauvegardés dans $bk/system : à remettre à la main avec sudo si besoin." "System files backed up in $bk/system: put them back by hand with sudo if needed.")"
   done
@@ -1702,16 +1710,24 @@ tmp="$(mktemp)"
 POLICE_STAGE=""; DOTO_STAGE=""
 # Noctalia réécrit ses réglages : elle est arrêtée le temps de copier ou restaurer les fichiers.
 sortie_install() {
-  local code="${1:-$?}"
+  local code="${1:-$?}" commande="$BASH_COMMAND"
   trap - INT TERM EXIT
+  # Une commande a échoué sans que rien ne l'explique (set -e) : le dire, avec laquelle
+  case "$code:${DIT:-0}" in 0:*|10:*|130:*|143:*|*:1) ;; *)
+    warn "$(t "Arrêt imprévu (code $code) : l'installation n'est pas finie. Relance-la ; si ça recommence, signale cette commande : $commande" "Unexpected stop (code $code): the install is not finished. Run it again; if it happens again, report this command: $commande")" ;;
+  esac
   if [ "${MAJ_COMMENCE:-0}" = 1 ]; then
     local retour=""
     if ! { [ "$MAJ_COPIE" = 0 ] || arreter_noctalia; } ||
        ! retour="$(python3 -I "$REPO/installeur/nc-maj-fichiers.py" abort "$NC_MAJ_DEPOT" "$HOME" "${BK##*/}" 2>&1)"; then
       [ -z "$retour" ] || maj_lignes "$retour"
       warn "$(t "Journal conservé : utilise nc-maj revenir pour reprendre la restauration." "Journal preserved: use nc-update revenir to resume rollback.")"
+    else
+      info "$(t "Mise à jour annulée : tes fichiers sont ceux d'avant." "Update cancelled: your files are the ones from before.")"
     fi
     if [ "$MAJ_COPIE" = 1 ] && have systemctl; then systemctl --user daemon-reload 2>/dev/null || true; fi
+  elif [ "$code" = 130 ] && [ "${VERSION_NOTEE:-0}" = 1 ]; then
+    info "$(t "Le bureau est en place ; les étapes facultatives qui restaient ne sont pas faites (relance pour les revoir)." "The desktop is in place; the remaining optional steps were not done (run again to see them).")"
   fi
   relancer_noctalia
   rm -f -- "$tmp" "$POLICE_STAGE" "$DOTO_STAGE"
@@ -1730,6 +1746,10 @@ trap sortie_install EXIT
 if [ "$MAJ" = 1 ]; then
   maj_fichiers begin "$BK" || die "$(t "Impossible d'ouvrir le journal de mise à jour." "Could not open the update journal.")"
   MAJ_COMMENCE=1
+  # Unités de ta session d'avant cette mise à jour (voir l'étape 4). Aucune des nôtres activée : elles ne l'ont jamais été
+  # (installation par SSH, sans session), la liste reste vide et tout sera activé
+  UNITES_AVANT="$(systemctl --user list-unit-files --no-legend 2>/dev/null | awk '{ print $1, $2 }' || true)"
+  grep -qE '^(nc-[^ ]*|noctalia\.service) enabled$' <<<"$UNITES_AVANT" || UNITES_AVANT=""
   verifications
   verifier_verrouillage
 fi
@@ -1812,10 +1832,12 @@ fournir_jeux() {
 }
 # Modifications faites sans question (gsettings, dossiers utilisateur, signets GTK, .bashrc, notifications masquées,
 # minuteries systemd, NetworkManager) : chacune est notée ici avec sa sauvegarde ou la commande pour revenir, et le
-# résumé s'affiche à la fin (et reste dans $BK/silencieux/resume.txt)
+# résumé s'affiche à la fin. Écrite tout de suite dans $BK/silencieux/resume.txt : --restore le lit, même après un arrêt
 SILENCIEUX=()
 noter_silencieux() { # noter_silencieux "ce qui a changé" "où est la sauvegarde / comment revenir"
   SILENCIEUX+=("$1"$'\t'"$2")
+  mkdir -p "$BK/silencieux"
+  printf '%s\n    %s\n' "$1" "$2" >> "$BK/silencieux/resume.txt"
 }
 
 migrer_uwsm() {
@@ -1832,7 +1854,7 @@ migrer_uwsm() {
     printf '# Ce fichier est à toi : noctalia-config ne le remplace jamais (uwsm/env le lit).\n'
     [ -z "$extra" ] || printf '%s\n' "$extra"; } | ( umask 077; ecrire_atomique "$perso" )
   chmod 600 "$perso" 2>/dev/null || true
-  [ -z "$extra" ] || noter_silencieux "variables perso de ~/.config/uwsm/env reprises dans ~/.config/uwsm/env.d/perso" "ancien ~/.config/uwsm/env : $BK/.config/uwsm/env"
+  [ -z "$extra" ] || noter_silencieux "$(t "variables perso de ~/.config/uwsm/env reprises dans ~/.config/uwsm/env.d/perso" "your variables from ~/.config/uwsm/env moved to ~/.config/uwsm/env.d/perso")" "$(t "ancien ~/.config/uwsm/env : $BK/.config/uwsm/env" "old ~/.config/uwsm/env: $BK/.config/uwsm/env")"
 }
 
 preparer_police() {
@@ -1901,7 +1923,8 @@ elif [ "$MODE" != files ]; then
     fi
     if [ ${#missing[@]} -gt 0 ]; then
       info "$(t "À installer : ${missing[*]}" "To install: ${missing[*]}")"
-      if pkg_install "${missing[@]}"; then ok "$(t "Paquets installés." "Packages installed.")"; else warn "$(t "Paquets non installés : ${missing[*]} (à installer toi-même)." "Packages not installed: ${missing[*]} (install them yourself).")"; fi
+      if pkg_install "${missing[@]}"; then ok "$(t "Paquets installés." "Packages installed.")"
+      else die "$(t "Paquets nécessaires non installés : ${missing[*]}. Ta config n'a pas été remplacée. Lance « sudo pacman -Syu », puis relance ce script." "Required packages not installed: ${missing[*]}. Your config was not replaced. Run “sudo pacman -Syu”, then run this script again.")"; fi
     fi
     # Facultatifs : seulement ceux que ta base de paquets connaît ; une question pour tous
     opt_ok=(); for p in "${missing_opt[@]}"; do pacman -Si "$p" >/dev/null 2>&1 && opt_ok+=("$p"); done
@@ -2232,7 +2255,7 @@ if have hyprctl && hyprctl systeminfo 2>/dev/null | grep 'configProvider: hyprla
   hyprctl reload full-reset >/dev/null 2>&1 && ok "$(t "Session Hyprland passée au format Lua." "Hyprland session switched to the Lua format.")"
 fi
 # Config Hyprland changée : un seul rechargement, une fois tous les fichiers en place
-[ "$hypr_changed" = 1 ] && have hyprctl && hyprctl systeminfo 2>/dev/null | grep 'configProvider: lua' >/dev/null && hyprctl reload >/dev/null 2>&1
+[ "$hypr_changed" = 1 ] && have hyprctl && hyprctl systeminfo 2>/dev/null | grep 'configProvider: lua' >/dev/null && { hyprctl reload >/dev/null 2>&1 || true; }
 # Ancienne config Hyprland (format hyprlang) : remplacée par hyprland.lua, donc retirée après sauvegarde.
 # hypridle.conf reste : hypridle ne lit que ce format.
 HC="$HOME/.config/hypr"
@@ -2267,10 +2290,10 @@ if have gsettings; then
   gs_set org.gnome.nautilus.icon-view default-zoom-level medium
   gs_set org.gtk.gtk4.Settings.FileChooser sort-directories-first true
   [ -f "$BK/silencieux/gsettings-avant.sh" ] &&
-    noter_silencieux "gsettings : thème sombre, icônes $ICON_THEME, vue des fichiers de Nautilus" "valeurs d'avant : sh $BK/silencieux/gsettings-avant.sh"
+    noter_silencieux "$(t "gsettings : thème sombre, icônes $ICON_THEME, vue des fichiers de Nautilus" "gsettings: dark theme, $ICON_THEME icons, Nautilus file view")" "$(t "valeurs d'avant : sh $BK/silencieux/gsettings-avant.sh" "previous values: sh $BK/silencieux/gsettings-avant.sh")"
 fi
 have xdg-mime && [ -n "$(find /usr/share/applications -name org.gnome.Nautilus.desktop -print -quit 2>/dev/null || true)" ] &&
-  xdg-mime default org.gnome.Nautilus.desktop inode/directory 2>/dev/null
+  { xdg-mime default org.gnome.Nautilus.desktop inode/directory 2>/dev/null || true; }
 
 # Barre latérale de Nautilus, comme les Favoris du Finder : Téléchargements, Documents, Images, Musique, Vidéos
 # (dossiers de ta langue, ajoutés seulement s'ils existent et n'y sont pas déjà)
@@ -2315,7 +2338,7 @@ if [ -f "$BK/.config/user-dirs.dirs" ]; then
   if cmp -s "$BK/.config/user-dirs.dirs" "$HOME/.config/user-dirs.dirs"; then
     rm -f -- "$BK/.config/user-dirs.dirs"          # rien n'a changé : pas de sauvegarde inutile
   else
-    noter_silencieux "dossiers utilisateur (~/.config/user-dirs.dirs : dossiers vides inutiles retirés)" "ancienne version : $BK/.config/user-dirs.dirs"
+    noter_silencieux "$(t "dossiers utilisateur (~/.config/user-dirs.dirs : dossiers vides inutiles retirés)" "user folders (~/.config/user-dirs.dirs: useless empty folders removed)")" "$(t "ancienne version : $BK/.config/user-dirs.dirs" "old version: $BK/.config/user-dirs.dirs")"
   fi
 fi
 if [ -e "$HOME/.config/gtk-3.0/bookmarks" ] || [ -L "$HOME/.config/gtk-3.0/bookmarks" ]; then
@@ -2351,10 +2374,10 @@ if [ -f "$BK/.config/gtk-3.0/bookmarks" ]; then
   if cmp -s "$BK/.config/gtk-3.0/bookmarks" "$HOME/.config/gtk-3.0/bookmarks"; then
     rm -f -- "$BK/.config/gtk-3.0/bookmarks"       # rien n'a changé : pas de sauvegarde inutile
   else
-    noter_silencieux "signets de Nautilus (~/.config/gtk-3.0/bookmarks : Téléchargements, Documents, Images…)" "ancienne version : $BK/.config/gtk-3.0/bookmarks"
+    noter_silencieux "$(t "signets de Nautilus (~/.config/gtk-3.0/bookmarks : Téléchargements, Documents, Images…)" "Nautilus bookmarks (~/.config/gtk-3.0/bookmarks: Downloads, Documents, Pictures…)")" "$(t "ancienne version : $BK/.config/gtk-3.0/bookmarks" "old version: $BK/.config/gtk-3.0/bookmarks")"
   fi
 else
-  noter_silencieux "signets de Nautilus (~/.config/gtk-3.0/bookmarks, fichier créé)" "pour revenir : supprimer ce fichier (il n'existait pas avant)"
+  noter_silencieux "$(t "signets de Nautilus (~/.config/gtk-3.0/bookmarks, fichier créé)" "Nautilus bookmarks (~/.config/gtk-3.0/bookmarks, file created)")" "$(t "pour revenir : supprimer ce fichier (il n'existait pas avant)" "to undo: delete this file (it didn't exist before)")"
 fi
 
 # Icônes sobres du terminal et des fichiers, aux couleurs du thème (remplacent le chat de kitty et le dauphin de Dolphin)
@@ -2417,8 +2440,8 @@ _nc_p=":$PATH:"; while case "$_nc_p" in *":$HOME/.local/bin:"*) true ;; *) false
 BASHRC_EOF
     } | ecrire_atomique "$HOME/.bashrc"
     # shellcheck disable=SC2088  # « ~/.bashrc » : texte affiché, le ~ n'a pas à être développé
-    if [ -f "$BK/.bashrc" ]; then noter_silencieux "~/.bashrc : une ligne ajoutée (~/.local/bin en tête du PATH)" "ancienne version : $BK/.bashrc"
-    else echo ".bashrc" >> "$BK/.created"; noter_silencieux "~/.bashrc créé (~/.local/bin en tête du PATH)" "pour revenir : supprimer ce fichier (il n'existait pas avant)"; fi
+    if [ -f "$BK/.bashrc" ]; then noter_silencieux "$(t "~/.bashrc : une ligne ajoutée (~/.local/bin en tête du PATH)" "~/.bashrc: one line added (~/.local/bin first in PATH)")" "$(t "ancienne version : $BK/.bashrc" "old version: $BK/.bashrc")"
+    else echo ".bashrc" >> "$BK/.created"; noter_silencieux "$(t "~/.bashrc créé (~/.local/bin en tête du PATH)" "~/.bashrc created (~/.local/bin first in PATH)")" "$(t "pour revenir : supprimer ce fichier (il n'existait pas avant)" "to undo: delete this file (it didn't exist before)")"; fi
   fi
   unset nc_bash_ancien nc_bash_ancien_titre
 fi
@@ -2443,9 +2466,6 @@ noter_version() {
   if [ "$MAJ" = 1 ]; then
     maj_fichiers finish "$BK" || die "$(t "Impossible de noter la version installée." "Could not record the installed version.")"
     MAJ_COMMENCE=0
-    if [ -n "$BILAN_MAJ" ]; then
-      maj_lignes "$(t "Fichiers à toi laissés de côté par cette mise à jour :" "Your files this update left alone:")$BILAN_MAJ"
-    fi
   else
     local tete amont=""
     if [ -e "$REPO/.git" ] && tete="$(git -C "$REPO" rev-parse --verify HEAD 2>/dev/null)"; then
@@ -2459,6 +2479,11 @@ noter_version() {
     fi
     rm -f "$HOME/.config/nc/installation-en-cours"
   fi
+  VERSION_NOTEE=1
+}
+dire_laisses() {
+  [ "$MAJ" = 0 ] || [ -z "$BILAN_MAJ" ] ||
+    maj_lignes "$(t "Fichiers à toi laissés de côté par cette mise à jour :" "Your files this update left alone:")$BILAN_MAJ"
 }
 
 # Clé de chiffrement de l'historique du presse-papiers : Noctalia ne la crée pas elle-même (64 caractères hexadécimaux
@@ -2473,7 +2498,7 @@ if [ ! -s "$KEY" ]; then
   fi
 fi
 
-[ "$MODE" = files ] && { noter_version; say "$(t "Terminé (fichiers seulement)." "Done (files only).")"; info "$(t "Les configs du terminal (zsh) et de Neovim n'ont pas été touchées : relance sans --files-only pour les installer." "The terminal (zsh) and Neovim configs weren't touched: run again without --files-only to install them.")"; info "$(t "Assistant distant facultatif : nc-assistant configurer (URL et clé du serveur)." "Optional remote assistant: nc-assistant configurer (server URL and key).")"; exit 0; }
+[ "$MODE" = files ] && { noter_version; dire_laisses; say "$(t "Terminé (fichiers seulement)." "Done (files only).")"; info "$(t "Les configs du terminal (zsh) et de Neovim n'ont pas été touchées : relance sans --files-only pour les installer." "The terminal (zsh) and Neovim configs weren't touched: run again without --files-only to install them.")"; info "$(t "Assistant distant facultatif : nc-assistant configurer (URL et clé du serveur)." "Optional remote assistant: nc-assistant configurer (server URL and key).")"; exit 0; }
 
 # Plugin nc-gestes compilé et chargé tout de suite s'il y a les en-têtes d'Hyprland (sinon rien : gestes natifs) ;
 # ensuite nc-plugin-sync le refait au démarrage de la session, seulement quand Hyprland change. Avec PLUGIN_GESTES=non
@@ -2576,12 +2601,16 @@ elif NC_QID=terminal ask "$(t "Installer la config du terminal (seulement ce qui
     if [ "$(basename "$(getent passwd "$(id -un)" | cut -d: -f7)")" != zsh ]; then
       # Fedora : l'image de base n'a pas chsh (util-linux-user, devenu un alias de util-linux) ; ailleurs il est déjà là
       have chsh || case "$FAMILY" in fedora) pkg_try util-linux-user ;; suse) pkg_try shadow ;; debian) pkg_try passwd ;; arch) pkg_try util-linux ;; esac
+      changer_shell() { # changer_shell [sudo]
+        if "$@" chsh -s "$(command -v zsh)" "$(id -un)"; then ok "$(t "zsh est ton shell par défaut (à la prochaine connexion)." "zsh is your default shell (from your next login).")"
+        else warn "$(t "Shell par défaut inchangé (mot de passe refusé ?). Plus tard : chsh -s $(command -v zsh)" "Default shell unchanged (wrong password?). Later: chsh -s $(command -v zsh)")"; fi
+      }
       if ! have chsh; then info "$(t "Shell par défaut inchangé : la commande chsh est absente (installe le paquet qui la fournit, puis : chsh -s $(command -v zsh))." "Default shell unchanged: the chsh command is missing (install the package that provides it, then: chsh -s $(command -v zsh)).")"
       elif [ "${NC_UI:-0}" = 1 ]; then
-        ask "$(t "Passer zsh en shell par défaut (il te demandera ton mot de passe) ?" "Set zsh as your default shell (it will ask for your password)?")" o && sudo chsh -s "$(command -v zsh)" "$USER" && ok "$(t "zsh est ton shell par défaut (à la prochaine connexion)." "zsh is your default shell (from your next login).")"
+        ask "$(t "Passer zsh en shell par défaut (il te demandera ton mot de passe) ?" "Set zsh as your default shell (it will ask for your password)?")" o && changer_shell sudo
       elif sans_tty; then info "$(t "Shell par défaut inchangé : chsh demande ton mot de passe, il faut un terminal (chsh -s $(command -v zsh))." "Default shell unchanged: chsh asks for your password, which needs a terminal (chsh -s $(command -v zsh)).")"
       else
-        ask "$(t "Faire de zsh ton shell par défaut (il te demandera ton mot de passe) ?" "Make zsh your default shell (it will ask for your password)?")" o && chsh -s "$(command -v zsh)" && ok "$(t "zsh est ton shell par défaut (à la prochaine connexion)." "zsh is your default shell (from your next login).")"
+        ask "$(t "Faire de zsh ton shell par défaut (il te demandera ton mot de passe) ?" "Make zsh your default shell (it will ask for your password)?")" o && changer_shell
       fi
     fi
   fi
@@ -2795,8 +2824,33 @@ say "$(t "4. Services de ta session" "4. Your session's services")"
 UNITS=(noctalia.service nc-carousel-thumbs.service nc-profile-sync.service nc-pouls.service nc-ecran-externe.service nc-couvercle.service nc-bt-appel.service)
 [ "$ILE" = quickshell ] && UNITS+=(nc-ile.service)
 [ "$KDE_POLKIT" = 1 ] && UNITS+=(plasma-polkit-agent.service)
+MINUTERIES=(nc-theme-sync.path nc-carousel-thumbs.path nc-maj-verif.timer nc-paquets.timer nc-alertes.timer hypridle.service)
+# En mise à jour, une unité que ta session avait déjà garde ton choix : désactivée ou arrêtée à la main, elle le reste. Sauf
+# l'île et l'agent des mots de passe, qui suivent ce que l'installeur vient de choisir
+connue() {
+  case "$1" in nc-ile.service|plasma-polkit-agent.service) return 1 ;; esac
+  case $'\n'"${UNITES_AVANT:-}" in *$'\n'"$1 "*) ;; *) return 1 ;; esac
+}
+a_activer() { # a_activer UNITÉ… : celles à activer, dans A_ACTIVER
+  local u; A_ACTIVER=()
+  for u in "$@"; do connue "$u" || A_ACTIVER+=("$u"); done
+}
+a_relancer() { # a_relancer UNITÉ… : celles à relancer, dans A_RELANCER
+  local u; A_RELANCER=()
+  for u in "$@"; do
+    if connue "$u" && ! { [ "$u" = noctalia.service ] && [ "$NOCT_WAS_ACTIVE" = 1 ]; }; then
+      case "$(systemctl --user is-active "$u" 2>/dev/null || true)" in
+        active|activating|reloading) ;;
+        failed) systemctl --user is-enabled --quiet "$u" 2>/dev/null || continue ;;
+        *) continue ;;
+      esac
+    fi
+    A_RELANCER+=("$u")
+  done
+}
 if systemctl --user daemon-reload >/dev/null 2>&1; then
-  systemctl --user enable "${UNITS[@]}" >/dev/null 2>&1 || true
+  a_activer "${UNITS[@]}"
+  [ ${#A_ACTIVER[@]} = 0 ] || systemctl --user enable "${A_ACTIVER[@]}" >/dev/null 2>&1 || true
   [ "$ILE" = quickshell ] || systemctl --user disable --now nc-ile.service >/dev/null 2>&1 || true
   # Anciennes barres / shells (config d'avant : Waybar, HyprPanel, AGS, eww…) qui démarreraient avec la session par
   # un service ou un lancement automatique : désactivés après une question (rien n'est désinstallé)
@@ -2815,13 +2869,14 @@ if systemctl --user daemon-reload >/dev/null 2>&1; then
       # mask, pas disable : sur Debian, waybar.service est activé pour tous les utilisateurs et reviendrait
       for b in "${barres[@]}"; do
         systemctl --user stop "$b.service" >/dev/null 2>&1
-        systemctl --user mask "$b.service" >/dev/null 2>&1 && noter_silencieux "$b.service masqué (ancienne barre)" "pour revenir : systemctl --user unmask $b.service"
+        systemctl --user mask "$b.service" >/dev/null 2>&1 && noter_silencieux "$(t "$b.service masqué (ancienne barre)" "$b.service masked (old bar)")" "$(t "pour revenir : systemctl --user unmask $b.service" "to undo: systemctl --user unmask $b.service")"
       done
       mkdir -p "$HOME/.config/autostart"
       for f in "${demarrages[@]}"; do
         n="$HOME/.config/autostart/$(basename "$f")"
         if [ "$f" = "$n" ]; then backup ".config/autostart/$(basename "$f")"; else cp "$f" "$n"; echo ".config/autostart/$(basename "$f")" >> "$BK/.created"; fi
-        printf '\nHidden=true\n' >> "$n"
+        # Dans [Desktop Entry] : en fin de fichier, la ligne tomberait dans un autre groupe (« Desktop Action ») et serait ignorée
+        sed -i --follow-symlinks -E '/^Hidden=/Id; s/^\[Desktop Entry\][[:space:]]*$/&\nHidden=true/' "$n"
       done
       for b in waybar hyprpanel eww polybar; do pkill -x "$b" 2>/dev/null || true; done
       ok "$(t "Ancienne barre désactivée." "Old bar disabled.")"
@@ -2830,32 +2885,37 @@ if systemctl --user daemon-reload >/dev/null 2>&1; then
   # Démons de notifications lancés à la demande (dunst, mako, swaync) : ils prendraient la place de l'île ou de Noctalia
   for d in dunst mako swaync; do
     if [ -n "$(systemctl --user list-unit-files "$d.service" --no-legend 2>/dev/null)" ] && ! systemctl --user is-enabled "$d.service" 2>/dev/null | grep -x masked >/dev/null; then
-      systemctl --user mask --now "$d.service" >/dev/null 2>&1 && noter_silencieux "$d.service masqué (notifications : l'île ou Noctalia les remplace)" "pour revenir : systemctl --user unmask $d.service" && info "$(t "$d (notifications) désactivé : les notifications passent par $([ "$ILE" = quickshell ] && echo "l'île" || echo "Noctalia")." "$d (notifications) disabled: notifications go through $([ "$ILE" = quickshell ] && echo "the island" || echo "Noctalia").")"
+      systemctl --user mask --now "$d.service" >/dev/null 2>&1 && noter_silencieux "$(t "$d.service masqué (notifications : l'île ou Noctalia les remplace)" "$d.service masked (notifications: the island or Noctalia replaces it)")" "$(t "pour revenir : systemctl --user unmask $d.service" "to undo: systemctl --user unmask $d.service")" && info "$(t "$d (notifications) désactivé : les notifications passent par $([ "$ILE" = quickshell ] && echo "l'île" || echo "Noctalia")." "$d (notifications) disabled: notifications go through $([ "$ILE" = quickshell ] && echo "the island" || echo "Noctalia").")"
     fi
   done
   # Dossier des fonds différent du défaut : le .path le surveille (drop-in), avant son démarrage
   "$HOME/.local/bin/nc-carousel-thumbs" --surveillance >/dev/null 2>&1 || true
-  systemctl --user enable --now nc-theme-sync.path nc-carousel-thumbs.path nc-maj-verif.timer nc-paquets.timer nc-alertes.timer hypridle.service >/dev/null 2>&1 &&
-    noter_silencieux "services et minuteries systemd de ta session (nc-theme-sync.path, nc-carousel-thumbs.path, nc-maj-verif.timer, nc-paquets.timer, nc-alertes.timer, hypridle)" "pour les arrêter : systemctl --user disable --now NOM (leurs unités sont dans ~/.config/systemd/user)" ||
+  a_activer "${MINUTERIES[@]}"
+  if [ ${#A_ACTIVER[@]} = 0 ]; then :
+  elif systemctl --user enable --now "${A_ACTIVER[@]}" >/dev/null 2>&1; then
+    noter_silencieux "$(t "services et minuteries systemd de ta session" "systemd services and timers of your session") (${A_ACTIVER[*]})" "$(t "pour les arrêter : systemctl --user disable --now NOM (une mise à jour ne les rallume pas)" "to stop them: systemctl --user disable --now NAME (an update doesn't turn them back on)")"
+  else
     warn "$(t "Certains services n'ont pas pu démarrer maintenant : ils démarreront à la prochaine session." "Some services couldn't start now: they'll start in your next session.")"
+  fi
   "$HOME/.local/bin/nc-theme-sync" >/dev/null 2>&1 || true
   # Première installation : quelques choix, tout de suite (tout se change ensuite avec nc-reglages)
   if [ "$PREMIERE" = 1 ]; then
-    R="$HOME/.local/bin/nc-reglages"
+    # Un réglage refusé ne doit pas arrêter l'installation : dit, et à refaire dans nc-reglages
+    regle() { "$HOME/.local/bin/nc-reglages" set "$1" "$2" >/dev/null 2>&1 || warn "$(t "Réglage non enregistré : $1 (à refaire dans nc-reglages)" "Setting not saved: $1 (set it again in nc-settings)")"; }
     say "$(t "Quelques choix pour commencer (modifiables ensuite : nc-reglages)" "A few choices to start with (you can change them later: nc-settings)")"
     choisir "$(t "Style du bureau :" "Desktop style:")" "noctalia-config $(t "(les couleurs de ton fond d'écran)" "(your wallpaper's colors)")" "Apple (macOS, iPhone)" \
       "$(t "Noir pur (écran OLED)" "Pure black (OLED display)")" "Nord" "Catppuccin"
-    case "$CHOIX" in 2) "$R" set STYLE apple ;; 3) "$R" set STYLE oled ;; 4) "$R" set STYLE nord ;; 5) "$R" set STYLE catppuccin ;; esac >/dev/null 2>&1
-    ask "$(t "Thème sombre ?" "Dark theme?")" o || "$R" set THEME_MODE light >/dev/null 2>&1
-    ask "$(t "Changer de fond d'écran tout seul toutes les 10 minutes ?" "Change the wallpaper automatically every 10 minutes?")" o || "$R" set FONDS_ROTATION non >/dev/null 2>&1
-    ask "$(t "Couper les notifications la nuit (22 h à 7 h) ?" "Silence notifications at night (10 PM to 7 AM)?")" n && "$R" set NPD_NUIT oui >/dev/null 2>&1
+    case "$CHOIX" in 2) regle STYLE apple ;; 3) regle STYLE oled ;; 4) regle STYLE nord ;; 5) regle STYLE catppuccin ;; esac
+    ask "$(t "Thème sombre ?" "Dark theme?")" o || regle THEME_MODE light
+    ask "$(t "Changer de fond d'écran tout seul toutes les 10 minutes ?" "Change the wallpaper automatically every 10 minutes?")" o || regle FONDS_ROTATION non
+    ask "$(t "Couper les notifications la nuit (22 h à 7 h) ?" "Silence notifications at night (10 PM to 7 AM)?")" n && regle NPD_NUIT oui
     if [ "$LAPTOP" = 1 ]; then
       choisir "$(t "Couvercle fermé :" "Lid closed:")" "$(t "Mise en veille" "Sleep")" "$(t "L'écran s'éteint, le PC continue (téléchargements, musique…)" "The screen turns off, the PC keeps running (downloads, music…)")"
-      [ "$CHOIX" = 2 ] && "$R" set COUVERCLE ecran >/dev/null 2>&1
+      [ "$CHOIX" = 2 ] && regle COUVERCLE ecran
     fi
     choisir "$(t "Un appui sur le bouton d'arrêt :" "Pressing the power button:")" "$(t "Une petite surprise (des doigts partout)" "A little surprise (fingers everywhere)")" "$(t "Des confettis" "Confetti")" \
       "$(t "Le menu Éteindre / Redémarrer / Veille" "The Shut Down / Restart / Sleep menu")" "$(t "Éteindre, comme d'habitude" "Shut down, as usual")"
-    case "$CHOIX" in 2) "$R" set BOUTON_ARRET confettis ;; 3) "$R" set BOUTON_ARRET menu ;; 4) "$R" set BOUTON_ARRET eteindre ;; esac >/dev/null 2>&1
+    case "$CHOIX" in 2) regle BOUTON_ARRET confettis ;; 3) regle BOUTON_ARRET menu ;; 4) regle BOUTON_ARRET eteindre ;; esac
     ask "$(t "Tableau de bord Santé Garmin (connecteur non officiel) ?" "Garmin health dashboard (unofficial connector)?")" n && GARMIN=1
     ok "$(t "C'est noté." "Got it.")"
   fi
@@ -2895,10 +2955,12 @@ if systemctl --user daemon-reload >/dev/null 2>&1; then
       # Session ouverte et fichiers changés : services relancés avec leur nouvelle config (la barre et l'île disparaissent
       # un instant : une ligne avant, pour que personne ne croie à une panne)
       info "$(t "La barre et l'île vont se relancer quelques secondes." "The bar and the island will restart for a few seconds.")"
-      systemctl --user restart noctalia.service nc-profile-sync.service nc-pouls.service nc-ecran-externe.service nc-couvercle.service nc-bt-appel.service hypridle.service 2>/dev/null || true
+      a_relancer noctalia.service nc-profile-sync.service nc-pouls.service nc-ecran-externe.service nc-couvercle.service nc-bt-appel.service hypridle.service
+      [ ${#A_RELANCER[@]} = 0 ] || systemctl --user restart "${A_RELANCER[@]}" 2>/dev/null || true
       [ "$ILE" = quickshell ] && { systemctl --user restart nc-ile.service 2>/dev/null || true; }
     else
-      systemctl --user start noctalia.service nc-pouls.service 2>/dev/null || true   # rien n'a changé : simplement relancés
+      a_relancer noctalia.service nc-pouls.service
+      [ ${#A_RELANCER[@]} = 0 ] || systemctl --user start "${A_RELANCER[@]}" 2>/dev/null || true   # rien n'a changé : simplement relancés
       [ "$ILE" = quickshell ] && { systemctl --user start nc-ile.service 2>/dev/null || true; }
     fi
     [ "$KDE_POLKIT" = 1 ] && { systemctl --user start plasma-polkit-agent.service 2>/dev/null || true; }
@@ -2909,8 +2971,10 @@ if systemctl --user daemon-reload >/dev/null 2>&1; then
   fi
 else
   warn "$(t "Pas de session utilisateur active (installation depuis un terminal de connexion ou SSH ?) : services non activés." "No active user session (installing from a login console or over SSH?): services not enabled.")"
-  info "$(t "Dans ta session Hyprland, lance :" "In your Hyprland session, run:") systemctl --user enable --now noctalia.service nc-theme-sync.path nc-carousel-thumbs.path nc-profile-sync.service nc-pouls.service nc-ecran-externe.service nc-couvercle.service nc-bt-appel.service hypridle.service$([ "$ILE" = quickshell ] && echo " nc-ile.service")"
+  info "$(t "Dans ta session Hyprland, lance :" "In your Hyprland session, run:") systemctl --user enable --now noctalia.service nc-profile-sync.service nc-pouls.service nc-ecran-externe.service nc-couvercle.service nc-bt-appel.service ${MINUTERIES[*]}$([ "$ILE" = quickshell ] && echo " nc-ile.service")"
 fi
+# Le bureau est complet : la version est notée ici, pour que Ctrl+C à une question facultative ne défasse rien
+noter_version
 # Santé Garmin (--garmin ou la question) : aussi sans session systemd ; un échec n'arrête pas l'installation
 if [ "$GARMIN" = 1 ] && "$HOME/.local/bin/nc-reglages" set GARMIN_ACTIF oui >/dev/null; then
   NCG="$HOME/.local/bin/nc-garmin"; [ "${NC_INSTALLER_TEST:-}" = 1 ] && [ -n "${NC_GARMIN_BIN:-}" ] && NCG="$NC_GARMIN_BIN"   # faux outil des tests
@@ -3173,7 +3237,7 @@ if [ "$MODE" = full ]; then
   grub_nc() {   # option « splash » du noyau et thème GRUB « nc » (nom du PC dans le titre)
     if ! grep -qE '^GRUB_CMDLINE_LINUX(_DEFAULT)?=.*\b(splash|rhgb)\b' /etc/default/grub; then
       if grep -qE '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
-        sudo sed -i -E 's/^(GRUB_CMDLINE_LINUX_DEFAULT="[^"]*)"/\1 splash"/' /etc/default/grub
+        sudo sed -i -E -e 's/^(GRUB_CMDLINE_LINUX_DEFAULT="[^"]*)"/\1 splash"/' -e "s/^(GRUB_CMDLINE_LINUX_DEFAULT='[^']*)'/\1 splash'/" /etc/default/grub
       else
         echo 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"' | sudo tee -a /etc/default/grub >/dev/null
       fi
@@ -3247,14 +3311,22 @@ if [ "$MODE" = full ]; then
         rebuilt=0
         case "$INITRD" in
           mkinitcpio)
+            crochet=0
             if ! grep -qE '^HOOKS=.*\bplymouth\b' /etc/mkinitcpio.conf; then
+              crochet=1
               if grep -qE '^HOOKS=.*\bkms\b' /etc/mkinitcpio.conf; then
                 sudo sed -i -E '/^HOOKS=/ s/\bkms\b/kms plymouth/' /etc/mkinitcpio.conf
               else
                 sudo sed -i -E '/^HOOKS=/ s/\budev\b/udev plymouth/; /^HOOKS=/ s/\bsystemd\b/systemd plymouth/' /etc/mkinitcpio.conf
               fi
             fi
-            sudo mkinitcpio -P && rebuilt=1 ;;
+            if sudo mkinitcpio -P; then rebuilt=1
+            elif [ "$crochet" = 1 ]; then
+              # Le crochet ajouté ci-dessus est retiré et l'initramfs refait : le PC doit démarrer comme avant
+              sudo sed -i -E '/^HOOKS=/ s/ plymouth\b//' /etc/mkinitcpio.conf
+              if sudo mkinitcpio -P; then info "$(t "/etc/mkinitcpio.conf est remis comme avant et l'initramfs refait." "/etc/mkinitcpio.conf is back to what it was and the initramfs was rebuilt.")"
+              else warn "$(t "/etc/mkinitcpio.conf est remis comme avant, mais l'initramfs ne se refait toujours pas : ne redémarre pas avant que « sudo mkinitcpio -P » réussisse." "/etc/mkinitcpio.conf is back to what it was, but the initramfs still can't be rebuilt: don't restart until “sudo mkinitcpio -P” succeeds.")"; fi
+            fi ;;
           dracut) sudo dracut --regenerate-all --force && rebuilt=1 ;;
           initramfs-tools) sudo update-initramfs -u -k all && rebuilt=1 ;;
         esac
@@ -3331,9 +3403,9 @@ if [ "$MODE" = full ]; then
     say "$(t "5d bis. Wi-Fi réactif" "5d bis. Responsive Wi-Fi")"
     if [ -f /etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf ]; then
       mkdir -p "$BK/system"; cp -a /etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf "$BK/system/nc-wifi-sans-veille.conf" 2>/dev/null || true
-      noter_silencieux "NetworkManager : Wi-Fi sans mise en veille (/etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf mis à jour)" "ancienne version : $BK/system/nc-wifi-sans-veille.conf"
+      noter_silencieux "$(t "NetworkManager : Wi-Fi sans mise en veille (/etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf mis à jour)" "NetworkManager: Wi-Fi without power saving (/etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf updated)")" "$(t "ancienne version : $BK/system/nc-wifi-sans-veille.conf" "old version: $BK/system/nc-wifi-sans-veille.conf")"
     else
-      noter_silencieux "NetworkManager : Wi-Fi sans mise en veille (/etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf créé)" "pour revenir : sudo rm /etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf && sudo nmcli general reload conf"
+      noter_silencieux "$(t "NetworkManager : Wi-Fi sans mise en veille (/etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf créé)" "NetworkManager: Wi-Fi without power saving (/etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf created)")" "$(t "pour revenir : sudo rm /etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf && sudo nmcli general reload conf" "to undo: sudo rm /etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf && sudo nmcli general reload conf")"
     fi
     sudo install -Dm0644 "$REPO/system/networkmanager/nc-wifi-sans-veille.conf" /etc/NetworkManager/conf.d/nc-wifi-sans-veille.conf &&
       sudo nmcli general reload conf >/dev/null 2>&1 || true
@@ -3405,14 +3477,12 @@ fi
 # Ce qui a été changé sans question, avec où est la sauvegarde ou comment revenir
 if [ ${#SILENCIEUX[@]} -gt 0 ]; then
   info "$(t "Modifications faites sans te demander (chacune avec sa sauvegarde ou son retour) :" "Changes made without asking (each with its backup or way back):")"
-  mkdir -p "$BK/silencieux"
   for ligne in "${SILENCIEUX[@]}"; do
     info "  - ${ligne%%$'\t'*}"
     info "      ${ligne#*$'\t'}"
-    printf '%s\n    %s\n' "${ligne%%$'\t'*}" "${ligne#*$'\t'}" >> "$BK/silencieux/resume.txt"
   done
 fi
-noter_version
+dire_laisses
 say "$(t "Terminé" "Done")"
 info "$(t "Ferme puis rouvre ta session pour que tout s'applique (choisis « Hyprland (uwsm-managed) » sur l'écran de connexion)." "Log out and back in for everything to apply (pick “Hyprland (uwsm-managed)” on the login screen).")"
 info "$(t "Raccourcis : Super+/ affiche la fiche · Super+R recherche · Super+W fonds d'écran · Super+Entrée terminal (liste complète : RACCOURCIS.md)." "Shortcuts: Super+/ shows the cheat sheet · Super+R search · Super+W wallpapers · Super+Enter terminal (full list: RACCOURCIS.md).")"

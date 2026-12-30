@@ -6,10 +6,16 @@ set -u
 . "$HOME/.local/bin/nc-langue" 2>/dev/null || t() { printf '%s' "$1"; }
 F="$HOME/.config/nc/turbo"
 dire() { t "$1" "$2"; echo; }
-relance() { systemctl --user restart nc-profile-sync.service >/dev/null 2>&1 || true; }
+# nc-profile-sync applique le changement ; sans lui, rien n'a changé : on le dit
+relance() {
+  systemctl --user restart nc-profile-sync.service >/dev/null 2>&1 && return 0
+  dire "Le service nc-profile-sync n'a pas redémarré : le changement n'est pas appliqué." "The nc-profile-sync service did not restart: the change is not applied." >&2
+  exit 1
+}
 case "${1:-}" in
-  on)      mkdir -p "${F%/*}" && : > "$F"; relance; dire "Turbo activé (sur secteur, en Performance)." "Turbo on (on AC power, in Performance)." ;;
-  off)     rm -f "$F"; relance; dire "Turbo coupé." "Turbo off." ;;
+  on)      { mkdir -p "${F%/*}" && : > "$F"; } || { dire "Impossible d'écrire $F : Turbo pas activé." "Cannot write $F: Turbo not enabled." >&2; exit 1; }
+           relance; dire "Turbo activé (sur secteur, en Performance)." "Turbo on (on AC power, in Performance)." ;;
+  off)     rm -f "$F" || exit 1; relance; dire "Turbo coupé." "Turbo off." ;;
   basculer|toggle) if [ -e "$F" ]; then exec "$0" off; else exec "$0" on; fi ;;
   etat)    if [ -e "$F" ]; then dire "activé" "on"; else dire "coupé" "off"; fi ;;
   *)       dire "Usage : nc-turbo on|off|basculer|etat" "Usage: nc-turbo on|off|toggle|status" >&2; exit 2 ;;

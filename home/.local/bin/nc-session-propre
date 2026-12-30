@@ -95,6 +95,9 @@ for pid in $(pgrep -u "$(id -u)" .); do
   else
     continue
   fi
+  # Seulement les barres affichées sur ce bureau-ci : deux sessions ouvertes du même compte n'ont jamais le même
+  # WAYLAND_DISPLAY. Bureau inconnu (variable absente, processus illisible) : laissée tranquille.
+  [ -n "${WAYLAND_DISPLAY:-}" ] && grep -zqxF "WAYLAND_DISPLAY=$WAYLAND_DISPLAY" "$proc/$pid/environ" 2>/dev/null || continue
   unite="$(sed -n 's|.*/||p' "$proc/$pid/cgroup" 2>/dev/null | tail -1)"
   fait=0      # 1 quand la barre a vraiment été arrêtée (la notification ne le dit que dans ce cas)
   case "$unite" in

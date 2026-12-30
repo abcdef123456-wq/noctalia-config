@@ -66,6 +66,18 @@ def charger(fichier):
 L = charger("nc-energie-liste")
 
 
+def T(fr, en):
+    """Message dans la langue choisie (nc-reglages → Langue : auto, fr, en), comme les autres scripts nc-*."""
+    langue = os.environ.get("NC_LANGUE") or ""
+    if langue not in ("fr", "en"):
+        m = re.search(r'^LANGUE="?(\w+)', lire(os.path.join(HOME, ".config/nc/reglages.conf")) or "", re.M)
+        langue = m[1] if m else ""
+    if langue not in ("fr", "en"):
+        loc = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+        langue = "fr" if loc.startswith("fr") else "en"
+    return en if langue == "en" else fr
+
+
 class Erreur(Exception):
     def __init__(self, message, code=1):
         Exception.__init__(self, message)
@@ -395,9 +407,21 @@ def lire_profil_service():
     return None
 
 
+MELANGE = "différent selon l'appareil"
+
+
+def commune(valeurs):
+    """L'assistant écrit la même valeur partout : celle que tous les appareils ont déjà, MELANGE s'ils diffèrent, None s'il
+    n'y en a pas ou si l'une est inconnue."""
+    v = set(valeurs)
+    if not v or None in v:
+        return None
+    return v.pop() if len(v) == 1 else MELANGE
+
+
 def lire_actuel(cle):
-    """La valeur de maintenant, dans le vocabulaire de la liste blanche, ou None si elle n'y est pas (ou inconnue)."""
-    p0 = os.path.join(SYS, "devices/system/cpu/cpufreq/policy0")
+    """La valeur de maintenant, dans le vocabulaire de la liste blanche, None si elle n'y est pas (ou inconnue), MELANGE si
+    les appareils du même genre n'ont pas tous la même."""
     if cle == "profil":
         return lire_profil_service()
     if cle == "luminosite":
@@ -409,7 +433,7 @@ def lire_actuel(cle):
         v = sortie.strip()
         return v if code == 0 and v and "\n" not in v and len(v) <= 40 else None
     if cle == "cpu_epp":
-        return lire(os.path.join(p0, "energy_performance_preference"))
+        return commune(lire(f) for f in glob_(os.path.join(SYS, "devices/system/cpu/cpufreq/policy[0-9]*/energy_performance_preference")))
     if cle == "cpu_boost":
         b = lire(os.path.join(SYS, "devices/system/cpu/cpufreq/boost"))
         if b in ("0", "1"):
@@ -417,11 +441,12 @@ def lire_actuel(cle):
         t = lire(os.path.join(SYS, "devices/system/cpu/intel_pstate/no_turbo"))
         return {"0": "on", "1": "off"}.get(t)
     if cle == "cpu_freq_max":
-        a, b = entier(lire(os.path.join(p0, "scaling_max_freq"))), entier(lire(os.path.join(p0, "cpuinfo_max_freq")))
-        if not a or not b:
-            return None
-        pct = 100 * a / b
-        return next((str(x) for x in (100, 80, 60) if abs(pct - x) <= 1.5), None)
+        pcts = []
+        for p in glob_(os.path.join(SYS, "devices/system/cpu/cpufreq/policy[0-9]*")):
+            a, b = entier(lire(os.path.join(p, "scaling_max_freq"))), entier(lire(os.path.join(p, "cpuinfo_max_freq")))
+            pct = 100 * a / b if a and b else 0
+            pcts.append(next((str(x) for x in (100, 80, 60) if abs(pct - x) <= 1.5), None))
+        return commune(pcts)
     if cle == "platform_profile":
         return lire(os.path.join(SYS, "firmware/acpi/platform_profile"))
     if cle == "nvidia_pm":
@@ -438,11 +463,12 @@ def lire_actuel(cle):
         k = round(3 * (cur - mn) / (mx - mn))
         return str(k) if 0 <= k <= 3 and abs(mn + (mx - mn) * k / 3 - cur) <= 0.05 * (mx - mn) else None
     if cle == "wifi_power_save":
-        for i in wifis()[:1]:
+        etats = []
+        for i in wifis():
             code, sortie = lancer(["iw", "dev", i, "get", "power_save"], delai=10)
             m = re.search(r"Power save:\s*(on|off)", sortie)
-            return m[1] if code == 0 and m else None
-        return None
+            etats.append(m[1] if code == 0 and m else None)
+        return commune(etats)
     if cle == "usb_autosuspend":
         etats = {lire(os.path.join(d, "power/control")) for d in usb_reglables()}
         return "on" if etats == {"auto"} else ("off" if etats == {"on"} else None)
@@ -804,6 +830,10 @@ def apercu(p, f):
         if avant == apres:
             inchanges += 1
             continue
+        if avant == MELANGE:                    # le retour n'aurait qu'une valeur pour tous : elle serait fausse pour les autres
+            avert.append(L.CLES[cle][3] + T(" : tes appareils n'ont pas tous la même valeur, laissé tel quel",
+                                            ": your devices do not all have the same value, left as is"))
+            continue
         niveau = L.CLES[cle][0]
         changements.append({"cle": cle, "libelle": L.CLES[cle][3], "avant": montrer(cle, avant), "apres": montrer(cle, apres),
                             "_avant": avant, "_apres": apres, "niveau": niveau})
@@ -870,20 +900,29 @@ def defaire(etapes):
 def appliquer(nom, oui=False, oui_hz=False, interactif=False):
     f = fiche()
     p = trouver(nom, f)
-    ap = apercu(p, f)
-    if not ap["applicable"]:
-        raise Erreur(ap["raison"], 2)
-    if not ap["changements"]:
-        return {"ok": True, "applique": False, "message": "Rien à changer : ce PC est déjà dans cet état.", "nom": p["nom"]}
-    if ap["demande_hz"] and not oui_hz:
-        if interactif and not oui and demander(ap["texte_hz"] + " Confirmer la baisse de la fréquence de l'écran ?"):
+    rien = {"ok": True, "applique": False, "message": "Rien à changer : ce PC est déjà dans cet état.", "nom": p["nom"]}
+
+    def controler(poser_question):
+        nonlocal oui_hz
+        ap = apercu(p, f)
+        if not ap["applicable"]:
+            raise Erreur(ap["raison"], 2)
+        if ap["demande_hz"] and not oui_hz:
+            if not (poser_question and demander(ap["texte_hz"] + " Confirmer la baisse de la fréquence de l'écran ?")):
+                raise Erreur(ap["texte_hz"] + " Confirme avec --oui-hz.", 2)
             oui_hz = True
-        else:
-            raise Erreur(ap["texte_hz"] + " Confirme avec --oui-hz.", 2)
+        return ap
+
     if not oui:
+        ap = controler(interactif)
+        if not ap["changements"]:
+            return rien
         if not (interactif and demander(f"Appliquer le profil « {p['nom']} » ({len(ap['changements'])} changements) ?")):
             raise Erreur("pas confirmé : rien n'a changé", 2)
     with Verrou():
+        ap = controler(False)               # lu sous le verrou, après la question : les valeurs d'avant sont celles de maintenant
+        if not ap["changements"]:
+            return rien
         precedent = lire_json(FICHIER_AVANT)
         etapes = [(c["cle"], c["_avant"]) for c in ap["changements"]]
         fusion = {cle: av for cle, av in etapes}
@@ -902,9 +941,9 @@ def appliquer(nom, oui=False, oui_hz=False, interactif=False):
             faites.append((c["cle"], c["_avant"]))
             if not ok:
                 rates = defaire(faites)
-                if rates:
-                    a_garder = dict(ancien) if isinstance(ancien, dict) else {}
-                    a_garder.update({k: fusion[k] for k in rates})
+                a_garder = {k: fusion[k] for k in rates if fusion[k] is not None}      # inconnue : jamais remise, rien à garder
+                if a_garder:
+                    a_garder = dict(ancien if isinstance(ancien, dict) else {}, **a_garder)
                     ecrire_json(FICHIER_AVANT, dict(precedent or sauvegarde, avant=a_garder))
                 elif precedent:
                     ecrire_json(FICHIER_AVANT, precedent)
@@ -939,13 +978,16 @@ def revenir():
         # defaire remet le profil du service d'abord et le profil de la plateforme en dernier, puis relit tout
         avant.sort(key=lambda kv: ordre_cle(kv[0]))
         rates = defaire(avant)
+        reste = {k: v for k, v in d["avant"].items() if k in rates and v is not None}      # inconnue : jamais remise, rien à garder
+        if reste:
+            ecrire_json(FICHIER_AVANT, dict(d, avant=reste))
+        else:
+            try:
+                os.unlink(FICHIER_AVANT)
+            except OSError:
+                pass
         if rates:
-            ecrire_json(FICHIER_AVANT, dict(d, avant={k: v for k, v in d["avant"].items() if k in rates}))
             return {"ok": False, "revenu": True, "message": "Remis, sauf : " + ", ".join(rates) + " (état d'avant inconnu ou refusé, ou réécrit par le service : non confirmé)."}
-        try:
-            os.unlink(FICHIER_AVANT)
-        except OSError:
-            pass
     return {"ok": True, "revenu": True, "message": f"État d'avant remis ({len(avant)} réglages)."}
 
 

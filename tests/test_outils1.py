@@ -227,6 +227,12 @@ esac''')
         self.assertEqual(self.cles("ch", 29), "Z")
         self.assertEqual(self.cles("de", 38), "A")
 
+    def test_ponctuation_de_la_disposition(self):
+        """Terminal déroulant (sous Échap, 49) et loupe (20, 21) : le nom gravé sur la touche, d'après xkb/symbols."""
+        for disposition, noms in (("fr", "²)=!"), ("be", "²)-="), ("de", "^ß´-"), ("ch", "§'^-"), ("us", "`-=/")):
+            with self.subTest(disposition):
+                self.assertEqual("".join(self.cles(disposition, c) for c in (49, 20, 21, 61)), noms)
+
     def test_us_et_inconnues_gardent_les_noms_us(self):
         self.assertEqual(self.cles("us", 38), "A")
         self.assertEqual(self.cles("jp", 38), "A")

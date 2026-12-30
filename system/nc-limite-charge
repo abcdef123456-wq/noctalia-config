@@ -9,7 +9,7 @@
 # noctalia-config) suit le même réglage, sinon TLP remettrait l'ancien au démarrage.
 set -u
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-export PATH LC_ALL=C   # jamais le PATH ni la langue de l'appelant (appel en root sans secure_path)
+export PATH   # jamais le PATH de l'appelant (appel en root sans secure_path)
 # Langue des messages : NC_LANGUE, sinon la langue du système (français si elle commence par « fr »). Lancé en root :
 # ne lit aucun fichier de l'utilisateur (ni nc-langue ni ses réglages), seulement l'environnement et /etc/locale.conf.
 case "${NC_LANGUE:-}" in
@@ -18,6 +18,7 @@ case "${NC_LANGUE:-}" in
      [ -n "$_l" ] || _l="$(sed -n 's/^LANG=//p' /etc/locale.conf 2>/dev/null | tr -d '"')"
      case "$_l" in fr*) NC_LANGUE=fr ;; *) NC_LANGUE=en ;; esac ;;
 esac
+export LC_ALL=C        # après la lecture de la langue ; les outils appelés répondent toujours pareil
 t() { if [ "$NC_LANGUE" = en ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 
 bat=""; for b in /sys/class/power_supply/BAT*; do [ -d "$b" ] && { bat="$b"; break; }; done

@@ -1525,20 +1525,25 @@ def recents_lire():
             and (x["dossier"] == "root" or ID_SUR.fullmatch(x["dossier"]))][:RECENTS_MAX]
 
 
-def recents_ecrire(l):
+def recents_changer(ident, tete=()):
+    """La liste sans `ident`, `tete` devant ; relue et écrite sous un verrou (deux envois à la fois)."""
     with contextlib.suppress(Echec, OSError):  # une liste de confort : jamais une raison d'échouer
-        ecrire_json(RECENTS, {"version": 1, "recents": l[:RECENTS_MAX]})
+        dossier_prive(RECENTS.parent)
+        with os.fdopen(os.open(str(RECENTS) + ".verrou", os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)) as v:
+            fcntl.flock(v, fcntl.LOCK_EX)
+            l = recents_lire()
+            neuve = (list(tete) + [x for x in l if x["id"] != ident])[:RECENTS_MAX]
+            if neuve != l:
+                ecrire_json(RECENTS, {"version": 1, "recents": neuve})
 
 
 def recent_noter(ident, nom, dossier):
     if isinstance(ident, str) and ID_SUR.fullmatch(ident) and isinstance(dossier, str) and (dossier == "root" or ID_SUR.fullmatch(dossier)):
-        recents_ecrire([{"id": ident, "nom": propre(nom, 240), "dossier": dossier}] + [x for x in recents_lire() if x["id"] != ident])
+        recents_changer(ident, [{"id": ident, "nom": propre(nom, 240), "dossier": dossier}])
 
 
 def recent_oublier(ident):
-    l = recents_lire()
-    if any(x["id"] == ident for x in l):
-        recents_ecrire([x for x in l if x["id"] != ident])
+    recents_changer(ident)
 
 
 def cmd_recents(a):
@@ -1602,9 +1607,15 @@ def bureau_trier(entrees):
     return [e for _, e in sorted(l, key=lambda x: x[0], reverse=True)], futur
 
 
-def bureau_vider():
+def bureau_vider(garder=None):
+    """Vide le dossier « bureau » ; `garder` : le nom d'un téléchargement interrompu à reprendre, laissé s'il est là."""
     if BUREAU.is_dir() and not BUREAU.is_symlink():
-        shutil.rmtree(BUREAU, ignore_errors=True)
+        if garder and (BUREAU / garder).is_file():
+            for x in BUREAU.iterdir():
+                if x.name != garder:
+                    effacer(x)
+        else:
+            shutil.rmtree(BUREAU, ignore_errors=True)
 
 
 def bureau_pret(sens):
@@ -1657,7 +1668,13 @@ def cmd_bureau(a):
         # Les 5 plus récentes gardées, seulement si le serveur sait supprimer ; jamais celle qu'on vient d'envoyer (son
         # nom est unique : un dépôt « create » échoue sur un nom pris), jamais un fichier d'une autre forme, jamais un
         # nom daté du futur ; ce qui est gardé et supprimé est dit
-        tri, futur = bureau_trier(s.pages(dossier_des_notes(s, DOSSIER_BUREAU)))
+        try:
+            tri, futur = bureau_trier(s.pages(dossier_des_notes(s, DOSSIER_BUREAU)))
+        except Echec as e:                     # la copie est arrivée : un ménage impossible n'est pas un envoi raté
+            dire(T(f"Envoyée dans « {DOSSIER_BUREAU} ». Les anciennes n'ont pas été triées ({e}).",
+                   f"Sent to “{DOSSIER_BUREAU}”. The old ones were not sorted out ({e})."),
+                 evenement="bureau", etat="envoye", supprimees=0, futur=0)
+            return OK
         autres = [e for e in tri if e.get("name") != f.name]
         vieilles = autres[BUREAU_GARDER - 1:]
         supprimees = 0
@@ -1694,11 +1711,13 @@ def cmd_bureau(a):
         if not isinstance(e.get("size"), int) or e["size"] > BUREAU_MAX:
             raise Echec(T("Sauvegarde du cloud trop grosse (plus de 32 Mio) : refusée sans être téléchargée.",
                           "Cloud backup too big (over 32 MiB): refused without being downloaded."))
-        bureau_vider()
+        bureau_vider(garder=partiel_de(BUREAU / e["name"]).name)     # coupé la dernière fois : il reprend
         dossier_prive(BUREAU)
         # maximum : la taille relue au téléchargement compte aussi (le flux s'arrête au-delà de la taille annoncée)
-        cmd_telecharger(argparse.Namespace(id=e["id"], dest=str(BUREAU / e["name"]), dossier=dossier, remplacer=False,
-                                           maximum=BUREAU_MAX))
+        code = cmd_telecharger(argparse.Namespace(id=e["id"], dest=str(BUREAU / e["name"]), dossier=dossier, remplacer=False,
+                                                  maximum=BUREAU_MAX))
+        if code != OK:                         # annulé : dit, et le partiel reste
+            return code
         code, voir = sauvegarde("voir", "--pour-le-cloud", str(BUREAU / e["name"]))
         if code != 0:
             bureau_vider()
@@ -1716,9 +1735,9 @@ def cmd_bureau(a):
     # restaurer : jamais --avec-code
     f = bureau_pret("reprise")
     code, sortie = sauvegarde("restaurer", "--pour-le-cloud", str(f))
-    bureau_vider()
-    if code != 0:
+    if code != 0:                              # rien ou une partie seulement : elle reste là pour réessayer, ou annuler
         raise Echec(sortie[-1] if sortie else T("Restauration interrompue.", "Restore interrupted."))
+    bureau_vider()
     dire(sortie[0] if sortie else T("Réglages remis.", "Settings restored."), evenement="bureau", etat="remis", lignes=sortie)
     return OK
 
@@ -1889,6 +1908,35 @@ def ouvrir_partiel(partiel, reprise):
     return fd, (reprise and not neuf)
 
 
+def partiel_de(dest):
+    """Le fichier partiel d'une destination. Nom court tiré du nom final : un nom de 240 octets reste possible (255 au plus)."""
+    return dest.with_name(".nc-cloud-" + hashlib.sha256(dest.name.encode("utf-8", "surrogateescape")).hexdigest()[:16] + ".partiel")
+
+
+def publier(partiel, dest):
+    """Le partiel vérifié prend son nom final d'un coup, sans jamais écraser (FileExistsError si le nom est pris) ; un
+    échec ne laisse rien sous ce nom, et le partiel reste. Ctrl + C attend la fin."""
+    avant = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
+    try:
+        try:
+            os.link(str(partiel), str(dest))
+        except FileExistsError:
+            raise
+        except OSError:
+            # Pas de liens durs ici (clé USB en FAT…) : le nom est réservé (O_EXCL), puis remplacé, ou libéré
+            # shortcut: une coupure de courant entre les deux y laisse un fichier vide, renameat2 si ça arrive
+            os.close(os.open(str(dest), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600))
+            try:
+                os.replace(str(partiel), str(dest))
+            except OSError:
+                effacer(dest)
+                raise
+        else:
+            effacer(partiel)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, avant)
+
+
 def entree(s, ident, parent, features):
     """L'entrée d'un id : GET /entries/{id} si le serveur l'annonce (entry_by_id), sinon dans les pages du parent."""
     if features.get("entry_by_id") is True:
@@ -1960,8 +2008,7 @@ def cmd_telecharger(a):
         raise Echec(T("Dossier de destination introuvable.", "Destination folder not found."), USAGE)
     if (dest.exists() or dest.is_symlink()) and not a.remplacer:
         raise Echec(T(f"{dest} existe déjà : --remplacer pour l'écraser.", f"{dest} already exists: --remplacer to overwrite it."), CONFLIT)
-    # Nom court tiré du nom final : un nom de 240 octets reste possible (255 au plus pour le partiel)
-    partiel = dest.with_name(".nc-cloud-" + hashlib.sha256(dest.name.encode("utf-8", "surrogateescape")).hexdigest()[:16] + ".partiel")
+    partiel = partiel_de(dest)
     suivi = TELECHARGEMENTS / (hashlib.sha256(str(partiel).encode()).hexdigest()[:32] + ".json")
     note = lire_json(suivi) or {}
     reprise = note.get("id") == e["id"] and note.get("sha256") == e["sha256"] and bool(note.get("etag"))
@@ -2026,13 +2073,13 @@ def cmd_telecharger(a):
             effacer(suivi)
             raise Echec(T("Empreinte fausse : fichier téléchargé effacé, rien n'est remplacé.",
                           "Wrong fingerprint: downloaded file erased, nothing is replaced."), EMPREINTE)
-        if not a.remplacer:
-            # Le nom final est réservé (O_EXCL) : jamais d'écrasement, même sans liens durs ; puis remplacé par le partiel
+        if a.remplacer:
+            os.replace(str(partiel), str(dest))
+        else:
             try:
-                os.close(os.open(str(dest), os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600))
+                publier(partiel, dest)
             except FileExistsError:
                 raise Echec(T(f"{dest} existe déjà : --remplacer pour l'écraser.", f"{dest} already exists: --remplacer to overwrite it."), CONFLIT) from None
-        os.replace(str(partiel), str(dest))
     effacer(suivi)
     dire(T(f"Téléchargé : {dest}", f"Downloaded: {dest}"), evenement="resultat", fichier=str(dest), etat="telecharge")
     return OK

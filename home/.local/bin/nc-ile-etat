@@ -84,14 +84,13 @@ wifi() {
 }
 
 bt() {
-  # Tous les appareils connus (associés ou vus pendant une recherche) : bt=adresse, nom, connecté, icône, associé
-  local mac nom info
-  timeout 3 bluetoothctl devices 2>/dev/null | while read -r _ mac nom; do
-    info="$(timeout 3 bluetoothctl info "$mac" 2>/dev/null)"
-    printf 'bt=%s\t%s\t%s\t%s\t%s\n' "$mac" "$nom" \
-      "$(grep -q 'Connected: yes' <<<"$info" && echo 1 || echo 0)" "$(sed -n 's/^\s*Icon: //p' <<<"$info" | head -1)" \
-      "$(grep -q 'Paired: yes' <<<"$info" && echo 1 || echo 0)"
-  done
+  # Tous les appareils connus (associés ou vus pendant une recherche) : bt=adresse, nom, connecté, icône, associé.
+  # Un seul appel à BlueZ pour tous : un appel par appareil durait des dizaines de secondes quand BlueZ était lent, et
+  # chaque appel expiré donnait un appareil « déconnecté ». Deux adaptateurs : une ligne par adresse, connectée si l'un l'est.
+  timeout 3 busctl --system --auto-start=no --json=short call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects 2>/dev/null |
+    jq -r '[.data[0][]["org.bluez.Device1"] // empty] | group_by(.Address.data)[] |
+      "bt=" + ([.[0].Address.data, (.[0].Alias.data // "" | gsub("[\t\n]"; " ")), (if any(.Connected.data) then 1 else 0 end),
+                (.[0].Icon.data // ""), (if any(.Paired.data) then 1 else 0 end)] | map(tostring) | join("\t"))' 2>/dev/null
 }
 
 son() {
@@ -385,10 +384,10 @@ esac
 exec {f_sortie}< <(timeout 3 wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
 exec {f_entree}< <(timeout 3 wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null)
 exec {f_lum}< <("$HOME/.local/bin/nc-brightness" get 2>/dev/null)
-exec {f_wifi}< <(noctalia msg wifi-status 2>/dev/null)
-exec {f_bt}< <(noctalia msg bluetooth-status 2>/dev/null)
-exec {f_dnd}< <(noctalia msg notification-dnd-status 2>/dev/null)
-exec {f_profil}< <(gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles \
+exec {f_wifi}< <(timeout 3 noctalia msg wifi-status 2>/dev/null)
+exec {f_bt}< <(timeout 3 noctalia msg bluetooth-status 2>/dev/null)
+exec {f_dnd}< <(timeout 3 noctalia msg notification-dnd-status 2>/dev/null)
+exec {f_profil}< <(timeout 3 gdbus call --system --dest net.hadess.PowerProfiles --object-path /net/hadess/PowerProfiles \
   --method org.freedesktop.DBus.Properties.Get net.hadess.PowerProfiles ActiveProfile 2>/dev/null)
 # recevoir descripteur variable : toute la sortie, comme $(…) (octets nuls ignorés, retours à la ligne finaux retirés),
 # puis le tube est fermé
@@ -441,13 +440,20 @@ case "$v" in
   *) [[ $v =~ $re_profil ]] && echo "profil=${BASH_REMATCH[1]}" || echo "profil=" ;;
 esac
 [ -e "${XDG_RUNTIME_DIR:-/tmp}/nc-mode-jeu" ] && echo "jeu=1" || echo "jeu=0"
-systemctl --user is-active --quiet nc-pouls && echo "halo=1" || echo "halo=0"
+timeout 3 systemctl --user is-active --quiet nc-pouls && echo "halo=1" || echo "halo=0"
 # Éclairage du clavier : niveau/maximum (absent s'il n'y en a pas). Fichiers d'une ligne du noyau : lus sans cat.
 for d in /sys/class/leds/*kbd_backlight*; do
   [ -r "$d/brightness" ] && { k=""; m=""; lire "$d/brightness" k; lire "$d/max_brightness" m; echo "clavier=$k/$m"; break; }
 done
+# Plusieurs batteries (certains portables) : leur total, chacune pesée par sa taille ; en charge si l'une charge (nc-conso)
+somme=0; poids=0; etat=""
 for b in /sys/class/power_supply/BAT*; do
-  [ -r "$b/capacity" ] || continue
-  k=""; m=""; lire "$b/capacity" k; lire "$b/status" m; echo "batterie=$k"; echo "batterie_etat=$m"; break
+  k=""; m=""; t=""; lire "$b/capacity" k
+  case "$k" in ''|*[!0-9]*) continue ;; esac
+  lire "$b/status" m; lire "$b/energy_full" t; [ -n "$t" ] || lire "$b/charge_full" t
+  case "$t" in ''|0|*[!0-9]*) t=1 ;; esac
+  somme=$((somme + k * t)); poids=$((poids + t))
+  case "$m" in Charging) etat=$m ;; Discharging) [ "$etat" = Charging ] || etat=$m ;; *) etat=${etat:-$m} ;; esac
 done
+[ "$poids" = 0 ] || { echo "batterie=$(((somme + poids / 2) / poids))"; echo "batterie_etat=$etat"; }
 [ -n "${sans_media:-}" ] || media

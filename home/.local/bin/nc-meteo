@@ -142,8 +142,14 @@ def meteo():
         if time.time() - c.get("t", 0) < DUREE and c.get("demande") == ville:
             c.setdefault("estimee", ville == "")
             return c
-    except (OSError, ValueError):
+    except (OSError, ValueError, AttributeError, TypeError):       # absent, coupé, ou pas un objet JSON ([])
         c = None
+
+    def derniere(erreur):
+        """La dernière météo connue, mais seulement pour la même ville, et marquée « perime » au-delà de 3 h."""
+        if c and c.get("demande") == ville and "temp" in c:
+            return dict(c, perime=True) if time.time() - c.get("t", 0) > PERIME else c
+        return {"erreur": erreur}
     try:
         lat, lon, nom, estimee = lieu(ville)
         q = urllib.parse.urlencode({
@@ -155,13 +161,7 @@ def meteo():
     except VilleIntrouvable:
         return {"erreur": "ville introuvable"}
     except (OSError, ValueError, KeyError):
-        # Pas de réseau : la dernière météo connue, mais seulement pour la même ville, et marquée « perime » au-delà de 3 h
-        if isinstance(c, dict) and c.get("demande") == ville and "temp" in c:
-            c = dict(c)
-            if time.time() - c.get("t", 0) > PERIME:
-                c["perime"] = True
-            return c
-        return {"erreur": "hors ligne"}
+        return derniere("hors ligne")
     try:
         cur = r["current"]
         jour = bool(cur.get("is_day", 1))
@@ -186,7 +186,7 @@ def meteo():
             "heures": heures, "jours": jours,
         }
     except (TypeError, IndexError, KeyError, ValueError, AttributeError, OverflowError):
-        return c if isinstance(c, dict) and c.get("demande") == ville and "temp" in c else {"erreur": "réponse illisible"}          # un null ou un champ manquant : la dernière météo connue
+        return derniere("réponse illisible")                        # un null ou un champ manquant
     # L'écriture du cache ne doit jamais empêcher d'afficher la météo (nom unique : deux instances en même temps)
     tmp = None
     try:

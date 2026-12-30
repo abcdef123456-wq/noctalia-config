@@ -34,7 +34,7 @@ def chemin(nom, suffixe=".json", sous=None):
 
 def ecrire_prive(fichier, donnees):
     """Écriture d'un bloc, fichier privé : temporaire 0600 puis renommage."""
-    tmp = fichier.with_name(fichier.name + ".tmp")
+    tmp = fichier.with_name(f"{fichier.name}.{os.getpid()}.tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
     try:
         with os.fdopen(fd, "wb") as f:

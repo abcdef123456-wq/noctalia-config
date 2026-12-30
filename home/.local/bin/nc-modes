@@ -14,11 +14,13 @@ Un mode est un petit profil nommé qui combine seulement ce qui existe déjà :
   nc-modes regler ID CLE VALEUR       CLE : dnd, energie, fond, notifs_ia, icone
   nc-modes supprimer ID               refusé si le mode est actif
   nc-modes activer ID --dnd oui|non   applique ; --dnd : Ne pas déranger tel qu'il est maintenant
-  nc-modes sortir --dnd oui|non       remet ce que le mode a changé
+  nc-modes sortir --dnd oui|non       remet ce que le mode a changé ; ce qui n'a pas pu être remis (fond, IA) reste noté et le
+                                      mode reste actif (ok false, code 1) : relancer « sortir » réessaie
 
 Sortie : toujours un objet JSON. « dnd » vaut oui ou non quand l'île doit changer Ne pas déranger, null sinon.
 Rien n'est lancé tout seul, aucun minuteur : tout vient d'un clic. Activer note l'état d'avant ET la valeur posée ; sortir ne
 remet une valeur que si elle est encore celle que le mode a posée (un changement à la main entre-temps est gardé).
+Un profil d'énergie mal remis ne retient pas le mode : nc-energie garde lui-même ce qui reste (bouton « Revenir » de ses profils).
 Fichiers : ~/.config/nc/modes.json (les modes ; lu borné à 64 Kio, JSON validé, champs inconnus ignorés, valeur hors liste =
 mode ignoré), ~/.local/state/nc/modes-etat.json (mode actif, valeurs d'avant et posées : survit au redémarrage de l'île).
 Tout est écrit atomiquement (fichier temporaire du même dossier puis rename). Les programmes (nc-energie, nc-fond-jour-nuit,
@@ -36,6 +38,7 @@ import unicodedata
 ICI = os.path.dirname(os.path.realpath(__file__))
 HOME = os.path.expanduser("~")
 CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "nc")
+REGLAGES = os.path.join(HOME, ".config/nc/reglages.conf")       # écrit par nc-reglages, toujours là (pas XDG_CONFIG_HOME)
 ETAT = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "nc")
 FICHIER_MODES = os.path.join(CONFIG, "modes.json")
 FICHIER_ETAT = os.path.join(ETAT, "modes-etat.json")
@@ -44,6 +47,7 @@ TAILLE_MAX = 65536
 MODES_MAX = 12
 NOM_MAX = 24
 DELAI = 40
+DELAI_ENERGIE = 300              # un profil entier : une dizaine d'étapes, chacune de 20 à 30 s au pire
 ICONES = ("work", "bedtime", "sports_esports", "school", "home", "menu_book", "fitness_center", "restaurant")
 ID_MODE = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}$")            # jamais un tiret en tête : ce serait une option
 ID_ENERGIE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")         # idem (passé à nc-energie en argv)
@@ -97,7 +101,7 @@ def ecrire_json(chemin, donnees):
 def reglages():
     v = {}
     try:
-        with open(os.path.join(CONFIG, "reglages.conf"), encoding="utf-8", errors="replace") as f:
+        with open(REGLAGES, encoding="utf-8", errors="replace") as f:
             for l in f.read(1 << 20).splitlines():
                 m = re.match(r'\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$', l)
                 if m:
@@ -105,6 +109,17 @@ def reglages():
     except OSError:
         pass
     return v
+
+
+def T(fr, en):
+    """Message dans la langue choisie (nc-reglages → Langue : auto, fr, en), comme les autres scripts nc-*."""
+    langue = os.environ.get("NC_LANGUE") or ""
+    if langue not in ("fr", "en"):
+        langue = reglages().get("LANGUE", "")
+    if langue not in ("fr", "en"):
+        loc = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+        langue = "fr" if loc.startswith("fr") else "en"
+    return en if langue == "en" else fr
 
 
 def ia_coupee():
@@ -179,6 +194,8 @@ def lire_etat():
     if isinstance(x, dict) and isinstance(x.get("pose"), str) and ID_ENERGIE.match(x["pose"]):
         av = x.get("avant_actif")
         e["energie"] = {"pose": x["pose"], "avant_actif": av if isinstance(av, str) and ID_ENERGIE.match(av) else None}
+        if x.get("partiel") is True:
+            e["energie"]["partiel"] = True
     x = d.get("fond")
     if isinstance(x, dict) and x.get("pose") in ("jour", "nuit") and x.get("avant") in ("", "jour", "nuit"):
         e["fond"] = {"avant": x["avant"], "pose": x["pose"]}
@@ -207,11 +224,11 @@ def outil(nom):
     return os.path.join(ICI, nom)
 
 
-def lancer(nom, *args):
+def lancer(nom, *args, delai=DELAI):
     """(code, sortie) ; 127 si l'outil manque, 124 s'il traîne. Jamais d'exception, jamais de shell."""
     try:
         p = subprocess.run([outil(nom), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
-                           timeout=DELAI)
+                           timeout=delai)
         return p.returncode, p.stdout
     except FileNotFoundError:
         return 127, ""
@@ -259,7 +276,8 @@ def impose_actuel():
 
 # ── Sortir d'un mode ───────────────────────────────────────────────────────────────────────────────────────────
 def sortir_interne(e, dnd, messages):
-    """Remet ce que le mode a posé ET qui n'a pas bougé depuis ; renvoie le Ne pas déranger voulu."""
+    """Remet ce que le mode a posé ET qui n'a pas bougé depuis ; renvoie (Ne pas déranger voulu, ce qui n'a pas pu être remis)."""
+    rates = []
     if e["dnd"]:
         if dnd == e["dnd"]["pose"]:
             dnd = e["dnd"]["avant"]
@@ -267,31 +285,53 @@ def sortir_interne(e, dnd, messages):
             messages.append("Ne pas déranger changé à la main : laissé tel quel.")
     if e["energie"]:
         pose = e["energie"]["pose"]
-        if energie_intacte(pose):
-            code, _ = lancer("nc-energie", "revenir", "--json")
+        # Application interrompue : le profil n'est jamais « intact », mais nc-energie sait défaire ce qu'il a posé
+        if energie_actif() == (True, pose) if e["energie"].get("partiel") else energie_intacte(pose):
+            code, _ = lancer("nc-energie", "revenir", "--json", delai=DELAI_ENERGIE)
             if code != 0:
                 messages.append("Profil d'énergie : retour impossible.")
             elif e["energie"]["avant_actif"]:
-                code, _ = lancer("nc-energie", "appliquer", e["energie"]["avant_actif"], "--oui", "--json")
+                code, _ = lancer("nc-energie", "appliquer", e["energie"]["avant_actif"], "--oui", "--json", delai=DELAI_ENERGIE)
                 if code != 0:
                     messages.append("Profil d'énergie d'avant : non réappliqué.")
         else:
             messages.append("Profil d'énergie changé à la main : laissé tel quel.")
     if e["fond"]:
         if impose_actuel() == e["fond"]["pose"]:
-            lancer("nc-fond-jour-nuit", "imposer", e["fond"]["avant"] or "aucun")
+            coupe = reglages().get("FONDS_JOUR_NUIT", "non") != "oui"          # réglage coupé depuis : seul « aucun » est accepté
+            code, _ = lancer("nc-fond-jour-nuit", "imposer", "aucun" if coupe else e["fond"]["avant"] or "aucun")
+            if code != 0:
+                rates.append("fond")
         else:
             messages.append("Fond changé entre-temps : laissé tel quel.")
     if e["notifs_ia"] and not ia_coupee():
         courant = reglages().get("NOTIFS_IA")
         if courant == e["notifs_ia"]["pose"]:
-            if e["notifs_ia"]["avant"] is None:
-                lancer("nc-reglages", "reset", "NOTIFS_IA")
-            else:
-                lancer("nc-reglages", "set", "NOTIFS_IA", e["notifs_ia"]["avant"])
+            avant = e["notifs_ia"]["avant"]
+            code, _ = lancer("nc-reglages", *(["reset", "NOTIFS_IA"] if avant is None else ["set", "NOTIFS_IA", avant]))
+            if code != 0:
+                rates.append("notifs_ia")
         else:
             messages.append("IA sur les notifications changée à la main : laissée telle quelle.")
-    return dnd
+    return dnd, rates
+
+
+def quitter(e, dnd, messages):
+    """Sort du mode e : (Ne pas déranger voulu, erreur ou None). Ce qui n'a pas pu être remis reste noté, mode toujours actif."""
+    dnd, rates = sortir_interne(e, dnd, messages)
+    if not rates:
+        effacer_etat()
+        return dnd, None
+    ecrire_etat(dict(e, dnd=None, energie=None, **{c: None for c in ("fond", "notifs_ia") if c not in rates}))
+    noms = {"fond": T("le fond d'écran", "the wallpaper"), "notifs_ia": T("l'IA sur les notifications", "AI on notifications")}
+    quoi = T(" et ", " and ").join(noms[c] for c in rates)
+    return dnd, T("« %s » reste actif : impossible de remettre %s. Réessaie de le quitter.",
+                  "“%s” is still on: could not restore %s. Try leaving it again.") % (e["nom"], quoi)
+
+
+def resultat(actif, dnd, dnd_actuel, messages, erreur=None):
+    r = {"ok": erreur is None, "actif": actif, "dnd": ("oui" if dnd else "non") if dnd != dnd_actuel else None, "messages": messages}
+    return dict(r, erreur=erreur) if erreur else r
 
 
 def cmd_sortir(dnd_actuel):
@@ -300,9 +340,8 @@ def cmd_sortir(dnd_actuel):
         effacer_etat()
         return {"ok": True, "actif": None, "dnd": None, "messages": []}
     messages = []
-    dnd = sortir_interne(e, dnd_actuel, messages)
-    effacer_etat()
-    return {"ok": True, "actif": None, "dnd": ("oui" if dnd else "non") if dnd != dnd_actuel else None, "messages": messages}
+    dnd, erreur = quitter(e, dnd_actuel, messages)
+    return resultat(e["actif"] if erreur else None, dnd, dnd_actuel, messages, erreur)
 
 
 # ── Activer un mode ────────────────────────────────────────────────────────────────────────────────────────────
@@ -315,8 +354,9 @@ def cmd_activer(ident, dnd_actuel):
     dnd = dnd_actuel
     ancien = lire_etat()
     if ancien is not None:
-        dnd = sortir_interne(ancien, dnd, messages)         # un seul mode à la fois : l'ancien est d'abord remis
-        effacer_etat()
+        dnd, erreur = quitter(ancien, dnd, messages)        # un seul mode à la fois : l'ancien est d'abord remis
+        if erreur:
+            return resultat(ancien["actif"], dnd, dnd_actuel, messages, erreur)
     e = {"version": 1, "actif": mode["id"], "nom": mode["nom"], "icone": mode["icone"], "dnd": None, "energie": None,
          "fond": None, "notifs_ia": None}
     ecrire_etat(e)                                            # écrit d'abord : un plantage en cours reste rattrapable
@@ -331,29 +371,38 @@ def cmd_activer(ident, dnd_actuel):
         if not ok:
             messages.append("Profil d'énergie : nc-energie ne répond pas.")
         else:
-            code, sortie = lancer("nc-energie", "appliquer", mode["energie"], "--oui", "--json")
+            pose = {"pose": mode["energie"], "avant_actif": avant_actif}
+            e["energie"] = dict(pose, partiel=True)           # noté avant : une application coupée en route sera défaite à la sortie
+            ecrire_etat(e)
+            code, sortie = lancer("nc-energie", "appliquer", mode["energie"], "--oui", "--json", delai=DELAI_ENERGIE)
             d = json_de(sortie)
-            if code == 0 and d.get("applique") is True:
-                e["energie"] = {"pose": mode["energie"], "avant_actif": avant_actif}
-                ecrire_etat(e)
-            elif code != 0:
+            if code == 0:
+                e["energie"] = pose if d.get("applique") is True else None
+            else:
                 messages.append("Profil d'énergie non appliqué : " + str(d.get("erreur", ""))[:200])
+                if avant_actif == mode["energie"] or energie_actif() != (True, mode["energie"]):
+                    e["energie"] = None                       # rien n'en reste : nc-energie a déjà tout défait
+            ecrire_etat(e)
     if mode["fond"] != "garder":
         if reglages().get("FONDS_JOUR_NUIT", "non") == "oui":
             avant = impose_actuel()
             if avant != mode["fond"]:
                 code, _ = lancer("nc-fond-jour-nuit", "imposer", mode["fond"])
-                if code == 0:
+                if impose_actuel() == mode["fond"]:
                     e["fond"] = {"avant": avant, "pose": mode["fond"]}
                     ecrire_etat(e)
+                if code != 0:
+                    messages.append(T("Fond d'écran non changé.", "Wallpaper not changed."))
     if mode["notifs_ia"] != "garder" and not ia_coupee():
         courant = reglages().get("NOTIFS_IA")
         if (courant or "non") != mode["notifs_ia"]:
             code, _ = lancer("nc-reglages", "set", "NOTIFS_IA", mode["notifs_ia"])
-            if code == 0:
+            if reglages().get("NOTIFS_IA") == mode["notifs_ia"]:
                 e["notifs_ia"] = {"avant": courant if courant in ("oui", "non") else None, "pose": mode["notifs_ia"]}
                 ecrire_etat(e)
-    return {"ok": True, "actif": mode["id"], "dnd": ("oui" if dnd else "non") if dnd != dnd_actuel else None, "messages": messages}
+            if code != 0:
+                messages.append(T("IA sur les notifications non changée.", "AI on notifications not changed."))
+    return resultat(mode["id"], dnd, dnd_actuel, messages)
 
 
 # ── Gestion des modes ──────────────────────────────────────────────────────────────────────────────────────────
@@ -504,7 +553,7 @@ def _executer(cmd, reste, mots, options, dnd):
         print(json.dumps({"ok": False, "erreur": "fichier illisible ou impossible à écrire"}, ensure_ascii=False))
         return 1
     print(json.dumps(r, ensure_ascii=False))
-    return 0
+    return 0 if r["ok"] else 1
 
 
 if __name__ == "__main__":
