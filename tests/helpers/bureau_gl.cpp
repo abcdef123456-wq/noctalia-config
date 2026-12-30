@@ -74,7 +74,7 @@ int main(int argc, char** argv) {
         glUniform1f(glGetUniformLocation(prog, "u_c"), std::stof(argv[6]));
         glUniform1f(glGetUniformLocation(prog, "u_sens"), std::stof(argv[7]));
         glUniform1i(glGetUniformLocation(prog, "u_mode"), std::stoi(argv[8]));
-        // Palette volontairement voyante : Fjord ne doit jamais teinter les images avec ces valeurs.
+        // Palette volontairement voyante et sans bleu : une couleur écrite en dur dans une transition se verrait.
         glUniform3f(glGetUniformLocation(prog, "u_papier"), 1, 0, 0);
         glUniform3f(glGetUniformLocation(prog, "u_encre"), 0, 1, 0);
         const GLfloat pos[] = {0, 0, 1, 0, 0, 1, 1, 1};
