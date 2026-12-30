@@ -356,9 +356,10 @@ def ecrire_png(chemin, w, h, bpp, lignes, commentaire=""):
                              + bloc(b"IDAT", zlib.compress(brut)) + bloc(b"IEND", b""))
 
 
-def recadrer(png, cadre, forcer_alpha=False, marge=MARGE):
+def recadrer(png, cadre, forcer_alpha=False, marge=None):
     """Ne garde de la fenêtre que l'île et « marge » px autour (contour, lueur) ; hors fenêtre : noir.
     forcer_alpha : si Qt a écrit du RGB (le transparent est devenu noir), rend du RGBA : opaque dans le cadre de l'île, transparent autour."""
+    marge = MARGE if marge is None else marge
     x, y, ew, eh, pw, ph = cadre
     w, h, bpp, lignes = lire_png(png)
     e = w / pw if pw else 1
