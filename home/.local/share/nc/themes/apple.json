@@ -54,10 +54,13 @@
   "noctalia": {
     "bar.default": {
       "capsule": false,
-      "background_opacity": 0.55,
+      "background_opacity": 0.72,
       "position": "top",
       "margin_edge": 0,
-      "thickness": 40,
+      "thickness": 30,
+      "capsule_thickness": 0.94,
+      "font_weight": 500,
+      "widget_spacing": 12,
       "start": [
         "logo",
         "workspaces",
@@ -66,6 +69,9 @@
       "margin_ends": 0,
       "radius": 0,
       "padding": 12
+    },
+    "widget.logo": {
+      "color": "on_surface"
     },
     "widget.workspaces": {
       "style": "minimal",
