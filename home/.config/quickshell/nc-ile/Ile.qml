@@ -246,7 +246,7 @@ PanelWindow {
         if (bulle.visible) droite = Math.max(droite, origineX + bulle.x + bulle.width)
         if (pointPrive.visible) droite = Math.max(droite, origineX + pointPrive.x + pointPrive.width)
         const x = Math.floor(gauche - contour)
-        const hauteur = Math.max(ile.height, ile.cibleHauteur, couche ? couche.y + couche.height - ile.y : 0)
+        const hauteur = Math.max(ile.height, ile.cibleHauteur, couche ? (basAtlas ? ile.y + ile.height - couche.y : couche.y + couche.height - ile.y) : 0)
         const haut = basAtlas ? ile.yEcran + ile.height - hauteur : ile.yEcran
         const y = Math.max(0, Math.floor(haut - contour))
         return Qt.rect(x, y, Math.ceil(droite + contour) - x,
@@ -272,7 +272,7 @@ PanelWindow {
             if (bulle.visible) droite = Math.max(droite, origineX + bulle.x + bulle.width)
             if (pointPrive.visible) droite = Math.max(droite, origineX + pointPrive.x + pointPrive.width)
             ix = gauche - contour
-            iy = Math.max(0, ile.yEcran - contour)
+            iy = Math.max(0, (couche ? Math.min(ile.yEcran, origineY + couche.y) : ile.yEcran) - contour)
             ir = droite + contour
             ib = Math.max(ile.yEcran + ile.height, couche ? origineY + couche.y + couche.height : 0) + contour
             aIle = ir > ix && ib > iy
@@ -746,7 +746,7 @@ PanelWindow {
         property real sortie: 0
         property bool garde: false       // le temps du départ ; posée dès l'arrivée, comme celle de chargeurBanniere
         anchors.horizontalCenter: parent.horizontalCenter
-        y: ile.y + ile.height
+        y: fen.basAtlas ? ile.y - height : ile.y + ile.height
         active: fen.annoncePropre || (garde && !fen.ouverte && !fen.enCarte && !Notifs.enPause && !Partage.silence)
         visible: status === Loader.Ready
         enabled: fen.annoncePropre       // partie, elle ne reçoit plus ni clic ni survol
@@ -1310,12 +1310,12 @@ PanelWindow {
                 avancement: fen.fonduSpot; anime: ile.animer
                 largeurPilule: ile.width; hauteurPilule: ile.height
                 place: Qt.size(fen.modelData.width, fen.modelData.height - fen.margeIle - 5)
-                scale: fen.synthwave && fen.recherche ? .48 + .52 * fen.fonduSpot
+                scale: fen.lanceurPropre ? 1 : fen.synthwave && fen.recherche ? .48 + .52 * fen.fonduSpot
                     : fen.apple && fen.recherche ? .78 + .22 * fen.fonduSpot : 1
                 transform: Translate {
-                    x: fen.tokyo && fen.recherche ? ile.width * (1 - fen.fonduSpot)
+                    x: fen.lanceurPropre ? 0 : fen.tokyo && fen.recherche ? ile.width * (1 - fen.fonduSpot)
                         : fen.kanagawa && fen.recherche ? (1 - fen.fonduSpot) * 24 : 0
-                    y: fen.synthwave && fen.recherche ? -Math.min(28, ile.height * .15) * (1 - fen.fonduSpot)
+                    y: fen.lanceurPropre ? 0 : fen.synthwave && fen.recherche ? -Math.min(28, ile.height * .15) * (1 - fen.fonduSpot)
                         : fen.nord && (fen.recherche || ile.retourSpot)
                         ? (1 - (fen.recherche ? fen.fonduSpot : ile.etirementRecherche)) * 24
                         : fen.gruvbox && fen.recherche ? (fen.fonduSpot - 1) * 18 : 0
@@ -1637,7 +1637,7 @@ PanelWindow {
     Item {
         id: coucheSpot
         anchors.horizontalCenter: parent.horizontalCenter
-        y: ile.y
+        y: fen.basAtlas ? ile.y + ile.height - height : ile.y
         width: fen.tailleRecherche.width; height: fen.tailleRecherche.height
         visible: fen.lanceurPropre && (fen.recherche || sortieSpot.running)
     }

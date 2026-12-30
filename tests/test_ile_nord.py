@@ -108,6 +108,11 @@ SCENARIO = r'''
             } else if (test.etape === 8) {
                 const champ = chercher("nc-spotlight-champ"), applis = chercher("nc-lanceur-onglet-applis")
                 const panneau = chercher("nc-spotlight-horizon")
+                if (fen.lanceurPropre) {          // LanceurNord.qml : tout entier sur l'écran, pilule en bas comme en haut
+                    if (!champ?.visible || !fen.couche?.height) return
+                    const haut = fen.origineY + fen.couche.y
+                    if (!verifier(haut >= 0 && haut + fen.couche.height <= fen.modelData.height, "le lanceur du thème sort de l’écran")) return
+                } else {
                 if (!champ?.visible || !applis?.visible) return
                 const ecart = test.position(applis).y - test.position(champ).y
                 if (!verifier(panneau?.visible && panneau.color.toString() === "#2e3440"
@@ -115,6 +120,7 @@ SCENARIO = r'''
                               && (test.etroit ? ecart >= champ.height : Math.abs(ecart) < champ.height
                                   && test.position(applis).x >= test.position(champ).x + champ.width),
                               "le lanceur déborde ou ses onglets recouvrent la recherche")) return
+                }
                 if (test.etroit) { test.etroit = false; return }
                 Etat.fermer()
                 Reglages.valeurs = Object.assign({}, Reglages.valeurs, { ILE_BANDE: "oui" })

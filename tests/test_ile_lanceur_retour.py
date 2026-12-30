@@ -71,7 +71,7 @@ SCENARIO = """
     // La bannière part pendant que le lanceur est ouvert : sinon la fermeture reviendrait à la bannière, pas à la pilule
     plus(1300, function() { Notifs.banniere = null })
     plus(2200, function() {
-        r.ouvert = { propre: f.lanceurPropre, a: i.color.a, bord: i.border.width, recherche: f.recherche, depuisPilule: f.spotDepuisPilule }
+        r.ouvert = { propre: f.lanceurPropre, bannierePropre: PetalePanneaux.bannierePropre !== "", a: i.color.a, bord: i.border.width, recherche: f.recherche, depuisPilule: f.spotDepuisPilule }
         actif = true; t0 = Date.now()
         Etat.fermer()
         noter()
@@ -150,7 +150,9 @@ class RetourDuLanceur(unittest.TestCase):
         self.assertEqual(r["trouve"], {"survol": True, "appui": True, "loupe": True}, "pilote : poignées introuvables")
         self.assertTrue(r["ouvert"]["recherche"], "le lanceur ne s'est pas ouvert")
         if nom not in SANS_EFFETS:    # sans animation, l'île est déjà au format du lanceur quand spotDepuisPilule est lu
-            self.assertEqual(r["ouvert"]["depuisPilule"], r["depart"].startswith("pilule"), r["ouvert"])
+            # Notification du thème : dans sa propre couche, l'île garde la taille de la pilule et le lanceur en part
+            pilule = r["depart"].startswith("pilule") or r["depart"] == "banniere" and r["ouvert"]["bannierePropre"]
+            self.assertEqual(r["ouvert"]["depuisPilule"], pilule, r["ouvert"])
         self.assertTrue(r["retour"], "aucune image du retour notée")
         return r
 

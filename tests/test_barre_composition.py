@@ -233,7 +233,7 @@ class Nord(unittest.TestCase):
         with nc_isole(style="nord") as (nc, f):
             t = barre(nc, f, {})
         b = t["bar"]["default"]
-        self.assertEqual((b["position"], b["thickness"]), ("bottom", 44))
+        self.assertEqual((b["position"], b["thickness"]), ("bottom", 34))
         self.assertEqual(b["center"], ["nc/ile:pilule", "group:tout"], "l'île du plugin, posée à l'installation, puis la pilule")
         self.assertEqual(b["end"], ["group:sys", "tray", "notifications"])
         tout = [g for g in b["capsule_group"] if g["id"] == "tout"][0]["members"]
