@@ -347,6 +347,8 @@ class Affichage(unittest.TestCase):
         # Vrais relevé, vérifications, activités, Timer et bloc visuel ; seul le service cloud est remplacé.
         compact = (QML / "Compact.qml").read_text()
         fondu = compact[compact.index("    component Fondu:"):compact.index("    Fondu {")]
+        # Les couleurs et la police du bloc viennent du thème (c.encre, c.vert…)
+        palette = "".join(re.findall(r"    readonly property (?:bool thematique|color \w+|string police): .*\n", compact[:compact.index("    Fondu {")]))
         debut = compact.index("    Fondu {\n        id: telechargementFini")
         affichage = compact[debut:compact.index("    // Pause des yeux", debut)]
         debut = compact.index("    function surEnvoiTelechargement(")
@@ -366,10 +368,11 @@ QtObject {
     function ouvrirPanneau() { return true }
 }
 """
-            root = H.preparer(d, ("Couleurs", "Texte", "Ico"), extra={
+            root = H.preparer(d, ("Couleurs", "PetalePanneaux", "Texte", "Ico"), extra={
                 "Etat.qml": etat, "CloudEtat.qml": cloud,
-                "Partage.qml": "pragma Singleton\nimport QtQuick\nQtObject { property bool silence: false }"
-            }, singletons=("CloudEtat", "Partage"))
+                "Partage.qml": "pragma Singleton\nimport QtQuick\nQtObject { property bool silence: false }",
+                "Notifs.qml": "pragma Singleton\nimport QtQuick\nQtObject { property bool enPause: false }"
+            }, singletons=("CloudEtat", "Partage", "Notifs", "PetalePanneaux"))
             dossier = root / "home/Telechargements"
             dossier.mkdir()
             for nom in ("a.pdf.part", "b.pdf.part"):
@@ -390,7 +393,7 @@ QtObject {
         Item {
             id: c; anchors.fill: parent
             readonly property string mode: Etat.activiteType
-""" + fondu + affichage + clic + """
+""" + palette + fondu + affichage + clic + """
             MouseArea {
                 id: zone; anchors.fill: parent
                 onClicked: e => { if (c.surEnvoiTelechargement(e.x, e.y)) { """ + action + """ } }
