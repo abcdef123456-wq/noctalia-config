@@ -9,6 +9,7 @@ Row {
     required property var bureaux
     readonly property var t: Retro.encres(PetalePanneaux)
     readonly property string claire: Svg.mel(t.plastique, .78, "#ffffff")
+    readonly property string lampe: Svg.mel(PetalePanneaux.accent, .16, PetalePanneaux.papier)
     readonly property string sombre: Svg.mel(t.plastique, .52, t.nuit)
     spacing: 2
 
@@ -36,10 +37,10 @@ Row {
                 Nom { id: numero; text: rang.bureaux.nom(touche.modelData); visible: touche.nomme; color: Svg.encreSur(touche.fond, rang.t.nuit, rang.t.jour) }
                 Rectangle {                  // la lampe de la touche enfoncée
                     anchors.fill: parent; radius: 3
-                    color: Svg.mel(PetalePanneaux.accent, .16, PetalePanneaux.papier); border.width: 1; border.color: PetalePanneaux.accent
+                    color: rang.lampe; border.width: 1; border.color: PetalePanneaux.accent
                     opacity: touche.actif ? 1 : 0; visible: opacity > 0
                     Behavior on opacity { enabled: rang.bureaux.mouv.actif; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                    Nom { text: numero.text; visible: touche.nomme; color: PetalePanneaux.accent }
+                    Nom { text: numero.text; visible: touche.nomme; color: Svg.lisible(PetalePanneaux.accent, rang.lampe, PetalePanneaux.encre, 4.6) }
                 }
             }
             BureauZone { id: zone; anchors.fill: parent; bureaux: rang.bureaux; bureau: touche.modelData }

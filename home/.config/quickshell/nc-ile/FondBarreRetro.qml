@@ -27,7 +27,7 @@ Item {
         sourceSize: Qt.size(Math.round(80 * facade.finesse), Math.round(10 * facade.finesse))
         source: {
             let d = ""
-            for (let i = 0; i < 12; i++) d += `M${1.5 + i * 7} 1.500v7`
+            for (let i = 0; i < 12; i++) d += `M${2 + i * 6.9} 1.500v7`
             return Svg.image(80, 10, `<path d="${d}" stroke="${Svg.mel(facade.t.plastique, .42, "#000000")}" stroke-width="3" stroke-linecap="round"/>`)
         }
     }
