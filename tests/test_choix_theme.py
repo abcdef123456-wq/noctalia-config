@@ -254,6 +254,7 @@ class ImagesDesIles(unittest.TestCase):
         for f in (QML / "assets/iles").iterdir():
             self.assertTrue(self.outil["png_valide"](f), f.name + " : coin transparent")
 
+    @unittest.skipUnless(shutil.which("qs"), "Quickshell requis pour refaire les images")
     def test_images_a_jour(self):
         self.assertEqual(sorted(self.outil["cartes_a_refaire"]()), [], "île changée, image à refaire : outils/rendu-ile.py "
                          "--sortie /tmp/iles cartes && cp /tmp/iles/*.png home/.config/quickshell/nc-ile/assets/iles/")
