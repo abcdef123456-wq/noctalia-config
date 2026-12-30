@@ -19,9 +19,10 @@ Item {
     readonly property string police: PetalePanneaux.corps
     readonly property bool enDeux: corps.lineCount > 1       // le message prend deux lignes : l'appli passe à côté de l'heure
 
-    // ── Les boutons ; un seul plein, le premier, quand il y en a un ou deux (parmi cinq, rien ne dit lequel compte) ──
+    // ── Les boutons ; un seul plein, le premier, quand il y en a un ou deux (parmi six, rien ne dit lequel compte) ──
     FontMetrics { id: mesure; font.family: f.police; font.pixelSize: 12; font.weight: Font.DemiBold }
-    readonly property var places: Rangees.ranger(banniere.boutons.map(b => Math.ceil(mesure.advanceWidth(b.text)) + 13), largeur - 20, 5)
+    readonly property var rangement: Rangees.serrer(banniere.boutons.map(b => mesure.advanceWidth(b.text) / 12), [[12, 13, 5], [12, 10, 4], [11, 10, 4], [11, 8, 3]], largeur - 20)
+    readonly property var places: rangement.places
     readonly property color plein: PetalePanneaux.couleursFond ? PetalePanneaux.accent : Qt.darker(PetalePanneaux.bleuApple, 1.22)
 
     component Mot: Text {
@@ -86,8 +87,8 @@ Item {
                 x: 10 + place.x; y: 60 + 33 * place.rang; width: place.largeur; height: 28; radius: 14
                 color: principal ? f.plein : verre.choix
                 Mot {
-                    anchors.fill: parent; anchors.leftMargin: 5; anchors.rightMargin: 5; horizontalAlignment: Text.AlignHCenter
-                    text: bouton.modelData.text; font.weight: Font.DemiBold
+                    anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; horizontalAlignment: Text.AlignHCenter
+                    text: bouton.modelData.text; font.pixelSize: f.rangement.police; font.weight: Font.DemiBold
                     color: !bouton.principal ? f.encre : PetalePanneaux.couleursFond ? PetalePanneaux.surAccent : "white"
                 }
                 Rectangle { anchors.fill: parent; radius: 14; color: f.encre; opacity: zone.pressed ? .22 : zone.containsMouse ? .10 : 0 }

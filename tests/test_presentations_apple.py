@@ -1,4 +1,4 @@
-"""Thème Apple : tailles de la recherche et de la notification, les cinq boutons d'une capture sur une rangée, et l'heure de
+"""Thème Apple : tailles de la recherche et de la notification, les six boutons d'une capture sur une rangée, et l'heure de
 verre, qui reste lisible quel que soit le fond d'écran."""
 import re
 import shutil
@@ -13,7 +13,7 @@ TAILLES = P.OUTILS + """
     function montrer(boutons) { Notifs.montrer({ id: "essai" + boutons.length, synthetique: true, appName: "Capture d’écran", summary: "Capture enregistrée", body: "Copiée : Ctrl + V. Clic : annoter.", image: "", appIcon: "",
         desktopEntry: "", urgency: 1, actions: boutons.map(function(t) { return { identifier: t, text: t, invoke: function() {} } }), resident: false, hasInlineReply: false, hints: {} }) }
     function mesure() { var p = chercher(f.cible, "nc-ile-banniere").presentation, rangs = p.places.map(function(x) { return x.rang })
-        return { taille: etat().couche.slice(0, 2), rangees: rangs.length ? Math.max.apply(null, rangs) + 1 : 0, coupes: coupes(p) } }
+        return { taille: etat().couche.slice(0, 2), rangees: rangs.length ? Math.max.apply(null, rangs) + 1 : 0, coupes: coupes(p), police: p.rangement.police } }
     plus(500, function() { Etat.saisie = "fir"; Etat.chercher(nom) })
     plus(1500, function() {
         for (var x = chercher(f.cible, "nc-spotlight-champ"); x && !l; x = x.parent) if (x.resultats !== undefined && x.valider) l = x
@@ -23,7 +23,7 @@ TAILLES = P.OUTILS + """
     })
     plus(2000, function() { r.propre = !!l.presentation; r.lanceur = etat().couche.slice(0, 2); r.coupes = coupes(l.presentation); l.sel = 3; l.valider(3, false); r.choisie = choisie; Etat.fermer() })
     plus(2500, function() { montrer([]) })
-    plus(3000, function() { r.simple = mesure(); montrer(["Supprimer", "Dossier", "IA", "Habiller", "Épingler"]) })
+    plus(3000, function() { r.simple = mesure(); montrer(["Supprimer", "Dossier", "IA", "Cloud", "Habiller", "Épingler"]) })
     plus(3500, function() { r.capture = mesure(); montrer(["Répondre maintenant", "Marquer comme lu", "Supprimer la conversation"]) })
     plus(4000, function() { r.longs = mesure(); console.log("PRESENTATION " + JSON.stringify(r)) })
 """
@@ -44,6 +44,7 @@ class Tailles:
                 self.assertLessEqual(r[cas]["taille"][0], 400)
                 self.assertLessEqual(r[cas]["taille"][1], haut)
                 self.assertEqual((r[cas]["rangees"], r[cas]["coupes"]), (rangees, []))
+                self.assertGreaterEqual(r[cas]["police"], 11)
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")

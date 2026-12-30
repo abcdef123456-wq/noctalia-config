@@ -1,4 +1,4 @@
-"""Thème Brut : tailles de la recherche et de la notification, les cinq boutons d'une capture sur une rangée, et l'heure en
+"""Thème Brut : tailles de la recherche et de la notification, les six boutons d'une capture sur une rangée, et l'heure en
 béton : lisible avec toutes les palettes, ses ombres du bon côté selon l'heure."""
 import re
 import shutil

@@ -19,9 +19,10 @@ Item {
     readonly property string gros: Qt.fontFamilies().includes("NC Brut Etroit") ? "NC Brut Etroit" : PetalePanneaux.titre
     readonly property bool enDeux: corps.lineCount > 1       // le message prend deux lignes : l'appli passe à côté de l'heure
 
-    // ── Les boutons ; un seul à l'accent, le premier, quand il y en a un ou deux (parmi cinq, rien ne dit lequel compte) ──
+    // ── Les boutons ; un seul à l'accent, le premier, quand il y en a un ou deux (parmi six, rien ne dit lequel compte) ──
     FontMetrics { id: mesure; font.family: f.gros; font.pixelSize: 13; font.weight: Font.ExtraBold; font.capitalization: Font.AllUppercase }
-    readonly property var places: Rangees.ranger(banniere.boutons.map(b => Math.ceil(mesure.advanceWidth(b.text.toUpperCase())) + 14), largeur, 4)
+    readonly property var rangement: Rangees.serrer(banniere.boutons.map(b => mesure.advanceWidth(b.text.toUpperCase()) / 13), [[13, 14, 4], [12, 12, 4], [12, 8, 3], [11, 8, 3]], largeur)
+    readonly property var places: rangement.places
     readonly property int rangs: places.length ? (places[places.length - 1].rang + 1) * 36 : 0
 
     // ── La chute accélère et s'arrête net (235 ms), le rang des boutons sort (115) ; au départ, tout remonte en 200 ──
@@ -62,9 +63,9 @@ Item {
                             e: 22; dessus: false; cote: place.x + place.largeur > f.largeur - 1
                             x: place.x; y: 4 + 36 * place.rang; width: place.largeur; height: 32
                             Mot {
-                                anchors.fill: parent; anchors.leftMargin: 5; anchors.rightMargin: 5; horizontalAlignment: Text.AlignHCenter
+                                anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; horizontalAlignment: Text.AlignHCenter
                                 text: bouton.modelData.text; color: bouton.principal ? PetalePanneaux.surAccent : f.encre
-                                font.family: f.gros; font.pixelSize: 13; font.weight: Font.ExtraBold; font.capitalization: Font.AllUppercase
+                                font.family: f.gros; font.pixelSize: f.rangement.police; font.weight: Font.ExtraBold; font.capitalization: Font.AllUppercase
                             }
                             Rectangle { anchors.fill: parent; color: f.encre; opacity: zone.pressed ? .24 : zone.containsMouse ? .12 : 0 }
                             MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: f.banniere.agir(bouton.modelData) }
