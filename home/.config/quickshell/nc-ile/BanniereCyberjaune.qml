@@ -159,7 +159,7 @@ Item {
                             text: bouton.modelData.text
                             color: appui.pressed || survol.hovered ? PetalePanneaux.surAccent : p.papier
                         }
-                        HoverHandler { id: survol }          // pas hoverEnabled : la bannière doit continuer à voir la souris
+                        HoverHandler { id: survol }
                         MouseArea { id: appui; anchors.fill: parent; onClicked: p.banniere.agir(bouton.modelData) }
                     }
                 }

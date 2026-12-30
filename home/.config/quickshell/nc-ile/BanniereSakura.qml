@@ -114,7 +114,7 @@ Item {
                         border.width: 1; border.color: survol.hovered ? p.accent : PetalePanneaux.filet
                         Corps { id: libelle; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 20)
                                 text: parent.modelData.text; color: p.encre; font.weight: Font.DemiBold }
-                        HoverHandler { id: survol }          // pas le survol de la MouseArea : il retirerait celui qui retient la notification
+                        HoverHandler { id: survol }
                         MouseArea { id: zone; anchors.fill: parent; onClicked: p.banniere.agir(parent.modelData) }
                     }
                 }

@@ -201,7 +201,11 @@ SUITES = """
         function() { Notifs.montrer(notif("c", "On se retrouve à 18 h ?")) },
         function() { phase("capsule", function() { Etat.basculer(nom, true); Etat.aller("notifications") }) },
         function() { Etat.fermer() },
-        function() { Notifs.montrer(notif("d", "Le fichier est prêt.", true)) },
+        function() {
+            Notifs.montrer(notif("d", "Le fichier est prêt.", true))
+            plus(600, function() { var t = chercher(i, x => x.text === "Supprimer"); souris.mouseMove(t, 5, 5) })
+            plus(700, function() { r.bouton = Notifs.survol; souris.mouseMove(i, 5, 500) })
+        },
         function() { phase("128-74", function() { Notifs.montrer(notif("e", "")) }) },
         function() { phase("74-128", function() { Notifs.montrer(notif("f", "Le fichier est prêt.", true)) }) },
         // Départ : survol puis clic au milieu de la bannière qui s'efface
@@ -255,6 +259,11 @@ class PendantUneBanniere(unittest.TestCase):
                     self.assertGreater(len(s), 10, "trop peu d'images relevées")
                     vues = [round(x[0]) for x in s if x[4] > 0.01]
                     self.assertEqual(vues, [], "bannière encore dessinée pendant l'ouverture (ms)")
+
+    def test_souris_sur_un_bouton_retient_la_notification(self):
+        """Kanagawa suit le survol de ses boutons : la bannière ne voyait plus la souris et repartait sans l'attendre."""
+        for theme in THEMES_CAPSULE:
+            self.assertTrue(self.r[theme]["bouton"], theme)
 
     def test_capsule_ouverte_a_pleine_opacite(self):
         for theme in THEMES_CAPSULE:

@@ -107,7 +107,7 @@ Item {
                             anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 16); height: 28
                             text: parent.modelData.text; font.weight: Font.DemiBold; color: parent.vif ? PetalePanneaux.surAccent : teinte.sombre
                         }
-                        HoverHandler { id: survol }          // pas le survol de la MouseArea : il retirerait celui qui retient la notification
+                        HoverHandler { id: survol }
                         MouseArea { id: zone; anchors.fill: parent; onClicked: p.banniere.agir(parent.modelData) }
                     }
                 }

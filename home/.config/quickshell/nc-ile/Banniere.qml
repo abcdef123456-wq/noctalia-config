@@ -267,13 +267,15 @@ Item {
         }
     }
 
+    // La souris retient la notification, sur un bouton aussi : il prend le survol à la zone de clic, pas à toute la bannière.
+    // Bannière partie (Loader désactivé) : plus rien de suivi, alors que Qt livre le survol même à un élément désactivé
+    HoverHandler { id: souris }
+    readonly property bool survolee: enabled && souris.hovered
+    onSurvoleeChanged: Notifs.survol = survolee
     MouseArea {
         anchors.fill: parent
-        // Bannière partie (Loader désactivé) : plus de survol suivi. Qt livre le survol même à un élément désactivé :
-        // la souris passée sur une bannière qui s'efface retenait Notifs.survol
         hoverEnabled: b.enabled
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onContainsMouseChanged: Notifs.survol = containsMouse
         onClicked: e => e.button === Qt.RightButton ? Notifs.fermer(b.vue) : Notifs.ouvrir(b.vue)
     }
     Loader {
