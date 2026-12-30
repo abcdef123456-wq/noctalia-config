@@ -670,8 +670,9 @@ class HorsEcran(unittest.TestCase):
     def test_relance_a_la_fin_d_un_jeu_ou_d_un_partage(self):
         for nom in ("nc-mode-jeu", "nc-presentation", "nc-partage-actif"):
             with self.subTest(nom):
-                r = self.jouer(["fjn.evenement('fullscreen'); fjn.evenement('openlayer')", "sh('rm run/%s')" % nom, "sh(': > run/%s')" % nom,
-                                "sh('rm run/%s')" % nom], avant={"run/" + nom: ""})
+                fin = "sh('echo x > run/t; mv -f run/t run/%s; rm run/%s')" % (nom, nom)      # remplacé puis retiré, comme nc-presentation
+                r = self.jouer(["fjn.evenement('fullscreen'); fjn.evenement('openlayer')", fin, "sh(': > run/%s')" % nom, fin],
+                               avant={"run/" + nom: ""})
                 self.assertEqual(r[0], ["script"] * len(r[0]))
                 self.assertEqual(r[1:], [[], ["script", "STYLE nord"], [], []])       # une fois, puis plus rien n'est suivi
 
