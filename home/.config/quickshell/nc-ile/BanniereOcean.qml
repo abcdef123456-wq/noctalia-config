@@ -129,7 +129,7 @@ Item {
                 id: bouton
                 required property var modelData
                 required property int index
-                readonly property bool premier: index === 0
+                readonly property bool premier: index === 0 && p.banniere.boutons.length < 4       // une capture : « Supprimer » ne passe pas avant les autres
                 readonly property real leve: p.part(p.temps, 150 + 25 * Math.min(index, 4), 330 + 25 * Math.min(index, 4))
                 width: Math.min(388, nom.implicitWidth + (boutons.serres ? 14 : 20)); height: 26; radius: 13
                 color: premier || zone.containsMouse ? PetalePanneaux.accent : PetalePanneaux.papier

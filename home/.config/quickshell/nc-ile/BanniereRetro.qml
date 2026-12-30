@@ -122,7 +122,7 @@ Item {
                             id: bouton
                             required property var modelData
                             required property int index
-                            readonly property bool premier: index === 0
+                            readonly property bool premier: index === 0 && p.banniere.boutons.length < 4       // une capture : « Supprimer » ne passe pas avant les autres
                             readonly property real naturel: nom.implicitWidth + (boutons.serres ? 6 : 12)
                             width: Math.min(332, naturel + boutons.reste / p.banniere.boutons.length); height: 24
                             color: zone.containsMouse ? p.t.phosphore : premier ? p.t.encre : p.t.raie
