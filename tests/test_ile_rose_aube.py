@@ -74,8 +74,8 @@ SCENARIO = r'''
                 Notifs.montrer(test.notifications[0])
                 etape++
             } else if (etape === 1) {
-                const banniere = trouver(fen.contentItem, "nc-ile-banniere")
-                if (!banniere?.visible || fen.ilot.color.toString() !== "#fffaf3") return
+                const bac = element("banniere")          // la notification dessinée par le thème : elle a son propre fond
+                if (!bac?.visible || bac.color.toString() !== "#fffaf3") return
                 Notifs.banniere = null
                 etape++
             } else if (etape === 2) {

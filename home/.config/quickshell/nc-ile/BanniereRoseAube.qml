@@ -81,7 +81,8 @@ Item {
             id: bac
             y: 17; width: 400; height: contenu.y + contenu.height + (boutons.visible ? 7 : 3)
             Rectangle {
-                x: 12; y: 4; width: 376; height: parent.height - 4; border.width: 1; border.color: c.arete
+                objectName: "nc-rose-aube-banniere"
+                x: 12; y: 4; width: 376; height: parent.height - 4; color: c.papier; border.width: 1; border.color: c.arete
                 gradient: Gradient {
                     GradientStop { position: 0; color: c.melange(c.papier, .4, c.doux) }
                     GradientStop { position: .2; color: c.papier }
