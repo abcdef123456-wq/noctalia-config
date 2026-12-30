@@ -1,0 +1,6 @@
+Lettres du thème Brut (recherche, notification, écran de verrouillage), d'après Archivo, version 2.001, d'Omnibus-Type :
+https://github.com/Omnibus-Type/Archivo, licence SIL OFL 1.1 (OFL.txt, à côté). Deux réglages fixes tirés de la police
+variable, sous un autre nom ; aucun dessin de lettre n'est changé.
+
+nc-brut.ttf         NC Brut, noir (900), largeur 100
+nc-brut-etroit.ttf  NC Brut Etroit, extra-gras (800), largeur 88
