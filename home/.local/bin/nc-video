@@ -40,7 +40,7 @@ arreter() {
   rm -f "$etat"
   [ -s "$fichier" ] || { dire "$(t "Enregistrement vide" "Empty recording")" "$(t "Rien n'a été enregistré." "Nothing was recorded.")"; return 0; }
   (
-    choix="$(timeout 600 notify-send -a "$(t "Enregistrement d'écran" "Screen Recording")" -i video-x-generic -A ouvrir="$(t "Ouvrir" "Open")" -A dossier="$(t "Ouvrir le dossier" "Show in Folder")" \
+    choix="$(timeout 600 notify-send -a "$(t "Enregistrement d'écran" "Screen Recording")" -i video-x-generic -A ouvrir="$(t "Ouvrir" "Open")" -A dossier="$(t "Dossier" "Folder")" \
       -A supprimer="$(t "Supprimer" "Delete")" "$(t "Vidéo enregistrée" "Recording saved")" "$(printf '%d:%02d' $((duree / 60)) $((duree % 60))) · ${fichier##*/}" 2>/dev/null)"
     case "$choix" in
       ouvrir) xdg-open "$fichier" ;;

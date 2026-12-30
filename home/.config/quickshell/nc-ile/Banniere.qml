@@ -31,6 +31,32 @@ Item {
     property real entree: 1              // arrivée, 0 à 1 à vitesse constante
     property real sortie: 0              // départ, 0 à 1
     property real largeurPilule: 0
+    // Rangée de boutons trop pleine : elle se serre par paliers [marge, écart, taille du texte] ; si le dernier déborde encore
+    // (noms longs), retour au premier, et Flow passe à la rangée suivante. Mesurée sans attendre Flow, qui se place après coup
+    // (l'île partait d'abord vers une bannière sans boutons).
+    function ranger(mesure, place, paliers = [[8, 5, 12], [6, 4, 12], [5, 3, 12], [5, 3, 11]]) {
+        const noms = boutons.map(x => mesure.advanceWidth(x.text) / mesure.font.pixelSize)
+        const essais = paliers.map(([marge, ecart, taille]) => ({ ecart: ecart, taille: taille,
+            largeurs: noms.map(n => Math.min(place, Math.ceil(n * taille) + 2 * marge)) }))
+        return essais.find(e => e.largeurs.reduce((somme, l) => somme + l + e.ecart, -e.ecart) <= place) || essais[0]
+    }
+    // Hauteur du dessin commun, qui suit son texte et ses rangées de boutons (lue par Ile.qml) : au plus 76 px sans bouton,
+    // 112 avec une rangée
+    readonly property int lignes: texte === "" ? 0 : corps.lineCount
+    readonly property int hauteurTextes: 31 + 15 * lignes
+    readonly property int marge: lignes > 1 ? 7 : 9
+    readonly property int hauteurHaut: Math.max(image.height, hauteurTextes)
+    readonly property int hauteurVoulue: marge + hauteurHaut + (rangees > 0 ? 6 + rangees * 29 - 5 + 9 : marge)
+    FontMetrics { id: mesure; font.family: b.policeCorps; font.pixelSize: 12; font.weight: Font.DemiBold; font.capitalization: corps.font.capitalization }
+    readonly property var rang: ranger(mesure, rangee.width)
+    readonly property int rangees: {
+        let n = 0, reste = -1
+        for (const l of rang.largeurs) {
+            if (l > reste) { n++; reste = rangee.width }
+            reste -= l + rang.ecart
+        }
+        return n
+    }
 
     Rectangle {
         objectName: PetalePanneaux.brut ? "nc-brut-banniere-trait" : PetalePanneaux.neutre ? "nc-neutre-banniere-trait" : ""
@@ -75,7 +101,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: PetalePanneaux.ocean
+        active: PetalePanneaux.ocean && !b.propre
         sourceComponent: Item {
             objectName: "nc-ocean-banniere-maree"
             Shape {
@@ -106,7 +132,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: PetalePanneaux.matrice
+        active: PetalePanneaux.matrice && !b.propre
         sourceComponent: Item {
             objectName: "nc-matrice-banniere-trame"
             Row {
@@ -131,7 +157,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: PetalePanneaux.foret
+        active: PetalePanneaux.foret && !b.propre
         sourceComponent: Shape {
             objectName: "nc-foret-banniere-branche"
             preferredRendererType: Shape.CurveRenderer
@@ -139,7 +165,7 @@ Item {
                 fillColor: "transparent"
                 strokeColor: PetalePanneaux.accent; strokeWidth: 1
                 capStyle: ShapePath.RoundCap
-                PathSvg { path: "M15,8 Q44,4 70,8 M25,6 l5,-3 M34,5.5 l6,-2 M48,5.5 l5,-2 M55,6 l5,2" }
+                PathSvg { path: "M14,7 Q36,3 57,7 M22,5.5 l5,-3 M30,4.5 l5,-2 M41,4.5 l4,-2 M46,5.5 l5,2" }
             }
         }
     }
@@ -161,7 +187,7 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: 24
         spacing: 3
         Repeater {
-            model: PetalePanneaux.pluieVerte ? [3, 6, 4, 2] : []
+            model: PetalePanneaux.pluieVerte && !b.propre ? [3, 6, 4, 2] : []
             Rectangle {
                 required property int modelData
                 width: 1; height: modelData; color: PetalePanneaux.sarcelle
@@ -172,8 +198,8 @@ Item {
     Rectangle {
         id: image
         visible: !b.propre
-        anchors.left: parent.left; anchors.leftMargin: 16; anchors.verticalCenter: parent.verticalCenter
-        width: 42; height: 42; radius: PetalePanneaux.angulaire ? 2 : b.petale ? 12 : Couleurs.rayon(11, width, height)
+        x: 14; y: b.marge + Math.round((b.hauteurHaut - height) / 2)
+        width: 38; height: 38; radius: PetalePanneaux.angulaire ? 2 : b.petale ? 12 : Couleurs.rayon(11, width, height)
         color: b.petale ? PetalePanneaux.rose : img.status === Image.Ready ? "transparent" : Couleurs.gris2
         ClippingRectangle {
             anchors.fill: parent
@@ -184,12 +210,12 @@ Item {
                 id: img
                 anchors.fill: parent
                 source: b.propre ? "" : b.icone
-                sourceSize: Qt.size(84, 84)
+                sourceSize: Qt.size(76, 76)
                 fillMode: Image.PreserveAspectCrop
             }
         }
         Ico {
-            anchors.centerIn: parent; nom: "notifications"; taille: 22; visible: img.status !== Image.Ready
+            anchors.centerIn: parent; nom: "notifications"; taille: 20; visible: img.status !== Image.Ready
             color: b.petale ? PetalePanneaux.accent : Couleurs.texte
         }
         Rectangle {
@@ -203,66 +229,64 @@ Item {
         }
     }
 
-    Column {
+    Item {
         visible: !b.propre
-        z: 2      // au-dessus de la zone de clic de la bannière (les textes laissent passer le clic, pas les boutons)
-        anchors.left: image.right; anchors.leftMargin: 12
-        anchors.right: parent.right; anchors.rightMargin: 18
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 1
-        Item {
-            width: parent.width; height: 16
-            Texte {
-                text: b.appli; font.pixelSize: 12; width: parent.width - 90
-                font.family: b.policeCorps
-                color: b.petale ? PetalePanneaux.accent : Couleurs.texteSec
-            }
-            Texte {
-                anchors.right: parent.right
-                text: b.quand
-                color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteSec
-                font.pixelSize: 12
-                font.family: b.policeCorps
-            }
+        x: 62; y: b.marge + Math.round((b.hauteurHaut - b.hauteurTextes) / 2); width: b.width - x - 14
+        Texte {
+            text: b.appli; font.pixelSize: 12; width: parent.width - quand.width - 12; height: 14
+            font.family: b.policeCorps
+            color: b.petale ? PetalePanneaux.accent : Couleurs.texteSec
         }
         Texte {
-            width: parent.width; text: b.titre; font.pixelSize: 14; font.weight: Font.DemiBold
+            id: quand
+            anchors.right: parent.right; height: 14
+            text: b.quand
+            color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteSec
+            font.pixelSize: 12
+            font.family: b.policeCorps
+        }
+        Texte {
+            y: 14; width: parent.width; height: 17; text: b.titre; font.pixelSize: 14; font.weight: Font.DemiBold
             font.family: b.petale ? PetalePanneaux.titre : Couleurs.police
             color: b.petale ? PetalePanneaux.encre : Couleurs.texte
         }
         Texte {
-            width: parent.width
+            id: corps
+            y: 31; width: parent.width
             text: b.texte
             textFormat: Text.PlainText
-            visible: text !== ""
-            font.pixelSize: 13; color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteDoux
+            font.pixelSize: 12; color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteDoux
             font.family: b.policeCorps
-            wrapMode: Text.Wrap; maximumLineCount: 2
+            wrapMode: Text.Wrap; maximumLineCount: 2; lineHeightMode: Text.FixedHeight; lineHeight: 15
         }
-        // Boutons d'action (Supprimer, Ouvrir le dossier…)
-        Row {
-            visible: b.boutons.length > 0
-            topPadding: 8; spacing: 8
-            Repeater {
-                model: b.boutons
-                Rectangle {
-                    required property var modelData
-                    width: lb.implicitWidth + 24; height: 28
-                    radius: PetalePanneaux.angulaire ? 2 : b.petale ? 14 : Couleurs.rayon(14, width, height)
-                    color: PetalePanneaux.themePapier ? (zb.pressed ? PetalePanneaux.boisRose : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
-                         : b.actionSurvol ? (zb.pressed ? PetalePanneaux.accent : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
-                         : b.petale ? (zb.pressed ? PetalePanneaux.filet : PetalePanneaux.rose)
-                         : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
-                    Texte {
-                        id: lb; anchors.centerIn: parent; text: parent.modelData.text; font.pixelSize: 13; font.weight: Font.DemiBold
-                        font.family: b.policeCorps
-                        color: b.actionSurvol && zb.pressed ? PetalePanneaux.papier
-                              : PetalePanneaux.penombre && zb.pressed ? PetalePanneaux.encre
-                              : b.petale ? PetalePanneaux.accent : Couleurs.texte
-                    }
-                    HoverHandler { id: survolAction; enabled: b.actionSurvol }
-                    MouseArea { id: zb; anchors.fill: parent; onClicked: b.agir(parent.modelData) }
+    }
+    // Boutons d'action (Supprimer, Dossier…), sur toute la largeur ; ceux qui ne tiennent pas passent à la rangée suivante
+    Flow {
+        id: rangee
+        visible: !b.propre && b.boutons.length > 0
+        z: 2      // au-dessus de la zone de clic de la bannière
+        x: 14; y: b.marge + b.hauteurHaut + 6; width: b.width - 28; spacing: b.rang.ecart
+        Repeater {
+            model: b.propre ? [] : b.boutons
+            Rectangle {
+                required property var modelData
+                required property int index
+                width: b.rang.largeurs[index]; height: 24
+                radius: PetalePanneaux.angulaire ? 2 : b.petale ? 12 : Couleurs.rayon(12, width, height)
+                color: PetalePanneaux.themePapier ? (zb.pressed ? PetalePanneaux.boisRose : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                     : b.actionSurvol ? (zb.pressed ? PetalePanneaux.accent : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
+                     : b.petale ? (zb.pressed ? PetalePanneaux.filet : PetalePanneaux.rose)
+                     : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
+                Texte {
+                    id: lb; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 6)
+                    text: parent.modelData.text; font.pixelSize: b.rang.taille; font.weight: Font.DemiBold
+                    font.family: b.policeCorps
+                    color: b.actionSurvol && zb.pressed ? PetalePanneaux.papier
+                          : PetalePanneaux.penombre && zb.pressed ? PetalePanneaux.encre
+                          : b.petale ? PetalePanneaux.accent : Couleurs.texte
                 }
+                HoverHandler { id: survolAction; enabled: b.actionSurvol }
+                MouseArea { id: zb; anchors.fill: parent; onClicked: b.agir(parent.modelData) }
             }
         }
     }

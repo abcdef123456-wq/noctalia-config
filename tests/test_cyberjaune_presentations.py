@@ -42,9 +42,9 @@ class PlaqueCodee(unittest.TestCase):
         self.assertIsNotNone(r, journal[-3000:])
         for erreur in ("ReferenceError", "TypeError", "Binding loop", "Cannot anchor", "Unable to assign"):
             self.assertNotIn(erreur, journal)
-        self.assertEqual(r["seule"], {"nombre": "", "hauteur": 139})
+        self.assertEqual(r["seule"], {"nombre": "", "hauteur": 69})
         self.assertEqual((r["deux"]["nombre"], r["depart"]["nombre"], r["agi"]), ("2", "2", ["Plus tard"]))
-        self.assertGreater(r["deux"]["hauteur"], 170)
+        self.assertGreater(r["deux"]["hauteur"], 95)
         self.assertIsNone(r["partie"])
 
 

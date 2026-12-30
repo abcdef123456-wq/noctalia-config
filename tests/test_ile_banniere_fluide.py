@@ -8,7 +8,7 @@
 - sans animation (EFFETS=aucun), bannière et contenu sont là d'un coup, et partent d'un coup ;
 - une page, le Spotlight ou une capsule (Notifications) ouverts pendant une bannière : la bannière n'est plus dessinée
   par-dessus, et la capsule est à pleine opacité ;
-- une notification remplacée par une plus petite (128 -> 74 px) ou plus grande (74 -> 128 px) : le contenu ne
+- une notification remplacée par une plus petite (94 -> 56 px) ou plus grande (56 -> 94 px) : le contenu ne
   disparaît pas, ni ne change brusquement d'échelle, le rayon ne saute pas ;
 - pendant les 400 ms où la bannière partie reste dessinée, ni clic ni survol ne lui parviennent.
 Chaque image rendue est relevée (frameSwapped) ; aucune vraie session ni vraie notification n'est touchée.
@@ -125,7 +125,7 @@ class BanniereFluide(unittest.TestCase):
                 with self.subTest(cas=cas, cle=cle):
                     s = self.r[cas][cle]
                     sens = -1 if cle == "depart" else 1
-                    # tolérance de 1 px : au départ, le ressort de l'arrivée finit encore sa course (439,2 -> 440)
+                    # tolérance de 1 px : au départ, le ressort de l'arrivée finit encore sa course (399,2 -> 400)
                     for a, b in zip(s, s[1:]):
                         self.assertGreaterEqual(sens * (b[1] - a[1]), -1, f"la largeur recule à {b[0]} ms")
                         self.assertGreaterEqual(sens * (b[2] - a[2]), -1, f"la hauteur recule à {b[0]} ms")
@@ -206,8 +206,8 @@ SUITES = """
             plus(600, function() { var t = chercher(i, x => x.text === "Supprimer"); souris.mouseMove(t, 5, 5) })
             plus(700, function() { r.bouton = Notifs.survol; souris.mouseMove(i, 5, 500) })
         },
-        function() { phase("128-74", function() { Notifs.montrer(notif("e", "")) }) },
-        function() { phase("74-128", function() { Notifs.montrer(notif("f", "Le fichier est prêt.", true)) }) },
+        function() { phase("94-56", function() { Notifs.montrer(notif("e", "")) }) },
+        function() { phase("56-94", function() { Notifs.montrer(notif("f", "Le fichier est prêt.", true)) }) },
         // Départ : survol puis clic au milieu de la bannière qui s'efface
         function() {
             phase("garde", function() { Notifs.banniere = null })
@@ -275,10 +275,10 @@ class PendantUneBanniere(unittest.TestCase):
 
     def test_notification_remplacee(self):
         for theme in THEMES_CAPSULE:
-            for cle, plancher in (("128-74", 0.99), ("74-128", 0.5)):
+            for cle, plancher in (("94-56", 0.99), ("56-94", 0.5)):
                 with self.subTest(theme=theme, cle=cle):
                     s = self.r[theme][cle]
-                    self.assertGreater(abs(s[-1][2] - s[0][2]), 40, "la taille de la bannière n'a pas changé")
+                    self.assertGreater(abs(s[-1][2] - s[0][2]), 30, "la taille de la bannière n'a pas changé")
                     self.assertGreaterEqual(min(x[4] for x in s), plancher, "le contenu s'efface pendant le changement")
                     self.assertGreater(s[-1][4], 0.99, "contenu absent à la fin")
                     for a, b in zip(s, s[1:]):
