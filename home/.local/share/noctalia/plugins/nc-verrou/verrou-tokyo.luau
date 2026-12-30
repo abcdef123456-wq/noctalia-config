@@ -62,6 +62,7 @@ function M.svg(c)
   local bandeau = papier                               -- l'avis d'échec de Noctalia s'y écrit, en mError : clair si la palette est claire
   local filet, doux = k.mOutline, k.mSurfaceVariant
   if clarte(papier) > clarte(encre) then papier, encre, filet, doux = encre, papier, nil, nil end      -- la nuit, toujours
+  while clarte(papier) > .1 do papier = mel("#000000", .2, papier) end    -- palette toute en teintes moyennes : sans cela, vif() ne finirait jamais
   filet, doux = filet or mel(encre, .16, papier), doux or mel(encre, .07, papier)
   local sombre = mel("#000000", .55, papier)
   if contraste(rouge, sombre) >= 4.5 then bandeau = sombre end
