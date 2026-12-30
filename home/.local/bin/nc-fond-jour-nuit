@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""nc-fond-jour-nuit : un fond d'écran pour le jour, un pour la nuit (nc-reglages → Fonds d'écran, FONDS_JOUR_NUIT).
+"""nc-fond-jour-nuit : un fond d'écran pour le jour, un pour la nuit (nc-reglages → Fonds d'écran, FONDS_JOUR_NUIT), et un thème
+pour le jour, un pour la nuit (nc-reglages → Apparence, THEMES_JOUR_NUIT, THEME_JOUR, THEME_NUIT) aux mêmes heures.
 
-  nc-fond-jour-nuit            applique le fond de la période en cours s'il a changé, puis pose UN minuteur jusqu'à la prochaine
+  nc-fond-jour-nuit            applique le thème et le fond de la période en cours s'ils ont changé, puis pose UN minuteur jusqu'à la prochaine
                                bascule (7 h et 19 h) ; écran éteint ou session verrouillée : rien (l'île relance dès le réveil)
-  nc-fond-jour-nuit force      réapplique même si la période n'a pas changé (réglage tout juste activé)
+  nc-fond-jour-nuit force      réapplique le fond même si la période n'a pas changé (réglage tout juste activé)
   nc-fond-jour-nuit arreter    retire le minuteur (réglage coupé)
   nc-fond-jour-nuit creer-dossiers
                                crée les sous-dossiers « jour » et « nuit » de FONDS_DOSSIER (qui doit déjà exister) et l'ouvre
@@ -18,8 +19,14 @@ Les fonds sont les images des sous-dossiers « jour » et « nuit » de FONDS_DO
 plusieurs). Le fond est changé comme partout dans le dépôt : « noctalia msg wallpaper-set » (le hook de Noctalia recalcule
 alors les couleurs). Le minuteur est une minuterie systemd de session posée pour une seule échéance : aucun processus ne
 tourne entre deux bascules, et systemd la déclenche aussi au réveil d'une veille. Lever et coucher du soleil : nc-meteo ne
-les donne pas (et aucun appel réseau n'est ajouté) ; heures fixes."""
+les donne pas (et aucun appel réseau n'est ajouté) ; heures fixes.
+Le thème passe par « nc-reglages set STYLE », comme un choix à la main, une seule fois par période : un thème choisi à la main
+reste jusqu'à la prochaine bascule, un thème refusé (supprimé, inconnu) laisse celui en place. Mode jeu, mode Présentation,
+partage d'écran, fenêtre en plein écran ou Noctalia pas encore là : il attend, et l'île relance à la fin (FondJourNuit.qml).
+Fond et thème activés ensemble : le thème d'abord, puis le fond du jour ou de la nuit par-dessus celui du thème."""
 import datetime
+import fcntl
+import json
 import os
 import re
 import shutil
@@ -27,6 +34,7 @@ import subprocess
 import sys
 
 JOUR_DE, NUIT_DE = 7, 19          # heures de bascule par défaut (réglages FONDS_JOUR_DE et FONDS_NUIT_DE)
+THEMES = {"jour": ("THEME_JOUR", "sakura"), "nuit": ("THEME_NUIT", "tokyo")}      # réglage et défaut (les mêmes dans nc-reglages)
 IMAGES = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".avif", ".jxl")
 HOME = os.path.expanduser("~")
 
@@ -175,6 +183,83 @@ def appliquer(fond):
         return False
 
 
+def sortie(*cmd, delai=5):
+    """Ce que répond la commande, ou None (absente, en échec ou muette)."""
+    try:
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=delai)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def obstacle():
+    """Ce qui fait attendre le thème : le fichier de session d'un jeu, d'une présentation ou d'un partage d'écran, « plein-ecran »,
+    « noctalia » (pas encore prêt à l'ouverture de la session : le thème ne serait posé qu'à moitié), ou ''."""
+    run = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    for nom in ("nc-mode-jeu", "nc-presentation", "nc-partage-actif"):
+        if os.path.exists(os.path.join(run, nom)):
+            return os.path.join(run, nom)
+    try:
+        if json.loads(sortie("hyprctl", "activewindow", "-j") or "{}").get("fullscreen", 0) > 1:       # 1 : seulement maximisée
+            return "plein-ecran"
+    except (ValueError, TypeError, AttributeError):
+        pass
+    return "" if sortie("noctalia", "msg", "status") is not None else "noctalia"
+
+
+def fichier_theme():
+    return os.path.join(etat_dir(), "theme-jour-nuit")
+
+
+def de_session(nom):
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or etat_dir(), nom)
+
+
+def fichier_attente():
+    """Lu par FondJourNuit.qml : l'obstacle, puis la bascule en attente et le thème de ce moment-là (une ligne chacun)."""
+    return de_session("nc-theme-attend")
+
+
+def lire_lignes(fichier):
+    try:
+        with open(fichier, encoding="utf-8") as f:
+            return f.read().split("\n")
+    except OSError:
+        return []
+
+
+def oublier_theme():
+    for f in (fichier_theme(), fichier_attente()):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+
+
+def basculer_theme(nom, cle):
+    """Passe au thème de la période ; vrai s'il vient de changer. Une seule tentative par période, réussie ou non."""
+    v = reglages()
+    reglage, defaut = THEMES[nom]
+    voulu, actuel = v.get(reglage) or defaut, v.get("STYLE") or "noctalia"
+    cle += ":" + voulu                              # autre thème choisi pour cette période : posé tout de suite
+    if lire_lignes(fichier_theme()) == [cle]:
+        return False
+    attente = lire_lignes(fichier_attente())
+    a_la_main = attente[1:2] == [cle] and attente[2:] != [actuel]         # un thème choisi pendant l'attente : il reste
+    change = False
+    if voulu != actuel and not a_la_main:
+        o = obstacle()
+        if o:
+            with open(fichier_attente(), "w", encoding="utf-8") as f:
+                f.write("\n".join((o, cle, actuel)))
+            return False
+        change = sortie(os.path.join(HOME, ".local/bin/nc-reglages"), "set", "STYLE", voulu, delai=300) is not None
+    oublier_theme()
+    with open(fichier_theme(), "w", encoding="utf-8") as f:
+        f.write(cle)
+    return change
+
+
 def creer_dossiers():
     """mkdir -p de « jour » et « nuit » dans FONDS_DOSSIER, puis xdg-open sur ce dossier. Refus (code 1) : dossier vide, absent
     ou qui n'est pas un dossier. Rien d'autre n'est créé ni lancé."""
@@ -210,6 +295,11 @@ def main(argv, maintenant=None):
     arg = argv[0] if argv else ""
     if arg == "creer-dossiers":
         return creer_dossiers()
+    os.makedirs(etat_dir(), exist_ok=True)
+    verrou = open(de_session("nc-fond-jour-nuit.lock"), "w")      # tenu jusqu'à la fin : le minuteur et l'île peuvent lancer
+    fcntl.flock(verrou, fcntl.LOCK_EX)                            # le script au même réveil
+    if reglages().get("THEMES_JOUR_NUIT") != "oui":
+        oublier_theme()                             # rallumé plus tard : le thème de la période est posé tout de suite
     marque = lire_marque()
     ancienne = marque[1] if len(marque) > 1 else ""
     if arg == "arreter":
@@ -231,18 +321,20 @@ def main(argv, maintenant=None):
         ecrire_imposition("" if voulu == "aucun" else voulu)
         arg = "force"
     v = reglages()
-    if v.get("FONDS_JOUR_NUIT", "non") != "oui" or not ecran_vu():
+    fonds, themes = v.get("FONDS_JOUR_NUIT") == "oui", v.get("THEMES_JOUR_NUIT") == "oui"
+    if not (fonds or themes) or not ecran_vu():
         return 0
     maintenant = maintenant or datetime.datetime.now()
     nom, prochaine = periode(maintenant)
     impose = lire_imposition()
     cle = nom + ":" + maintenant.date().isoformat() if nom == "jour" or maintenant.hour >= heures()[1] else \
         nom + ":" + (maintenant.date() - datetime.timedelta(days=1)).isoformat()
+    theme_change = themes and not voulu and basculer_theme(nom, cle)      # « imposer » (Modes) ne parle que du fond
     if impose:
         nom, cle = impose, "impose:" + impose
     dossier = os.path.expanduser(v.get("FONDS_DOSSIER") or "~/Pictures/Wallpapers")
     cle += ":" + dossier                    # autre dossier choisi : un autre fond, même dans la même période
-    if arg == "force" or (marque[:1] or [""])[0] != cle:
+    if fonds and (arg == "force" or theme_change or (marque[:1] or [""])[0] != cle):
         fond = choisir(dossier, nom, maintenant)
         if fond and appliquer(fond):
             noter_marque(cle, ancienne)
