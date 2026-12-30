@@ -62,7 +62,7 @@ class Carte(unittest.TestCase):
             root = home / "qml"; root.mkdir()
             (home / "runtime").mkdir(mode=0o700)
             preparer(home, etat)
-            for nom in ("ModeGraphique", "ConfirmationGpu", "Texte", "Ico"):
+            for nom in ("ModeGraphique", "ConfirmationGpu", "Ressort", "Texte", "Ico"):
                 shutil.copy2(QML / (nom + ".qml"), root)
             (root / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {readonly property bool sobre: true\n'
                                                ' function t(fr,en){return fr} function val(k,d){return d}}')
@@ -72,7 +72,7 @@ class Carte(unittest.TestCase):
                                                'readonly property color gris3:"#3a3a3c"; function rayon(b,w,h){return Math.min(b,Math.min(w,h)/2)}}')
             (root / "qmldir").write_text("\n".join(("singleton " if n in ("ModeGraphique", "Reglages", "Couleurs") else "")
                                                    + n + " 1.0 " + n + ".qml"
-                                                   for n in ("ModeGraphique", "ConfirmationGpu", "Texte", "Ico", "Reglages", "Couleurs")))
+                                                   for n in ("ModeGraphique", "ConfirmationGpu", "Ressort", "Texte", "Ico", "Reglages", "Couleurs")))
             (root / "shell.qml").write_text('''import QtQuick
 import QtQuick.Window
 import QtTest

@@ -1,5 +1,9 @@
 //@ pragma UseQApplication
 //@ pragma IconTheme NC
+//@ pragma Env QSG_USE_SIMPLE_ANIMATION_DRIVER=1
+// ↑ Animations en temps réel, une position par image de l'écran. Sinon Qt garde toute la session le pas de l'écran du
+// démarrage : après un passage de 60 à 240 Hz, 80 images par seconde seulement. Quickshell ne passe pas cette variable aux
+// applis lancées. Deux suites : le battement (Etat.qml) et les fenêtres immobiles (CadenceFenetre.qml).
 // nc-ile : l'île dynamique de noctalia-config, en Quickshell, par-dessus la barre de Noctalia.
 //   qs -c nc-ile                         lancer (service : nc-ile.service)
 //   qs -c nc-ile ipc call ile controle   ouvrir / fermer le panneau Centre de contrôle sur l'écran actif (Super + C)
@@ -22,6 +26,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import "DispositionPanneaux.js" as Disposition
 
 ShellRoot {
@@ -79,6 +84,23 @@ ShellRoot {
     function retenirIle() {
         for (const ile of ecransIle.instances) {
             if (ile.ouverte) ile.ouverteParSurvol = false
+        }
+    }
+    // Plafond d'images choisi dans les réglages (Cadence.qml) : ce point transparent bat à la fréquence de l'écran, les
+    // autres fenêtres attendent leur tour. Aucun point sans plafond.
+    Variants {
+        model: Cadence.plafond ? Quickshell.screens : []
+        PanelWindow {
+            id: battant
+            required property var modelData
+            screen: modelData
+            anchors { top: true; left: true }
+            implicitWidth: 1; implicitHeight: 1
+            exclusionMode: ExclusionMode.Ignore
+            color: "transparent"
+            mask: Region {}
+            WlrLayershell.namespace: "nc-cadence"
+            Connections { target: battant.contentItem.Window.window; function onAfterAnimating() { Cadence.battre() } }
         }
     }
     // Barre native : la bande optionnelle reste indépendante. En mode modulaire les réserves sont calculées par écran.

@@ -82,8 +82,8 @@ Item {
                 id: cmd
                 signal clic()
                 color: Etat.lecteur ? Couleurs.texte : Couleurs.gris4
-                scale: zoneClic.pressed ? 0.85 : 1
-                Behavior on scale { SpringAnimation { spring: 6; damping: 0.4 } }
+                scale: ressort.valeur
+                Ressort { id: ressort; cible: zoneClic.pressed ? 0.85 : 1; raideur: 6; amorti: 0.4 }
                 MouseArea { id: zoneClic; anchors.fill: parent; anchors.margins: -10; onClicked: cmd.clic() }
             }
             Commande { nom: "fast_rewind"; taille: 34; onClic: if (Etat.lecteur) Etat.lecteur.previous() }

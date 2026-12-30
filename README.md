@@ -287,6 +287,9 @@ barre haute. Quand l'île ou le tiroir JARVIS s'élargit, la barre réagit en GP
 défaut : clip progressif du titre puis glissement latéral borné et fondu ; ou `fondu` sur place), synchronisée avec
 `Mouvement.qml` (`ILE_ANIM`, `ILE_ANIM_VITESSE`, `ILE_ANIM_BATTERIE`, `ILE_ANIM_ECRANS`). `BARRE_CONTENU` choisit
 entre la composition complète du thème (`theme`) et la barre épurée (`minimale` : bureaux, île, réseau, son, batterie).
+Les animations de l'île, de la barre et des panneaux suivent la fréquence de l'écran (60, 144, 165, 240 Hz…), même quand
+elle change en cours de route ; `ILE_ANIM_IMAGES` (nc-reglages → Animations → Fluidité des animations) les plafonne à 120,
+60 ou 30 images par seconde. Un mouvement sans fin (logo qui tourne, onde) ne dépasse jamais 60.
 Les jauges CPU, RAM et disque du bureau lisent les mêmes mesures que celles de la barre, sans seconde sonde.
 Bluetooth et la zone de notification sont masqués si leurs modules Quickshell ne sont pas installés.
 

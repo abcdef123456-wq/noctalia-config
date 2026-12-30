@@ -137,8 +137,8 @@ Item {
                         width: Math.max(96, lb.implicitWidth + 30); height: 34; radius: Couleurs.rayon(17, width, height)
                         color: modelData.principal ? (zb.containsMouse ? Couleurs.texteDoux : Couleurs.texte)
                                                    : (zb.containsMouse ? Couleurs.gris3 : Couleurs.gris2)
-                        scale: zb.pressed ? 0.95 : 1
-                        Behavior on scale { enabled: !Reglages.sobre; SpringAnimation { spring: 6; damping: 0.45 } }
+                        scale: ressort.valeur
+                        Ressort { id: ressort; cible: zb.pressed ? 0.95 : 1; raideur: 6; amorti: 0.45; anime: !Reglages.sobre }
                         Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
                         Texte {
                             id: lb; anchors.centerIn: parent; text: b.modelData.texte

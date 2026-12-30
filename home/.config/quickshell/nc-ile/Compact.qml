@@ -283,10 +283,10 @@ Item {
             }
             Rectangle {
                 id: niveau
-                width: parent.width * Math.max(0, Math.min(1, jauge.valeur)); height: parent.height
+                width: ressortNiveau.valeur; height: parent.height
                 radius: jauge.editorial ? 0 : c.volumePetale ? Math.min(3, width / 2) : Couleurs.rayon(3, width, height)
                 color: c.volumePetale ? PetalePanneaux.accent : Couleurs.jauge
-                Behavior on width { SpringAnimation { spring: 5; damping: 0.5 } }
+                Ressort { id: ressortNiveau; cible: niveau.parent.width * Math.max(0, Math.min(1, jauge.valeur)); raideur: 5; amorti: 0.5 }
             }
             Rectangle {
                 visible: (jauge.oceanique || jauge.neutre || jauge.nocturne) && niveau.width > 0
@@ -447,7 +447,7 @@ Item {
                 nom: "arrow_downward"; taille: 17; color: c.accent
                 // Immobile en Économie ou sans effets (Reglages.sobre)
                 readonly property bool bouge: telechargement.montre && !Reglages.sobre
-                Pas { running: flecheTelechargement.bouge && Etat.ecranVu            // 30 images/s (voir Pas.qml)
+                Pas { running: flecheTelechargement.bouge && Etat.ecranVu            // voir Pas.qml
                       onTriggered: flecheTelechargement.y = -3 * Math.cos(2 * Math.PI * t / 1.2)
                       onRunningChanged: if (!running) flecheTelechargement.y = 0 }
             }
@@ -496,7 +496,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter; width: 10; height: 10; radius: 5; color: c.danger
             // Point rouge fixe en Économie ou sans effets (Reglages.sobre)
             readonly property bool clignote: video.montre && !Reglages.sobre
-            // 30 images/s (voir Pas.qml) ; à l'arrêt, le point redevient plein
+            // Voir Pas.qml ; à l'arrêt, le point redevient plein
             Pas { running: pointVideo.clignote && Etat.ecranVu
                   onTriggered: pointVideo.opacity = 0.675 + 0.325 * Math.cos(2 * Math.PI * t / 1.4)
                   onRunningChanged: if (!running) pointVideo.opacity = 1 }
@@ -543,7 +543,7 @@ Item {
             Ico { anchors.centerIn: parent; nom: "call"; taille: 17; color: c.vert; visible: Appel.icone === "" }
         }
         Texte { anchors.verticalCenter: parent.verticalCenter; text: Appel.dureeTexte; font.weight: Font.DemiBold; color: c.vert; font.family: c.police; font.features: { "tnum": 1 } }
-        // Niveau du micro : quatre barres (NiveauMicro.qml, 30 images/s pendant l'appel seulement)
+        // Niveau du micro : quatre barres (NiveauMicro.qml, pendant l'appel seulement)
         Row {
             visible: !Appel.muet; spacing: 2
             anchors.verticalCenter: parent.verticalCenter

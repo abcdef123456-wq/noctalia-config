@@ -12,6 +12,7 @@ import Quickshell.Hyprland
 
 PanelWindow {
     id: fen
+    CadenceFenetre {}
     required property var modelData
     screen: modelData
     readonly property bool ouverte: Etat.ecranOuvert === modelData.name
@@ -611,14 +612,14 @@ PanelWindow {
         readonly property bool montre: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
                                        && (Etat.cameraActive || (Etat.microActif && !Appel.enCours))
                                        && !retour.running && !retourRecherche.running      // pas avant que l'île ait fini de rétrécir
-        x: ile.x + ile.width + (pastilleAgentsSatellite.montre && !pastilleAgentsSatellite.aGauche ? pastilleAgentsSatellite.width + 8 : 0) + (bulle.montre ? 44 : 9)
+        x: ressortPoint.valeur
         y: ile.y + (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2
         width: 8; height: 8; radius: 4
         color: Etat.cameraActive ? Couleurs.vert : Couleurs.orange
         opacity: montre ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.duree; easing.type: fen.mouv.courbe } }
-        Behavior on x { enabled: !Notifs.enPause && fen.mouv.actif; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
+        Ressort { id: ressortPoint; cible: ile.x + ile.width + (pastilleAgentsSatellite.montre && !pastilleAgentsSatellite.aGauche ? pastilleAgentsSatellite.width + 8 : 0) + (bulle.montre ? 44 : 9); raideur: fen.mouv.raideur; amorti: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx; anime: !Notifs.enPause && fen.mouv.actif }
     }
 
     PastilleAgents {
@@ -650,9 +651,7 @@ PanelWindow {
         compacte: Couleurs.forme === "point" || placeActive < 96 || fen.modelData.width < 260
         hauteur: Math.max(24, Math.min(34, fen.hauteurPilule))
         actif: !!(Agents.panneauOuvert ?? false) && Agents.panneauEcran === fen.modelData.name
-        x: aGauche
-            ? Math.max(4, Math.min(fen.width - width - 6, bordGauchePilule - width - (montre ? 8 : 0)))
-            : Math.max(4, Math.min(fen.width - width - 6, bordDroitPilule + (montre ? 8 : -width)))
+        x: ressortPastille.valeur
         y: Math.max(0, ile.y + (ile.pointFerme ? (ile.height - height) / 2 : (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2))
         opacity: montre ? 1 : 0
         scale: montre ? 1 : 0.92
@@ -661,7 +660,12 @@ PanelWindow {
         onActiver: source => fen.basculerPanneauAgents(source)
         Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: fen.mouv.courbe } }
         Behavior on scale { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: Easing.OutCubic } }
-        Behavior on x { enabled: !Notifs.enPause && fen.mouv.actif && pastilleAgentsSatellite.visible; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
+        Ressort {
+            id: ressortPastille; raideur: fen.mouv.raideur; amorti: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx; anime: !Notifs.enPause && fen.mouv.actif && pastilleAgentsSatellite.visible
+            readonly property var p: pastilleAgentsSatellite
+            cible: Math.max(4, Math.min(fen.width - p.width - 6, p.aGauche ? p.bordGauchePilule - p.width - (p.montre ? 8 : 0)
+                                                                           : p.bordDroitPilule + (p.montre ? 8 : -p.width)))
+        }
         Behavior on y { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: Easing.OutCubic } }
     }
 
@@ -675,7 +679,7 @@ PanelWindow {
         readonly property bool montre: !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee && Etat.aMusique && !Appel.enCours
                                        && (minuteur || Terminal.enCours) && Etat.activiteType === ""
                                        && !retour.running && !retourRecherche.running
-        x: ile.x + ile.width + (pastilleAgentsSatellite.montre && !pastilleAgentsSatellite.aGauche ? pastilleAgentsSatellite.width + 8 : 0) + (montre ? 7 : -30)
+        x: ressortBulle.valeur
         y: ile.y + (fen.basAtlas ? ile.height - fen.hauteurPilule : 0) + (fen.hauteurPilule - height) / 2
         width: 30; height: 30; radius: 15
         color: PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.fond
@@ -683,7 +687,7 @@ PanelWindow {
         border.color: PetalePanneaux.filet
         opacity: montre ? 1 : 0
         visible: opacity > 0.01
-        Behavior on x { enabled: !Notifs.enPause && fen.mouv.actif; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
+        Ressort { id: ressortBulle; cible: ile.x + ile.width + (pastilleAgentsSatellite.montre && !pastilleAgentsSatellite.aGauche ? pastilleAgentsSatellite.width + 8 : 0) + (bulle.montre ? 7 : -30); raideur: fen.mouv.raideur; amorti: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx; anime: !Notifs.enPause && fen.mouv.actif }
         Behavior on opacity { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: fen.mouv.courbe } }
         Canvas {
             anchors.fill: parent
@@ -799,9 +803,8 @@ PanelWindow {
         readonly property bool spotOled: fen.oled && (fen.recherche || retourSpot)
         // Ces lanceurs révèlent une surface déjà à sa taille finale.
         readonly property bool spotFixe: fen.lanceurTailleFixe && fen.recherche && !fen.lanceurPropre
-        width: spotFixe ? cibleLargeur : dimensionAnimee ? Math.min(fen.largeurDisponible, spotOled ? Math.round(largeurCapsule) : largeurCapsule)
-            : cibleLargeur
-        height: spotFixe ? cibleHauteur : dimensionAnimee ? (spotOled ? Math.round(hauteurCapsule) : hauteurCapsule) : cibleHauteur
+        width: ressortLargeur.valeur
+        height: ressortHauteur.valeur
         // La page a 16 px de marge. Dans un quart de cercle, le retrait diagonal
         // minimal vaut r × (1 − 1/√2). Garder ses quatre coins dans le fond.
         // Seulement au-delà du rayon d'origine des pages (42) : en dessous, ⚙ et la navigation gardent leur
@@ -944,8 +947,15 @@ PanelWindow {
         readonly property bool capsuleAnimee: animer && (dimensionAnimee || fen.atlas)
         Behavior on largeurCapsule { enabled: ile.capsuleAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
         Behavior on hauteurCapsule { enabled: ile.capsuleAnimee; NumberAnimation { duration: ile.dureeCapsule; easing.type: Easing.OutCubic } }
-        Behavior on width { enabled: ile.animer && !ile.dimensionAnimee; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiL; epsilon: fen.mouv.epsilonPx } }
-        Behavior on height { enabled: ile.animer && !ile.dimensionAnimee; SpringAnimation { spring: fen.mouv.raideur; damping: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx } }
+        Ressort {
+            id: ressortLargeur; raideur: fen.mouv.raideur; amorti: fen.mouv.amortiL; epsilon: fen.mouv.epsilonPx; anime: ile.animer && !ile.dimensionAnimee
+            cible: ile.spotFixe || !ile.dimensionAnimee ? ile.cibleLargeur
+                : Math.min(fen.largeurDisponible, ile.spotOled ? Math.round(ile.largeurCapsule) : ile.largeurCapsule)
+        }
+        Ressort {
+            id: ressortHauteur; raideur: fen.mouv.raideur; amorti: fen.mouv.amortiH; epsilon: fen.mouv.epsilonPx; anime: ile.animer && !ile.dimensionAnimee
+            cible: ile.spotFixe || !ile.dimensionAnimee ? ile.cibleHauteur : ile.spotOled ? Math.round(ile.hauteurCapsule) : ile.hauteurCapsule
+        }
         Behavior on rayonAnime {
             enabled: ile.animer && !(PetalePanneaux.angulaire && fen.surfaceThematique)
             NumberAnimation { duration: fen.mouv.duree; easing.type: fen.mouv.courbe }
@@ -1554,10 +1564,10 @@ PanelWindow {
                 x: (ile.width - t.width) / 2 + 16
                 width: Math.max(0, t.width - 32 - Math.max(fen.points ? 22 : 0, boutonPage.width + boutonPage.anchors.rightMargin - 12))
                 height: t.height - 32
-                y: 16 + (index - Etat.vue) * (ile.height * 0.6)
+                y: ressortPage.valeur
                 // Glissement seulement d'une page montrée à une autre : à l'ouverture (« page », Spotlight vers une page),
                 // la page arrivait d'une place périmée, celle de la dernière page vue, et remontait en apparaissant
-                Behavior on y { enabled: fen.pageMontree && fen.mouv.actif && !Notifs.enPause; SpringAnimation { spring: 3.6; damping: 0.4 } }
+                Ressort { id: ressortPage; cible: 16 + (pageIle.index - Etat.vue) * (ile.height * 0.6); raideur: 3.6; amorti: 0.4; anime: fen.pageMontree && fen.mouv.actif && !Notifs.enPause }
                 // Le contenu apparaît quand l'île a presque sa taille ; s'efface dès qu'elle se referme ou change de page
                 opacity: !fen.capsuleActive && fen.ouverte && !fen.recherche && active && ile.height > t.height * 0.72 && chargeur.status === Loader.Ready ? 1 : 0
                 visible: opacity > 0.01

@@ -579,20 +579,15 @@ class AnimationsSobres(unittest.TestCase):
 
 
 class AnimationsFilDeRendu(unittest.TestCase):
-    """PERF-01 : les rotations sans fin des pages de l'île sont des RotationAnimator (fil de rendu), plus des
-    RotationAnimation (fil principal, une propriété QML réécrite à chaque image). L'étincelle de la pilule, toujours
-    affichée, tourne par Pas.qml à 30 images/s (ILE-GPU, tests/test_ile_cadence.py)."""
+    """PERF-01 : aucune rotation sans fin des pages de l'île n'est une RotationAnimation (une propriété QML réécrite à
+    chaque image de l'écran). L'anneau de l'orbe et l'étincelle de la pilule tournent par Pas.qml, 60 images/s au plus
+    (ILE-GPU, tests/test_ile_cadence.py) : un RotationAnimator redessine toutes les fenêtres de l'île à la fréquence de
+    l'écran."""
 
-    def test_rotations_sans_fin_en_animator(self):
-        import re
-        for nom in ("AssistantOrbe.qml",):
-            texte = (QML / nom).read_text()
-            self.assertNotRegex(texte, r"RotationAnimation\s+on\s+rotation", nom)
-            infinies = [m.start() for m in re.finditer(r"loops: Animation\.Infinite", texte)]
-            self.assertTrue(infinies, nom)
-            for debut in infinies:
-                bloc = texte[max(0, texte.rfind("{", 0, debut) - 40):debut]   # le type de l'animation et sa ligne
-                self.assertNotIn("RotationAnimation ", bloc, f"{nom} : {bloc.strip()}")
+    def test_rotations_sans_fin_par_pas(self):
+        orbe = (QML / "AssistantOrbe.qml").read_text()
+        self.assertNotIn("Animation.Infinite", orbe)
+        self.assertRegex(orbe, r"Pas \{ running: orbe\.mouvement; onTriggered: anneau\.rotation = ")
         etincelle = (QML / "Etincelle.qml").read_text()
         self.assertRegex(etincelle, r"Pas \{\s*running: e\.bouge && e\.tournante && Etat\.ecranVu\s*onTriggered: e\.rotation = \(e\.rotation \+ 360 \* interval / e\.dureeTour\)")
         self.assertIn('Reglages.val("ILE_ANIM_BATTERIE", "douces")', etincelle)

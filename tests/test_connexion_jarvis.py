@@ -36,7 +36,7 @@ class ConnexionJarvis(unittest.TestCase):
             (q / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {function t(fr,en){return fr} function val(k,d){return d}}')
             (q / "JarvisEtat.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property int actualisations: 0; function actualiser(){actualisations++}}')
             (q / "Etincelle.qml").write_text('import QtQuick\nItem {property real taille: 10; property bool tourne: false; property string agent: ""}')
-            noms = ["Reglages", "JarvisEtat", "Couleurs", "ConnexionJarvis", "Etincelle", "Texte", "Ico", "JarvisBouton"]
+            noms = ["Reglages", "JarvisEtat", "Couleurs", "ConnexionJarvis", "Etincelle", "Texte", "Ico", "JarvisBouton", "Ressort"]
             (q / "qmldir").write_text("\n".join(("singleton " if n in ("Reglages", "JarvisEtat", "Couleurs") else "") + n + " 1.0 " + n + ".qml" for n in noms))
             b = root / ".local/bin"; b.mkdir(parents=True)
             (b / "nc-assistant").write_text(FAUX); (b / "nc-assistant").chmod(0o755)

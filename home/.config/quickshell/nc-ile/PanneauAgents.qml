@@ -5,6 +5,7 @@ import "ThemeAgents.js" as ThemeAgents
 
 PanelWindow {
     id: fen
+    CadenceFenetre {}
     objectName: "nc-agents-fenetre"
 
     required property var ancre

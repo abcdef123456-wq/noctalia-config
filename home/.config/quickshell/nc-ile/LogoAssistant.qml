@@ -15,5 +15,7 @@ AnimatedSprite {
     interpolate: false
     smooth: true
     running: anime && visible
-    onRunningChanged: if (!running) currentFrame = 0
+    paused: true        // avancé par Pas.qml : seul, un AnimatedSprite redessine l'île à chaque image de l'écran pour 33 images par seconde
+    onRunningChanged: if (!running) { currentFrame = 0; horloge.t = 0 }
+    Pas { id: horloge; running: logo.running; onTriggered: logo.currentFrame = Math.floor(t * logo.frameRate) % logo.frameCount }
 }

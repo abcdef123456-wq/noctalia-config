@@ -569,7 +569,7 @@ class Ile(unittest.TestCase):
             (root / ".config/nc").mkdir(parents=True)
             (root / ".config/nc/reglages.conf").write_text("ILE_PAGE_CLAUDE=oui\n" + reglages)
             for nom in ("Agents", "Reglages", "Claude", "VueAgents", "LogoAgent", "ControleAction",
-                        "PetalePanneaux", "DemandeClaude", "Texte", "Ico", "Defilement", "Couleurs"):
+                        "PetalePanneaux", "DemandeClaude", "Ressort", "Texte", "Ico", "Defilement", "Couleurs"):
                 shutil.copy2(QML / (nom + ".qml"), root)
             shutil.copy2(QML / "ThemeAgents.js", root)
             (root / "Etincelle.qml").write_text("import QtQuick\nItem { property real taille: 16; property bool tourne: false; property string agent: \"claude\" }")
@@ -606,7 +606,7 @@ class Ile(unittest.TestCase):
             (root / "Resume.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject { property bool actif: false; property bool ouvert: false; property bool soir: false; property string salut: ""; property string court: ""; property var contenu: ({}) }")
             singletons = ("Agents", "Reglages", "Couleurs", "PetalePanneaux", "Etat", "Appel", "Terminal", "Resume", "Modes")
             (root / "qmldir").write_text("\n".join(("singleton " if n in singletons else "") + n + " 1.0 " + n + ".qml"
-                                                   for n in singletons + ("Claude", "VueAgents", "LogoAgent", "ControleAction", "DemandeClaude", "Texte", "Ico", "Defilement", "Etincelle")))
+                                                   for n in singletons + ("Claude", "VueAgents", "LogoAgent", "ControleAction", "DemandeClaude", "Ressort", "Texte", "Ico", "Defilement", "Etincelle")))
             (root / "shell.qml").write_text('''import QtQuick
 import QtQuick.Window
 import QtTest

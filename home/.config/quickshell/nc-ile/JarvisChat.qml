@@ -11,6 +11,7 @@ import Quickshell.Hyprland
 
 PanelWindow {
     id: fen
+    CadenceFenetre {}
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"

@@ -123,7 +123,11 @@ class LanceurFondu(unittest.TestCase):
             etape("true", "second lanceur pendant le premier", "var g = fabrique.createObject(racine); racine.deuxieme = g.demarrer(); g.destroy()"),
             etape("racine.deuxieme === false && pilule.opacity === 0", "deux lanceurs en même temps sur une pilule"),
             etape("true", "fermeture", "racine.f.fermer()"),
-            etape("racine.fini && pilule.opacity === 1", "pilule jamais rendue")],
+            etape("racine.fini && pilule.opacity === 1", "pilule jamais rendue"),
+            # fermeture coupée en route (le filet), puis rouvert : il repart de la pilule, pas de l'endroit où il était
+            etape("racine.f.p > 0.98", "le ressort n'arrive pas", "racine.f.demarrer()"),
+            etape("racine.depart === 0 && racine.f.p > 0.98", "ne repart pas de la pilule",
+                  "racine.f.fermer(); racine.f.finir(); racine.f.demarrer(); racine.depart = racine.f.p")],
             valeurs=self.OUI)
 
     def test_aucune_animation_en_boucle(self):

@@ -62,8 +62,8 @@ Item {
         anchors.right: parent.right; anchors.rightMargin: 18; y: 38
         width: Math.max(96, la.implicitWidth + 30); height: 34; radius: Couleurs.rayon(17, width, height)
         color: za.containsMouse ? Couleurs.gris3 : Couleurs.gris2
-        scale: za.pressed ? 0.95 : 1
-        Behavior on scale { enabled: !Reglages.sobre; SpringAnimation { spring: 6; damping: 0.45 } }
+        scale: ressort.valeur
+        Ressort { id: ressort; cible: za.pressed ? 0.95 : 1; raideur: 6; amorti: 0.45; anime: !Reglages.sobre }
         Texte {
             id: la; anchors.centerIn: parent; text: Reglages.t("Arrêter", "Stop")
             font.pixelSize: 13; font.weight: Font.DemiBold; color: Couleurs.texte

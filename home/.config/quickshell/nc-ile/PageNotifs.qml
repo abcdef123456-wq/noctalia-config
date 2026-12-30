@@ -389,8 +389,8 @@ Item {
                             color: survolCarte.hovered || choisie ? Couleurs.gris2 : Couleurs.carte
                             border.width: choisie ? 1.5 : 0; border.color: Couleurs.accent
                             Behavior on color { ColorAnimation { duration: 120 } }
-                            scale: zc.pressed ? 0.98 : 1
-                            Behavior on scale { SpringAnimation { spring: 6; damping: 0.45 } }
+                            scale: ressort.valeur
+                            Ressort { id: ressort; cible: zc.pressed ? 0.98 : 1; raideur: 6; amorti: 0.45 }
 
                             // Survol de la carte par un HoverHandler : il reste vrai sur les boutons d'action. Avec le
                             // survol du MouseArea, passer sur un bouton faisait disparaître la rangée, qui revenait aussitôt
