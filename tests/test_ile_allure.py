@@ -81,6 +81,7 @@ class HorsEcran(unittest.TestCase):
             {"ILE_POLICE": "Police Absente, " + cls.installee}, {"ILE_POLICE": " %s ,Autre" % cls.installee},  # 43 44
             {"ILE_POLICE": "Absente Une, Absente Deux"}, {"ILE_POLICE": ","},                   # 45 46
             {"ILE_POLICE": "Police Absente, Inter"}, {"ILE_POLICE": "Doto, " + cls.installee},   # 47 48
+            {"ILE_POLICE": "Orbitron, " + cls.installee},                                        # 49 (Synthwave)
         ]
         cls.r, _ = lancer_cas(cls.cas)
 
@@ -127,8 +128,9 @@ class HorsEcran(unittest.TestCase):
         # Liste : la première installée, espaces ignorés ; aucune : Adwaita Sans
         self.assertEqual([self.r[i]["police"] for i in (43, 44, 45, 46)],
                          [self.installee, self.installee, "Adwaita Sans", "Adwaita Sans"])
-        # Pilule et lanceur : la même, ou vide (leur police de remplacement) ; ni Inter en fin de liste (un secours), ni Doto
-        self.assertEqual([self.r[i]["panneaux"] for i in (22, 43, 44, 48, 23, 24, 45, 46, 47)], [self.installee] * 4 + [""] * 5)
+        # Pilule et lanceur : la même, ou vide (leur police de remplacement) ; ni Inter en fin de liste (un secours), ni Doto,
+        # ni Orbitron
+        self.assertEqual([self.r[i]["panneaux"] for i in (22, 43, 44, 48, 49, 23, 24, 45, 46, 47)], [self.installee] * 5 + [""] * 5)
 
     def test_animations(self):
         self.assertEqual(self.r[27], self.r[0])
