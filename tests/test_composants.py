@@ -183,7 +183,7 @@ class Plugins(Base):
                 etat.parent.mkdir(parents=True, exist_ok=True)
                 deja = re.findall(r'"([^"]+)"', etat.read_text()) if etat.exists() else []
                 etat.write_text("[plugins]\nenabled = [%s]\n" % ", ".join('"%s"' % x for x in deja + [argv[4]]))
-            return subprocess.CompletedProcess(argv, 0, b"", b"")
+            return subprocess.CompletedProcess(argv, 0, *(("", "") if k.get("text") else (b"", b"")))
         self.nc["appliquer_noctalia"].__globals__["subprocess"].run = staticmethod(run)
         return appels
 

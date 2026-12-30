@@ -17,7 +17,7 @@ APPLE = ENTETE + ('[lockscreen]\nblur_intensity = 0.35\ntransition = ["fade"]\n\
                   '[bar.default]\ncapsule = false\nbackground_opacity = 0.55\nposition = "top"\nmargin_edge = 0\nthickness = 40\n'
                   'margin_ends = 0\nradius = 0\npadding = 12\n\n'
                   '[widget.workspaces]\nstyle = "minimal"\nshow_labels = true\nlabel_source = "id"\nlabels_only_when_occupied = false\n'
-                  'occupied_color = "on_surface_variant"\n\n'
+                  'occupied_color = "on_surface_variant"\nempty_color = "outline"\n\n'
                   '[wallpaper]\ntransition = ["fade"]\ndirectory = "@FONDS@"\n\n'
                   '[wallpaper.automation]\nrecursive = true\n')
 OLED = ENTETE + ('[theme]\npure_black_dark = true\n\n'

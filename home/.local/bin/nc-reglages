@@ -3974,6 +3974,25 @@ def barre_aux_couleurs_du_fond(noct, clair):
     return noct
 
 
+# Noctalia 5.4.0 a renommé deux rôles de couleur (config_migrations.cpp) : l'ancien nom y fait afficher un rappel à l'écran, le
+# nouveau rend invalide toute la config des versions d'avant
+_ROLES_RENOMMES = {"surface_variant": "surface_container", "outline": "outline_variant"}
+
+
+def roles_renommes():
+    """_ROLES_RENOMMES pour Noctalia 5.4.0 ou plus ; vide avant, et si la version est inconnue (l'ancien nom marche partout)."""
+    v = re.search(r"(\d+)\.(\d+)", sortie(["noctalia", "--version"]))
+    return _ROLES_RENOMMES if v and (int(v[1]), int(v[2])) >= (5, 4) else {}
+
+
+def renommer_roles(v, noms):
+    if isinstance(v, dict):
+        return {k: renommer_roles(x, noms) for k, x in v.items()}
+    if isinstance(v, list):
+        return [renommer_roles(x, noms) for x in v]
+    return noms.get(v, v) if isinstance(v, str) else v
+
+
 def appliquer_noctalia(vals, bascule_explicite=False):
     # Le même verrou protège la demande et les deux sorties, y compris pendant les applications d’un thème.
     with verrou():
@@ -4167,11 +4186,14 @@ def _appliquer_noctalia(vals, bascule_explicite):
         if barre.get("thickness", 0) < 52:
             mettre("bar.default", "thickness", 52)
 
-    texte = None
-    if tables:
-        texte = "# Écrit par nc-reglages (tes réglages de Noctalia). Ne pas éditer : nc-reglages.\n"
-        for t, kv in tables.items():
-            texte += f"\n[{t}]\n" + "".join(f"{k} = {toml_val(v)}\n" for k, v in kv.items())
+    # Bureaux vides discrets : écrit ici et pas dans config.toml, le nom du rôle dépend de la version de Noctalia
+    tables.setdefault("widget.workspaces", {}).setdefault("empty_color", "outline")
+    noms = roles_renommes()
+    texte = "# Écrit par nc-reglages (tes réglages de Noctalia). Ne pas éditer : nc-reglages.\n"
+    for t, kv in tables.items():
+        if t.startswith(("bar.", "widget.")):
+            kv = renommer_roles(kv, noms)
+        texte += f"\n[{t}]\n" + "".join(f"{k} = {toml_val(v)}\n" for k, v in kv.items())
     publier_barres(ancien, texte, ancien_json, texte_json, generation, calques)
     # À chaque application (un thème change aussi le dossier des fonds, et le retour au dossier par défaut doit retirer
     # le drop-in) : nc-carousel-thumbs, qui lit le même dossier que Noctalia, met à jour la surveillance de son .path et

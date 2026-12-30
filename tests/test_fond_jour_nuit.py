@@ -347,7 +347,7 @@ class Rotation(Base):
             warnings.simplefilter("ignore", ResourceWarning)
             nc = runpy.run_path(str(REPO / "home/.local/bin/nc-reglages"))
             appliquer = nc["appliquer_noctalia"]
-            appliquer.__globals__["subprocess"] = type("S", (), {"run": staticmethod(lambda *a, **k: None)})
+            appliquer.__globals__["subprocess"] = type("S", (), {"run": staticmethod(lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))})
             for jn, attendu in (("oui", "enabled = false"), ("non", "enabled = true")):
                 appliquer({"FONDS_ROTATION": "oui", "FONDS_INTERVALLE": "10", "FONDS_DOSSIER": "~/x", "FONDS_JOUR_NUIT": jn})
                 toml = (self.home / ".config/noctalia/zy-reglages.toml").read_text()
