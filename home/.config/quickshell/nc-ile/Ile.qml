@@ -1331,7 +1331,7 @@ PanelWindow {
             }
             Loader {
                 anchors.fill: parent
-                active: fen.soleil && fen.recherche && fen.fonduSpot < 1
+                active: fen.soleil && !fen.lanceurPropre && fen.recherche && fen.fonduSpot < 1
                 sourceComponent: TracePlanCoupe { progression: fen.fonduSpot }
             }
             Repeater {

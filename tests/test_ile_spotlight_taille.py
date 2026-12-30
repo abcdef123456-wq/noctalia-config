@@ -22,6 +22,7 @@ ILE = DEPOT / "home/.config/quickshell/nc-ile/Ile.qml"
 SCENARIO = """
     var f = vs.instances[0], i = f.ilot, r = { cibleL: [], cibleH: [], largeurs: [], hauteurs: [] }
     function plus(ms, fn) { Qt.createQmlObject('import QtQuick; Timer { interval: ' + ms + '; running: true }', racine).triggered.connect(fn) }
+    plus(300, function() { PetalePanneaux.enPanne = Couleurs.themeActif })      // dessin commun : c'est la pilule qui grandit
     plus(600, function() {
         r.pilule = [i.width, i.height]
         i.cibleLargeurChanged.connect(function() { r.cibleL.push(Math.round(i.cibleLargeur)) })

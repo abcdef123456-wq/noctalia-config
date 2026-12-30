@@ -7,6 +7,7 @@ import Quickshell.Widgets
 
 Item {
     id: s
+    objectName: "nc-neutre-banniere"
     required property var banniere
 
     // ── Ce que lit Ile.qml ──
@@ -14,6 +15,7 @@ Item {
     readonly property int hauteurVoulue: 5 + 62 + rabat + 4
 
     PaletteClairNeutre { id: c }
+    readonly property color papier: c.papier
     readonly property int rabat: banniere.boutons.length > 0 ? boutons.height + 10 : 0
     readonly property bool long: texte.lineCount > 1        // deux lignes de texte : l'appli prend la place de l'heure, la taille ne change pas
 

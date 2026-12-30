@@ -52,7 +52,6 @@ SCENARIO = r'''
     property bool etroit: false
     property point posHeure
     property point posCadre
-    property bool entreeVue: false
     Ile { id: fen; visible: true; modelData: ({ name: "TEST", width: test.etroit ? 208 : 800, height: 720 }) }
     Parametres { id: prefs; ileOuverte: fen.ouverte }
     PanneauControle { id: centre; visible: Etat.controleOuvert; implicitWidth: 900; implicitHeight: 650 }
@@ -60,6 +59,7 @@ SCENARIO = r'''
     Component.onCompleted: reglages()
     function reglages() { prefs.afficher("TEST"); prefs.allerSection("ile") }
     function chercher(nom) { return trouver(fen.contentItem, nom) }
+    function lanceur() { let x = chercher("nc-spotlight-champ"); while (x && !(x.resultats && x.valider)) x = x.parent; return x }
     function element(nom) { return chercher("nc-tokyo-" + nom) }
     function cliquer(item, fraction = .5) { souris.mouseClick(item, item.width * fraction, item.height / 2) }
     function pos(item, x = 0, y = 0) { return item.mapToItem(fen.contentItem, x, y) }
@@ -140,18 +140,13 @@ SCENARIO = r'''
                 if (!verifier(fen.recherche && fen.fonduSpot < 1, "la loupe n'a pas démarré le glissement")) return
                 posCadre = Qt.point(cadre.xEcran, cadre.yEcran)
             } else if (etape === 9) {
-                const fond = chercher("nc-spotlight-enseigne"), champ = chercher("nc-spotlight-champ")
-                if (!fond?.visible) return
-                const entree = pos(fond).x - pos(cadre).x
-                if (entree > 1 && entree < cadre.width - 1) entreeVue = true
-                if (!verifier(fond.parent.opacity === 1 && fond.parent.scale === 1 && cadre.color.a === 0 && cadre.clip
-                    && fond.height === cadre.height && fond.width === cadre.width && cadre.width === 208
-                    && cadre.xEcran === posCadre.x && cadre.yEcran === posCadre.y, "le cadre du lanceur n’est pas fixe")) return
+                const champ = chercher("nc-spotlight-champ")
                 if (fen.fonduSpot < 1 || !champ?.activeFocus) return
-                if (!verifier(entreeVue && Math.abs(entree) < 1 && Qt.colorEqual(fond.color, "#1a1b26"), "arrivée par le bord droit")) return
+                if (!verifier(fen.ilePropre && lanceur().presentation && cadre.xEcran === posCadre.x && cadre.yEcran === posCadre.y,
+                    "la ligne de train s’ouvre sans déplacer la pilule")) return
                 champ.text = "fir"
             } else if (etape === 10) {
-                const panneau = chercher("nc-spotlight-enseigne")?.parent
+                const panneau = lanceur()
                 if (!panneau || panneau.resultats.length < 2) return
                 if (!verifier(panneau.resultats[0].titre === "Firefox", "résultats d’applications")) return
                 souris.keyClick(Qt.Key_Down)
