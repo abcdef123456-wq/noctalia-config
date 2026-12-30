@@ -1,0 +1,4 @@
+Polices du thème Dracula : versions réduites et renommées de polices libres (licence OFL.txt, copyright dans chaque fichier).
+nc-gotique.ttf, nc-gotique-demi-gras.ttf, nc-gotique-fine.ttf : d'après Grenze Gotisch 1.002 (Omnibus-Type,
+github.com/Omnibus-Type/Grenze-Gotisch), figée aux graisses 400, 600 et 250 (chiffres seuls), lettres latines, chiffres alignés.
+nc-grenze.ttf, nc-grenze-demi-gras.ttf : d'après Grenze 1.003 (Omnibus-Type), figée aux graisses 400 et 600, lettres latines.
