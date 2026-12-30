@@ -1,0 +1,6 @@
+Chiffres de l'heure du thème Apple (écran de verrouillage), d'après Inter Display, version 4, de Rasmus Andersson :
+https://github.com/rsms/inter, licence SIL OFL 1.1 (OFL.txt, à côté). Seulement 0 à 9 et les deux-points, étirés en hauteur
+sans épaissir leurs traits horizontaux, sous le nom « NC Apple Heure ».
+
+nc-apple-heure.ttf      NC Apple Heure, demi-gras (600)
+nc-apple-heure-fin.ttf  NC Apple Heure, maigre (300), pour l'horloge « fine »
