@@ -51,13 +51,13 @@ class Apple(Tailles, unittest.TestCase):
     THEME = "apple"
 
 
-def verrou(theme, fond="", message="", couleur="", surface="#1c1c1e", heure="12"):
+def verrou(theme, fond="", message="", couleur="", surface="#1c1c1e", encre="#f5f5f7", heure="12"):
     """L'image du verrou d'un thème, sur un fond d'écran d'une couleur donnée (vide : inconnue)."""
     code = """local fond = arg[2]
 if fond ~= "" then noctalia = { expandPath = function(x) return x end, readFile = function() return fond end } end
-io.write(dofile(arg[1]).svg({ couleurs = { mSurface = arg[5], mOnSurface = "#f5f5f7", mPrimary = "#0a84ff" }, reglages = { VERROU_COULEUR = arg[4] }, message = arg[3], heure = arg[6], minute = "53",
+io.write(dofile(arg[1]).svg({ couleurs = { mSurface = arg[5], mOnSurface = arg[7], mPrimary = "#0a84ff" }, reglages = { VERROU_COULEUR = arg[4] }, message = arg[3], heure = arg[6], minute = "53",
   jour = "lundi", mois = "mai", semaine = 18, t = { day = 1, month = 5, yday = 121, year = 2026, hour = tonumber(arg[6]), min = 53, wday = 2 }, accentTexte = "#0a84ff", tr = function(fr) return fr end }))"""
-    r = subprocess.run([P.LUA, "-", str(P.VERROU / f"verrou-{theme}.luau"), fond, message, couleur, surface, heure], check=False, input=code,
+    r = subprocess.run([P.LUA, "-", str(P.VERROU / f"verrou-{theme}.luau"), fond, message, couleur, surface, heure, encre], check=False, input=code,
                        capture_output=True, text=True, timeout=20)
     if r.returncode or r.stderr:
         raise AssertionError(r.stderr)
