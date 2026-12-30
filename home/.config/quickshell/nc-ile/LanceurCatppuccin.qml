@@ -14,7 +14,7 @@ Item {
     readonly property Item placeChamp: saisie
     readonly property font policeChamp: Qt.font({ family: c.police, weight: Font.ExtraBold, pixelSize: 21 })
     readonly property color encreInvite: c.sec
-    readonly property Component curseur: Rectangle { width: 2; radius: 1; color: c.trait; visible: p.lanceur.actif && p.lanceur.q !== "" }
+    readonly property Component curseur: Item { width: 3; Rectangle { x: 1; y: 2; width: 2; height: parent.height - 4; radius: 1; color: c.trait; visible: p.lanceur.actif && p.lanceur.q !== "" } }
 
     PaletteCatppuccin { id: c }
     // Dessinée à sa taille : 680 px de large avec son ombre ; moins sur un petit écran
