@@ -83,7 +83,8 @@ MARGE = 24
 MARGE_CARTE = 1
 ACTIONS = {
     "fermee": "",
-    "carte": "",
+    # Un rectangle opaque aux coins droits fait sortir Qt software en RGB (coins noirs) : à peine transparent, il garde l'alpha
+    "carte": "vs.instances[0].ilot.opacity = 0.9999",
     "musique": "",
     "survol": "vs.instances[0].survolTenu = true",
     "volume": 'Etat.pret = true; Etat.activite("volume", 60000)',
@@ -248,13 +249,9 @@ def preparer(root, etat, reglages, palette):
     if etat == "carte":
         f = ile / "Etat.qml"
         t, n = re.subn(r"var d = new Date\(\); maintenant = d", "var d = new Date(2026, 0, 1, 12, 30); maintenant = d", f.read_text())
-        # Un rectangle opaque aux coins droits fait sortir Qt software en RGB (coins noirs) : à peine transparent, il garde l'alpha
-        g = ile / "Ile.qml"
-        u, m = re.subn(r"opacity: fen\.pilCachee \? 0 : 1\b", "opacity: fen.pilCachee ? 0 : 0.9999", g.read_text())
-        if (n, m) != (1, 1):
-            raise SystemExit("rendu-ile : l'heure d'Etat.qml ou l'opacité d'Ile.qml a changé, l'image des cartes ne se fait plus")
+        if n != 1:
+            raise SystemExit("rendu-ile : l'heure d'Etat.qml a changé, l'image des cartes ne la fige plus")
         f.write_text(t)
-        g.write_text(u)
     if etat == "epinglee":
         # image d'essai (dégradé 1200 x 700, plus grande que la borne de 40 % de l'écran factice) au nom que l'île accepte ;
         # le ménage du démarrage est retiré de la copie, sinon il l'effacerait avant l'épinglage
@@ -402,8 +399,9 @@ def rendre(etat, sortie, reglages, palette, polices=None, echelle=1):
     """Un qs par état ; Qt sort parfois du RGB (coins noirs) : jusqu'à 3 essais. Retourne (chemin du PNG ou None, journal)."""
     journal = ""
     for k in range(3):
-        # dernier essai : Qt s'obstine en RGB (île carrée et opaque), on refait l'alpha d'après le cadre
-        png, journal = essai(etat, sortie, reglages, palette, polices, echelle, k == 2)
+        # dernier essai : Qt s'obstine en RGB (île carrée et opaque), on refait l'alpha d'après le cadre ; pas pour une image
+        # livrée, elle aurait des coins noirs
+        png, journal = essai(etat, sortie, reglages, palette, polices, echelle, k == 2 and etat != "carte")
         if png and (etat in SANS_ALPHA or png_valide(png)):
             return png, journal
     return None, "PNG sans transparence (RGB au lieu de RGBA) après 3 essais\n" + journal

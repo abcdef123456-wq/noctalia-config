@@ -270,7 +270,7 @@ class ImagesDesIles(unittest.TestCase):
                     self.assertEqual(set(a_refaire()), attendu, fichier)
 
     def test_la_copie_a_photographier_se_prepare(self):
-        """Sans rendu : l'heure figée et l'alpha se posent encore dans Etat.qml et Ile.qml."""
+        """Sans rendu : l'heure figée se pose encore dans Etat.qml."""
         with tempfile.TemporaryDirectory(prefix="nc-choixtheme-") as d:
             ile = self.outil["preparer"](Path(d), "carte", None, None)
             self.assertIn("new Date(2026, 0, 1, 12, 30)", (ile / "Etat.qml").read_text())
