@@ -1,9 +1,9 @@
-"""Fonds d'écran du dépôt (home/Pictures/Wallpapers) : taille minimale, crédits des fonds de thème, anciens fonds figés.
+"""Fonds d'écran du dépôt (home/Pictures/Wallpapers) : taille minimale, un crédit pour chaque image.
 
 - Sans dépendance : la taille est lue dans l'en-tête (JPEG SOFn, PNG IHDR, WebP VP8 / VP8L / VP8X).
-- Règles : toute image fait au moins 2560 x 1600 ; une image d'un sous-dossier (fond de thème) a sa ligne dans
-  CREDITS.tsv avec les 4 champs et une licence connue ; une image à la racine est un ancien fond sans crédit,
-  listé ici ; chaque ligne de CREDITS.tsv désigne un fichier existant.
+- Règles : toute image, à la racine (thème de base) comme dans un sous-dossier (autres thèmes), fait au moins
+  2560 x 1600 et a sa ligne dans CREDITS.tsv avec les 4 champs et une licence connue ; chaque ligne de CREDITS.tsv
+  désigne un fichier existant ; les 14 anciens fonds sans crédit, retirés du dépôt, n'y reviennent pas.
 - Le lecteur d'en-tête est vérifié sur de petits fichiers fabriqués à la main, dans un dossier temporaire.
 """
 import struct
@@ -19,7 +19,7 @@ ENTETE = "fichier\tsource\tauteur\tlicence"
 MIN_LARGEUR, MIN_HAUTEUR = 2560, 1600
 EXTENSIONS_IMAGE = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".avif", ".jxl")
 LICENCES = {"Domaine public", "CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "Unsplash", "Pexels", "Pixabay", "généré par noctalia-config"}
-# Les 14 anciens fonds à la racine : sans crédit, hors des thèmes. Liste figée : un ajout ou un retrait se fait ici.
+# Les 14 anciens fonds de la racine, sans crédit, retirés du dépôt (ils restent sur les PC qui les ont). Liste figée.
 ANCIENS_SANS_CREDIT = [
     "astronaut-dark-5120x2880-22768.jpg",
     "bmw-m4-coupe-8k-7680x4320-24121.jpg",
@@ -98,7 +98,7 @@ def manque_taille(dossier):
 
 
 def sans_credit(dossier):
-    """Images des sous-dossiers sans ligne complète (4 champs non vides, licence connue) dans CREDITS.tsv."""
+    """Images sans ligne complète (4 champs non vides, licence connue) dans CREDITS.tsv."""
     dossier = Path(dossier)
     lignes = {}
     for champs in lire_credits(dossier):
@@ -106,20 +106,9 @@ def sans_credit(dossier):
     problemes = []
     for p in images(dossier):
         rel = p.relative_to(dossier).as_posix()
-        if "/" not in rel:
-            continue
         ok = [c for c in lignes.get(rel, []) if len(c) == 4 and all(c) and c[3] in LICENCES]
         if not ok:
             problemes.append(f"{rel} : pas de ligne complète dans {CREDITS}")
-    return problemes
-
-
-def racine_hors_liste(dossier):
-    """Images à la racine absentes de ANCIENS_SANS_CREDIT, ou entrées de la liste qui n'existent plus."""
-    dossier = Path(dossier)
-    racine = sorted(p.name for p in dossier.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONS_IMAGE)
-    problemes = [f"{nom} : image à la racine hors de la liste figée" for nom in racine if nom not in ANCIENS_SANS_CREDIT]
-    problemes += [f"{nom} : dans la liste figée, mais absente" for nom in ANCIENS_SANS_CREDIT if nom not in racine]
     return problemes
 
 
@@ -167,11 +156,14 @@ class FondsDuDepot(unittest.TestCase):
     def test_toutes_les_images_font_au_moins_2560_par_1600(self):
         self.assertEqual(manque_taille(FONDS), [])
 
-    def test_chaque_image_de_sous_dossier_a_son_credit(self):
+    def test_chaque_image_a_son_credit(self):
         self.assertEqual(sans_credit(FONDS), [])
 
-    def test_anciens_fonds_de_la_racine_figes(self):
-        self.assertEqual(racine_hors_liste(FONDS), [])
+    def test_les_anciens_fonds_sans_credit_ne_reviennent_pas(self):
+        self.assertEqual([nom for nom in ANCIENS_SANS_CREDIT if (FONDS / nom).exists()], [])
+
+    def test_le_theme_de_base_a_ses_fonds(self):
+        self.assertGreaterEqual(len([p for p in images(FONDS) if p.parent == FONDS]), 6)
 
     def test_chaque_ligne_de_credits_designe_un_fichier(self):
         self.assertEqual(credits_fantomes(FONDS), [])
@@ -205,11 +197,14 @@ class LecteurEtControle(unittest.TestCase):
         self.assertEqual(len(manque_taille(self.d)), 1)
         self.assertIn("petite.png", manque_taille(self.d)[0])
 
-    def test_controle_voit_un_sous_dossier_sans_credit(self):
+    def test_controle_voit_une_image_sans_credit(self):
         (self.d / "theme").mkdir()
         (self.d / "theme" / "f.webp").write_bytes(webp(b"VP8L", 2560, 1600))
         (self.d / CREDITS).write_text(ENTETE + "\n", encoding="utf-8")
-        self.assertEqual(sans_credit(self.d), ["theme/f.webp : pas de ligne complète dans CREDITS.tsv"])
+        (self.d / "racine.jpg").write_bytes(jpeg(2560, 1600))
+        self.assertEqual(sans_credit(self.d), ["racine.jpg : pas de ligne complète dans CREDITS.tsv",
+                                               "theme/f.webp : pas de ligne complète dans CREDITS.tsv"])
+        (self.d / "racine.jpg").unlink()
         (self.d / CREDITS).write_text(ENTETE + "\ntheme/f.webp\tsrc\tauteur\tPexels\n", encoding="utf-8")
         self.assertEqual(sans_credit(self.d), [])
         (self.d / CREDITS).write_text(ENTETE + "\ntheme/f.webp\tsrc\t\tPexels\n", encoding="utf-8")
