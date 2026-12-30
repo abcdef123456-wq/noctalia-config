@@ -11,6 +11,7 @@
 - une notification remplacée par une plus petite (94 -> 56 px) ou plus grande (56 -> 94 px) : le contenu ne
   disparaît pas, ni ne change brusquement d'échelle, le rayon ne saute pas ;
 - pendant les 400 ms où la bannière partie reste dessinée, ni clic ni survol ne lui parviennent.
+Il s'agit du dessin commun : celui des thèmes personnels, et le secours des thèmes livrés, qui ont chacun le leur.
 Chaque image rendue est relevée (frameSwapped) ; aucune vraie session ni vraie notification n'est touchée.
 Réglages de l'essai : ILE_ANIM=doux, ILE_ANIM_VITESSE=150, ILE_BANNIERE_DUREE=4."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
@@ -51,6 +52,7 @@ SCENARIO = """
     }
     var notif = { id: "essai", synthetique: true, appName: "Messagerie", summary: "Camille", body: "On se retrouve à 18 h ?",
                   image: "", appIcon: "", desktopEntry: "", urgency: 1, actions: [], resident: false, hasInlineReply: false, hints: {} }
+    plus(200, function() { PetalePanneaux.enPanne = Couleurs.themeActif })      // dessin commun, pas celui du thème
     plus(300, function() {
         fenetre.w.frameSwapped.connect(releve)
         capsule = i.children.find(x => x.sourceComponent !== undefined && x.active && x.item && x.item.hauteurRepos !== undefined) || null
@@ -216,6 +218,7 @@ SUITES = """
             plus(500, function() { r.survol.push(Notifs.survol); r.lus = Object.keys(Notifs.lus) })
         }
     ]
+    plus(200, function() { PetalePanneaux.enPanne = Couleurs.themeActif })      // dessin commun, pas celui du thème
     plus(300, function() { fenetre.w.frameSwapped.connect(releve); trouverCapsule() })
     var minuteur = Qt.createQmlObject('import QtQuick; Timer { interval: 900; repeat: true; running: true }', racine)
     minuteur.triggered.connect(function() {
