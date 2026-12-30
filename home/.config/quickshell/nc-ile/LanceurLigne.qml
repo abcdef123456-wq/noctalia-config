@@ -53,6 +53,7 @@ Rectangle {
                 text: ligne.modelData.emoji || ""; font.pixelSize: ligne.atlas ? 17 : 22 }
     }
     Texte {
+        id: titre
         visible: !ligne.confirme
         anchors.left: ic.right; anchors.leftMargin: 5; anchors.verticalCenter: parent.verticalCenter
         width: Math.max(0, sous.x - x - (ligne.atlas ? 8 : 12))
@@ -60,12 +61,16 @@ Rectangle {
         text: ligne.modelData.titre; font.pixelSize: ligne.atlas ? 13 : 14; font.weight: Font.Medium
         font.family: ligne.atlas ? PetalePanneaux.titre : Couleurs.police; color: ligne.encre
     }
+    // Pas titre.implicitWidth : elle bouge avec la largeur d'un texte coupé (« Binding loop »)
+    TextMetrics { id: mesure; font: titre.font; text: titre.text }
     Texte {
         id: sous
         visible: !ligne.confirme
         anchors.right: parent.right; anchors.rightMargin: (ligne.atlas ? 8 : 12) + (moins.visible ? moins.width + 10 : 0)
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, ligne.atlas ? parent.width * 0.44 : 190)
+        // La place qu'un titre court laisse, sinon l'aide (« ↵ · Alt P… ») était coupée
+        width: Math.min(implicitWidth, Math.max(ligne.atlas ? parent.width * 0.44 : 190,
+                                                parent.width - anchors.rightMargin - titre.x - Math.ceil(mesure.advanceWidth) - (ligne.atlas ? 8 : 12)))
         textFormat: Text.PlainText
         text: ligne.modelData.sous + (ligne.choisi ? "  ·  " + (ligne.modelData.aide || "↵") : "")
         secondaire: true; font.pixelSize: ligne.atlas ? 11 : 12
