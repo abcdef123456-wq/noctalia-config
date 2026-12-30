@@ -339,6 +339,11 @@ sortante est conservée. En particulier, l'activation ne masque pas Noctalia si 
   `jour` et `nuit` dans le dossier des fonds d'écran ; le fond change à 7 h et à 19 h (`nc-fond-jour-nuit`, par `noctalia msg wallpaper-set`,
   donc les couleurs suivent). Il passe devant le changement automatique de fond, coupé alors. Un seul minuteur systemd de session est posé
   jusqu'à la prochaine bascule, rien ne tourne entre deux ; rien écran éteint ou verrouillé, rattrapage au réveil. Aucun appel réseau.
+- **Thème du jour et thème de la nuit** (`nc-reglages` → Apparence, réglage `THEMES_JOUR_NUIT`, désactivé par défaut ; `THEME_JOUR`,
+  Sakura par défaut, et `THEME_NUIT`, Tokyo Night par défaut) : le thème change aux mêmes heures que le fond, par le même minuteur, comme
+  si tu l'avais choisi (`nc-reglages set STYLE`), avec ses fonds et sa transition. Un thème choisi à la main reste jusqu'à la bascule
+  suivante. Pendant le mode jeu, le mode Présentation, un partage d'écran ou une fenêtre en plein écran, il attend la fin. Avec
+  `FONDS_JOUR_NUIT`, le fond du jour ou de la nuit passe devant celui du thème. Un thème supprimé laisse celui en place.
 - **Rappel de débrancher** (`nc-reglages` → Énergie, réglage `BAT_RAPPEL_80`, désactivé par défaut, seuil `BAT_RAPPEL_SEUIL`, 80 % par défaut) :
   pendant la charge, une seule notification douce quand la batterie atteint le seuil, puis plus rien avant le prochain branchement.
   Lu par l'île sur les changements d'état d'UPower, sans sondage. Pas de rappel avec une limite de charge matérielle active, ni sans
