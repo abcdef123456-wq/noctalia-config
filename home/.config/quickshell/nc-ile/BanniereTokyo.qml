@@ -27,13 +27,17 @@ Item {
     readonly property real descente: (1 - Math.pow(1 - part(arrivee, 0, 260), 3)) * (1 - Math.pow(part(banniere.sortie * 360, 0, 190), 2))
     readonly property real defile: 1 - Math.pow(1 - part(arrivee, 110, 350), 3)
 
-    // ── Les boutons, rangés sur la largeur du boîtier : chacun prend sa part de ce qui reste ──
+    // ── Les boutons, rangés sur la largeur du boîtier : chacun prend sa part de ce qui reste ; un peu plus petits s'il le faut
+    //    pour tenir sur une rangée (les six d'une capture) ──
     FontMetrics { id: lettres; font.family: c.points; font.pixelSize: 14 }
+    // lettres.font lu exprès : QML ne suit pas advanceWidth(), et mesurait avant que la police soit posée
+    function naturelle(texte, taille) { return Math.min(384, Math.ceil(lettres.advanceWidth(texte) * taille / lettres.font.pixelSize) + 14) }
+    readonly property int tailleBouton: [14, 13, 12, 11].find(t => banniere.boutons.reduce((s, b) => s + naturelle(b.text, t) + 4, 0) <= 388) ?? 14
     readonly property var rangees: {
         const r = []
         let reste = 0
         for (const b of banniere.boutons) {
-            const l = Math.min(384, Math.ceil(lettres.advanceWidth(b.text)) + 16)
+            const l = naturelle(b.text, tailleBouton)
             if (r.length === 0 || l + 4 > reste) { r.push([]); reste = 388 }
             r[r.length - 1].push({ bouton: b, l: l })
             reste -= l + 4
@@ -135,8 +139,8 @@ Item {
                         readonly property bool pleine: zone.containsMouse || (p.banniere.boutons.length < 3 && index === 0 && rangee.index === 0)
                         x: modelData.x; width: modelData.l; height: 28; radius: 4
                         color: pleine ? p.accent : c.ecran; border.width: 1.5; border.color: p.accent
-                        Points { anchors.fill: parent; anchors.leftMargin: 6; anchors.rightMargin: 6; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                 text: touche.modelData.bouton.text; font.pixelSize: 14; color: touche.pleine ? c.ecran : p.accent; style: touche.pleine ? Text.Normal : Text.Outline }
+                        Points { anchors.fill: parent; anchors.leftMargin: 5; anchors.rightMargin: 5; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                 text: touche.modelData.bouton.text; font.pixelSize: p.tailleBouton; color: touche.pleine ? c.ecran : p.accent; style: touche.pleine ? Text.Normal : Text.Outline }
                         MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: p.banniere.agir(touche.modelData.bouton) }
                     }
                 }
