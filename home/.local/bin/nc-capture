@@ -14,7 +14,7 @@
 #                                  (« …-habillee.png », l'original n'est jamais touché) ; bouton « Habiller » de la notification
 #   nc-capture epingler [FICHIER]  garde la capture (ou une zone choisie) dans une petite fenêtre qui reste visible ;
 #                                  Échap ou clic droit la ferme et efface sa copie ; bouton « Épingler » de la notification
-# Avec Cloud JARVIS (CLOUD_JARVIS=oui, PC associé) : bouton « Envoyer au cloud », dans le dossier « Captures » du cloud.
+# Avec Cloud JARVIS (CLOUD_JARVIS=oui, PC associé) : bouton « Cloud », qui l'envoie dans le dossier « Captures » du cloud.
 set -uo pipefail
 # Captures et dossier privés : lisibles par toi seul (0600 / 0700), pas par les autres comptes du PC
 umask 077
@@ -289,7 +289,7 @@ if [ "$(reglage CAPTURES_COPIER)" = non ]; then
 elif ! outil_ok wl-copy; then
   copiee=0; manque wl-copy wl-clipboard
 elif ! wl-copy --type image/png < "$fichier" 2>/dev/null; then
-  copiee=0        # la copie a échoué : la notification ne dit pas « Copiée aussi » à tort
+  copiee=0        # la copie a échoué : la notification ne dit pas « Copiée » à tort
 fi
 
 # Swappy, au moment de l'ouvrir : enregistre la version annotée dans le même dossier. Seules ces deux clés sont réglées,
@@ -332,23 +332,23 @@ fi
 # Notification avec la capture (sauf si coupée : CAPTURES_NOTIF) ; clic : l'annoter dans Swappy (attente en arrière-plan,
 # le raccourci rend la main)
 [ "$(reglage CAPTURES_NOTIF)" = non ] && exit 0
-# Sans swappy : pas de bouton Annoter
+# Sans swappy : pas de bouton Annoter. Textes et boutons courts : une ligne, une seule rangée dans la notification
 annoter=()
 if outil_ok swappy; then annoter=(-A "default=$(t "Annoter" "Annotate")"); fi
-if [ "$copiee" = 1 ]; then texte="$(t "Copiée aussi : Ctrl + V pour la coller." "Also copied: Ctrl + V to paste it.")"; else texte=""; fi
+if [ "$copiee" = 1 ]; then texte="$(t "Copiée : Ctrl + V." "Copied: Ctrl + V.")"; else texte=""; fi
 if [ "${#annoter[@]}" -gt 0 ]; then
-  texte="${texte:+$texte }$(t "Clic pour l'annoter." "Click to annotate.")"
+  texte="${texte:+$texte }$(t "Clic : annoter." "Click to annotate.")"
 else
-  texte="${texte:+$texte }$(t "Pour annoter : installe le paquet « swappy »." "To annotate: install the package “swappy”.")"
+  texte="${texte:+$texte }$(t "Annoter : installe swappy." "To annotate: install swappy.")"
 fi
-# « Demander à l'IA » : seulement si l'IA est permise (nc-ia actif) et l'explication des captures pas coupée
+# « IA » (la capture expliquée) : seulement si l'IA est permise (nc-ia actif) et l'explication des captures pas coupée
 ia=()
-if [ "$(reglage IA_CAPTURE)" != non ] && "$HOME/.local/bin/nc-ia" disponible 2>/dev/null; then ia=(-A "ia=$(t "Demander à l'IA" "Ask the AI")"); fi
-# « Envoyer au cloud » : seulement avec CLOUD_JARVIS=oui et ce PC associé (le fichier local d'association, aucun appel réseau)
+if [ "$(reglage IA_CAPTURE)" != non ] && "$HOME/.local/bin/nc-ia" disponible 2>/dev/null; then ia=(-A "ia=$(t "IA" "AI")"); fi
+# « Cloud » (l'y envoyer) : seulement avec CLOUD_JARVIS=oui et ce PC associé (le fichier local d'association, aucun appel réseau)
 cloud=()
 if [ "$(reglage CLOUD_JARVIS)" = oui ] && [ -x "$HOME/.local/bin/nc-cloud" ] \
    && [ -f "${XDG_STATE_HOME:-$HOME/.local/state}/nc-cloud/appareil.json" ]; then
-  cloud=(-A "cloud=$(t "Envoyer au cloud" "Send to cloud")")
+  cloud=(-A "cloud=Cloud")
 fi
 # « Habiller » : seulement si ImageMagick est là ; le résultat est un nouveau fichier à côté, l'original reste
 habiller_bouton=()
@@ -377,7 +377,7 @@ envoyer_cloud() {
 }
 (
   action="$(timeout 600 notify-send -a "$(t "Capture d'écran" "Screenshot")" -i "$fichier" "${annoter[@]}" -A "supprimer=$(t "Supprimer" "Delete")" \
-    -A "dossier=$(t "Ouvrir le dossier" "Show in Folder")" "${ia[@]}" "${cloud[@]}" "${habiller_bouton[@]}" -A "epingler=$(t "Épingler" "Pin")" "$(t "Capture enregistrée" "Screenshot saved")" "$texte" 2>/dev/null)"
+    -A "dossier=$(t "Dossier" "Folder")" "${ia[@]}" "${cloud[@]}" "${habiller_bouton[@]}" -A "epingler=$(t "Épingler" "Pin")" "$(t "Capture enregistrée" "Screenshot saved")" "$texte" 2>/dev/null)"
   case "$action" in
     default) regler_swappy; swappy -f "$fichier" ;;
     ia) "$HOME/.local/bin/nc-ia" fichier "$fichier" --notifier ;;     # l'IA du bureau l'explique (notification)

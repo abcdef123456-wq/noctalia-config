@@ -261,8 +261,8 @@ l'envoi est interrompu, pour `nc-cloud reprendre`.
 
 ### Envoyer une capture d'écran
 
-Avec Cloud JARVIS actif et ce PC associé, la notification d'une capture (`nc-capture`) a un bouton « Envoyer au
-cloud ». Il dépose la capture dans le dossier « Captures » de la racine (créé s'il manque), puis une notification dit
+Avec Cloud JARVIS actif et ce PC associé, la notification d'une capture (`nc-capture`) a un bouton « Cloud ».
+Il dépose la capture dans le dossier « Captures » de la racine (créé s'il manque), puis une notification dit
 le résultat : envoyée, cloud injoignable, ou même nom déjà là (rien n'est remplacé). La capture locale ne bouge pas.
 Le bouton n'apparaît que d'après le réglage et le fichier d'association de ce PC : aucun appel au serveur pour le
 décider, et rien ne part sans le clic.

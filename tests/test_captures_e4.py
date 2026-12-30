@@ -92,7 +92,7 @@ class EnvoyerAuCloud(Base):
                 self.assertNotIn("cloud=", j[0])
                 self.assertFalse([x for x in j if x.startswith("nc-cloud")])
         j = self.capturer("CLOUD_JARVIS=oui\n", True, choix="")
-        self.assertIn("cloud=Envoyer au cloud", j[0])
+        self.assertIn("cloud=Cloud", j[0])
         self.assertFalse([x for x in j if x.startswith("nc-cloud")])          # rien ne part sans le clic
 
     def test_envoi_resultats_et_capture_locale_intacte(self):
