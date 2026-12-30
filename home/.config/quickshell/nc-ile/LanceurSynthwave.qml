@@ -131,9 +131,9 @@ Item {
                         }
                         return "data:image/svg+xml," + (`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 676 280"><defs><linearGradient id="c"><stop offset="0" stop-color="#fff" stop-opacity="0"/>`
                             + `<stop offset=".05" stop-color="#fff" stop-opacity=".4"/><stop offset=".13" stop-color="#fff"/><stop offset=".87" stop-color="#fff"/><stop offset=".95" stop-color="#fff" stop-opacity=".4"/>`
-                            + `<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop offset="0" stop-color="${n(c.melange(c.accent, .42, c.papier))}"/>`
+                            + `<stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="f" x2="0" y2="1"><stop offset=".55" stop-opacity="0"/><stop offset=".97"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop offset="0" stop-color="${n(c.melange(c.accent, .42, c.papier))}"/>`
                             + `<stop offset=".22" stop-color="${n(c.melange(c.papier, .88, c.ombre))}"/><stop offset="1" stop-color="${n(c.melange(c.papier, c.jour ? .82 : .66, c.ombre))}"/></linearGradient>`
-                            + `<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="676" height="280"><rect width="676" height="280" fill="url(#c)"/></mask></defs><g mask="url(#m)">`
+                            + `<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="676" height="280"><rect width="676" height="280" fill="url(#c)"/><rect width="676" height="280" fill="url(#f)"/></mask></defs><g mask="url(#m)">`
                             + `<rect width="676" height="280" fill="url(#b)" opacity=".94"/><g fill="none" stroke-width="1.1" opacity="${vif}"><path d="${g}" stroke="${n(c.gauche)}"/><path d="${d}" stroke="${n(c.accent)}"/></g>`
                             + "</g></svg>").replace(/#/g, "%23")
                     }
