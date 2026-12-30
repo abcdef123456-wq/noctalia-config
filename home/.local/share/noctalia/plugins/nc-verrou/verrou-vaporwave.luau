@@ -66,10 +66,11 @@ function M.svg(c)
     texte(800, 772 + 42 * (i - (#message + 1) / 2), c.police and 30 or 40, 9, 'text-anchor="middle"', tient)
   end
 
-  -- La fenêtre du mot de passe : celle de la pilule
-  p('<path d="M560 610H1020V620H1040V674H1020V684H580V674H560Z" fill="%s" stroke="%s"/>', papier, k.mOutline or "#5a3a9a")
-  p('<rect x="576" y="610" width="444" height="3" fill="url(#f)"/>')
-  p('<text x="604" y="659" font-size="%d" fill="%s">%s</text></svg>', c.police and 28 or 40, encre, "CODE")
+  -- La fenêtre du mot de passe : celle de la pilule. Noctalia pose à droite de « CODE » le champ et son cadre, de 70 pixels de
+  -- haut sur tous les écrans : la fenêtre en fait 88 pour l'entourer encore sur un écran de 1280 × 800
+  p('<path d="M560 604H1020V614H1040V682H1020V692H580V682H560Z" fill="%s" stroke="%s"/>', papier, k.mOutline or "#5a3a9a")
+  p('<rect x="576" y="604" width="444" height="3" fill="url(#f)"/>')
+  p('<text x="617" y="659" text-anchor="middle" font-size="%d" fill="%s">CODE</text></svg>', c.police and 28 or 40, encre)
   return table.concat(s)
 end
 return M
