@@ -9,7 +9,9 @@ ne le ramènent ; « reafficher » vide la liste et le recopie depuis le dépôt
 montre le fond masqué. Le fond affiché masqué ou rangé est reposé
 (faux noctalia qui note ses arguments).
 F5 : les fonds posés par toi à la racine ne bougent pas tout seuls ; nc-fonds a-ranger les compte (les fonds livrés de
-la base, absents de CREDITS.tsv, ne comptent pas), ranger / garder répondent une fois pour toutes.
+la base ne comptent pas), ranger / garder répondent une fois pour toutes.
+Anciens fonds : les 14 images de la base retirées du dépôt restent sur le PC après une vraie mise à jour (le vrai
+nc-maj-fichiers.py) ; elles sont à toi, sans faire poser la question « ranger ».
 Tout se passe dans un dossier temporaire : HOME et XDG_* y pointent."""
 import os
 import shutil
@@ -21,6 +23,8 @@ import unittest
 from pathlib import Path
 
 from tests import _isolation  # noqa: F401
+from tests import test_maj_fichiers as maj_fichiers
+from tests.test_fonds import ANCIENS_SANS_CREDIT
 
 REPO = Path(__file__).resolve().parents[1]
 NC_MAJ = REPO / "home/.local/bin/nc-maj"
@@ -383,7 +387,7 @@ io.write(n(suivantDuGroupe(l, a)), n(suivantDuGroupe(l, c)), n(suivantDuGroupe(l
     def test_livres_base_et_themes(self):
         l = self.lance("livres").stdout.splitlines()
         self.assertIn("nord/n.png", l)
-        self.assertIn("astronaut-dark-5120x2880-22768.jpg", l)
+        self.assertIn("dunes-voie-lactee.jpg", l)
         self.assertNotIn("fichier", l)
 
     @unittest.skipUnless(LUA, "lua absent")
@@ -460,7 +464,7 @@ io.write(table.concat(out, "\n"))
 
 
 class F5Ranger(EnvFonds):
-    LIVRE = "astronaut-dark-5120x2880-22768.jpg"
+    LIVRE = "dunes-voie-lactee.jpg"
 
     def setUp(self):
         super().setUp()
@@ -474,9 +478,7 @@ class F5Ranger(EnvFonds):
         livres = sorted(p.name for p in (REPO / "home/Pictures/Wallpapers").iterdir()
                         if p.is_file() and p.name != "CREDITS.tsv")
         self.assertEqual(liste, livres)
-        # contrôle : CREDITS.tsv ne liste pas ces fonds (le critère du contrat les aurait pris pour les tiens)
-        credits = (REPO / "home/Pictures/Wallpapers/CREDITS.tsv").read_text(encoding="utf-8")
-        self.assertNotIn(self.LIVRE, credits)
+        self.assertEqual(src.split('ANCIENS_BASE="', 1)[1].split('"', 1)[0].split("\n"), ANCIENS_SANS_CREDIT)
 
     def test_compter_ne_deplace_rien(self):
         r = self.lance("a-ranger")
@@ -527,6 +529,65 @@ class F5Ranger(EnvFonds):
         # « ranger » ne part que du bouton « Oui »
         j = panneau.index('bouton("ranger-oui"')
         self.assertEqual(panneau[j:j + 500].count('NC_FONDS, "ranger"'), 2)
+
+
+class AnciensFonds(EnvFonds):
+    """Les 14 fonds retirés du dépôt, sur un PC qui les a déjà : vraie mise à jour, puis le vrai nc-fonds."""
+    AFFICHE = ANCIENS_SANS_CREDIT[0]
+
+    def setUp(self):
+        super().setUp()
+        self.maj = maj_fichiers.MajFichiers("mettre_a_jour")
+        self.maj.setUp()
+        self.addCleanup(self.maj.doCleanups)
+        self.home = self.maj.home                                            # nc-fonds dans le HOME mis à jour
+        self.fonds = self.home / "Pictures/Wallpapers"
+        self.env.update(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / ".config"),
+                        XDG_CACHE_HOME=str(self.home / ".cache"), XDG_STATE_HOME=str(self.home / ".local/state"),
+                        XDG_DATA_HOME=str(self.home / ".local/share"))
+        racine = "Pictures/Wallpapers/"
+        self.maj.installer_avec(**{racine + nom: ("ancien " + nom, 0o644) for nom in ANCIENS_SANS_CREDIT})
+        self.etat = self.home / ".local/state/noctalia/settings.toml"        # le fond affiché en est un
+        self.etat.parent.mkdir(parents=True, exist_ok=True)
+        self.etat.write_text(f'[wallpaper.default]\npath = "{self.fonds / self.AFFICHE}"\n')
+        self.avant = self.photo()
+        sources = self.maj.candidat()
+        for nom in ANCIENS_SANS_CREDIT:
+            (sources / racine / nom).unlink()
+        self.maj.ecrire(sources, racine + "dunes-voie-lactee.jpg", "3840 2400\n")
+        self.plan, _ = self.maj.mettre_a_jour(1)
+        self.maj.ecrire(sources, "Pictures/Wallpapers/nord/neuf.jpg", "3840 2400\n")
+        self.maj.mettre_a_jour(2)                                             # une deuxième mise à jour non plus
+
+    def photo(self):
+        return {nom: ((self.fonds / nom).read_bytes(), (self.fonds / nom).stat().st_mtime_ns) for nom in ANCIENS_SANS_CREDIT}
+
+    def test_deux_mises_a_jour_les_laissent_en_place(self):
+        self.assertEqual(self.photo(), self.avant)
+        self.assertTrue((self.fonds / "dunes-voie-lactee.jpg").exists() and (self.fonds / "nord/neuf.jpg").exists())
+        self.assertEqual([l for l in self.plan if any(nom in l for nom in ANCIENS_SANS_CREDIT)], [])
+        self.assertIn(self.AFFICHE, self.etat.read_text())                    # le fond affiché n'a pas changé
+
+    def test_ils_sont_a_toi_sans_poser_la_question(self):
+        livres = self.lance("livres").stdout.splitlines()
+        self.assertEqual([nom for nom in ANCIENS_SANS_CREDIT if nom in livres], [])
+        self.assertEqual(self.lance("a-ranger").stdout.strip(), "0")
+        r = self.lance("masquer", str(self.fonds / self.AFFICHE))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("n'est pas un fond livré", r.stderr)
+        # avec un fond posé par toi : lui seul est compté et rangé, une fois
+        (self.fonds / "moi.jpg").write_text("3840 2160\n")
+        self.assertEqual(self.lance("a-ranger").stdout.strip(), "1")
+        self.assertIn("1 fond(s) rangé(s)", self.lance("ranger").stdout)
+        self.assertEqual(self.photo(), self.avant)
+        self.assertEqual(self.lance("a-ranger").stdout.strip(), "0")
+
+    def test_celui_affiche_se_range_a_la_main(self):
+        r = self.lance("ranger", "--affiche", str(self.fonds / self.AFFICHE), str(self.fonds / self.AFFICHE))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((self.fonds / "mes-fonds" / self.AFFICHE).exists())
+        self.assertEqual(self.journal_de("noctalia"), [f"noctalia msg wallpaper-set {self.fonds}/mes-fonds/{self.AFFICHE}"])
+        self.assertEqual(self.lance("retirer", str(self.fonds / "mes-fonds" / self.AFFICHE)).returncode, 0)
 
 
 class Identify(EnvFonds):

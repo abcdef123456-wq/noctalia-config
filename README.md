@@ -820,4 +820,4 @@ Ces éléments ne sont pas couverts par la licence MIT, ils gardent la leur :
 | `home/.local/share/nc/logos/*.svg` | [Simple Icons](https://simpleicons.org) | CC0 ; les logos restent des marques de leurs propriétaires |
 | `home/.config/noctalia/arch-logo.png` | logo d'Arch Linux | marque de son propriétaire |
 | `home/.config/quickshell/nc-ile/assets/*-animation.png` | emblèmes fournis pour l'assistant JARVIS | hors licence MIT, droits de leurs auteurs |
-| `home/Pictures/Wallpapers/` | fonds d'écran | droits de leurs auteurs |
+| `home/Pictures/Wallpapers/` | fonds d'écran : auteur et source de chacun dans [CREDITS.tsv](home/Pictures/Wallpapers/CREDITS.tsv) | domaine public, CC0, ou générés par noctalia-config |
