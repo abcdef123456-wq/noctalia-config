@@ -24,12 +24,12 @@ QtObject {
         return .2126 * v(c.r) + .7152 * v(c.g) + .0722 * v(c.b)
     }
     function surPlein(couleur) { return clarte(couleur) > .18 ? "#000000" : "#ffffff" }        // un texte sur une touche pleine
-    // La couleur, mêlée de « vers » juste assez pour se lire sur « sur »
+    // La couleur, mêlée de « vers » juste assez pour briller sur « sur »
     function lisible(couleur, sur, vers) {
         const b = clarte(sur) + .05
         for (let part = 0; part < 1; part += .1) {
             const c = mel(vers, part, couleur), a = clarte(c) + .05
-            if (Math.max(a, b) / Math.min(a, b) >= 4.5) return c
+            if (Math.max(a, b) / Math.min(a, b) >= 5.5) return c
         }
         return vers
     }

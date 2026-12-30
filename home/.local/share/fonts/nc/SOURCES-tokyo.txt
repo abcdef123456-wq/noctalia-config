@@ -1,5 +1,6 @@
 Polices du thème Tokyo (recherche, notification, écran de verrouillage) : versions réduites aux lettres latines et renommées de
-polices libres (licence SIL OFL 1.1, OFL.txt, à côté). Seul changement de dessin : « … » est refait avec trois points, étroit.
+polices libres (licence SIL OFL 1.1, OFL.txt, à côté). Dessin changé : « … », refait avec trois points, étroit ; « ç » de NC Quai,
+qui était haut comme une capitale.
 nc-rond.ttf, nc-rond-gras.ttf (« NC Rond ») : d’après M PLUS Rounded 1c, Medium et ExtraBold.
 (c) 2016 The Rounded M+ Project Authors. https://fonts.google.com/specimen/M+PLUS+Rounded+1c
 nc-quai.ttf (« NC Quai ») : d’après DotGothic16.
