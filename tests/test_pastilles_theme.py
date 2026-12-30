@@ -62,6 +62,12 @@ def avertissements(dossier_noctalia):
     return [l for l in lignes if not any(x in l for x in PLUGINS_NC)] + ([f"code {o.returncode}"] if o.returncode else [])
 
 
+def vraie_version(nc):
+    """nc-reglages écrit les noms de couleur de CE Noctalia, comme sur un vrai bureau (le faux subprocess ne répond rien)."""
+    v = subprocess.run([vrai_noctalia(), "--version"], capture_output=True, text=True, timeout=10).stdout
+    nc["appliquer_noctalia"].__globals__["sortie"] = lambda cmd: v if cmd == ["noctalia", "--version"] else ""
+
+
 class Liste(unittest.TestCase):
     def sortie(self, noct, vals=None, install="quickshell"):
         with bc.nc_isole(style="essai-pastilles", install=install, themes={"essai-pastilles": theme(noct)}) as (nc, f):
@@ -154,11 +160,13 @@ class VraiNoctalia(unittest.TestCase):
                 for vals in ({}, {"BARRE_SYSTEME": "oui", "VPN_PILULE_BARRE": "oui"}):
                     with self.subTest(theme=nom, install=install, vals=vals):
                         with bc.nc_isole(style=nom, install=install, themes={nom: d} if d else None) as (nc, f):
+                            vraie_version(nc)
                             nc["appliquer_noctalia"](dict(vals))
                             self.assertEqual(avertissements(f.parent), [])
 
     def test_controle_du_controle(self):
         with bc.nc_isole(style="essai-pastilles", themes={"essai-pastilles": theme(NOCT)}) as (nc, f):
+            vraie_version(nc)
             nc["appliquer_noctalia"]({})
             with open(f, "a", encoding="utf-8") as z:
                 z.write('\n[bar.essai]\nposition = "bottom"\n\n[[bar.essai.capsule_group]]\nid = "x"\nmembers = ["tray"]\n'

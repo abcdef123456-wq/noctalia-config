@@ -126,6 +126,10 @@ class SansComposition(unittest.TestCase):
                     for i, c in enumerate(COMBOS):
                         with self.subTest(install=install, style=style, interrupteurs=c):
                             b = sortie(nc, f, c)
+                            vides = b'\n[widget.workspaces]\nempty_color = "outline"\n'       # était dans config.toml
+                            self.assertEqual(b.count(vides), 1, b.decode())
+                            b = b.replace(vides, b"")
+                            b = b if b"[" in b else b""         # l'en-tête seul : rien n'est réglé, le fichier n'existait pas
                             self.assertEqual(empreinte(b), REFERENCE[f"{install}/{style}/{i}"], b.decode())
 
     def test_repli_egal_au_config_du_depot(self):
@@ -317,6 +321,39 @@ class Refus(unittest.TestCase):
                 nc["_verifier_theme"]("essai", theme({"widget.t-a": {"type": "text", "text": texte}}))
             for fmt in ("{:%H:%M}", "{:%a %d %b}   {:%H:%M}", "Il est {:%H h %M}", "{:%x}"):
                 nc["_verifier_theme"]("essai", theme({"widget.t-a": {"type": "clock", "format": fmt}}))
+
+
+
+class RolesRenommes(unittest.TestCase):
+    """Noctalia 5.4.0 a renommé surface_variant et outline : l'ancien nom y affiche un rappel à l'écran, le nouveau rend toute
+    la config des versions d'avant invalide. Version inconnue : l'ancien nom, que toutes acceptent."""
+    def roles(self, version, style, vals):
+        with nc_isole(install="quickshell", style=style) as (nc, f):
+            nc["appliquer_noctalia"].__globals__["sortie"] = lambda cmd: version if cmd == ["noctalia", "--version"] else ""
+            b = barre(nc, f, vals)
+        def textes(o):
+            for v in o.values() if isinstance(o, dict) else o:
+                if isinstance(v, (dict, list)):
+                    yield from textes(v)
+                elif isinstance(v, str):
+                    yield v
+        self.assertIn("empty_color", b["widget"]["workspaces"], "les bureaux vides restent discrets")
+        return set(textes({k: b.get(k, {}) for k in ("bar", "widget")}))
+
+    def test_chaque_theme(self):
+        anciens, nouveaux = {"surface_variant", "outline"}, {"surface_container", "outline_variant"}
+        for chemin in sorted(THEMES.glob("*.json")):
+            reglages = json.loads(chemin.read_text(encoding="utf-8"))["reglages"]
+            for couleurs in ({}, {"ILE_COULEURS": "fond"}):
+                for version, interdits in (("noctalia v5.6.0\n", anciens), ("noctalia v5.10.1\n", anciens),
+                                           ("noctalia v5.3.0\n", nouveaux), ("", nouveaux)):
+                    with self.subTest(theme=chemin.stem, version=version, **couleurs):
+                        self.assertFalse(self.roles(version, chemin.stem, {**reglages, **couleurs}) & interdits)
+
+    def test_config_de_base(self):
+        """config.toml ne dépend pas de la version : aucun de ces quatre noms."""
+        for nom in ("surface_variant", "outline", "surface_container", "outline_variant"):
+            self.assertNotIn(f'"{nom}"', config_installee("quickshell"))
 
 
 if __name__ == "__main__":
