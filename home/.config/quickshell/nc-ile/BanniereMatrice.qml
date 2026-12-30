@@ -45,7 +45,7 @@ Item {
         source: Points.ombre(400, height, [[10, 4, 65, 65, 32.5], [79, 4, 311, 65, 12]].concat(p.banniere.boutons.length > 0 ? [[10, 73, 380, height - 81, 14]] : []))
     }
 
-    // ── Les boutons : une rangée de pilules de toute la largeur, deux s'ils sont trop longs ; le dernier est le principal ──
+    // ── Les boutons : une rangée de pilules de toute la largeur, deux s'ils sont trop longs ; le dernier est le principal, s'il y en a un ou deux ──
     Flow {
         id: boutons
         readonly property real mots: p.banniere.boutons.reduce((s, b) => s + b.text.length, 0) * lettre.advanceWidth + 4 * (p.banniere.boutons.length - 1)
@@ -63,7 +63,7 @@ Item {
                 id: bouton
                 required property var modelData
                 required property int index
-                readonly property bool principal: index === p.banniere.boutons.length - 1
+                readonly property bool principal: p.banniere.boutons.length < 3 && index === p.banniere.boutons.length - 1
                 width: Math.min(380, boutons.naturelle(modelData.text) + Math.max(0, boutons.reste) / p.banniere.boutons.length); height: 28; radius: 14
                 color: principal ? p.accent : p.papier; border.width: principal && !zone.containsMouse ? 0 : 1; border.color: zone.containsMouse ? p.encre : PetalePanneaux.filet
                 Mono {
