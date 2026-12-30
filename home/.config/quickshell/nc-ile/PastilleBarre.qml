@@ -73,7 +73,7 @@ Item {
 
     DessinBarre {
         id: dessin
-        genre: pastille.vertical ? "" : "Barre"
+        genre: pastille.vertical !== PetalePanneaux.matrice ? "" : "Barre"
         donnees: ({ pastille: pastille })
         width: fondCommun.width; height: pastille.height
     }
