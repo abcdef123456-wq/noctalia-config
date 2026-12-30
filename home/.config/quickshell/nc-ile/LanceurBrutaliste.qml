@@ -21,7 +21,7 @@ Item {
     readonly property string police: Qt.fontFamilies().includes("NC Brut") ? "NC Brut" : PetalePanneaux.titre
     readonly property color clair: noyau.clair
     readonly property color fonce: noyau.fonce
-    readonly property color trait: noyau.droit ? PetalePanneaux.accent : clair      // le curseur : l'accent d'une palette claire est trop foncé sur la poutre
+    readonly property color trait: noyau.trait
     readonly property color discret: noyau.beton(.68)
 
     // ── Cotes, pour 680 de large ; tout rétrécit ensemble sur un petit écran ──
@@ -104,9 +104,9 @@ Item {
         signal clic()
         width: motBouton.implicitWidth + 22; height: 30
         color: zoneBouton.containsMouse ? p.clair : plein ? p.fonce : "transparent"
-        border.width: 2; border.color: PetalePanneaux.papier
+        border.width: 2; border.color: p.fonce
         Mot { id: motBouton; anchors.centerIn: parent; text: bouton.texte; font.weight: Font.Bold; font.capitalization: Font.AllUppercase
-              color: zoneBouton.containsMouse ? p.fonce : bouton.plein ? p.clair : PetalePanneaux.papier }
+              color: zoneBouton.containsMouse ? p.fonce : bouton.plein ? p.clair : p.fonce }
         MouseArea { id: zoneBouton; anchors.fill: parent; hoverEnabled: true; onClicked: bouton.clic() }
     }
 
@@ -154,7 +154,7 @@ Item {
                 readonly property bool gauche: index % 2 === 0
                 readonly property bool choisi: index === p.lanceur.sel
                 readonly property bool montre: index >= p.premier && index < p.premier + p.rangs
-                readonly property color encre: choisi ? PetalePanneaux.surAccent : p.fonce
+                readonly property color encre: choisi ? noyau.surAccent : p.fonce
                 property real avance: choisi ? 1 : 0
                 Behavior on avance { enabled: p.anime; Sec {} }
                 property real dehors: montre ? 1 : 0
@@ -194,7 +194,7 @@ Item {
                             source: (rangee.modelData.icone || "").toLowerCase().endsWith(".jxl") ? "" : (rangee.modelData.icone || "")
                             sourceSize: Qt.size(52, 52); visible: status === Image.Ready
                         }
-                        Ico { anchors.centerIn: icone; visible: !icone.visible && !rangee.modelData.emoji; nom: rangee.modelData.glyphe || "search"; taille: 23; color: rangee.choisi ? fenetre.tons[1] : p.clair }
+                        Ico { anchors.centerIn: icone; visible: !icone.visible && !rangee.modelData.emoji; nom: rangee.modelData.glyphe || "search"; taille: 23; color: rangee.choisi ? p.trait : p.clair }
                         Text { objectName: "nc-spotlight-emoji"; anchors.centerIn: icone; visible: !!rangee.modelData.emoji; text: rangee.modelData.emoji || ""; textFormat: Text.PlainText; font.pixelSize: 23 }
                     }
                     Item {
@@ -218,8 +218,8 @@ Item {
                         objectName: "nc-spotlight-moins"
                         visible: !!rangee.modelData.suppr && (rangee.choisi || zone.containsMouse || zoneMoins.containsMouse)
                         x: rangee.gauche ? p.ld - 27 - (rangee.choisi ? 0 : p.retrait) : 210; y: 34; width: 22; height: 22
-                        color: zoneMoins.containsMouse ? PetalePanneaux.danger : p.fonce
-                        Ico { anchors.centerIn: parent; nom: "delete"; taille: 15; color: zoneMoins.containsMouse ? PetalePanneaux.papier : p.clair }
+                        color: zoneMoins.containsMouse ? noyau.danger : p.fonce
+                        Ico { anchors.centerIn: parent; nom: "delete"; taille: 15; color: zoneMoins.containsMouse ? p.fonce : p.clair }
                         MouseArea { id: zoneMoins; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; onClicked: p.lanceur.demanderSuppr(rangee.index) }
                     }
                 }
@@ -237,7 +237,7 @@ Item {
             Mot {
                 objectName: "nc-spotlight-confirmation"
                 x: 20; width: choix.x - x - 14; height: parent.height
-                text: p.lanceur.resultats[p.lanceur.confirmer]?.suppr?.libelle ?? ""; color: PetalePanneaux.papier
+                text: p.lanceur.resultats[p.lanceur.confirmer]?.suppr?.libelle ?? ""; color: p.fonce
                 font.family: p.police; font.weight: Font.Black; font.pixelSize: 16; wrapMode: Text.Wrap; maximumLineCount: 2
             }
             Row {
@@ -316,9 +316,9 @@ Item {
                         readonly property bool actif: modelData === p.lanceur.espace
                         objectName: "nc-lanceur-onglet-" + modelData
                         width: Math.ceil(nomOnglet.implicitWidth) + 16; height: 22
-                        color: actif ? PetalePanneaux.accent : "transparent"
+                        color: actif ? noyau.accent : "transparent"
                         Mot { id: nomOnglet; anchors.centerIn: parent; text: p.nomEspace(onglet.modelData); font.capitalization: Font.AllUppercase; font.weight: onglet.actif ? Font.Bold : Font.Normal
-                              color: onglet.actif ? PetalePanneaux.surAccent : zoneOnglet.containsMouse ? p.clair : p.discret }
+                              color: onglet.actif ? noyau.surAccent : zoneOnglet.containsMouse ? p.clair : p.discret }
                         MouseArea { id: zoneOnglet; anchors.fill: parent; hoverEnabled: true; onClicked: p.lanceur.changerEspace(onglet.modelData) }
                     }
                 }
@@ -326,9 +326,9 @@ Item {
         }
     }
 
-    // L'encre du champ, sur la poutre, qui reste noire même quand la palette est claire
+    // L'encre du champ, sur la poutre, qui reste noire quelle que soit la palette
     readonly property Item champ: saisie.children[0] ?? null
     Binding { target: p.champ; property: "color"; value: p.clair }
-    Binding { target: p.champ; property: "selectionColor"; value: PetalePanneaux.accent }
-    Binding { target: p.champ; property: "selectedTextColor"; value: PetalePanneaux.surAccent }
+    Binding { target: p.champ; property: "selectionColor"; value: noyau.accent }
+    Binding { target: p.champ; property: "selectedTextColor"; value: noyau.surAccent }
 }

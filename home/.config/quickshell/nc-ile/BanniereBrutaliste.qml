@@ -50,7 +50,7 @@ Item {
                 clip: true; visible: f.rangs > 0
                 Item {
                     y: 11 - f.rangs * (1 - f.sorti); width: f.largeur; height: f.rangs
-                    BlocBrut { id: joint; genre: "noir"; e: 22; anchors.fill: parent; dessus: false }
+                    BlocBrut { id: joint; genre: "mortier"; e: 22; anchors.fill: parent; dessus: false }
                     Repeater {
                         model: f.banniere.boutons
                         BlocBrut {
@@ -59,12 +59,12 @@ Item {
                             required property int index
                             readonly property bool principal: index === 0 && f.places.length < 3
                             readonly property var place: f.places[index] ?? { x: 0, rang: 0, largeur: 0 }
-                            genre: principal ? "choix" : "beton"; grain: principal ? -1 : index + 1
+                            genre: principal ? "choix" : "parpaing"; grain: principal ? -1 : index + 1
                             e: 22; dessus: false; cote: place.x + place.largeur > f.largeur - 1
                             x: place.x; y: 4 + 36 * place.rang; width: place.largeur; height: 32
                             Mot {
                                 anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; horizontalAlignment: Text.AlignHCenter
-                                text: bouton.modelData.text; color: bouton.principal ? PetalePanneaux.surAccent : f.encre
+                                text: bouton.modelData.text; color: bouton.principal ? bloc.surAccent : f.encre
                                 font.family: f.gros; font.pixelSize: f.rangement.police; font.weight: Font.ExtraBold; font.capitalization: Font.AllUppercase
                             }
                             Rectangle { anchors.fill: parent; color: f.encre; opacity: zone.pressed ? .24 : zone.containsMouse ? .12 : 0 }
@@ -76,7 +76,7 @@ Item {
 
             BlocBrut {
                 id: bloc
-                anchors.fill: parent; e: 22; grain: 4
+                genre: "parpaing"; anchors.fill: parent; e: 22; grain: 4
                 Item {                           // les alvéoles, penchées comme le dessus
                     y: -11; width: parent.width; height: 11
                     transform: Matrix4x4 { matrix: Qt.matrix4x4(1, -2, 0, 22, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) }
@@ -96,14 +96,14 @@ Item {
                 Rectangle {
                     id: carre
                     readonly property bool photo: f.banniere.icone !== "" && f.banniere.icone === f.banniere.vue?.image
-                    x: 9; y: 8; width: 37; height: 37; color: PetalePanneaux.accent
+                    x: 9; y: 8; width: 37; height: 37; color: bloc.accent
                     Image {
                         id: icone
                         anchors.centerIn: parent; width: carre.photo ? 33 : 29; height: width
                         source: f.banniere.icone; sourceSize: Qt.size(111, 111); fillMode: Image.PreserveAspectCrop; clip: true
                         visible: status === Image.Ready
                     }
-                    Ico { anchors.centerIn: parent; visible: !icone.visible; nom: "notifications"; taille: 25; color: PetalePanneaux.surAccent }
+                    Ico { anchors.centerIn: parent; visible: !icone.visible; nom: "notifications"; taille: 25; color: bloc.surAccent }
                 }
                 Item {
                     x: 56; width: parent.width - x - 11; height: parent.height
