@@ -57,7 +57,7 @@ Item {
         DessinSvg {                          // le dessous, dans l'ombre
             cadre: Qt.rect(0, 0, 392, bloc.height)
             contenu: { const h = f.corps
-                       return `<path d="M11 ${f.large ? 40 : h - 18}L31 ${h + 5}L94 ${h + 9.5}L185 ${h + 7}L279 ${h + 10.5}L354 ${h + 5}L384 ${f.large ? 40 : h - 16}Z" fill="${Relief.melange(f.accent, f.ombre, .26)}"/>` }
+                       return `<path d="M11 ${f.large ? 40 : h - 18}L31 ${h + 5}L94 ${h + 9.5}L185 ${h + 7}L279 ${h + 10.5}L${f.large ? 372 : 354} ${h + 5}L${f.large ? 389 : 384} ${f.large ? 40 : h - 16}Z" fill="${Relief.melange(f.accent, f.ombre, .26)}"/>` }
         }
         component Plaque: DessinSvg {
             property bool entaille: false
@@ -93,10 +93,11 @@ Item {
             }
             Item {
                 visible: f.banniere.titre !== "" || f.longue; width: parent.width; height: 18
-                Mot { width: parent.width - (f.longue ? aCote.width + 10 : 0); text: f.banniere.titre; font.pixelSize: 14; font.weight: Font.DemiBold; color: c.encreGlace }
-                Mot { id: aCote; visible: f.longue; anchors.right: parent.right; y: 2; width: Math.min(implicitWidth, 160); text: f.quand; color: c.melange(c.accent, c.encreGlace, .34) }
+                Mot { width: f.longue ? aCote.x - 10 : parent.width; text: f.banniere.titre; font.pixelSize: 14; font.weight: Font.DemiBold; color: c.encreGlace }
+                Mot { id: aCote; visible: f.longue; x: 302 - width; y: 2; width: Math.min(implicitWidth, 160); text: f.quand; color: c.melange(c.accent, c.encreGlace, .34) }
             }
-            Mot { visible: text !== ""; width: parent.width; text: mesure.text; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: .94 }
+            Mot { visible: text !== ""; width: parent.width; text: mesure.text; font.pixelSize: 13; wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: .94
+                  font.kerning: false }        // avec le crénage, Qt se trompe parfois d'un demi-pixel et perd le « … »
         }
 
         // ── Les morceaux ──
