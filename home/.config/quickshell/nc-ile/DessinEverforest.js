@@ -133,3 +133,45 @@ function dos(r, c, haut) {
         return d
     })
 }
+
+// Fuseau couché : une lenticelle de bouleau
+function fuseau(x, y, l, h, p = .5) {
+    const a = n1(x + l * .18), b = n1(x + l * .82), haut = n1(y - h * p * 1.3), dessous = n1(y + h * (1 - p) * 1.3)
+    return `M${n1(x)} ${n1(y)}C${a} ${haut} ${b} ${haut} ${n1(x + l)} ${n1(y)}C${b} ${dessous} ${a} ${dessous} ${n1(x)} ${n1(y)}Z`
+}
+// Feuille d’écorce de l × h : bords à peine déchirés, voiles gris, lenticelles hors des zones écrites [x, y, l, h], déchirures.
+// Pas gardée : elle suit les textes de chaque notification
+function ecorce(l, h, libre) {
+    const a = alea(12), dans = (x, y, w, e) => libre.some(z => x + w > z[0] - 5 && x < z[0] + z[2] + 5 && y + e > z[1] - 1 && y - e < z[1] + z[3])
+    const bord = (y, s) => serie(27, i => [-3 + i * (l + 6) / 26, y + s * (a() * 1.5 + (i % 9 === 4 ? 1.4 : 0))])
+    const d = { feuille: brise(bord(0, 1).concat(bord(h, -1).reverse())), voiles: "", grandes: "", petites: "", dechirures: "", levres: "" }
+    for (let i = 0; i < 18; i++) { const w = 50 + a() * 140; d.voiles += fuseau(a() * l - w / 2, a() * h, w, 1.5 + a() * 3.4) }
+    for (let i = 0, mis = 0; i < 700 && mis < 62; i++) {
+        const gr = a() < .2, w = gr ? 19 + a() * 33 : 5 + a() * 13, e = gr ? 1.9 + a() * 1.9 : .9 + a() * 1.1
+        const x = 18 + a() * (l - 36) - w / 2, y = 3 + a() * (h - 6)
+        if (dans(x, y, w, e)) continue
+        mis++
+        d[gr ? "grandes" : "petites"] += fuseau(x, y, w, e)
+    }
+    for (const [x, y, w, e] of [[l - 78, h - 22, 42, 5.5], [34, h - 9, 48, 5]]) {
+        if (dans(x, y, w, e)) continue
+        d.dechirures += fuseau(x, y, w, e, .3)
+        d.levres += `M${x} ${y}C${x + w * .18} ${y - e * .4} ${x + w * .82} ${y - e * .4} ${x + w} ${y}`
+    }
+    return d
+}
+// L’œil de bouleau qui porte l’icône, autour de (0, 0), et ses lenticelles de chaque côté
+function oeil() {
+    return garder("oeil", () => {
+        const o = onde(21), tache = k => lisse(serie(22, i => { const f = i / 22 * 6.2832; return [Math.cos(f) * (20 + k) + o(f) * 1.4, Math.sin(f) * (19.4 + k) + o(f + 2) * 1.4] }))
+        const cotes = [[-1, -6.5, 17, 3.2], [-1, .7, 22, 4.3], [-1, 8, 14, 2.9], [1, -5, 5, 2.4], [1, 3, 8, 3.2], [1, 9.4, 4, 2.1]]
+        return { tache: tache(0), anneau: tache(-3.2), cotes: cotes.map(([c, y, l, e]) => fuseau(c < 0 ? -17 - l : 16, y, l + 6, e)).join("") }
+    })
+}
+// Lenticelles d’un rouleau de l × h
+function rouleau(graine, l, h) {
+    return garder(`rouleau ${graine} ${l} ${h}`, () => {
+        const a = alea(graine)
+        return serie(7, i => { const w = 4 + a() * 8; return fuseau(2 + a() * (l - w - 4), 9 + (i + a() * .7) * (h - 11) / 7, w, 1.2) }).join("")
+    })
+}
