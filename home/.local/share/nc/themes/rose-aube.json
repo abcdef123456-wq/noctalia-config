@@ -105,7 +105,8 @@
     "widget.workspaces": {
       "style": "focus_hint",
       "show_labels": true,
-      "label_source": "name"
+      "label_source": "name",
+      "occupied_color": "#4f8a95"
     },
     "dock": {
       "radius": 30

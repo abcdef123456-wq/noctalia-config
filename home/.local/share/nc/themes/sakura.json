@@ -95,10 +95,15 @@
         "group:droite"
       ]
     },
+    "widget.logo": {
+      "color": "#4a1f2c"
+    },
     "widget.workspaces": {
       "style": "minimal",
       "show_labels": true,
-      "label_source": "name"
+      "label_source": "name",
+      "focused_color": "#4a1f2c",
+      "occupied_color": "#93234a"
     },
     "widget.t-date": {
       "type": "clock",

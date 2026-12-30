@@ -3,7 +3,7 @@
 -- grande heure, et un message à toi en dessous si tu en as mis un.
 -- Réglages (nc-reglages → Verrouillage) : VERROU_HORLOGE (grande, fine, petite), VERROU_PHOTO (oui/non),
 -- VERROU_MESSAGE (texte ; « aucun » : rien), VERROU_POLICE (familles installées séparées par des virgules ; vide : police de
--- Noctalia), VERROU_COULEUR (blanc, accent). Relus chaque minute. La batterie et la musique suivent le même réglage.
+-- Noctalia), VERROU_COULEUR (blanc, accent ; encre foncée si le fond derrière est trop clair). Relus chaque minute. La batterie et la musique suivent le même réglage.
 -- Taille : box_width / box_height du widget dans config.toml (640 × 280).
 
 -- Langue (nc-reglages → Apparence → Langue : auto, fr, en ; auto = celle du système) : tr("texte français", "English text")
@@ -94,6 +94,33 @@ local function couleurVerrou(reglage)
 end
 -- FIN couleur
 
+-- DEBUT encre : fonction pure (Lua et Luau), testée avec lua dans tests/test_lisibilite.py
+-- La couleur demandée si elle se lit (3:1, grand texte) sur `fond`, sinon blanc, sinon une encre foncée. `fond` : couleur du
+-- fond d'écran derrière l'heure (nc-wallpaper-colors), sous le voile du verrou de Noctalia (30 % de mSurface) ; inconnue :
+-- la couleur demandée
+local ENCRE = "#111111"
+local function lisibleSur(couleur, fond, json)
+  fond = string.match(type(fond) == "string" and fond or "", "^#%x%x%x%x%x%x")
+  if not fond then return couleur end
+  local surface = string.match(type(json) == "string" and json or "", '"mSurface"%s*:%s*"(#%x%x%x%x%x%x)"') or fond
+  local function clarte(a, b, part)                              -- luminance de a, voilée par une part de b
+    local somme = 0
+    for i, poids in ipairs({ 0.2126, 0.7152, 0.0722 }) do
+      local va, vb = tonumber(string.sub(a, 2 * i, 2 * i + 1), 16), tonumber(string.sub(b, 2 * i, 2 * i + 1), 16)
+      local v = (va * (1 - part) + vb * part) / 255
+      somme = somme + poids * (v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4)
+    end
+    return somme
+  end
+  local derriere = clarte(fond, surface, 0.3)
+  for _, c in ipairs({ couleur, BLANC }) do
+    local devant = clarte(c, c, 0)
+    if (math.max(devant, derriere) + 0.05) / (math.min(devant, derriere) + 0.05) >= 3 then return c end
+  end
+  return ENCRE
+end
+-- FIN encre
+
 local polices = nil        -- liste fc-list, lue une seule fois au démarrage (nil tant qu'elle n'est pas arrivée)
 if noctalia.runAsync then
   noctalia.runAsync({ "fc-list", ":", "family" }, function(r)
@@ -117,10 +144,13 @@ function rendre()
   local taille, graisse = 150, "bold"
   if horloge == "fine" then graisse = "regular" elseif horloge == "petite" then taille, graisse = 96, "semibold" end
   if message ~= "" and taille > 130 then taille = 130 end        -- place pour le message
-  local couleur = couleurVerrou(r.VERROU_COULEUR or "")
+  local fond = noctalia.readFile(noctalia.expandPath("~/.cache/nc/verrou-fond"))
+  local palette = noctalia.readFile(noctalia.expandPath("~/.config/noctalia/colors.json"))
+  local couleur = lisibleSur(couleurVerrou(r.VERROU_COULEUR or ""), fond, palette)
+  local clair = lisibleSur(BLANC, fond, palette)                 -- cadenas et message : blancs, ou à l'encre eux aussi
   local police = polices and choisirPolice(r.VERROU_POLICE, polices)
   local haut = photo and ui.image({ path = PHOTO, width = 56, height = 56, fit = "cover", radius = 28 })
-    or ui.glyph({ name = "lock", size = 22, color = "#ffffff", opacity = 0.85 })
+    or ui.glyph({ name = "lock", size = 22, color = clair, opacity = 0.85 })
   local enfants = {
     haut,
     ui.label({ text = tr(JOURS[t.wday] .. " " .. t.day .. " " .. MOIS[t.month], DAYS[t.wday] .. ", " .. MONTHS[t.month] .. " " .. t.day), fontSize = 24, fontWeight = "semibold",
@@ -128,7 +158,7 @@ function rendre()
     ui.label({ text = heure, fontSize = taille, fontWeight = graisse, color = couleur, fontFamily = police }),
   }
   if message ~= "" then
-    table.insert(enfants, ui.label({ text = message, fontSize = 17, fontWeight = "semibold", color = "#ffffff", opacity = 0.8 }))
+    table.insert(enfants, ui.label({ text = message, fontSize = 17, fontWeight = "semibold", color = clair, opacity = 0.8 }))
   end
   desktopWidget.render(ui.column({ width = L, height = H, align = "center", justify = "center", gap = 2 }, enfants))
 end

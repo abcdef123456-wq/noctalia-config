@@ -74,6 +74,11 @@
           "foreground": "#fdf6e3"
         },
         {
+          "id": "status",
+          "fill": "#eee8d5",
+          "foreground": "#073642"
+        },
+        {
           "id": "sys",
           "fill": "#eee8d5",
           "foreground": "#073642"
@@ -94,7 +99,8 @@
     "widget.workspaces": {
       "style": "regular",
       "show_labels": true,
-      "label_source": "id"
+      "label_source": "id",
+      "occupied_color": "tertiary"
     },
     "dock": {
       "margin_edge": 0,
