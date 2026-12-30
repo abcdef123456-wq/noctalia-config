@@ -51,7 +51,10 @@ function M.svg(c)
   local k, r = c.couleurs, c.reglages
   local papier, encre, sec = k.mSurface or "#282a36", k.mOnSurface or "#f8f8f2", k.mOnSurfaceVariant or "#d6d8e0"
   local bois, ecrit = papier, encre                     -- le socle garde le papier du thème : le mot de passe s'écrit à son encre
-  if clair(papier) > clair(encre) then papier, encre, sec = encre, papier, melange(papier, .8, encre) end      -- un vitrail se voit de nuit : pierre toujours sombre
+  if clair(papier) > clair(encre) then                  -- un vitrail se voit de nuit : pierre toujours sombre
+    bois = melange(papier, .2, "#ffffff")               -- et socle plus clair : l'échec s'y écrit dans le rouge de Noctalia
+    papier, encre, sec = encre, papier, melange(papier, .8, encre)
+  end
   local filet = melange(k.mOutline or "#5a5e77", .8, papier)
   local v0, v1, v2 = k.mPrimary or "#bd93f9", k.mSecondary or "#ff79c6", k.mTertiary or "#8be9fd"
   local lueur, v5 = lumieres(r)
@@ -134,7 +137,7 @@ function M.svg(c)
   local moulure = melange(k.mOutline or "#5a5e77", .75, bois)
   p('<path d="%s" fill="#000" fill-opacity=".5" filter="url(#o)"/><path d="%s" fill="%s" stroke="%s"/><path d="%s" fill="none" stroke="%s" stroke-width="1.5"/>',
     arc(250.5, 778, 403, 135, 16, 46), arc(250.5, 768.5, 403, 135, 16, 46), bois, moulure, arc(257.5, 774.5, 389, 122, 11, 41), moulure)
-  p('<rect x="293" y="840.5" width="270" height="39" rx="9" fill="%s"/>', melange(bois, bois == papier and .72 or .9, "#000000"))
+  p('<rect x="293" y="840.5" width="270" height="39" rx="9" fill="%s"/>', melange(bois, bois == papier and .72 or .93, "#000000"))
   if #message > 0 then
     local l, h = math.max(200, math.min(700, large * (c.police and 11 or 7.8) + 56)), 14 + 23 * #message
     p('<g transform="translate(452 911)"><path d="M%.1f 0H%.1fq3 %.1f 11 %.1fq-8 %.1f -11 %.1fH%.1fq-3 %.1f -11 %.1fq8 %.1f 11 %.1fZ" fill="%s" stroke="%s"/>', 11 - l / 2, l / 2 - 11,
