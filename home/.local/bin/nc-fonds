@@ -87,10 +87,11 @@ a_ranger() {
 }
 
 # Fonds livrés (chemins relatifs à ~/Pictures/Wallpapers) : ceux de la base (LIVRES_BASE) et ceux des thèmes, listés dans
-# CREDITS.tsv, celui du dépôt installé s'il est là (la copie de ~ n'est jamais remplacée : elle peut dater)
+# CREDITS.tsv, celui du dépôt installé s'il est là (la copie de ~ n'est jamais remplacée : elle peut dater).
+# Les anciens fonds de Brut, retirés du dépôt, y restent : sans « Masquer », rien ne les enlèverait du carrousel
 livres() {
   local depot c
-  printf '%s\n' "$LIVRES_BASE"
+  printf '%s\n' "$LIVRES_BASE" brutaliste/brutaliste-{affiche,beton,blocs,facade}.jpg
   depot="$(cat "$HOME/.config/nc/depot" 2>/dev/null || true)"
   c="$depot/home/Pictures/Wallpapers/CREDITS.tsv"
   { [ -n "$depot" ] && [ -f "$c" ]; } || c="$FONDS/CREDITS.tsv"
