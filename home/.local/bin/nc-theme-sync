@@ -11,6 +11,7 @@ sinon ils sont tirés de 30° vers la couleur principale. La luminosité est ens
 un contraste lisible sur le fond (WCAG : 4,5 pour les couleurs normales).
 Calculs dans l'espace perceptuel OKLCH. Aucune dépendance externe.
 """
+import fcntl
 import json
 import math
 import os
@@ -565,7 +566,12 @@ if __name__ == "__main__":
         _aide = _sys.argv[1] in ("-h", "--help", "aide")
         print("usage : %s (sans argument)" % __import__("os").path.basename(_sys.argv[0]), file=_sys.stdout if _aide else _sys.stderr)
         _sys.exit(0 if _aide else 2)
-    main()
+    # Une à la fois : nc-reglages et le service la lancent au même instant quand le thème change
+    verrou = Path.home() / ".cache/nc/theme-sync.verrou"
+    verrou.parent.mkdir(parents=True, exist_ok=True)
+    with verrou.open("w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        main()
     # Logo de l'accueil du terminal aux nouvelles couleurs (rien n'est refait si elles n'ont pas changé)
     logo = Path.home() / ".local/bin/nc-term-logo"
     if logo.exists():

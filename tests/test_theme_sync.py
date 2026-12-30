@@ -225,6 +225,22 @@ class CouleursIlisibles(unittest.TestCase):
         subprocess.run(["python3", str(BIN / "nc-theme-sync")], env=env, capture_output=True, text=True, timeout=60)
         self.assertIn("Theme=NC", (home / ".config/kdeglobals").read_text())
 
+    def test_deux_synchronisations_passent_l_une_apres_l_autre(self):
+        """nc-reglages et le service la lancent au même instant : sans attente, elles écrivaient dans le même fichier
+        temporaire (l'une échouait) et mêlaient les couleurs de deux thèmes."""
+        home, r = self.lancer(self.BASE)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        journal = home / "journal"
+        (home / ".local/bin/nc-icones").write_text(f"#!/bin/sh\necho debut >> '{journal}'\nsleep 0.4\necho fin >> '{journal}'\n")
+        env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_CACHE_HOME=str(home / ".cache"),
+                   TMPDIR=str(home), NC_LANGUE="fr")
+        lances = [subprocess.Popen(["python3", str(BIN / "nc-theme-sync")], env=env, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.PIPE, text=True) for _ in range(2)]
+        for p in lances:
+            _, erreurs = p.communicate(timeout=60)
+            self.assertEqual(p.returncode, 0, erreurs)
+        self.assertEqual(journal.read_text().split(), ["debut", "fin"] * 2)
+
 
 if __name__ == "__main__":
     unittest.main()
