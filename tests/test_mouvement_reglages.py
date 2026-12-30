@@ -58,7 +58,7 @@ def charger_nc_reglages(home, avec_ile=False):
 
 
 class ReglagesMouvement(unittest.TestCase):
-    CLES = ("ILE_ANIM_VITESSE", "ILE_ANIM_BATTERIE", "ILE_ANIM_ECRANS", "BARRE_REACTION", "BARRE_CONTENU")
+    CLES = ("ILE_ANIM_VITESSE", "ILE_ANIM_BATTERIE", "ILE_ANIM_ECRANS", "ILE_ANIM_IMAGES", "BARRE_REACTION", "BARRE_CONTENU")
 
     def test_defauts_et_validation(self):
         with tempfile.TemporaryDirectory(prefix="nc-mouv-reg-") as d:
@@ -114,6 +114,21 @@ class ReglagesMouvement(unittest.TestCase):
             self.assertEqual(par_cle["BARRE_CONTENU"].valider(ok), ok)
         with self.assertRaises(ValueError):
             par_cle["BARRE_CONTENU"].valider("complete")
+
+    def test_fluidite(self):
+        """« Fluidité des animations » : comme l'écran par défaut, sa fréquence actuelle montrée quand Hyprland la donne."""
+        with tempfile.TemporaryDirectory(prefix="nc-mouv-reg-") as d:
+            nc = charger_nc_reglages(d, avec_ile=True)
+        r = nc["PAR_CLE"]["ILE_ANIM_IMAGES"]
+        self.assertEqual((r.section, r.defaut, nc["MATERIEL"].get(r.cle)), ("Animations", "ecran", "ile"))
+        memoire = nc["images_ile"].__globals__
+        for reponse, suite in (('[{"focused": false, "refreshRate": 60.0}, {"focused": true, "refreshRate": 143.998}]', " (144 Hz)"),
+                               ("", ""), ("panne", ""), ("[]", "")):
+            with self.subTest(reponse), patch.dict(memoire, sortie_memo=lambda cmd, r=reponse: r):
+                self.assertEqual([v for v, _ in r.choix()], ["ecran", "120", "60", "30"])
+                self.assertTrue(r.choix()[0][1].endswith(suite) and ("(" in r.choix()[0][1]) == bool(suite), r.choix()[0][1])
+        with self.assertRaises(ValueError):
+            r.valider("144")
 
     def test_caches_sans_ile_quickshell(self):
         with tempfile.TemporaryDirectory(prefix="nc-mouv-sans-ile-") as d:

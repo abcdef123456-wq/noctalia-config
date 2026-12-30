@@ -227,6 +227,16 @@ GESTIONNAIRES = [("nautilus", "Fichiers (Nautilus)"), ("thunar", "Thunar"), ("do
                  ("pcmanfm-qt", "PCManFM-Qt"), ("yazi", "Yazi (dans le terminal)")]
 
 
+def images_ile():
+    """Choix de « Fluidité des animations » ; la fréquence de l'écran actif est montrée quand Hyprland la donne."""
+    try:
+        hz = next(round(m["refreshRate"]) for m in json.loads(sortie_memo(["hyprctl", "monitors", "all", "-j"]) or "[]") if m.get("focused"))
+    except (ValueError, KeyError, TypeError, AttributeError, StopIteration):
+        hz = 0
+    return [("ecran", T("Comme l'écran", "Same as the screen") + (f" ({hz} Hz)" if hz else ""))] + [
+        (str(n), T(f"{n} images/s au plus", f"{n} fps at most")) for n in (120, 60, 30)]
+
+
 def themes_curseur():
     """Thèmes de pointeur installés : dossiers d'icônes qui ont un sous-dossier « cursors »."""
     noms = set()
@@ -983,6 +993,14 @@ REGLAGES = [
         "None: no animations, blur, shadows, transitions, dock magnification or animated wallpaper: plainer and "
         "lighter. The settings below are kept for when you turn them back on."),
       [("tous", L("Tous les effets", "All effects")), ("aucun", L("Aucun effet", "No effects"))], groupe="effets"),
+    R("ILE_ANIM_IMAGES", "Animations", L("Fluidité des animations", "Animation smoothness"), "choix", "ecran",
+      L("Pour l'île, la barre et les panneaux. Comme l'écran : une image à chaque rafraîchissement, même quand la fréquence "
+        "change avec le profil d'énergie. Un plafond ménage la puce graphique ; les fenêtres suivent toujours l'écran. "
+        "La fréquence de l'écran se règle par profil dans Énergie.",
+        "For the island, the bar and the panels. Same as the screen: one frame per refresh, even when the refresh rate "
+        "changes with the power profile. A limit spares the graphics chip; windows always follow the screen. "
+        "The screen's refresh rate is set per profile in Power."),
+      images_ile),
     R("BOUTON_ARRET", "Animations", L("Bouton d'arrêt", "Power button"), "choix", "doigts",
       L("Un appui court. Le garder appuyé éteint toujours. e : essayer. Crée la tienne : nc-anim nouvelle NOM (dans un terminal).",
         "A short press. Holding it always shuts down. e: try it. Make your own: nc-anim nouvelle NAME (in a terminal)."),
@@ -2115,7 +2133,7 @@ MATERIEL = {
     "ILE_SYNTHWAVE_VARIANTE": "ile",
     "ILE_SOLEIL_VARIANTE": "ile",
     # Réglages que seule l'île Quickshell lit (le plugin Noctalia nc/ile n'en lit aucun) : cachés sans elle
-    **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_COULEURS", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
+    **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_ANIM_IMAGES", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_COULEURS", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
                           "BARRE_REACTION", "BARRE_CONTENU")},
     **{"ILE_PAGE_" + x.upper(): "ile" for x in ("musique", "claude", "assistant", "notifications", "sante", "presse", "appel", "terminal")},
