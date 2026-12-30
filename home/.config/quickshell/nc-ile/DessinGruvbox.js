@@ -27,3 +27,13 @@ function crans(r1, r2, n) {
     }).join(""))
 }
 function rond(r) { return `M${-r} 0a${r} ${r} 0 0 1 ${2 * r} 0a${r} ${r} 0 0 1 ${-2 * r} 0Z` }
+// Grille du haut-parleur : des trous ronds de rayon r tous les pas, dans l × h, sauf autour du rond de l’icône (rayon vide)
+function trous(l, h, pas, r, vide) {
+    return garder("trous" + [l, h, pas, r, vide], () => {
+        const nx = Math.floor((l - 2 * r) / pas), ny = Math.floor((h - 2 * r) / pas)
+        return serie((nx + 1) * (ny + 1), i => {
+            const x = l / 2 + (i % (nx + 1) - nx / 2) * pas, y = h / 2 + (Math.floor(i / (nx + 1)) - ny / 2) * pas
+            return Math.hypot(x - l / 2, y - h / 2) < vide ? "" : `M${n1(x - r)} ${n1(y)}a${r} ${r} 0 0 1 ${2 * r} 0a${r} ${r} 0 0 1 ${-2 * r} 0Z`
+        }).join("")
+    })
+}
