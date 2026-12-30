@@ -60,17 +60,17 @@
             "logo",
             "workspaces"
           ],
-          "fill": "#fbe9ec",
-          "foreground": "#3d2a32"
+          "fill": "surface",
+          "foreground": "on_surface"
         },
         {
           "id": "dock",
           "members": [
             "t-dock"
           ],
-          "fill": "#fbe9ec",
-          "foreground": "#3d2a32",
-          "border": "#d9778f",
+          "fill": "surface",
+          "foreground": "on_surface",
+          "border": "primary",
           "border_width": 2
         },
         {
@@ -82,13 +82,13 @@
             "nc/batterie:batterie",
             "t-heure"
           ],
-          "fill": "#fbe9ec",
-          "foreground": "#3d2a32"
+          "fill": "surface",
+          "foreground": "on_surface"
         },
         {
           "id": "sys",
-          "fill": "#fbe9ec",
-          "foreground": "#3d2a32"
+          "fill": "surface",
+          "foreground": "on_surface"
         }
       ],
       "start": [

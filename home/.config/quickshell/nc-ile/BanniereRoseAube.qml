@@ -17,7 +17,6 @@ Item {
 
     PaletteRoseAube { id: c }
     readonly property real finesse: QsWindow.window?.devicePixelRatio ?? Screen.devicePixelRatio
-    readonly property var teintes: ({ rose: c.fleur, rosePale: c.fleurPale, coeur: c.teinte(PetalePanneaux.ambre, .8, .74), feuille: c.feuille, sombre: c.feuilleSombre, noir: c.noir, eau: c.teinte(PetalePanneaux.sarcelle, .34, .84) })
 
     // ── Mouvement : 340 ms à l'arrivée, 200 au départ ──
     function part(v, debut, fin) { return Math.max(0, Math.min(1, (v - debut) / (fin - debut))) }
@@ -73,7 +72,7 @@ Item {
                 visible: pousse > .02
                 asynchronous: true
                 sourceSize: Qt.size(Math.round(800 * j.finesse), Math.round(60 * j.finesse))         // deux fois plus fine : nette même entre deux pixels
-                source: Fleurs.touffe(400, 30, j.reflet(modelData).map(q => { const r = q.slice(); r[2] += 3; return r }), j.teintes)
+                source: Fleurs.touffe(400, 30, j.reflet(modelData).map(q => { const r = q.slice(); r[2] += 3; return r }), c.teintes)
             }
         }
 

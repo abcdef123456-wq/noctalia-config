@@ -18,6 +18,8 @@ QtObject {
     readonly property color feuille: teinte(PetalePanneaux.vert, .30, .42)
     readonly property color feuilleSombre: teinte(PetalePanneaux.vert, .34, .27)
     readonly property color noir: melange(jour ? encre : papier, .4, "black")
+    readonly property var teintes: ({ rose: fleur, rosePale: fleurPale, coeur: teinte(PetalePanneaux.ambre, .8, .74), feuille: feuille, sombre: feuilleSombre, noir: noir,
+                                      eau: teinte(PetalePanneaux.sarcelle, .34, .84) })       // pour FleursRoseAube.js
     // Le bois peint : son arête, et sa moulure plus légère
     readonly property color arete: melange(accent, .42, papier)
     readonly property color moulure: melange(accent, .22, papier)
