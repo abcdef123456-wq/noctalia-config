@@ -81,7 +81,7 @@ class PresentationsOcean(unittest.TestCase):
 class VerrouOcean(unittest.TestCase):
     THEME = "ocean"
     POLICES = frozenset(("'0xProto', NC Jost, Jost, sans-serif", "'0xProto', NC Jost Fin, Jost, sans-serif"))
-    LIGNE = 36
+    LIGNE, CORPS = 36, 20        # lettres par ligne et taille du message
 
     def svg(self, message="", police=None, horloge="grande", minute=53):
         code = """local m = dofile(arg[1])
@@ -98,10 +98,11 @@ io.write(m.svg({ couleurs = {}, reglages = { VERROU_HORLOGE = arg[3] }, message 
 
     def test_message(self):
         def lignes(message):
-            return re.findall(r'<text [^>]*font-size="20"[^>]*>([^<]*)</text>', self.svg(message))
+            return re.findall(f'<text [^>]*font-size="{self.CORPS}"[^>]*>([^<]*)</text>', self.svg(message))
         self.assertEqual(lignes(""), [])
         self.assertEqual(lignes("&amp;" * 60), ["&amp;" * (self.LIGNE - 1) + "…"])
-        self.assertEqual(lignes(" ".join(["é" * 30] * 3)), ["é" * 30, "é" * 30 + "…"])
+        mot = "é" * (self.LIGNE - 6)
+        self.assertEqual(lignes(" ".join([mot] * 3)), [mot, mot + "…"])
 
     def test_eau_monte(self):
         niveaux = [float(re.search(r"M90 ([\d.]+)", self.svg(minute=m)).group(1)) for m in (0, 26, 59)]
