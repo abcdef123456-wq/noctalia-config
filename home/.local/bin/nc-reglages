@@ -2011,7 +2011,7 @@ REGLAGES = [
     R("CAPTURES_COPIER", "Captures", L("Copier aussi la capture", "Also copy the screenshot"), "ouinon", "oui",
       L("Ctrl + V la colle directement.", "Ctrl + V pastes it directly.")),
     R("CAPTURES_NOTIF", "Captures", L("Notification après une capture", "Notification after a screenshot"), "ouinon", "oui",
-      L("Avec les boutons Annoter, Supprimer et Ouvrir le dossier.", "With Annotate, Delete and Open Folder buttons.")),
+      L("Un clic l'annote. Boutons : Supprimer, Dossier, Épingler…", "Click to annotate. Buttons: Delete, Folder, Pin…")),
     R("CAPTURES_APERCU", "Captures", L("Montrer le texte lu dans la notification (Super + Maj + T)", "Show the text read in the notification (Super + Shift + T)"),
       "ouinon", "non",
       L("Non : la notification dit seulement « N caractères copiés ». Oui : elle montre aussi le début du texte lu, que l'historique "
