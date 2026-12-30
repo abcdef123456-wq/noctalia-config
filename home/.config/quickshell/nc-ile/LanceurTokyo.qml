@@ -59,9 +59,7 @@ Item {
     property bool ouvert: false
     property bool rien: false                // « Rien pour… » : seulement si ça dure (une recherche de fichiers prend un instant)
     onPleinChanged: suivre()
-    // Ile.qml fait encore glisser l'ancienne recherche de Tokyo depuis la droite ; la tête, elle, sort de la pilule : on l'annule
-    property Translate poussee: null
-    Component.onCompleted: { poussee = lanceur.transform[0] ?? null; cadrer(); suivre() }
+    Component.onCompleted: { cadrer(); suivre() }
     function suivre() {
         if (plein) { rien = false; ouvert = true }
         else if (lanceur.q === "") { rien = false; ouvert = false }
@@ -129,7 +127,6 @@ Item {
     Item {
         width: 680; height: p.basCorps + 30
         scale: p.echelle; transformOrigin: Item.TopLeft
-        transform: Translate { x: -(p.poussee?.x ?? 0) }
 
         // ── Le tableau ──
         Shape {

@@ -57,18 +57,13 @@ Item {
     property real longueur: .24
     readonly property int panneau: repond ? Math.min(108, 40 + texteReponse.implicitHeight) : 0
     onPleinChanged: suivre()
-    Component.onCompleted: { glisse = lanceur.transform[0] ?? null; avant = lanceur.sel; cible = lanceur.sel; suivre() }
+    Component.onCompleted: { avant = lanceur.sel; cible = lanceur.sel; suivre() }
     function suivre() {
         if (plein) { rien = false; longueur = 1 }
         else if (lanceur.q === "") { rien = false; longueur = .24 }
     }
     Connections { target: r.lanceur; function onQChanged() { r.suivre() } }
     Timer { interval: 250; running: !r.plein && !r.rien && r.lanceur.q !== ""; onTriggered: { r.rien = true; r.longueur = .5 } }
-
-    // Ile.qml grossit et descend encore l'ancienne recherche de Synthwave ; la pilule, elle, ne bouge pas : on l'annule
-    property var glisse: null
-    scale: 1 / lanceur.scale
-    transform: Translate { y: -(r.glisse?.y ?? 0) / r.lanceur.scale }
 
     // ── Mouvement (330 ms) : la route arrive de l'horizon et s'élargit jusqu'à toi ; à rebours à la fermeture ──
     function part(v, debut, fin) { return Math.max(0, Math.min(1, (v - debut) / (fin - debut))) }

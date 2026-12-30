@@ -99,9 +99,6 @@ Item {
         MouseArea { id: zoneBouton; anchors.fill: parent; hoverEnabled: true; onClicked: bouton.clic() }
     }
 
-    // Recherche.qml grossit son contenu à l'arrivée pour l'ancien lanceur Apple : ici tout naît à sa taille
-    scale: 1 / lanceur.scale
-
     Item {
         width: p.largeur + 52; height: p.haut + p.hauteur
         scale: p.echelle; transformOrigin: Item.TopLeft
