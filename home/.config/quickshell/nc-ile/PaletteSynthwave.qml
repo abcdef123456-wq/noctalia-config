@@ -12,8 +12,10 @@ QtObject {
     readonly property color danger: PetalePanneaux.danger
     readonly property bool jour: papier.hslLightness > encre.hslLightness
     readonly property color ombre: jour ? encre : "black"
+    readonly property color nuit: melange(papier, .3, "black")
+    readonly property color vitre: melange(papier, jour ? .96 : .84, ombre)
     readonly property color sec: lire(PetalePanneaux.secondaire, papier)
-    readonly property color surPhare: clarte(phare) > .18 ? "#1b1420" : "#ffffff"
+    readonly property color surPhare: dessus(phare)
     readonly property string soleil: "M1 8A6.5 6.5 0 0 1 14 8ZM1.5 9.5H13.5L12.5 11H2.5ZM3.5 12.5H11.5L10 14H5Z"      // celui de la pilule, 15 × 15
 
     function melange(a, part, b) { return Qt.tint(b, Qt.alpha(a, part)) }
@@ -23,13 +25,15 @@ QtObject {
         const lin = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)
         return .2126 * lin(c.r) + .7152 * lin(c.g) + .0722 * lin(c.b)
     }
+    // Ce qui s'écrit le mieux sur cette teinte, du noir ou du blanc
+    function dessus(fond) { return clarte(fond) > .18 ? "#1b1420" : "#ffffff" }
     // La couleur, mêlée d'encre jusqu'à se lire sur ce fond (4,5:1)
-    function lire(couleur, fond) {
+    function lire(couleur, fond, vers) {
         const f = clarte(fond)
         for (let dose = 0; dose < 1; dose += .1) {
-            const c = melange(encre, dose, couleur), l = clarte(c)
+            const c = melange(vers ?? encre, dose, couleur), l = clarte(c)
             if ((Math.max(l, f) + .05) / (Math.min(l, f) + .05) >= 4.5) return c
         }
-        return encre
+        return vers ?? encre
     }
 }

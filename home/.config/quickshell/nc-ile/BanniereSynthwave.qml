@@ -15,8 +15,6 @@ Item {
 
     PaletteSynthwave { id: c }
     readonly property int bas: boutons.visible ? 78 + boutons.height : 72       // le dessous de la carrosserie
-    readonly property color calandre: c.melange(c.papier, c.jour ? .96 : .84, c.ombre)
-    readonly property color nuit: c.melange(c.papier, .3, "black")
 
     // ── Mouvement : 340 ms à l'arrivée, 200 au départ ──
     function part(x, debut, fin) { return Math.max(0, Math.min(1, (x - debut) / (fin - debut))) }
@@ -30,7 +28,7 @@ Item {
     component Mot: Text {
         textFormat: Text.PlainText
         font.family: PetalePanneaux.corps; font.pixelSize: 12
-        color: c.lire(PetalePanneaux.secondaire, v.calandre); elide: Text.ElideRight
+        color: c.lire(PetalePanneaux.secondaire, c.vitre); elide: Text.ElideRight
     }
     component Trace: Shape { preferredRendererType: Shape.CurveRenderer }
     component Phare: Item {
@@ -55,7 +53,7 @@ Item {
             ShapePath { strokeWidth: -1; fillColor: c.melange(c.accent, .66, c.papier); PathSvg { path: "M1.5 8L6 1Q6.6 0 8 0H56Q57.4 0 58 1L62.5 8Z" } }
             ShapePath { strokeWidth: 1.2; strokeColor: c.melange("white", .7, c.accent); PathSvg { path: "M7 .7H57" } }
         }
-        Rectangle { y: 7; width: 64; height: 32; radius: 3; color: v.nuit }
+        Rectangle { y: 7; width: 64; height: 32; radius: 3; color: c.nuit }
         Item {
             opacity: v.allume
             Trace {
@@ -70,7 +68,7 @@ Item {
                     PathSvg { path: "M7.5 11.5H56.5Q59.5 11.5 59.5 14.5V31.5Q59.5 34.5 56.5 34.5H7.5Q4.5 34.5 4.5 31.5V14.5Q4.5 11.5 7.5 11.5Z" }
                 }
                 ShapePath {
-                    strokeWidth: 1; strokeColor: Qt.alpha(v.nuit, .16)
+                    strokeWidth: 1; strokeColor: Qt.alpha(c.nuit, .16)
                     PathSvg { path: [9, 14.5, 20, 25.5, 32, 38.5, 44, 49.5, 55].map(x => `M${x} 12V34`).join("") }
                 }
             }
@@ -128,14 +126,14 @@ Item {
                     PathSvg { path: `M40 ${v.bas - 2}H360V${v.bas + 2.5}H40Z` }
                 }
             }
-            Rectangle { x: 32; y: v.bas - 6; width: 38; height: 10; radius: 3; color: v.nuit }
-            Rectangle { x: 330; y: v.bas - 6; width: 38; height: 10; radius: 3; color: v.nuit }
+            Rectangle { x: 32; y: v.bas - 6; width: 38; height: 10; radius: 3; color: c.nuit }
+            Rectangle { x: 330; y: v.bas - 6; width: 38; height: 10; radius: 3; color: c.nuit }
 
             // ── Le toit et ses montants autour du pare-brise, les rétroviseurs, le capot ──
             Trace {
                 ShapePath { strokeWidth: -1; fillColor: c.melange(c.accent, .5, c.papier); PathSvg { path: "M84 10L117 -28Q121 -33 128 -33H272Q279 -33 283 -28L316 10Z" } }
                 ShapePath { strokeWidth: 1.2; strokeColor: c.melange("white", .6, c.accent); PathSvg { path: "M122 -31Q124.600 -32.400 128 -32.400H272Q275.400 -32.400 278 -31" } }
-                ShapePath { strokeWidth: -1; fillColor: v.nuit; PathSvg { path: "M96 6L122 -25H278L304 6Z" } }
+                ShapePath { strokeWidth: -1; fillColor: c.nuit; PathSvg { path: "M96 6L122 -25H278L304 6Z" } }
                 ShapePath {
                     strokeWidth: -1
                     fillGradient: LinearGradient {
@@ -145,7 +143,7 @@ Item {
                     }
                     PathSvg { path: "M86 3H314Q350 6 374 16H26Q50 6 86 3Z" }
                 }
-                ShapePath { strokeWidth: 1; strokeColor: Qt.alpha(v.nuit, .4); PathSvg { path: "M102 3.500Q94 8 90 15M298 3.500Q306 8 310 15" } }
+                ShapePath { strokeWidth: 1; strokeColor: Qt.alpha(c.nuit, .4); PathSvg { path: "M102 3.500Q94 8 90 15M298 3.500Q306 8 310 15" } }
             }
             Phare { x: 20; ouvert: true }
             Phare { x: 316 }
@@ -164,7 +162,7 @@ Item {
                 }
                 ShapePath { strokeWidth: 1.2; strokeColor: c.melange("white", .7, c.accent); PathSvg { path: "M29 15.500Q31 14.700 34 14.700H366Q369 14.700 371 15.500" } }
                 ShapePath {
-                    strokeWidth: 1; strokeColor: c.melange(c.accent, .3, "black"); fillColor: v.calandre
+                    strokeWidth: 1; strokeColor: c.melange(c.accent, .3, "black"); fillColor: c.vitre
                     PathSvg { path: "M34 19H366Q370 19 370.500 23L373.600 63Q374 68 369 68H31Q26 68 26.400 63L29.500 23Q30 19 34 19Z" }
                 }
             }
