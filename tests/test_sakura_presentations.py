@@ -1,5 +1,5 @@
 """Sakura. Lanceur « Tanzaku » : cinq bandes à la fois, ← → en plus de ↑ ↓ sans gêner la saisie, clic entre deux bandes.
-Verrou « Kakejiku » : un message long tient en deux lignes, sans couper une lettre échappée."""
+Verrou « Kakejiku » : un message long tient en deux lignes, sans couper une lettre échappée ; la police choisie est entre guillemets."""
 import re
 import shutil
 import subprocess
@@ -61,15 +61,18 @@ class LanceurSakura(unittest.TestCase):
 
 @unittest.skipUnless(P.LUA, "lua absent")
 class VerrouSakura(unittest.TestCase):
-    def lignes(self, message):
+    def svg(self, message="", police=None, horloge="grande"):
         code = """local m = dofile(arg[1])
-io.write(m.svg({ couleurs = {}, reglages = {}, message = arg[2], heure = "12", minute = "53", jour = "lundi", mois = "mai", t = { day = 1 },
+io.write(m.svg({ couleurs = {}, reglages = { VERROU_HORLOGE = arg[3] }, message = arg[2], police = arg[4], heure = "12", minute = "53", jour = "lundi", mois = "mai", t = { day = 1 },
   tr = function(fr) return fr end }))"""
-        r = subprocess.run([P.LUA, "-", str(P.VERROU / "verrou-sakura.luau"), message], check=False, input=code, capture_output=True,
+        r = subprocess.run([P.LUA, "-", str(P.VERROU / "verrou-sakura.luau"), message, horloge, *([police] if police else [])], check=False, input=code, capture_output=True,
                            text=True, timeout=20)
         self.assertEqual((r.returncode, r.stderr), (0, ""))
         P.xml.dom.minidom.parseString(r.stdout)
-        return re.findall(r'<text [^>]*font-size="14"[^>]*>([^<]*)</text>', r.stdout)
+        return r.stdout
+
+    def lignes(self, message):
+        return re.findall(r'<text [^>]*font-size="14"[^>]*>([^<]*)</text>', self.svg(message))
 
     def test_message(self):
         self.assertEqual(self.lignes(""), [])
@@ -77,6 +80,12 @@ io.write(m.svg({ couleurs = {}, reglages = {}, message = arg[2], heure = "12", m
         self.assertEqual(self.lignes("&amp;" * 60), ["&amp;" * 33 + "…"])
         deux = self.lignes("é" * 20 + " " + "é" * 20 + " " + "é" * 20)
         self.assertEqual(deux, ["é" * 20, "é" * 20 + " " + "é" * 12 + "…"])
+
+    def test_police_choisie(self):
+        """Sans guillemets, un nom qui commence par un chiffre rend toute la liste invalide : ni lui, ni NC Serif JP."""
+        for horloge in ("grande", "fine"):
+            familles = re.findall(r'font-family="([^"]*)"', self.svg(police="0xProto", horloge=horloge))
+            self.assertEqual(familles, ["'0xProto', NC Serif JP, Noto Serif CJK JP, Noto Serif, serif"], horloge)
 
 
 if __name__ == "__main__":

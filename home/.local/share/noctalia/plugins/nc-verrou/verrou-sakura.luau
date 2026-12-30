@@ -56,7 +56,7 @@ function M.svg(c)
     p('<text x="%s" y="%s" font-size="%s" fill="%s" %s>%s</text>', x, y, taille, couleur, plus, contenu)
   end
   p('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-90 0 520 930" font-weight="600" font-family="%sNC Serif JP, Noto Serif CJK JP, Noto Serif, serif">',
-    c.police and c.police .. ", " or "")
+    c.police and "'" .. c.police .. "', " or "")
   -- Motif du tissu : asanoha, la feuille de chanvre
   p('<defs><filter id="o" filterUnits="userSpaceOnUse" x="-90" y="0" width="520" height="930"><feGaussianBlur stdDeviation="21"/></filter>'
     .. '<pattern id="a" width="36" height="20.8" patternUnits="userSpaceOnUse" patternTransform="scale(1.25)"><path fill="none" stroke="%s" d="'
