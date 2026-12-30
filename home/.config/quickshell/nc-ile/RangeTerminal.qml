@@ -30,6 +30,7 @@ Scope {
             WlrLayershell.namespace: "nc-range-terminal"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             color: "transparent"
+            CadenceFenetre { seule: true }
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton

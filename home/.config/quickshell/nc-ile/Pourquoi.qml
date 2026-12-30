@@ -266,8 +266,8 @@ Module {
                                 color: modelData.principal ? p.texte : (zb.containsMouse ? p.filet : "transparent")
                                 opacity: modelData.principal && zb.containsMouse ? 0.85 : 1
                                 border.width: 1; border.color: modelData.principal ? p.texte : p.filet
-                                scale: zb.pressed ? 0.95 : 1
-                                Behavior on scale { enabled: !Reglages.sobre; SpringAnimation { spring: 6; damping: 0.45 } }
+                                scale: ressort.valeur
+                                Ressort { id: ressort; cible: zb.pressed ? 0.95 : 1; raideur: 6; amorti: 0.45; anime: !Reglages.sobre }
                                 Behavior on color { enabled: !Reglages.sobre; ColorAnimation { duration: 120 } }
                                 Texte {
                                     font.family: p.police

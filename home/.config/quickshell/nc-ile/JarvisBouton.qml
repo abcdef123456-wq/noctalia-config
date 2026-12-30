@@ -11,8 +11,8 @@ Rectangle {
     color: primaire ? (zoneClic.containsMouse ? Couleurs.accentClair : Couleurs.accent) : (zoneClic.containsMouse ? Couleurs.gris3 : Couleurs.gris2)
     Behavior on color { ColorAnimation { duration: 120 } }
     opacity: enabled ? 1 : 0.4
-    scale: zoneClic.pressed ? 0.97 : 1
-    Behavior on scale { SpringAnimation { spring: 6; damping: 0.45 } }
+    scale: ressort.valeur
+    Ressort { id: ressort; cible: zoneClic.pressed ? 0.97 : 1; raideur: 6; amorti: 0.45 }
     border.width: activeFocus ? 1 : 0; border.color: Couleurs.texte
     activeFocusOnTab: true
     Texte { id: label; anchors.centerIn: parent; text: b.texte; color: b.primaire ? Couleurs.surAccent : Couleurs.texte; font.weight: Font.DemiBold; font.pixelSize: b.taille }

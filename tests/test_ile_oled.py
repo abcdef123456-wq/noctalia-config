@@ -135,14 +135,14 @@ SCENARIO = r'''
                 fen.survolTenu = false
                 Etat.chercher("TEST")
             } else if (test.etape === 9) {
-                const champ = chercher("nc-spotlight-champ"), applis = chercher("nc-lanceur-onglet-applis")
-                if (!champ?.visible || !applis?.visible) return
-                if (!verifier(cadre.color.toString() === "#000000" && cadre.border.color.toString() === "#424242"
-                              && cadre.border.width === 1 && cadre.width <= fen.modelData.width
-                              && (test.etroit ? position(applis).y >= position(champ).y + champ.height - 1
-                                  : Math.abs(position(applis).y - position(champ).y) < champ.height
-                                    && position(applis).x >= position(champ).x + champ.width),
-                              "Relief nocturne déborde ou ses onglets recouvrent la recherche")) return
+                // La recherche dessinée par le thème (LanceurOled.qml)
+                const champ = chercher("nc-spotlight-champ"), applis = tous(fen.contentItem, "nc-lanceur-onglet-applis").find(o => o.visible)
+                let lanceur = champ
+                while (lanceur && lanceur.presentation === undefined) lanceur = lanceur.parent
+                if (!champ?.visible || !applis || !lanceur?.presentation || lanceur.avancement < 1) return
+                if (!verifier(lanceur.presentation.largeurVoulue <= fen.modelData.width
+                              && position(applis).x >= champ.mapToItem(fen.contentItem, champ.width, 0).x,
+                              "la recherche déborde ou ses onglets recouvrent le champ")) return
                 if (!test.etroit) { test.etroit = true; return }
                 Etat.fermer()
                 console.warn("OLED_OK"); Qt.quit(); return

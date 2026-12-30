@@ -134,8 +134,8 @@ Item {
         signal clic()
         width: Math.min(Math.max(86, lp.implicitWidth + 28), parent ? parent.width : 0); height: 32; radius: Couleurs.rayon(16, width, height)
         color: fait ? Couleurs.accent : (enabled && (zp.containsMouse || activeFocus) ? Couleurs.gris4 : Couleurs.gris2)
-        scale: zp.pressed ? 0.94 : 1
-        Behavior on scale { enabled: !Reglages.sobre; SpringAnimation { spring: 6; damping: 0.4 } }
+        scale: ressort.valeur
+        Ressort { id: ressort; cible: zp.pressed ? 0.94 : 1; raideur: 6; amorti: 0.4; anime: !Reglages.sobre }
         activeFocusOnTab: enabled
         Accessible.role: Accessible.Button
         Accessible.name: texte

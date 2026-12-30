@@ -17,10 +17,10 @@ QtObject {
     property bool actif: false              // l'animation tourne pour ce panneau (décidé à l'ouverture)
     property bool fermeture: false
     property bool anime: false
-    property bool _bascule: false
     property bool cache: false              // la pilule est cachée par ce lanceur
     property bool piluleRelachee: false     // la pilule est réapparue pendant que le tiroir est descendu ou épinglé
-    property real p: 1                      // 0 = la pilule, 1 = le panneau à sa taille (peut dépasser 1 : rebond du ressort)
+    property real but: 1                    // où va p
+    readonly property real p: ressort.valeur   // 0 = la pilule, 1 = le panneau à sa taille (peut dépasser 1 : rebond du ressort)
     // La pilule capturée (recapturée à la fermeture pour atterrir sur sa géométrie courante)
     property real x0: 0
     property real y0: 0
@@ -48,12 +48,10 @@ QtObject {
     function demarrer() {
         if (actif) {
             if (fermeture) {
-                _bascule = true
                 fermeture = false
                 garde.stop()
                 anime = true
-                p = 1
-                _bascule = false
+                but = 1
             }
             return true
         }
@@ -62,14 +60,14 @@ QtObject {
         var it = Etat.pilules[ecran]
         if (!it || !it.auRepos || (Etat.lanceurFondu !== "" && Etat.lanceurProprio !== f) || largeurEcran <= 0) return false
         capturerPilule(it)
-        piluleRelachee = false; fermeture = false; anime = false; p = 0; actif = true
+        piluleRelachee = false; fermeture = false; anime = false; but = 0; ressort.poser(); actif = true
         Qt.callLater(lancerOuverture)
         return true
     }
     function lancerOuverture() {
         if (!actif || fermeture) return
         anime = true
-        p = 1
+        but = 1
     }
     // Vrai si l'animation prend la fermeture en charge (« termine » vient à la fin) ; faux = fermer tout de suite
     function fermer() {
@@ -78,10 +76,8 @@ QtObject {
         var it = Etat.pilules[ecran]
         if (it && it.auRepos && largeurEcran > 0) capturerPilule(it)
         if (p <= 0.001) { fermeture = true; finir(); return true }
-        _bascule = true
         fermeture = true; anime = true
-        p = 0
-        _bascule = false
+        but = 0
         if (!ressort.running && fermeture) { finir(); return true }
         garde.restart()
         return true
@@ -128,13 +124,10 @@ QtObject {
             }
         }
     }
-    Behavior on p {
-        enabled: f.anime
-        SpringAnimation {
-            id: ressort
-            spring: f.mouv.raideur; damping: f.mouv.amortiL; epsilon: f.mouv.epsilonNorm
-            onRunningChanged: if (!running && f.fermeture && !f._bascule) f.finir()
-        }
+    property Ressort ressort: Ressort {
+        cible: f.but; anime: f.anime
+        raideur: f.mouv.raideur; amorti: f.mouv.amortiL; epsilon: f.mouv.epsilonNorm
+        onRunningChanged: if (!running && f.fermeture) f.finir()
     }
     // Filet si le ressort ne s'arrête pas : une seule fois, jamais en boucle
     property Timer garde: Timer {

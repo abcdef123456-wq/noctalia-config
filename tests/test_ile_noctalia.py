@@ -46,7 +46,6 @@ SCENARIO = r'''
     property bool etroit: false
     property point posHeure
     property rect placeSpot
-    property bool fonduVu: false
     Ile { id: fen; visible: true; modelData: ({ name: "TEST", width: test.etroit ? 208 : 800, height: 720 }) }
     Parametres { id: prefs; ileOuverte: fen.ouverte }
     PanneauControle { id: centre; visible: Etat.controleOuvert; implicitWidth: 900; implicitHeight: 650 }
@@ -148,17 +147,17 @@ SCENARIO = r'''
                 if (!verifier(fen.recherche && fen.fonduSpot < 1, "le lanceur n'a pas démarré par un fondu")) return
                 test.placeSpot = Qt.rect(cadre.xEcran, cadre.yEcran, cadre.width, cadre.height)
             } else if (test.etape === 9) {
-                const fond = chercher("nc-spotlight-profil-origine"), champ = chercher("nc-spotlight-champ")
-                if (!fond?.visible) return
-                if (fond.parent.opacity > .01 && fond.parent.opacity < 1) test.fonduVu = true
-                if (!verifier(fond.parent.scale === 1 && pos(fond).x === pos(cadre).x && pos(fond).y === pos(cadre).y
-                    && cadre.xEcran === test.placeSpot.x && cadre.yEcran === test.placeSpot.y && cadre.width === test.placeSpot.width
-                    && cadre.height === test.placeSpot.height && cadre.width === 208, "le lanceur a glissé ou changé de taille")) return
-                if (fen.fonduSpot < 1 || !champ?.activeFocus) return
-                if (!verifier(test.fonduVu && Qt.colorEqual(fond.color, "#f6faf1") && Qt.colorEqual(champ.color, "#192219"),
-                    "fondu ou palette du lanceur")) return
-                cliquer(chercher("nc-lanceur-onglet-actions"))
-                if (!verifier(fond.parent.espace === "actions", "onglet Actions inaccessible")) return
+                // La recherche dessinée par le thème (LanceurNoctalia.qml) : la pilule, dessous, ne bouge pas
+                const champ = chercher("nc-spotlight-champ")
+                let lanceur = champ
+                while (lanceur && lanceur.presentation === undefined) lanceur = lanceur.parent
+                if (!verifier(Math.abs(cadre.xEcran + cadre.width / 2 - test.placeSpot.x - test.placeSpot.width / 2) <= 1
+                    && cadre.yEcran === test.placeSpot.y, "la pilule a glissé")) return
+                if (fen.fonduSpot < 1 || !champ?.activeFocus || !lanceur?.presentation) return
+                if (!verifier(Qt.colorEqual(lanceur.presentation.papier, "#f6faf1") && Qt.colorEqual(champ.color, "#192219")
+                    && lanceur.presentation.largeurVoulue <= fen.modelData.width, "palette ou largeur du lanceur")) return
+                cliquer(tous(fen.contentItem, "nc-lanceur-onglet-actions").find(o => o.visible))
+                if (!verifier(lanceur.espace === "actions", "onglet Actions inaccessible")) return
                 Etat.fermer()
                 console.warn("NOCTALIA_OK"); Qt.quit(); return
             }

@@ -11,7 +11,7 @@ montre le fond masqué. Le fond affiché masqué ou rangé est reposé
 F5 : les fonds posés par toi à la racine ne bougent pas tout seuls ; nc-fonds a-ranger les compte (les fonds livrés de
 la base ne comptent pas), ranger / garder répondent une fois pour toutes.
 Anciens fonds : les 14 images de la base retirées du dépôt restent sur le PC après une vraie mise à jour (le vrai
-nc-maj-fichiers.py) ; elles sont à toi, sans faire poser la question « ranger ».
+nc-maj-fichiers.py) ; elles sont à toi, sans faire poser la question « ranger ». Les 4 de Brut restent aussi.
 Tout se passe dans un dossier temporaire : HOME et XDG_* y pointent."""
 import os
 import shutil
@@ -32,6 +32,9 @@ NC_FONDS = REPO / "home/.local/bin/nc-fonds"
 PANEL = REPO / "home/.local/share/noctalia/plugins/nc-carousel/panel.luau"
 REGLAGES = REPO / "home/.local/bin/nc-reglages"
 LUA = shutil.which("lua") or shutil.which("lua5.4")
+# Les quatre premiers fonds de Brut, retirés du dépôt : ils restent aussi, et se masquent encore
+ANCIENS_BRUT = [f"brutaliste/brutaliste-{n}.jpg" for n in ("affiche", "beton", "blocs", "facade")]
+ANCIENS = ANCIENS_SANS_CREDIT + ANCIENS_BRUT
 
 class Base(unittest.TestCase):
     def setUp(self):
@@ -532,7 +535,7 @@ class F5Ranger(EnvFonds):
 
 
 class AnciensFonds(EnvFonds):
-    """Les 14 fonds retirés du dépôt, sur un PC qui les a déjà : vraie mise à jour, puis le vrai nc-fonds."""
+    """Les fonds retirés du dépôt (14 de la base, 4 de Brut), sur un PC qui les a : vraie mise à jour, puis le vrai nc-fonds."""
     AFFICHE = ANCIENS_SANS_CREDIT[0]
 
     def setUp(self):
@@ -546,13 +549,13 @@ class AnciensFonds(EnvFonds):
                         XDG_CACHE_HOME=str(self.home / ".cache"), XDG_STATE_HOME=str(self.home / ".local/state"),
                         XDG_DATA_HOME=str(self.home / ".local/share"))
         racine = "Pictures/Wallpapers/"
-        self.maj.installer_avec(**{racine + nom: ("ancien " + nom, 0o644) for nom in ANCIENS_SANS_CREDIT})
+        self.maj.installer_avec(**{racine + nom: ("ancien " + nom, 0o644) for nom in ANCIENS})
         self.etat = self.home / ".local/state/noctalia/settings.toml"        # le fond affiché en est un
         self.etat.parent.mkdir(parents=True, exist_ok=True)
         self.etat.write_text(f'[wallpaper.default]\npath = "{self.fonds / self.AFFICHE}"\n')
         self.avant = self.photo()
         sources = self.maj.candidat()
-        for nom in ANCIENS_SANS_CREDIT:
+        for nom in ANCIENS:
             (sources / racine / nom).unlink()
         self.maj.ecrire(sources, racine + "dunes-voie-lactee.jpg", "3840 2400\n")
         self.plan, _ = self.maj.mettre_a_jour(1)
@@ -560,12 +563,12 @@ class AnciensFonds(EnvFonds):
         self.maj.mettre_a_jour(2)                                             # une deuxième mise à jour non plus
 
     def photo(self):
-        return {nom: ((self.fonds / nom).read_bytes(), (self.fonds / nom).stat().st_mtime_ns) for nom in ANCIENS_SANS_CREDIT}
+        return {nom: ((self.fonds / nom).read_bytes(), (self.fonds / nom).stat().st_mtime_ns) for nom in ANCIENS}
 
     def test_deux_mises_a_jour_les_laissent_en_place(self):
         self.assertEqual(self.photo(), self.avant)
         self.assertTrue((self.fonds / "dunes-voie-lactee.jpg").exists() and (self.fonds / "nord/neuf.jpg").exists())
-        self.assertEqual([l for l in self.plan if any(nom in l for nom in ANCIENS_SANS_CREDIT)], [])
+        self.assertEqual([l for l in self.plan if any(nom in l for nom in ANCIENS)], [])
         self.assertIn(self.AFFICHE, self.etat.read_text())                    # le fond affiché n'a pas changé
 
     def test_ils_sont_a_toi_sans_poser_la_question(self):
@@ -588,6 +591,14 @@ class AnciensFonds(EnvFonds):
         self.assertTrue((self.fonds / "mes-fonds" / self.AFFICHE).exists())
         self.assertEqual(self.journal_de("noctalia"), [f"noctalia msg wallpaper-set {self.fonds}/mes-fonds/{self.AFFICHE}"])
         self.assertEqual(self.lance("retirer", str(self.fonds / "mes-fonds" / self.AFFICHE)).returncode, 0)
+
+    def test_ceux_de_brut_se_masquent_encore(self):
+        """Dans un dossier de thème, « Masquer » est le seul bouton qui les enlève du carrousel."""
+        for nom in ANCIENS_BRUT:
+            r = self.lance("masquer", str(self.fonds / nom))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse((self.fonds / nom).exists())
+        self.assertEqual((self.home / ".config/nc/fonds-masques.conf").read_text().splitlines(), ANCIENS_BRUT)
 
 
 class Identify(EnvFonds):

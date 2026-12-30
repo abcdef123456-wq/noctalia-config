@@ -359,7 +359,9 @@ ShellRoot {
                         for (const espace of ["applis", "fichiers", "actions"])
                             verifier(trouver(ile.contentItem, "nc-lanceur-onglet-" + espace),
                                      "Brut : espace de recherche absent : " + espace)
-                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - 400) <= 1 && y === pilule.yEcran && pilule.width > 220,
+                        const lanceur = ile.couche      // la tour (LanceurBrutaliste.qml) : la pilule, dessous, ne change pas
+                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - 400) <= 1 && y === pilule.yEcran && lanceur?.width > 220
+                                 && Math.abs(lanceur.mapToItem(ile.contentItem, lanceur.width / 2, 0).x + ile.origineX - 400) <= 1,
                                  "Brut : le lanceur ne se déploie pas au centre de la ligne")
                         Etat.fermer()
                         souris.wait(40)
@@ -381,9 +383,10 @@ ShellRoot {
                             champ = trouver(ile.contentItem, "nc-spotlight-champ")
                         }
                         verifier(champ?.activeFocus, "Kanagawa : la saisie ne prend pas le focus")
-                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - centre) <= 1
-                                 && pilule.radius === 7 && Qt.colorEqual(pilule.color, "#162f32"),
-                                 "Kanagawa : le lanceur n’est pas un cadre d’encre centré")
+                        const lanceur = ile.couche      // l'estampe (LanceurKanagawa.qml) : la pilule, dessous, ne bouge pas
+                        verifier(Math.abs(pilule.xEcran + pilule.width / 2 - centre) <= 1 && lanceur?.width > 220
+                                 && Math.abs(lanceur.mapToItem(ile.contentItem, lanceur.width / 2, 0).x + ile.origineX - 400) <= 1,
+                                 "Kanagawa : le lanceur n’est pas centré")
                         Etat.fermer()
                         souris.wait(40)
                     }

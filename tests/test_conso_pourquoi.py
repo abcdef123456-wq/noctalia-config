@@ -822,7 +822,7 @@ class Carte(unittest.TestCase):
 
     def test_carte(self):
         with tempfile.TemporaryDirectory(prefix="nc-pourquoi-qml-") as d:
-            root = preparer_qml(d, ("Pourquoi", "Texte", "Ico", "Module", "Couleurs", "PetalePanneaux"))
+            root = preparer_qml(d, ("Pourquoi", "Ressort", "Texte", "Ico", "Module", "Couleurs", "PetalePanneaux"))
             faits = {"sur_batterie": True, "langue": "fr", "ia": False, "phrases": "Fixe <b>gras</b> https://x.fr tourne.",
                      "batterie": {"pct": 70, "watts": 10.0},
                      "causes": [{"id": "luminosite", "poids": 5, "unite": "score", "phrase": "x", "action": "luminosite_baisser"}],
@@ -941,7 +941,7 @@ class Carte(unittest.TestCase):
         """Page cachée puis rouverte pendant qu'une action tourne : l'état reste « en cours », une 2e confirmation ne
         lance rien, et « C'est fait. » n'apparaît qu'à la fin de la première."""
         with tempfile.TemporaryDirectory(prefix="nc-pourquoi-reouv-") as d:
-            root = preparer_qml(d, ("Pourquoi", "Texte", "Ico", "Module", "Couleurs", "PetalePanneaux"))
+            root = preparer_qml(d, ("Pourquoi", "Ressort", "Texte", "Ico", "Module", "Couleurs", "PetalePanneaux"))
             faits = {"sur_batterie": True, "langue": "fr", "ia": False, "phrases": "Fixe.", "batterie": None,
                      "causes": [{"id": "luminosite", "poids": 5, "unite": "score", "phrase": "x", "action": "luminosite_baisser"}],
                      "actions": [{"id": "luminosite_baisser", "libelle": "Luminosité 100 % → 60 %", "detail": "d",

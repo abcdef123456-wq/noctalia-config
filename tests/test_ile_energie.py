@@ -1,6 +1,6 @@
 """L'île ne travaille pas pour rien quand personne ne la voit (écran éteint ou session verrouillée).
 - Un petit banc QML, avec le vrai qs hors écran, charge le VRAI bloc « pendule » copié de Etat.qml (marques
-  nc-ecran-eteint et nc-verrouille, minuteur) : la pendule s'arrête quand une marque est posée, l'heure est juste
+  nc-ecran-eteint et nc-verrouille, horloge) : la pendule s'arrête quand une marque est posée, l'heure est juste
   tout de suite au retour, et un minuteur en cours la garde allumée. Etat.qml entier est trop lié au reste de l'île
   (MPRIS, PipeWire, UPower, Agents…) pour être chargé seul.
 - Les conditions de running du spectre (onde de repli et cava), des webcams et du filet d'Agents.qml sont lues dans le source.
@@ -20,10 +20,8 @@ QML = Path(__file__).resolve().parents[1] / "home/.config/quickshell/nc-ile"
 def bloc_pendule():
     src = (QML / "Etat.qml").read_text()
     debut = src.index("    property bool ecranEteint: false")
-    fin = src.index("onTriggered: etat.majHeure() }", debut) + len("onTriggered: etat.majHeure() }")
-    bloc = src[debut:fin]
-    assert "Timer { interval: 1000; running:" in bloc
-    return bloc.replace("Timer { interval: 1000; running:", "Timer { id: pendule; interval: 1000; running:")
+    marque = "PauseAnimation { id: battement; duration: 1 }"
+    return src[debut:src.index(marque, debut) + len(marque)]
 
 
 class Source(unittest.TestCase):
@@ -37,11 +35,14 @@ class Source(unittest.TestCase):
         self.assertIn("readonly property bool ecranVu: !ecranEteint && !verrouille", self.etat)
 
     def test_pendule(self):
-        self.assertRegex(self.etat, r"Timer \{ interval: 1000; running: etat\.ecranVu \|\| etat\.minuteurFin > 0;"
-                                    r" repeat: true; triggeredOnStart: true; onTriggered: etat\.majHeure\(\) \}")
+        # Une horloge hors de Qt Quick, à la minute quand personne ne voit l'île : elle relance les Timer QML (battement),
+        # qu'une animation sans fenêtre dessinée arrête tous (QSG_USE_SIMPLE_ANIMATION_DRIVER, shell.qml).
+        self.assertIn("readonly property bool penduleActive: ecranVu || minuteurFin > 0\n", self.etat)
+        self.assertIn("precision: etat.penduleActive ? SystemClock.Seconds : SystemClock.Minutes", self.etat)
+        self.assertIn("onDateChanged: { battement.restart(); if (etat.penduleActive) etat.majHeure() }", self.etat)
 
     def test_spectre(self):
-        m = re.search(r"readonly property bool barresAffichees: (.*?)\n    // 30 images/s", self.etat, re.S)
+        m = re.search(r"readonly property bool barresAffichees: (.*?)\n    // Au rythme de Pas", self.etat, re.S)
         self.assertTrue(m)
         self.assertIn("joue && ecranVu", m.group(1))
         self.assertIn('vueActive === "musique"', m.group(1))
@@ -87,11 +88,11 @@ class Banc(unittest.TestCase):
                     Timer { interval: 100; running: true; repeat: true; onTriggered: {
                         tours++
                         if (etape === 0) {
-                            verifier(etat.ecranVu && pendule.running, "départ : pendule allumée")
+                            verifier(etat.ecranVu && etat.penduleActive, "départ : pendule allumée")
                             marque("nc-ecran-eteint", true); etape = 1; tours = 0 }
                         else if (etape === 1) {
                             if (etat.ecranVu) { verifier(tours < 40, "marque d'extinction jamais vue"); return }
-                            verifier(!pendule.running, "écran éteint : pendule arrêtée")
+                            verifier(!etat.penduleActive, "écran éteint : pendule arrêtée")
                             etat.maintenant = new Date(0); etape = 2; tours = 0 }
                         else if (etape === 2) {
                             if (tours < 25) return
@@ -100,19 +101,19 @@ class Banc(unittest.TestCase):
                             etape = 3; tours = 0 }
                         else if (etape === 3) {
                             if (tours < 15) return
-                            verifier(pendule.running && etat.maintenant.getTime() > 0, "un minuteur en cours garde la pendule")
+                            verifier(etat.penduleActive && etat.maintenant.getTime() > 0, "un minuteur en cours garde la pendule")
                             etat.minuteurFin = 0; etat.maintenant = new Date(0); etape = 4; tours = 0 }
                         else if (etape === 4) {
-                            verifier(!pendule.running, "minuteur fini et écran éteint : pendule arrêtée")
+                            verifier(!etat.penduleActive, "minuteur fini et écran éteint : pendule arrêtée")
                             marque("nc-ecran-eteint", false); marque("nc-verrouille", true); etape = 5; tours = 0 }
                         else if (etape === 5) {
                             if (tours < 10) return
-                            verifier(!etat.ecranEteint && etat.verrouille && !pendule.running, "verrouillé : pendule arrêtée, écran compté éteint à tort")
+                            verifier(!etat.ecranEteint && etat.verrouille && !etat.penduleActive, "verrouillé : pendule arrêtée, écran compté éteint à tort")
                             etat.maintenant = new Date(0); marque("nc-verrouille", false); etape = 6; tours = 0 }
                         else if (etape === 6) {
                             if (!etat.ecranVu) { verifier(tours < 40, "marque de verrou jamais retirée"); return }
                             // Au réveil : heure juste dans la foulée, sans attendre le tour d'une seconde
-                            verifier(pendule.running, "réveil : pendule reprise")
+                            verifier(etat.penduleActive, "réveil : pendule reprise")
                             verifier(Math.abs(Date.now() - etat.maintenant.getTime()) < 700, "réveil : heure fausse " + etat.maintenant.getTime())
                             console.log("BANC OK")
                             Qt.quit() } } }

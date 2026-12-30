@@ -100,12 +100,9 @@ SCENARIO = r'''
                 else cliquer(replier)
             } else if (test.etape === 8) {
                 const champ = trouver(fen.contentItem, "nc-spotlight-champ")
-                const applis = trouver(fen.contentItem, "nc-lanceur-onglet-applis")
-                if (!champ?.visible || !applis?.visible) return
-                const ecart = test.position(applis).y - test.position(champ).y
-                if (!verifier(test.etroit ? ecart >= champ.height
-                                            : (Math.abs(ecart) < champ.height
-                                               && test.position(applis).x >= test.position(champ).x + champ.width),
+                const applis = tous(fen.contentItem, "nc-lanceur-onglet-applis").find(o => o.visible)      // ceux du thème, pas ceux qu’ils remplacent
+                if (!champ?.visible || !applis) return
+                if (!verifier(test.position(applis).x >= champ.mapToItem(fen.contentItem, champ.width, 0).x,
                               "les onglets recouvrent le champ de recherche")) return
                 if (!test.etroit) { console.warn("CATPPUCCIN_OK"); Qt.quit(); return }
                 test.etroit = false

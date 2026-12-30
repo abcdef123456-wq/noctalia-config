@@ -72,6 +72,10 @@ NOTIFICATION = OUTILS + """
     plus(1400, function() { r.depart = etat() })                    // elle s'en va, encore dessinée
     plus(2200, function() { r.partie = etat(); Notifs.montrer(Object.assign({}, notif, { id: "essai2" })) })
     plus(2900, function() { r.seconde = etat(); Partage.silence = true; Notifs.banniere = null; r.partage = etat(); Partage.silence = false })
+    // Thème changé pendant qu'une notification est affichée : son dessin change aussi
+    plus(3000, function() { Notifs.montrer(Object.assign({}, notif, { id: "essai3" })) })
+    plus(3300, function() { Reglages.valeurs = Object.assign({}, Reglages.valeurs, { STYLE: r.autre = Couleurs.themeActif === "cyberjaune" ? "vaporwave" : "cyberjaune" }) })
+    plus(3600, function() { r.change = [Couleurs.themeActif === r.autre, !chercher(f.cible, "essai-presentation"), f.couche !== null] })
     plus(3700, function() { console.log("PRESENTATION " + JSON.stringify(r)) })
 """
 BANNIERE = """import QtQuick
@@ -92,8 +96,8 @@ def charger_rendu():
     return m
 
 
-def jouer(style, scenario, fichiers):
-    """fichiers : {nom: contenu, ou None pour le retirer} dans la copie de l'île."""
+def jouer(style, scenario, fichiers, polices=None):
+    """fichiers : {nom: contenu, ou None pour le retirer} dans la copie de l'île ; polices : dossier de polices lu en plus."""
     m = charger_rendu()
     m.ACTIONS["fermee"] = scenario
     m.ATTENTE = 4200
@@ -111,7 +115,7 @@ def jouer(style, scenario, fichiers):
     with tempfile.TemporaryDirectory(prefix="nct-present-") as d:
         conf = Path(d) / "reglages.conf"
         conf.write_text("STYLE=" + style + "\n")
-        _, journal = m.essai("fermee", d, str(conf), None, None, 1)        # l'image ne sert pas : un seul essai
+        _, journal = m.essai("fermee", d, str(conf), None, polices, 1)        # l'image ne sert pas : un seul essai
     t = re.search(r"PRESENTATION (\{.*\})", journal)
     return (json.loads(t.group(1)) if t else None), journal
 
@@ -167,6 +171,7 @@ class Presentations(unittest.TestCase):
                 self.assertIsNone(r["partie"]["couche"])
                 self.assertIsNotNone(r["seconde"]["couche"])
                 self.assertIsNone(r["partage"]["couche"], "écran partagé : retirée tout de suite")
+                self.assertEqual(r["change"], [True, True, True], "le dessin suit le thème choisi")
 
     def test_notification_sans_presentation(self):
         for contenu in ("Item { casse }", "Item { required property var absente }"):
@@ -174,7 +179,7 @@ class Presentations(unittest.TestCase):
                 r = self.jouer("cyberjaune", NOTIFICATION, {"BanniereCyberjaune.qml": "import QtQuick\n" + contenu + "\n"})
                 self.assertFalse(r["propre"])
                 self.assertIsNone(r["montree"]["couche"])
-                self.assertEqual(r["montree"]["ile"][0], 440)
+                self.assertEqual(r["montree"]["ile"][0], 400)
 
 
 # heure.luau exécuté en entier par lua, avec un faux Noctalia ; chaque rendu écrit « N images, opacités, taille »
@@ -380,7 +385,7 @@ show_caps_lock = true
             self.assertEqual((r.returncode, r.stderr), (0, ""))
             texte = (self.home / ".config/noctalia/zx-verrou.toml").read_text()
             return texte, tomllib.loads(texte)["lockscreen_widgets"]["widget"], tomllib.loads(reglages.read_text())["lockscreen_widgets"]["widget"]
-        avant, _, mien = lancer("noctalia")
+        avant, _, mien = lancer("sans-verrou")
         self.assertNotIn("box_width", avant)
         self.assertEqual((mien["h"]["cx"], mien["h"]["cy"], mien["m"]["settings"]["input_opacity"]), (800.0, 300.0, 0.5), "ton réglage est gardé")
         (self.greffon / "verrou-essai.luau").write_text(THEME_LUA)
@@ -391,7 +396,7 @@ show_caps_lock = true
         for ou in (pose, mien):
             self.assertEqual([ou["h"][c] for c in ("cx", "cy", "box_width", "box_height")], [320.0, 440.0, 340.0, 880.0])
             self.assertEqual((ou["m"]["settings"]["input_opacity"], ou["m"]["settings"]["show_media"]), (0.0, False))
-        apres, _, mien = lancer("noctalia")
+        apres, _, mien = lancer("sans-verrou")
         self.assertEqual(apres, avant)
         self.assertEqual((mien["h"]["box_width"], mien["h"]["box_height"], mien["m"]["settings"]["input_opacity"]), (640.0, 280.0, 0.35))
         self.assertFalse(mien["m"]["settings"]["show_caps_lock"], "ton réglage, que le thème ne touchait pas, est gardé")

@@ -29,19 +29,46 @@ Singleton {
     readonly property bool synthwave: Couleurs.themeActif === "synthwave"
     readonly property bool soleil: Couleurs.themeActif === "solarized-clair"
     // Présentations propres à un thème, une ligne par thème : le dessin du lanceur (Recherche.qml) et de la notification
-    // (Banniere.qml) dans un fichier à part, chargé seulement pour lui. Fichier absent ou en erreur : le dessin commun
+    // (Banniere.qml) dans un fichier à part, chargé seulement pour lui. Fichier absent ou en erreur : le dessin commun.
+    // barre : le dessin d'une pastille (PastilleBarre.qml) ; son nom donne aussi celui des autres dessins de la barre
     readonly property var presentations: ({
-        "cyberjaune": { lanceur: "LanceurCyberjaune.qml", banniere: "BanniereCyberjaune.qml" },
+        "cyberjaune": { lanceur: "LanceurCyberjaune.qml", banniere: "BanniereCyberjaune.qml", barre: "BarreCyberjaune.qml" },
         "sakura": { lanceur: "LanceurSakura.qml", banniere: "BanniereSakura.qml" },
         "vaporwave": { lanceur: "LanceurVaporwave.qml", banniere: "BanniereVaporwave.qml" },
-        "papier": { lanceur: "LanceurPapier.qml", banniere: "BannierePapier.qml" }
+        "papier": { lanceur: "LanceurPapier.qml", banniere: "BannierePapier.qml" },
+        "apple": { lanceur: "LanceurApple.qml", banniere: "BanniereApple.qml" },
+        "brutaliste": { lanceur: "LanceurBrutaliste.qml", banniere: "BanniereBrutaliste.qml" },
+        "catppuccin": { lanceur: "LanceurCatppuccin.qml", banniere: "BanniereCatppuccin.qml" },
+        "clair-neutre": { lanceur: "LanceurClairNeutre.qml", banniere: "BanniereClairNeutre.qml" },
+        "dracula": { lanceur: "LanceurDracula.qml", banniere: "BanniereDracula.qml", barre: "BarreDracula.qml" },
+        "everforest": { lanceur: "LanceurEverforest.qml", banniere: "BanniereEverforest.qml" },
+        "gruvbox": { lanceur: "LanceurGruvbox.qml", banniere: "BanniereGruvbox.qml" },
+        "kanagawa": { lanceur: "LanceurKanagawa.qml", banniere: "BanniereKanagawa.qml" },
+        "matrice": { lanceur: "LanceurMatrice.qml", banniere: "BanniereMatrice.qml" },
+        "noctalia": { lanceur: "LanceurNoctalia.qml", banniere: "BanniereNoctalia.qml" },
+        "nord": { lanceur: "LanceurNord.qml", banniere: "BanniereNord.qml", barre: "BarreNord.qml" },
+        "ocean": { lanceur: "LanceurOcean.qml", banniere: "BanniereOcean.qml", barre: "BarreOcean.qml" },
+        "oled": { lanceur: "LanceurOled.qml", banniere: "BanniereOled.qml" },
+        "pluie-verte": { lanceur: "LanceurPluieVerte.qml", banniere: "BannierePluieVerte.qml" },
+        "retro": { lanceur: "LanceurRetro.qml", banniere: "BanniereRetro.qml", barre: "BarreRetro.qml" },
+        "rose-aube": { lanceur: "LanceurRoseAube.qml", banniere: "BanniereRoseAube.qml", barre: "BarreRoseAube.qml" },
+        "solarized-clair": { lanceur: "LanceurSolarizedClair.qml", banniere: "BanniereSolarizedClair.qml" },
+        "synthwave": { lanceur: "LanceurSynthwave.qml", banniere: "BanniereSynthwave.qml", barre: "BarreSynthwave.qml" },
+        "tokyo": { lanceur: "LanceurTokyo.qml", banniere: "BanniereTokyo.qml", barre: "BarreTokyo.qml" }
     })
     readonly property string lanceurPropre: presentation("lanceur")
     readonly property string bannierePropre: presentation("banniere")
     property string enPanne: ""             // thème dont un dessin se lit mais ne se crée pas : dessin commun
-    function presentation(genre) {
-        const fichier = presentations[Couleurs.themeActif]?.[genre] ?? ""
+    function presentation(genre) { return lisible(presentations[Couleurs.themeActif]?.[genre] ?? "") }
+    function lisible(fichier) {
         return enPanne !== Couleurs.themeActif && fichier !== "" && Qt.createComponent(fichier).status === Component.Ready ? fichier : ""
+    }
+    // Dessins de la barre (DessinBarre.qml), tous facultatifs : BarreX, FondBarreX (toute la bande), BureauxX, HeureX, BatterieX
+    readonly property var barrePropre: {
+        const pastille = presentations[Couleurs.themeActif]?.barre ?? "", dessins = {}
+        if (pastille !== "")
+            for (const genre of ["Barre", "FondBarre", "Bureaux", "Heure", "Batterie"]) dessins[genre] = lisible(pastille.replace("Barre", genre))
+        return dessins
     }
     readonly property bool angulaire: retro || pluieVerte || matrice || cyberJaune || brut || gruvbox
     readonly property bool paletteEtendue: roseAube || angulaire || penombre || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord || oled || apple || noctalia || vapeur || synthwave || tokyo || soleil

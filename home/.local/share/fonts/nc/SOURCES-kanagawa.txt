@@ -1,0 +1,6 @@
+Polices du thème Kanagawa (lanceur, notification, écran de verrouillage), d'après Shippori Mincho B1, version 3.110, de
+The Shippori Mincho Project Authors (2021) : https://github.com/fontdasu/ShipporiMincho, licence SIL OFL 1.1 (OFL.txt, à
+côté). Renommées car réduites aux lettres latines ; points de suspension posés au pied de la ligne.
+
+nc-mincho.ttf       NC Mincho, demi-gras (graisse 600)
+nc-mincho-gras.ttf  NC Mincho Gras, très gras (graisse 800)

@@ -42,7 +42,10 @@ Item {
     readonly property real nuit: !vivant ? 0 : (heure < 5 || heure >= 22) ? 1 : heure < 7 ? (7 - heure) / 2 : heure >= 20 ? (heure - 20) / 2 : 0
     readonly property real force: (1 - 0.35 * nuit) * (couvert ? 0.8 : 1)
 
+    readonly property real voile: nappe.opacity
+    readonly property real gouttes: averse.opacity
     Shape {
+        id: nappe
         anchors.fill: parent
         opacity: l.anime ? 1 : 0.6                           // en pause : figée, un peu plus discrète
         Behavior on opacity { NumberAnimation { duration: 800 } }
@@ -57,6 +60,7 @@ Item {
     }
     // Pluie ou neige : cachées (donc pas dessinées) quand le fond est en pause, pour ne pas les laisser figées en l'air
     Gouttes {
+        id: averse
         anchors.fill: parent
         t: l.t; actif: l.pluie || l.neige; neige: l.neige
         opacity: l.anime && actif ? 1 : 0

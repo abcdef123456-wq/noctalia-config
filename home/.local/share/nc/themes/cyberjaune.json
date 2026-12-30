@@ -49,20 +49,88 @@
       "margin_edge": 6,
       "margin_ends": 6,
       "thickness": 34,
-      "capsule": false,
+      "radius": 0,
+      "padding": 0,
       "background_opacity": 1.0,
-      "widget_spacing": 12,
+      "capsule": true,
+      "capsule_fill": "surface",
+      "capsule_opacity": 1.0,
+      "capsule_thickness": 1.0,
+      "capsule_padding": 7,
+      "capsule_radius": 0,
+      "widget_spacing": 8,
       "font_weight": 700,
+      "capsule_group": [
+        {
+          "id": "accueil",
+          "members": [
+            "logo"
+          ],
+          "fill": "primary",
+          "foreground": "on_primary",
+          "radius": 0,
+          "padding": 10
+        },
+        {
+          "id": "rail",
+          "members": [
+            "workspaces"
+          ],
+          "fill": "surface",
+          "radius": 0,
+          "padding": 3
+        },
+        {
+          "id": "plaque",
+          "members": [
+            "nc/fenetres:titre"
+          ],
+          "fill": "surface",
+          "radius": 0,
+          "padding": 7
+        },
+        {
+          "id": "plateau",
+          "members": [
+            "tray"
+          ],
+          "fill": "surface",
+          "radius": 0,
+          "padding": 7
+        },
+        {
+          "id": "status",
+          "fill": "surface",
+          "radius": 0,
+          "padding": 7
+        },
+        {
+          "id": "sys",
+          "fill": "surface",
+          "radius": 0,
+          "padding": 7
+        },
+        {
+          "id": "heure",
+          "members": [
+            "t-heure"
+          ],
+          "fill": "primary",
+          "foreground": "on_primary",
+          "radius": 0,
+          "padding": 10
+        }
+      ],
       "start": [
-        "logo",
-        "workspaces",
-        "nc/fenetres:titre"
+        "group:accueil",
+        "group:rail",
+        "group:plaque"
       ],
       "center": [],
       "end": [
-        "tray",
+        "group:plateau",
         "group:status",
-        "t-heure"
+        "group:heure"
       ]
     },
     "widget.workspaces": {
@@ -70,10 +138,10 @@
       "show_labels": true,
       "label_source": "id",
       "pill_scale": 1.0,
-      "capsule_fill": "#1a1a1a",
-      "capsule_radius": 0,
-      "capsule_border": "#ff2e88",
-      "capsule_border_width": 2
+      "capsule_radius": 0
+    },
+    "widget.logo": {
+      "color": "on_primary"
     },
     "widget.t-heure": {
       "type": "clock",

@@ -34,10 +34,10 @@ class Carte(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nc-energie-qml-") as d:
             root = Path(d)
             bouchons(root, d)
-            for nom in ("EnergieProfils", "BoutonEnergie", "Texte", "Ico", "Module", "Couleurs"):
+            for nom in ("EnergieProfils", "BoutonEnergie", "Ressort", "Texte", "Ico", "Module", "Couleurs"):
                 shutil.copy2(QML / (nom + ".qml"), root)
             (root / "qmldir").write_text("\n".join(("singleton " if n in ("Couleurs", "Reglages", "Etat") else "") + n + " 1.0 " + n + ".qml"
-                                                   for n in ("EnergieProfils", "BoutonEnergie", "Texte", "Ico", "Module", "Couleurs", "Reglages", "Etat")))
+                                                   for n in ("EnergieProfils", "BoutonEnergie", "Ressort", "Texte", "Ico", "Module", "Couleurs", "Reglages", "Etat")))
             (root / "liste.json").write_text(json.dumps(liste))
             (root / "apercu-cours.json").write_text(json.dumps(apercu(False)))
             (root / "apercu-film.json").write_text(json.dumps(apercu(True)))

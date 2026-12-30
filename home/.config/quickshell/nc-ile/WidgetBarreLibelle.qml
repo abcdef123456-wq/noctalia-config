@@ -81,7 +81,7 @@ Item {
             font.family: l.barre.police
             font.pixelSize: Math.max(5, Math.round(l.barre.tailleTexte * l.barre.echelle))
             font.weight: l.barre.graisse
-            onTextChanged: if (l.anime) glissement.restart()
+            onTextChanged: glissement.t = 0
         }
         Rectangle {
             anchors.top: parent.top
@@ -95,15 +95,14 @@ Item {
                 GradientStop { position: 1; color: l.fondClip }
             }
         }
-        SequentialAnimation {
+        // Pause de 0,7 s, défilement (28 ms par pixel), pause de 0,85 s, retour au début
+        Pas {
             id: glissement
-            running: l.anime; loops: Animation.Infinite
-            onStopped: texte.x = 0
-            PauseAnimation { duration: 700 }
-            NumberAnimation { target: texte; property: "x"; from: 0; to: Math.min(0, l.largeurTexte - texte.implicitWidth)
-                              duration: Math.max(600, Math.abs(to) * 28) }
-            PauseAnimation { duration: 850 }
-            PropertyAction { target: texte; property: "x"; value: 0 }
+            running: l.anime
+            readonly property real course: Math.max(0, texte.implicitWidth - l.largeurTexte)
+            readonly property real duree: Math.max(0.6, course * 0.028)
+            onTriggered: texte.x = -course * Math.max(0, Math.min(1, (t % (duree + 1.55) - 0.7) / duree))
+            onRunningChanged: if (!running) { t = 0; texte.x = 0 }
         }
     }
     MouseArea {

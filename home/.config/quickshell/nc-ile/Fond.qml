@@ -74,7 +74,10 @@ PanelWindow {
         onLoadFailed: f.niveau = 0
     }
 
+    // Plein écran : une image par tic, pas une par image des animations de l'île
+    CadenceFenetre { seule: true; suivi: [f.t, f.width, f.height, lueurs.teintes, lueurs.force, lueurs.voile, lueurs.gouttes] }
     Lueurs {
+        id: lueurs
         anchors.fill: parent
         t: f.t; anime: f.anime; vivant: f.vivant; heure: f.heure; pouls: f.pouls; meteoCode: f.meteoCode
     }

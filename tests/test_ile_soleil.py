@@ -139,6 +139,7 @@ SCENARIO = r'''
             } else if (etape === 8) {
                 const loupe = chercher("nc-ile-loupe")
                 if (!loupe?.visible) return
+                PetalePanneaux.enPanne = Couleurs.themeActif      // dessin commun, qui sert si LanceurSolarizedClair ne charge pas
                 modifier("ILE_ANIM_ECRANS", "TEST:doux")
                 cliquer(loupe)
                 if (!verifier(fen.recherche && fen.fonduSpot < 1, "la loupe n'a pas démarré Plan de coupe")) return

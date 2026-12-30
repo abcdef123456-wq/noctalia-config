@@ -6,6 +6,7 @@ import "DispositionPanneaux.js" as Disposition
 
 PanelWindow {
     id: fen
+    CadenceFenetre {}
     required property var barre
     required property var definitions
     required property string police
@@ -129,6 +130,7 @@ PanelWindow {
             id: itemStart
             required property var modelData
             required property int index
+            cote: "start"; rang: index; rangee: repStart
             readonly property var place: fen.dispositionRepos.start[index] || null
             readonly property bool estTitre: fen.aTitre(modelData)
             readonly property var reaction: place && !place.occulteRepos
@@ -163,6 +165,7 @@ PanelWindow {
             id: itemCenter
             required property var modelData
             required property int index
+            cote: "center"; rang: index; rangee: repCenter
             readonly property var place: fen.dispositionRepos.center[index] || null
             readonly property var reaction: place && !place.occulteRepos
                 ? Disposition.reagirPastille(place, "center", fen.position, 0,
@@ -194,6 +197,7 @@ PanelWindow {
             id: itemEnd
             required property var modelData
             required property int index
+            cote: "end"; rang: index; rangee: repEnd
             readonly property var place: fen.dispositionRepos.end[index] || null
             readonly property var reaction: place && !place.occulteRepos
                 ? Disposition.reagirPastille(place, "end", fen.position, place.margeMax,

@@ -92,8 +92,9 @@ SCENARIO = r'''
                 } else etape = "ouvrir-notifs"
                 break
             case "pop-up":
-                if (!element("banniere-trame")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#050b07"), "pop-up sans fond Matrice opaque")) return
+                const planete = element("banniere")               // notification dessinée par le thème : elle a son propre fond
+                if (!planete?.visible) return
+                if (!verifier(Qt.colorEqual(planete.papier, "#050b07"), "pop-up sans fond Matrice opaque")) return
                 Notifs.banniere = null
                 Etat.pret = true
                 etape = "molette"

@@ -8,9 +8,10 @@
 - sans animation (EFFETS=aucun), bannière et contenu sont là d'un coup, et partent d'un coup ;
 - une page, le Spotlight ou une capsule (Notifications) ouverts pendant une bannière : la bannière n'est plus dessinée
   par-dessus, et la capsule est à pleine opacité ;
-- une notification remplacée par une plus petite (128 -> 74 px) ou plus grande (74 -> 128 px) : le contenu ne
+- une notification remplacée par une plus petite (94 -> 56 px) ou plus grande (56 -> 94 px) : le contenu ne
   disparaît pas, ni ne change brusquement d'échelle, le rayon ne saute pas ;
 - pendant les 400 ms où la bannière partie reste dessinée, ni clic ni survol ne lui parviennent.
+Il s'agit du dessin commun : celui des thèmes personnels, et le secours des thèmes livrés, qui ont chacun le leur.
 Chaque image rendue est relevée (frameSwapped) ; aucune vraie session ni vraie notification n'est touchée.
 Réglages de l'essai : ILE_ANIM=doux, ILE_ANIM_VITESSE=150, ILE_BANNIERE_DUREE=4."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
@@ -51,6 +52,7 @@ SCENARIO = """
     }
     var notif = { id: "essai", synthetique: true, appName: "Messagerie", summary: "Camille", body: "On se retrouve à 18 h ?",
                   image: "", appIcon: "", desktopEntry: "", urgency: 1, actions: [], resident: false, hasInlineReply: false, hints: {} }
+    plus(200, function() { PetalePanneaux.enPanne = Couleurs.themeActif })      // dessin commun, pas celui du thème
     plus(300, function() {
         fenetre.w.frameSwapped.connect(releve)
         capsule = i.children.find(x => x.sourceComponent !== undefined && x.active && x.item && x.item.hauteurRepos !== undefined) || null
@@ -80,6 +82,11 @@ ARRIVEES = [(cas, cle) for cas in ANIMES for cle in ("arrivee", "arrivee2")]
 
 def progression(s, debut, fin, k):
     return (s[k] - debut[k]) / (fin[k] - debut[k]) if abs(fin[k] - debut[k]) > 0.5 else 1
+
+
+# Rayon : px au plus entre deux images. Au plus vite il fait 2,2 px dans une image de 60 Hz (moitié de la hauteur, animée en
+# temps réel) ; le saut d'avant en faisait 7
+SAUT = 3
 
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
@@ -125,11 +132,11 @@ class BanniereFluide(unittest.TestCase):
                 with self.subTest(cas=cas, cle=cle):
                     s = self.r[cas][cle]
                     sens = -1 if cle == "depart" else 1
-                    # tolérance de 1 px : au départ, le ressort de l'arrivée finit encore sa course (439,2 -> 440)
+                    # tolérance de 1 px : au départ, le ressort de l'arrivée finit encore sa course (399,2 -> 400)
                     for a, b in zip(s, s[1:]):
                         self.assertGreaterEqual(sens * (b[1] - a[1]), -1, f"la largeur recule à {b[0]} ms")
                         self.assertGreaterEqual(sens * (b[2] - a[2]), -1, f"la hauteur recule à {b[0]} ms")
-                        self.assertLessEqual(abs(b[3] - a[3]), 2, f"le rayon saute de {a[3]:.1f} à {b[3]:.1f} px à {b[0]} ms")
+                        self.assertLessEqual(abs(b[3] - a[3]), SAUT, f"le rayon saute de {a[3]:.1f} à {b[3]:.1f} px à {b[0]} ms")
 
     def test_heure_de_la_pilule_partie_vite(self):
         for cas, cle in ARRIVEES:
@@ -206,8 +213,8 @@ SUITES = """
             plus(600, function() { var t = chercher(i, x => x.text === "Supprimer"); souris.mouseMove(t, 5, 5) })
             plus(700, function() { r.bouton = Notifs.survol; souris.mouseMove(i, 5, 500) })
         },
-        function() { phase("128-74", function() { Notifs.montrer(notif("e", "")) }) },
-        function() { phase("74-128", function() { Notifs.montrer(notif("f", "Le fichier est prêt.", true)) }) },
+        function() { phase("94-56", function() { Notifs.montrer(notif("e", "")) }) },
+        function() { phase("56-94", function() { Notifs.montrer(notif("f", "Le fichier est prêt.", true)) }) },
         // Départ : survol puis clic au milieu de la bannière qui s'efface
         function() {
             phase("garde", function() { Notifs.banniere = null })
@@ -216,6 +223,7 @@ SUITES = """
             plus(500, function() { r.survol.push(Notifs.survol); r.lus = Object.keys(Notifs.lus) })
         }
     ]
+    plus(200, function() { PetalePanneaux.enPanne = Couleurs.themeActif })      // dessin commun, pas celui du thème
     plus(300, function() { fenetre.w.frameSwapped.connect(releve); trouverCapsule() })
     var minuteur = Qt.createQmlObject('import QtQuick; Timer { interval: 900; repeat: true; running: true }', racine)
     minuteur.triggered.connect(function() {
@@ -275,14 +283,14 @@ class PendantUneBanniere(unittest.TestCase):
 
     def test_notification_remplacee(self):
         for theme in THEMES_CAPSULE:
-            for cle, plancher in (("128-74", 0.99), ("74-128", 0.5)):
+            for cle, plancher in (("94-56", 0.99), ("56-94", 0.5)):
                 with self.subTest(theme=theme, cle=cle):
                     s = self.r[theme][cle]
-                    self.assertGreater(abs(s[-1][2] - s[0][2]), 40, "la taille de la bannière n'a pas changé")
+                    self.assertGreater(abs(s[-1][2] - s[0][2]), 30, "la taille de la bannière n'a pas changé")
                     self.assertGreaterEqual(min(x[4] for x in s), plancher, "le contenu s'efface pendant le changement")
                     self.assertGreater(s[-1][4], 0.99, "contenu absent à la fin")
                     for a, b in zip(s, s[1:]):
-                        self.assertLessEqual(abs(b[3] - a[3]), 2, f"le rayon saute de {a[3]:.1f} à {b[3]:.1f} px à {b[0]} ms")
+                        self.assertLessEqual(abs(b[3] - a[3]), SAUT, f"le rayon saute de {a[3]:.1f} à {b[3]:.1f} px à {b[0]} ms")
                         self.assertLessEqual(abs(b[5] - a[5]), 0.1, f"l'échelle du contenu saute à {b[0]} ms")
 
     def test_ni_clic_ni_survol_pendant_la_garde(self):

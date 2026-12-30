@@ -1,0 +1,3 @@
+Police du thème Matrice : version réduite et renommée d'une police libre (licence OFL.txt, copyright dans le fichier).
+nc-doto.ttf : d'après Doto 1.000, figée à la graisse 900 et aux points ronds (lettres latines) ; ses points sont devenus un seul
+dessin répété, et ses points de suspension tiennent dans une seule case.

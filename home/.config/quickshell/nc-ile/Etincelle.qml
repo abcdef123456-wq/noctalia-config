@@ -3,7 +3,7 @@
 //   antigravity : arche en dégradé ; opencode : carré dans un carré ; codex : invite >_ ; cursor : cube ;
 //   copilot : lunettes ; qwen : hexagone ; kiro : fantôme ; amp : « A » en flèche (flottent)
 //   assistant : emblème animé fourni par l'utilisateur (atlas PNG, immobile au repos)
-// Les mouvements sans fin suivent Pas.qml, à 30 images par seconde : à la fréquence de l'écran (165 Hz), cette seule
+// Les mouvements sans fin suivent Pas.qml, à 60 images par seconde au plus : à la fréquence de l'écran (165 Hz), cette seule
 // étincelle occupait le cinquième de l'iGPU, car chaque image de l'île coûte presque autant, même pour 16 px qui bougent.
 import QtQuick
 import Quickshell.Services.UPower

@@ -125,15 +125,17 @@ SCENARIO = r'''
                 if (!verifier(pos(morceau, morceau.width).x <= pos(loupe).x, "la loupe chevauche la musique")) return
                 cliquer(loupe)
             } else if (test.etape === 8) {
-                const fond = chercher("nc-spotlight-aluminium"), champ = chercher("nc-spotlight-champ"), applis = chercher("nc-lanceur-onglet-applis")
-                if (!fond?.visible || !applis?.visible) return
-                if (!verifier(fond.color.toString() === "#e4e9f4" && champ.color.toString() === "#192236" && cadre.width <= fen.modelData.width
-                    && (test.etroit ? pos(applis).y >= pos(champ, 0, champ.height).y - 1
-                        : Math.abs(pos(applis).y - pos(champ).y) < champ.height && pos(applis).x >= pos(champ, champ.width).x),
-                    "Spotlight : palette ou onglets mal disposés")) return
+                // La recherche dessinée par le thème (LanceurApple.qml) ; l'ancien fond d'aluminium reste caché
+                const champ = chercher("nc-spotlight-champ"), applis = tous(fen.contentItem, "nc-lanceur-onglet-applis").find(o => o.visible)
+                let lanceur = champ
+                while (lanceur && lanceur.presentation === undefined) lanceur = lanceur.parent
+                if (!applis || !lanceur?.presentation || lanceur.avancement < 1) return
+                if (!verifier(!chercher("nc-spotlight-aluminium").visible && pos(applis).x >= pos(champ, champ.width).x
+                    && Math.abs(pos(applis, 0, applis.height / 2).y - pos(champ, 0, champ.height / 2).y) < champ.height
+                    && lanceur.presentation.largeurVoulue <= fen.modelData.width, "recherche : onglets mal disposés")) return
                 if (!test.etroit) { test.etroit = true; return }
-                cliquer(chercher("nc-lanceur-onglet-actions"))
-                if (!verifier(fond.parent.espace === "actions", "onglet Actions inaccessible")) return
+                cliquer(tous(fen.contentItem, "nc-lanceur-onglet-actions").find(o => o.visible))
+                if (!verifier(lanceur.espace === "actions", "onglet Actions inaccessible")) return
                 Etat.fermer()
                 console.warn("APPLE_OK"); Qt.quit(); return
             }

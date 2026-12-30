@@ -10,6 +10,7 @@ import "DispositionPanneaux.js" as Disposition
 
 PanelWindow {
     id: fen
+    CadenceFenetre {}
     property string bord: "top"          // "top" | "bottom" | "left" | "right"
     property real gaucheReserve: 0
     property real hautReserve: Gabarit.barre

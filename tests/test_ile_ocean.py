@@ -92,8 +92,9 @@ SCENARIO = r'''
                 } else etape = "ouvrir-notifs"
                 break
             case "pop-up":
-                if (!element("banniere-maree")?.visible) return
-                if (!verifier(fond.visible && Qt.colorEqual(fond.color, "#06192e"), "pop-up sans fond Océan opaque")) return
+                const bouteille = element("banniere")             // notification dessinée par le thème : un message sur papier toujours clair
+                if (!bouteille?.visible) return
+                if (!verifier(Qt.color(bouteille.clair).hslLightness > .8, "pop-up sans papier clair")) return
                 Notifs.banniere = null
                 Etat.pret = true
                 etape = "molette"

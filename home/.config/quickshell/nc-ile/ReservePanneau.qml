@@ -17,6 +17,7 @@ PanelWindow {
     exclusiveZone: zone
     color: "transparent"
     mask: Region {}
+    CadenceFenetre { seule: true }
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "nc-panneau-reserve-" + bord
 }

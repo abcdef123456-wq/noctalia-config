@@ -25,8 +25,20 @@ Item {
     readonly property string style: options.style || "regular"
     readonly property string separateur: options.separator || ""
     readonly property real epaisseur: Math.max(6, barre.tailleIcone * Number(options.pill_scale ?? 1))
-    implicitWidth: ligne.implicitWidth
-    implicitHeight: ligne.implicitHeight
+    implicitWidth: dessin.fichier ? dessin.implicitWidth : ligne.implicitWidth
+    implicitHeight: dessin.fichier ? dessin.implicitHeight : ligne.implicitHeight
+
+    // Communs au dessin ci-dessous et à celui du thème (BureauxX.qml)
+    function actif(b) { return b.active && (options.focused_output_only !== true || b.focused) }
+    function occupe(b) { return b.toplevels.values.length > 0 }
+    function montreNom(b) {
+        const indice = style === "focus_hint"
+        return options.show_labels !== false && (!indice || actif(b)) && (indice || options.labels_only_when_occupied !== true || actif(b) || occupe(b))
+    }
+    function nom(b) {
+        const t = options.label_source === "name" ? b.name : String(b.id)
+        return /^\d+$/.test(t) ? t : Array.from(t).slice(0, Number(options.max_label_chars ?? 1)).join("")
+    }
 
     function changer(pas) {
         if (!bureaux.length) return
@@ -34,6 +46,7 @@ Item {
         if (i < 0) i = 0
         bureaux[(i + pas + bureaux.length) % bureaux.length].activate()
     }
+    DessinBarre { id: dessin; genre: w.barre.vertical ? "" : "Bureaux"; donnees: ({ bureaux: w }) }
     Grid {
         id: ligne
         columns: w.barre.vertical ? 1 : Math.max(1, w.bureaux.length)
@@ -41,23 +54,18 @@ Item {
         verticalItemAlignment: Grid.AlignVCenter
         spacing: 4
         Repeater {
-            model: w.bureaux
+            model: dessin.fichier ? [] : w.bureaux
             Item {
                 id: cel
                 required property var modelData
                 required property int index
-                readonly property bool actif: modelData.active && (w.options.focused_output_only !== true || modelData.focused)
-                readonly property bool occupe: modelData.toplevels.values.length > 0
+                readonly property bool actif: w.actif(modelData)
+                readonly property bool occupe: w.occupe(modelData)
                 readonly property bool focusIndice: w.style === "focus_hint"
                 readonly property bool point: focusIndice && !actif
-                readonly property bool afficherTexte: w.options.show_labels !== false && !point
-                    && (focusIndice || w.options.labels_only_when_occupied !== true || actif || occupe)
+                readonly property bool afficherTexte: w.montreNom(modelData)
                 readonly property var fenetre: focusIndice && actif && w.options.show_icons !== false ?
                     (modelData.focused ? Hyprland.activeToplevel : modelData.toplevels.values.find(t => t.activated)) : null
-                readonly property string label: {
-                    const t = w.options.label_source === "name" ? modelData.name : String(modelData.id)
-                    return /^\d+$/.test(t) ? t : Array.from(t).slice(0, Number(w.options.max_label_chars ?? 1)).join("")
-                }
                 readonly property color encre: modelData.urgent ? w.barre.teinte(w.options.urgent_color || "error", Couleurs.rouge)
                     : actif ? w.barre.teinte(w.options.focused_color || "primary", Couleurs.accent)
                     : occupe ? w.barre.teinte(w.options.occupied_color || "secondary", w.barre.premierPlan)
@@ -94,26 +102,14 @@ Item {
                         }
                         Text {
                             visible: cel.afficherTexte
-                            text: cel.afficherTexte ? cel.label : ""
+                            text: cel.afficherTexte ? w.nom(cel.modelData) : ""
                             textFormat: Text.PlainText
                             color: w.style !== "minimal" && (cel.actif || cel.modelData.urgent) ?
                                 (cel.fond.r * 0.2126 + cel.fond.g * 0.7152 + cel.fond.b * 0.0722 > 0.56 ? "#111111" : "#ffffff") : cel.fond
                             font.family: w.barre.police; font.pixelSize: w.barre.tailleTexte; font.weight: w.barre.graisse
                         }
                     }
-                    MouseArea {
-                        id: zone
-                        anchors.fill: parent; hoverEnabled: true
-                        enabled: w.options.interactive !== false
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: e => { if (e.button === Qt.LeftButton) cel.modelData.activate(); else w.barre.clic(e.button) }
-                        onWheel: e => { e.accepted = w.barre.molette(e.angleDelta.y || e.angleDelta.x, w.changer, !e.angleDelta.y) }
-                    }
-                    WidgetBarreBulle {
-                        barre: w.barre; ancre: puce; survol: zone.containsMouse
-                        texte: w.options.show_tooltip === false || cel.afficherTexte && cel.label === cel.modelData.name ? "" : cel.modelData.name
-                    }
+                    BureauZone { id: zone; anchors.fill: parent; bureaux: w; bureau: cel.modelData }
                 }
                 Text {
                     id: sep

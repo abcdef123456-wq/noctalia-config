@@ -8,11 +8,11 @@ Item {
     id: p
     required property var banniere
 
-    // ── Ce que lit Banniere.qml ; l'origine est au bas de la pilule ──
-    readonly property int largeurVoulue: 540
-    readonly property int hauteurVoulue: 10 + 136 + deuxLignes + rangBoutons
-    readonly property int deuxLignes: corps.lineCount > 1 ? 18 : 0
-    readonly property int rangBoutons: banniere.boutons.length > 0 ? 38 : 0
+    // ── Ce que lit Ile.qml, la fente comprise : au plus 76 px de haut sans bouton, 112 avec une rangée ──
+    readonly property int largeurVoulue: 400
+    readonly property int hauteurVoulue: fente + etiquette.y + etiquette.height + (rangee.visible ? rangee.height + 10 : 5)
+    readonly property int fente: 3           // entre la pilule et la cassette
+    readonly property int lignes: banniere.texte === "" ? 0 : corps.lineCount
 
     PaletteVaporwave { id: teinte }
 
@@ -26,86 +26,89 @@ Item {
 
     component Mot: Text {
         textFormat: Text.PlainText
-        font.family: PetalePanneaux.corps; font.pixelSize: 14
+        font.family: PetalePanneaux.corps; font.pixelSize: 12
         color: teinte.melange(teinte.sombre, .8, teinte.clair); elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
     }
     component Bobine: Rectangle {
         id: bobine
-        property int bande: 34
-        width: 94; height: 98; y: 15 + p.deuxLignes / 2; radius: 7
-        color: teinte.melange(teinte.sombre, .46, "black"); border.width: 1.5; border.color: teinte.trait
+        property int bande: 19
+        width: 48; height: 48; y: etiquette.y + (etiquette.height - height) / 2; radius: 5
+        color: teinte.melange(teinte.sombre, .46, "black"); border.width: 1; border.color: teinte.trait
         Rectangle { anchors.centerIn: parent; width: 2 * bobine.bande; height: width; radius: bobine.bande; color: teinte.melange(teinte.sombre, .92, teinte.accent) }
-        Rectangle { anchors.centerIn: parent; width: 54; height: 54; radius: 27; color: teinte.clair }
+        Rectangle { anchors.centerIn: parent; width: 30; height: 30; radius: 15; color: teinte.clair }
         Repeater {
             model: 3
-            Rectangle { required property int index; anchors.centerIn: parent; width: 6; height: 50; rotation: index * 60; color: bobine.color; antialiasing: true }
+            Rectangle { required property int index; anchors.centerIn: parent; width: 3; height: 28; rotation: index * 60; color: bobine.color; antialiasing: true }
         }
-        Rectangle { anchors.centerIn: parent; width: 40; height: 40; radius: 20; color: teinte.clair }
+        Rectangle { anchors.centerIn: parent; width: 22; height: 22; radius: 11; color: teinte.clair }
     }
 
     // ── La fente : rien ne dépasse au-dessus du bas de la pilule ──
     Item {
-        x: -20; width: 580; height: p.height + 20
+        x: -20; width: p.largeurVoulue + 40; height: p.height + 20
         clip: p.glisse !== 0
 
         Rectangle {
-            x: 20; y: 10; width: 540; height: p.hauteurVoulue - 10; radius: 8; color: teinte.coque
+            x: 20; y: p.fente; width: p.largeurVoulue; height: p.hauteurVoulue - p.fente; radius: 6; color: teinte.coque
             antialiasing: true
-            transform: ReliefVaporwave { cx: 270; rx: p.bascule; ty: p.glisse; fx: 270; fy: 110; recul: 900 }
+            transform: ReliefVaporwave { cx: 200; rx: p.bascule; ty: p.glisse; fx: 200; fy: 60; recul: 660 }
 
-            Rectangle { x: 6; y: 1; width: 528; height: 1; color: teinte.trait }
-            Repeater {                   // reliefs du bas de la coque
-                model: [[30, 60], [230, 80], [450, 60]]
-                Rectangle { required property var modelData; x: modelData[0]; y: parent.height - 13; width: modelData[1]; height: 5; radius: 2; color: teinte.trait }
-            }
+            Rectangle { x: 5; y: 1; width: 390; height: 1; color: teinte.trait }
 
             Bobine {
-                x: 15
+                x: 7
                 Rectangle {
-                    anchors.centerIn: parent; width: 40; height: 40; radius: 20; color: teinte.accent
+                    anchors.centerIn: parent; width: 26; height: 26; radius: 13; color: teinte.accent
                     ClippingRectangle {
                         readonly property bool photo: p.banniere.icone !== "" && p.banniere.icone === p.banniere.vue?.image
-                        anchors.centerIn: parent; width: photo ? 40 : 26; height: width; radius: photo ? 20 : 6; color: "transparent"
-                        Image { id: image; anchors.fill: parent; source: p.banniere.icone; sourceSize: Qt.size(80, 80); fillMode: Image.PreserveAspectCrop }
+                        anchors.centerIn: parent; width: photo ? 26 : 18; height: width; radius: photo ? 13 : 4; color: "transparent"
+                        Image { id: image; anchors.fill: parent; source: p.banniere.icone; sourceSize: Qt.size(52, 52); fillMode: Image.PreserveAspectCrop }
                     }
-                    Ico { anchors.centerIn: parent; nom: "notifications"; taille: 25; color: PetalePanneaux.surAccent; visible: image.status !== Image.Ready }
+                    Ico { anchors.centerIn: parent; nom: "notifications"; taille: 17; color: PetalePanneaux.surAccent; visible: image.status !== Image.Ready }
                 }
             }
-            Bobine { x: 431; bande: 41 }
+            Bobine { x: 345; bande: 22 }
 
             // ── L'étiquette ──
             Rectangle {
-                x: 118; y: 12; width: 304; height: 104 + p.deuxLignes; radius: 3; color: teinte.clair
-                Rectangle { y: parent.height - 8; width: parent.width; height: 8; bottomLeftRadius: 3; bottomRightRadius: 3; gradient: teinte.filet }
+                id: etiquette
+                x: 60; y: 4; width: 280; height: Math.max(48, 31 + 14 * p.lignes + (p.lignes > 1 ? 5 : 7)); radius: 3; color: teinte.clair
+                Rectangle { y: parent.height - 3; width: parent.width; height: 3; bottomLeftRadius: 3; bottomRightRadius: 3; gradient: teinte.filet }
                 Item {
-                    x: 16; y: p.banniere.texte === "" ? 20 : 8; width: 272      // sans texte, le titre descend au milieu
-                    Mot { width: parent.width - quand.width - 12; height: 20; text: p.banniere.appli; color: teinte.sombre; font.weight: Font.DemiBold }
-                    Mot { id: quand; anchors.right: parent.right; height: 20; text: p.banniere.quand }
+                    x: 10; y: p.lignes === 0 ? 7 : p.lignes > 1 ? 0 : 2; width: 260      // sans texte, le titre descend au milieu
+                    Mot { width: parent.width - quand.width - 12; height: 15; text: p.banniere.appli; color: teinte.sombre; font.weight: Font.DemiBold }
+                    Mot { id: quand; anchors.right: parent.right; height: 15; text: p.banniere.quand }
                     Mot {
-                        y: 22; width: parent.width; height: 29; text: p.banniere.titre; color: teinte.sombre
-                        font.family: teinte.titre; font.italic: true; font.weight: 850; font.pixelSize: 22; font.letterSpacing: -.55
+                        y: 14; width: parent.width; height: 17; text: p.banniere.titre; color: teinte.sombre
+                        font.family: teinte.titre; font.italic: true; font.weight: 850; font.pixelSize: 14; font.letterSpacing: -.3
                     }
                     Mot {
                         id: corps
-                        y: 54; width: parent.width; text: p.banniere.texte; font.pixelSize: 15
-                        wrapMode: Text.Wrap; maximumLineCount: 2; lineHeightMode: Text.FixedHeight; lineHeight: 19
+                        y: 31; width: parent.width; text: p.banniere.texte
+                        wrapMode: Text.Wrap; maximumLineCount: 2; lineHeightMode: Text.FixedHeight; lineHeight: 14
                     }
                 }
             }
 
-            // ── Les boutons : de petites étiquettes, sous la grande ──
-            Row {
-                x: 16; y: 124 + p.deuxLignes; spacing: 8
+            // ── Les boutons : de petites étiquettes ; la place qui reste sur la rangée est partagée entre elles ──
+            FontMetrics { id: mesure; font.family: PetalePanneaux.corps; font.pixelSize: 12; font.weight: Font.DemiBold }
+            Flow {
+                id: rangee
+                visible: p.banniere.boutons.length > 0
+                x: 7; y: etiquette.y + etiquette.height + 5; width: 386; spacing: rang.ecart
+                readonly property var rang: p.banniere.ranger(mesure, width)
+                readonly property int reste: Math.max(0, width - rang.largeurs.reduce((somme, l) => somme + l + spacing, -spacing))
                 Repeater {
                     model: p.banniere.boutons
                     Rectangle {
                         required property var modelData
+                        required property int index
                         readonly property bool vif: survol.hovered || zone.pressed
-                        width: (508 - 8 * (p.banniere.boutons.length - 1)) / p.banniere.boutons.length; height: 30; radius: 3
+                        width: rangee.rang.largeurs[index] + Math.floor((rangee.reste + index) / rangee.rang.largeurs.length); height: 22; radius: 3
                         color: vif ? teinte.accent : teinte.clair
                         Mot {
-                            anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 16); height: 28
-                            text: parent.modelData.text; font.weight: Font.DemiBold; color: parent.vif ? PetalePanneaux.surAccent : teinte.sombre
+                            anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 6)
+                            text: parent.modelData.text; font.pixelSize: rangee.rang.taille; font.weight: Font.DemiBold; color: parent.vif ? PetalePanneaux.surAccent : teinte.sombre
                         }
                         HoverHandler { id: survol }
                         MouseArea { id: zone; anchors.fill: parent; onClicked: p.banniere.agir(parent.modelData) }

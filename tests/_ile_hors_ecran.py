@@ -4,6 +4,7 @@ Reglages (réglages réglables par le test) et Etat (fourni par le test) de remp
 Les erreurs de chargement et d'exécution du journal font échouer le test."""
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -38,6 +39,10 @@ def preparer(d, noms, etat="", extra=None, singletons=()):
     root = Path(d)
     for sous in ("run", "bin", "home", "cache", "state", "data", "config", "tmp"):
         (root / sous).mkdir(mode=0o700, exist_ok=True)
+    # Les composants de mouvement suivent les fichiers qui s'en servent
+    source = "\n".join([(QML / (n + ".qml")).read_text() for n in noms] + list((extra or {}).values()))
+    suite = [n for n in ("Ressort", "Pas", "CadenceFenetre") if re.search(r"\b%s \{" % n, source) and n + ".qml" not in (extra or {})]
+    noms = list(noms) + suite + (["Cadence"] if "CadenceFenetre" in suite else [])
     for nom in noms:
         shutil.copy2(QML / (nom + ".qml"), root)
     (root / "Reglages.qml").write_text(REGLAGES)
@@ -51,7 +56,7 @@ def preparer(d, noms, etat="", extra=None, singletons=()):
     lignes = []
     tous = list(noms) + ["Reglages", "Etat"] + [Path(n).stem for n in (extra or {}) if n.endswith(".qml") and n not in ("Reglages.qml", "Etat.qml")]
     for n in dict.fromkeys(tous):
-        lignes.append(("singleton " if n in ("Couleurs", "Reglages", "Etat") or n in singletons else "") + n + " 1.0 " + n + ".qml")
+        lignes.append(("singleton " if n in ("Couleurs", "Reglages", "Etat", "Cadence") or n in singletons else "") + n + " 1.0 " + n + ".qml")
     (root / "qmldir").write_text("\n".join(lignes) + "\n")
     return root
 

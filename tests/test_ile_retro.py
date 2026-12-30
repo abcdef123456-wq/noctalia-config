@@ -84,9 +84,9 @@ SCENARIO = r'''
                     etape = 2
                 }
             } else if (etape === 2) {
-                if (!fen.banniere || !trouver(fen.contentItem, "nc-ile-banniere")?.visible) return
-                if (!verifier(fond.visible && fond.color.toString() === "#0a0f0a" && fond.radius <= 4,
-                              "bannière hors palette : " + fond.color + " · rayon " + fond.radius)) return
+                const listing = element("banniere")              // notification dessinée par le thème : un listing d'imprimante
+                if (!listing?.visible) return
+                if (!verifier(Qt.color(listing.t.feuille).hslLightness > .8, "bannière sans papier clair")) return
                 Notifs.banniere = null
                 Etat.pret = true
                 etape = 21

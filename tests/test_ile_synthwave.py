@@ -69,7 +69,8 @@ SCENARIO = r'''
     function cliquer(item, fraction = .5) { souris.mouseClick(item, item.width * fraction, item.height / 2) }
     function yEcran(item, y = 0) { return item.mapToItem(fen.contentItem, 0, y).y + fen.origineY }
     function modifier(cle, valeur) { Reglages.valeurs = Object.assign({}, Reglages.valeurs, { [cle]: valeur }) }
-    function gardeBordIle(cadre) { return cadre.yEcran + cadre.height === basRepos }
+    function basLanceur() { return fen.origineY + fen.couche.y + fen.couche.height }
+    function lanceur() { let x = chercher("nc-spotlight-champ"); while (x && !(x.resultats && x.valider)) x = x.parent; return x }
     Timer {
         interval: 35; running: true; repeat: true
         onTriggered: {
@@ -153,20 +154,19 @@ SCENARIO = r'''
                 cliquer(loupe)
                 if (!verifier(fen.recherche && fen.fonduSpot < 1, "la loupe n'a pas démarré le point de fuite")) return
             } else if (etape === 10) {
-                const fond = chercher("nc-spotlight-point-de-fuite"), champ = chercher("nc-spotlight-champ")
-                if (!fond?.visible) return
-                const panneau = fond.parent
-                if (panneau.scale > .48 && panneau.scale < 1 && panneau.transform[0].y < 0) entreeVue = true
-                if (!verifier(panneau.opacity === 1 && cadre.color.a === 0 && fond.width === 208,
+                const panneau = lanceur(), champ = chercher("nc-spotlight-champ")
+                if (!panneau?.presentation || !fen.couche) return
+                if (fen.fonduSpot > 0 && fen.fonduSpot < 1) entreeVue = true
+                if (!verifier(panneau.opacity === 1 && fen.couche.width <= 208 && fen.couche.x >= 0,
                     "le lanceur est opaque, sans débordement en largeur")) return
                 if (fen.fonduSpot < 1 || !champ?.activeFocus) return
-                if (!verifier(entreeVue && panneau.scale === 1 && panneau.transform[0].y === 0, "le lanceur ne s’est pas rapproché")) return
-                if (!verifier(gardeBordIle(cadre), "Point de fuite doit s’ouvrir à la place de l’île basse")) return
+                if (!verifier(entreeVue, "le lanceur n’est pas sorti de la pilule")) return
+                if (!verifier(basLanceur() === basRepos, "la route doit s’ouvrir à la place de l’île basse")) return
                 champ.text = "fir"
             } else if (etape === 11) {
-                const panneau = chercher("nc-spotlight-point-de-fuite")?.parent
+                const panneau = lanceur()
                 if (!panneau || panneau.resultats.length < 2) return
-                if (!verifier(panneau.resultats[0].titre === "Firefox" && gardeBordIle(cadre),
+                if (!verifier(panneau.resultats[0].titre === "Firefox" && basLanceur() === basRepos,
                     "les résultats agrandissent le lanceur sans déplacer son bord inférieur")) return
                 souris.keyClick(Qt.Key_Down)
                 if (!verifier(panneau.sel === 1, "navigation dans les résultats")) return
@@ -175,10 +175,10 @@ SCENARIO = r'''
                 // Le rendu hors écran ne dispose pas du redimensionnement de la couche Wayland.
                 fen.contentItem.Window.window.height = fen.modelData.height
             } else if (etape === 12) {
-                const panneau = chercher("nc-spotlight-point-de-fuite")?.parent
+                const panneau = lanceur()
                 if (fen.height !== fen.modelData.height) return
-                if (!verifier(panneau.resultats.length >= 2 && cadre.yEcran >= fen.margeIle
-                    && cadre.yEcran + cadre.height === fen.modelData.height - fen.margeIle,
+                if (!verifier(panneau.resultats.length >= 2 && fen.origineY + fen.couche.y >= 0
+                    && basLanceur() === fen.modelData.height - fen.margeIle,
                     "sur un écran bas, les résultats restent à l’écran et le lanceur reste ancré en bas")) return
                 Etat.fermer()
                 fen.contentItem.Window.window.height = hauteurFenetre
@@ -187,10 +187,10 @@ SCENARIO = r'''
                 modifier("ILE_ANIM_ECRANS", "TEST:aucun")
                 Etat.chercher("TEST")
             } else if (etape === 13) {
-                const panneau = chercher("nc-spotlight-point-de-fuite")?.parent
-                if (fen.height !== hauteurFenetre || !panneau?.visible) return
-                if (!verifier(fen.fonduSpot === 1 && panneau.scale === 1 && gardeBordIle(cadre)
-                    && cadre.xEcran + cadre.width / 2 === 400, "sans animation le lanceur s’ouvre au même endroit, centré")) return
+                const panneau = lanceur()
+                if (fen.height !== hauteurFenetre || !panneau?.visible || !fen.couche) return
+                if (!verifier(fen.fonduSpot === 1 && basLanceur() === basRepos
+                    && fen.origineX + fen.couche.x + fen.couche.width / 2 === 400, "sans animation le lanceur s’ouvre au même endroit, centré")) return
                 Etat.fermer()
                 fen.survolTenu = false
                 modifier("ILE_BANDE", "oui")
@@ -198,7 +198,7 @@ SCENARIO = r'''
                 if (!cadre.auRepos || !heure?.visible) return
                 const hautIle = cadre.yEcran
                 Etat.chercher("TEST")
-                if (!verifier(cadre.yEcran === hautIle && cadre.xEcran + cadre.width / 2 === 400,
+                if (!verifier(fen.origineY + fen.couche.y === hautIle && fen.origineX + fen.couche.x + fen.couche.width / 2 === 400,
                     "en mode bande le lanceur doit remplacer l’île haute sans décalage")) return
                 Etat.fermer()
                 modifier("ILE_BANDE", "non")

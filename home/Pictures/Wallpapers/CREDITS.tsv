@@ -43,8 +43,6 @@ vaporwave/vaporwave-damier.jpg	outils/generer_fonds.py (vaporwave-damier)	noctal
 vaporwave/vaporwave-mer.jpg	outils/generer_fonds.py (vaporwave-mer)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-colonnes.jpg	outils/generer_fonds.py (pluie-verte-colonnes)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-horizon.jpg	outils/generer_fonds.py (pluie-verte-horizon)	noctalia-config	généré par noctalia-config
-brutaliste/brutaliste-beton.jpg	outils/generer_fonds.py (brutaliste-beton)	noctalia-config	généré par noctalia-config
-brutaliste/brutaliste-blocs.jpg	outils/generer_fonds.py (brutaliste-blocs)	noctalia-config	généré par noctalia-config
 ocean/ocean-lune.jpg	outils/generer_fonds.py (ocean-lune)	noctalia-config	généré par noctalia-config
 ocean/ocean-rayons.jpg	outils/generer_fonds.py (ocean-rayons)	noctalia-config	généré par noctalia-config
 catppuccin/nympheas.jpg	https://www.artic.edu/artworks/87088	Claude Monet	Domaine public
@@ -84,8 +82,6 @@ vaporwave/vaporwave-astres.jpg	outils/generer_fonds_3.py (vaporwave-astres)	noct
 vaporwave/vaporwave-colonnade.jpg	outils/generer_fonds_3.py (vaporwave-colonnade)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-couloir.jpg	outils/generer_fonds_3.py (pluie-verte-couloir)	noctalia-config	généré par noctalia-config
 pluie-verte/pluie-verte-reseau.jpg	outils/generer_fonds_3.py (pluie-verte-reseau)	noctalia-config	généré par noctalia-config
-brutaliste/brutaliste-facade.jpg	outils/generer_fonds_3.py (brutaliste-facade)	noctalia-config	généré par noctalia-config
-brutaliste/brutaliste-affiche.jpg	outils/generer_fonds_3.py (brutaliste-affiche)	noctalia-config	généré par noctalia-config
 clair-neutre/clair-neutre-collines.jpg	outils/generer_fonds_3.py (clair-neutre-collines)	noctalia-config	généré par noctalia-config
 clair-neutre/clair-neutre-papier.jpg	outils/generer_fonds_3.py (clair-neutre-papier)	noctalia-config	généré par noctalia-config
 gruvbox/gruvbox-ble.jpg	outils/generer_fonds_3.py (gruvbox-ble)	noctalia-config	généré par noctalia-config
@@ -114,3 +110,9 @@ cyberjaune/soleil.jpg	https://sdo.gsfc.nasa.gov/assets/img/browse/2024/05/10/202
 cyberjaune/villes-la-nuit.jpg	https://images.nasa.gov/details/iss040e091208	Reid Wiseman (NASA, JSC)	Domaine public
 vaporwave/geyser.jpg	https://commons.wikimedia.org/wiki/File:Aurora_borealis,_Upper_Geyser_Basin_(34168298973).jpg	Yellowstone National Park (National Park Service)	Domaine public
 vaporwave/riviere-aurore.jpg	https://commons.wikimedia.org/wiki/File:Aurora_borealis_over_the_Yellowstone_River_at_Fishing_Bridge_(53518342717).jpg	Yellowstone National Park (National Park Service)	Domaine public
+brutaliste/barrage-hoover.jpg	https://commons.wikimedia.org/wiki/File:Ansel_Adams_-_National_Archives_79-AAB-10.jpg	Ansel Adams (U.S. Department of the Interior)	Domaine public
+brutaliste/beton-ciel.jpg	https://commons.wikimedia.org/wiki/File:Concrete_architecture_(Unsplash).jpg	Lance Anderson	CC0-1.0
+brutaliste/beton-coffre.jpg	https://commons.wikimedia.org/wiki/File:Muggenhof_U-Bahn_Station_(Unsplash).jpg	Dmitri Popov	CC0-1.0
+brutaliste/facade-auvents.jpg	https://commons.wikimedia.org/wiki/File:Polygonal_Brown_Facade_(Unsplash).jpg	Mike Wilson	CC0-1.0
+brutaliste/plan-jaune.jpg	https://commons.wikimedia.org/wiki/File:Malevich_%E2%80%94_Yellow_Plane_in_Dissolution.jpg	Kazimir Malevitch (photo : Gsimonov)	CC0-1.0
+brutaliste/plots-orange.jpg	https://commons.wikimedia.org/wiki/File:Parking_isolation_(Unsplash).jpg	Gerrie van der Walt	CC0-1.0

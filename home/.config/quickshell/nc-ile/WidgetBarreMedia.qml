@@ -37,10 +37,8 @@ WidgetBarreLibelle {
                     sourceSize: Qt.size(width * 2, height * 2)
                     readonly property bool anime: !Reglages.sobre && media.options.rotate_album_art === true
                                                   && Etat.joue && status === Image.Ready && media.visible
-                    RotationAnimation on rotation {
-                        from: 0; to: 360; duration: 13000
-                        running: art.anime; loops: Animation.Infinite
-                    }
+                    rotation: tour.t * 360 / 13 % 360
+                    Pas { id: tour; running: art.anime }
                 }
                 Image { id: appli; anchors.fill: parent; source: art.status !== Image.Ready ? Etat.iconeLecteur : ""; fillMode: Image.PreserveAspectFit; sourceSize: Qt.size(width * 2, height * 2) }
                 Ico { anchors.centerIn: parent; visible: art.status !== Image.Ready && appli.status !== Image.Ready; nom: "music_note"; taille: media.tailleArt; color: media.barre.premierPlan }

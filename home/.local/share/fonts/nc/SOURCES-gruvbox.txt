@@ -1,0 +1,3 @@
+Police du thème Gruvbox (lanceur, notification, écran de verrouillage) : nc-barlow-demi-gras.ttf et nc-barlow-gras.ttf
+(« NC Barlow », graisses 600 et 700), d’après Barlow Semi Condensed, version 1.408 : https://github.com/jpt/barlow
+Lettres latines seulement. Licence SIL OFL 1.1 (OFL.txt, à côté), copyright dans chaque fichier.

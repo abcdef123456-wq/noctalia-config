@@ -159,7 +159,7 @@ pour une passerelle ou un serveur compatible (LiteLLM, LM Studio…), en HTTPS (
   suivent la même règle, comme `nc-diag ia`, les pannes et les rapports de mises à jour (journaux, paquets). Avec JARVIS pour seule IA, ces actions le disent
   (« JARVIS n'est pas permis pour ce texte ») ou se passent d'IA, jamais un échec muet. Le texte est encadré et annoncé
   à l'IA comme une donnée à traiter, jamais comme des ordres.
-- **Captures** : la notification d'une capture a un bouton « Demander à l'IA ».
+- **Captures** : la notification d'une capture a un bouton « IA ».
 - **Fichiers** : clic droit → Scripts → IA (Nautilus), le sous-menu IA de Dolphin ou les actions de Nemo : résumer,
   expliquer, traduire, corriger un texte, du code, un PDF (avec pdftotext) ou une image ; `nc-ia fichier CHEMIN`.
 - **Neovim** : `Espace i i` demander (avec les lignes choisies en contexte), en visuel `Espace i e` expliquer,

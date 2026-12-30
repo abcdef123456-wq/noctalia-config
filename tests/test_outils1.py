@@ -124,20 +124,21 @@ class Capture(Base):
         j = self.journal_texte()
         self.assertIn("wl-copy n'est pas installé", j)
         self.assertIn("wl-clipboard", j)
-        self.assertNotIn("Copiée aussi", j)
+        self.assertNotIn("Copiée :", j)
 
     def test_wl_copy_en_echec_ne_dit_pas_copiee_aussi(self):
         self.faux_prog("wl-copy", "cat > /dev/null; exit 1")
         r = self.lancer("ecran")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(self.attendre(lambda: "Capture enregistrée" in self.journal_texte()))
-        self.assertNotIn("Copiée aussi", self.journal_texte())
+        self.assertNotIn("Copiée :", self.journal_texte())
 
     def test_wl_copy_qui_marche_dit_copiee_aussi(self):
         r = self.lancer("ecran")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(self.attendre(lambda: "Capture enregistrée" in self.journal_texte()))
-        self.assertIn("Copiée aussi", self.journal_texte())
+        self.assertIn("Copiée : Ctrl + V. Clic : annoter.", self.journal_texte())
+        self.assertIn("-A supprimer=Supprimer -A dossier=Dossier ", self.journal_texte())
 
     def test_captures_privees(self):
         r = self.lancer("ecran")

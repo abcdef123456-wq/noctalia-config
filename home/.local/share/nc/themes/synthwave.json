@@ -43,7 +43,7 @@
       "position": "bottom",
       "margin_edge": 8,
       "margin_ends": 16,
-      "thickness": 46,
+      "thickness": 42,
       "capsule": true,
       "capsule_padding": 14,
       "widget_spacing": 12,
@@ -55,8 +55,8 @@
             "logo",
             "workspaces"
           ],
-          "fill": "#1a0933",
-          "border": "#ff2e97",
+          "fill": "surface",
+          "border": "primary",
           "border_width": 2
         },
         {
@@ -64,19 +64,19 @@
           "members": [
             "t-date"
           ],
-          "fill": "#ff2e97",
-          "foreground": "#12001f"
+          "fill": "on_surface",
+          "foreground": "surface"
         },
         {
           "id": "status",
-          "fill": "#1a0933",
-          "border": "#00f0ff",
+          "fill": "surface",
+          "border": "secondary",
           "border_width": 2
         },
         {
           "id": "sys",
-          "fill": "#1a0933",
-          "border": "#00f0ff",
+          "fill": "surface",
+          "border": "secondary",
           "border_width": 2
         }
       ],

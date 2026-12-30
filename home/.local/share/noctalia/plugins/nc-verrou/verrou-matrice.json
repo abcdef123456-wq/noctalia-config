@@ -1,0 +1,6 @@
+{
+  "nc/verrou:heure": {"cx": 800, "cy": 500, "box_width": 1048, "box_height": 760},
+  "login_box": {"cx": 1052, "cy": 726, "box_width": 476, "settings": {"input_opacity": 1.0, "input_radius": 19.0}},
+  "nc/verrou:musique": {"cx": 800, "cy": 900, "box_width": 500, "box_height": 76.5},
+  "nc/verrou:batterie": {"cx": 690, "cy": 704, "box_width": 180, "box_height": 40}
+}
