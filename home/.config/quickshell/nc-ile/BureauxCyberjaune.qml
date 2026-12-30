@@ -15,7 +15,7 @@ Item {
     Repeater {
         model: rail.liste
         Item {
-            id: bureau
+            id: cel
             required property var modelData
             required property int index
             x: index * rail.pas; width: rail.pas; height: rail.height
@@ -23,27 +23,27 @@ Item {
                                                             : rail.barre.teinte("on_surface_variant", Couleurs.texteSec)
             readonly property bool survole: zone.containsMouse && rail.bureaux.options.change_color_on_hover !== false
             PlaqueCyberjaune {
-                visible: bureau.modelData.urgent
+                visible: cel.modelData.urgent
                 x: 1; width: parent.width - 2; height: parent.height; hd: 6; bg: 6; epaisseur: 0
                 fond: rail.barre.teinte("error", Couleurs.rouge)
             }
             Text {
                 anchors.centerIn: parent; anchors.verticalCenterOffset: 1       // les chiffres de cette police sont un peu hauts
-                visible: rail.bureaux.montreNom(bureau.modelData)
-                text: rail.bureaux.nom(bureau.modelData); textFormat: Text.PlainText
-                font: mesure.font; color: bureau.encre
+                visible: rail.bureaux.montreNom(cel.modelData)
+                text: rail.bureaux.nom(cel.modelData); textFormat: Text.PlainText
+                font: mesure.font; color: cel.encre
             }
             Rectangle {                    // bureau vide, sans numéro
-                visible: !rail.bureaux.montreNom(bureau.modelData)
+                visible: !rail.bureaux.montreNom(cel.modelData)
                 anchors.centerIn: parent; width: 6; height: 6
-                color: "transparent"; border.width: 1; border.color: bureau.encre
+                color: "transparent"; border.width: 1; border.color: cel.encre
             }
             Rectangle {
-                visible: bureau.survole
+                visible: cel.survole
                 anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 2; width: 12; height: 2
-                color: bureau.encre
+                color: cel.encre
             }
-            BureauZone { id: zone; anchors.fill: parent; bureaux: rail.bureaux; bureau: bureau.modelData }
+            BureauZone { id: zone; anchors.fill: parent; bureaux: rail.bureaux; bureau: cel.modelData }
         }
     }
     Item {
