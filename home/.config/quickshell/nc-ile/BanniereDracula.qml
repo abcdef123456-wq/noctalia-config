@@ -73,8 +73,9 @@ Item {
                 Flow {
                     id: boutons
                     readonly property bool serres: f.banniere.boutons.length > 3
+                    readonly property int marges: f.banniere.boutons.length > 5 ? 14 : serres ? 20 : 30       // six boutons (une capture) sur une rangée
                     visible: f.banniere.boutons.length > 0
-                    x: (384 - childrenRect.width) / 2; y: 70; width: 362; spacing: serres ? 6 : 10
+                    x: (384 - childrenRect.width) / 2; y: 70; width: 362; spacing: marges < 20 ? 4 : serres ? 6 : 10
                     Repeater {
                         model: f.banniere.boutons
                         Item {
@@ -82,12 +83,12 @@ Item {
                             required property var modelData
                             required property int index
                             readonly property bool premier: index === 0 && !boutons.serres
-                            width: Math.min(362, Math.ceil(nom.implicitWidth) + (boutons.serres ? 20 : 30)); height: 24
+                            width: Math.min(362, Math.ceil(nom.implicitWidth) + boutons.marges); height: 24
                             DessinSvg {
                                 cadre: Qt.rect(-1, -1, bouton.width + 2, 26)
                                 contenu: `<path d="${Cles.cartel(bouton.width, 24, 7)}" fill="${bouton.premier ? (zone.containsMouse ? c.ombre : c.plume) : zone.containsMouse ? c.melange(c.accent, c.creme, .3) : c.creme}" stroke="${c.plume}" stroke-width="1.3"/>`
                             }
-                            Mot { id: nom; x: (parent.width - width) / 2; ligne: 16.5; width: Math.min(implicitWidth, parent.width - 16); text: bouton.modelData.text
+                            Mot { id: nom; x: (parent.width - width) / 2; ligne: 16.5; width: Math.min(implicitWidth, parent.width - boutons.marges + 2); text: bouton.modelData.text
                                   font.pixelSize: 14; font.weight: Font.DemiBold; color: bouton.premier ? c.creme : c.ombre }
                             MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: f.banniere.agir(bouton.modelData) }
                         }
