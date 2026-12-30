@@ -35,6 +35,18 @@ PanelWindow {
     readonly property var pastillesStart: Disposition.pastillesCote(barre, "start")
     readonly property var pastillesCenter: Disposition.pastillesCote(barre, "center")
     readonly property var pastillesEnd: Disposition.pastillesCote(barre, "end")
+    // Pour le dessin du thème (FondBarreX.qml) : sa couleur et les trois rangées de pastilles, avec leur place
+    readonly property color couleurFond: Qt.alpha(teinte("surface", Couleurs.fond), barre.background_opacity ?? 1)
+    readonly property Item debut: startFlow
+    readonly property Item centre: centerFlow
+    readonly property Item fin: endFlow
+    function colonnes(rangee) {            // fond du thème : au plus près des pastilles remplies (un Grid compte aussi l'espace des colonnes vides)
+        if (vertical || !dessin.fichier) return vertical ? 1 : Math.max(1, rangee.count)
+        rangee.revision
+        let n = 0
+        for (let i = 0; i < rangee.count; ++i) if (rangee.itemAt(i)?.remplis > 0) ++n
+        return Math.max(1, n)
+    }
     readonly property var reactionNeutre: ({ dx: 0, opacite: 1, largeurClip: 0 })
     readonly property real disponibleStart: {
         if (!screen || vertical) return 0
@@ -90,8 +102,10 @@ PanelWindow {
     Rectangle {
         id: fond
         anchors.fill: parent
-        color: Qt.alpha(fen.teinte("surface", Couleurs.fond), fen.barre.background_opacity ?? 1)
+        color: dessin.fichier ? "transparent" : fen.couleurFond
         radius: fen.barre.radius ?? 12
+
+        DessinBarre { id: dessin; anchors.fill: parent; genre: fen.vertical ? "" : "FondBarre"; donnees: ({ bande: fen }) }
 
         MouseArea {
             anchors.fill: parent
@@ -114,17 +128,21 @@ PanelWindow {
             id: startFlow
             x: fen.vertical ? Math.round((fond.width - width) / 2) : fen.pad
             y: fen.vertical ? fen.pad : Math.round((fond.height - height) / 2)
-            columns: fen.vertical ? 1 : Math.max(1, repStart.count)
+            columns: fen.colonnes(repStart)
             horizontalItemAlignment: Grid.AlignHCenter
             verticalItemAlignment: Grid.AlignVCenter
             spacing: fen.espacement
             Repeater {
                 id: repStart
+                property int revision: 0
+                onItemAdded: revision++
+                onItemRemoved: revision++
                 model: fen.pastillesStart
                 delegate: PastilleBarre {
                     id: itemStart
                     required property var modelData
                     required property int index
+                    cote: "start"; rang: index; rangee: repStart
                     readonly property bool estTitre: fen.aTitre(modelData)
                     readonly property var reaction: fen.reagir(startFlow.x + itemStart.x, startFlow.y + itemStart.y,
                         itemStart.width, itemStart.height, "start",
@@ -147,7 +165,7 @@ PanelWindow {
                         return Math.max(64, fen.disponibleStart - autres)
                     }
                     largeurClip: reaction.largeurClip
-                    fondClip: fond.color
+                    fondClip: fen.couleurFond
                     opacity: reaction.opacite
                     enabled: reaction.opacite > 0.15
                     transform: Translate { x: itemStart.reaction.dx }
@@ -159,16 +177,21 @@ PanelWindow {
             id: centerFlow
             x: Math.round((fond.width - width) / 2)
             y: Math.round((fond.height - height) / 2)
-            columns: fen.vertical ? 1 : Math.max(1, repCenter.count)
+            columns: fen.colonnes(repCenter)
             horizontalItemAlignment: Grid.AlignHCenter
             verticalItemAlignment: Grid.AlignVCenter
             spacing: fen.espacement
             Repeater {
                 id: repCenter
+                property int revision: 0
+                onItemAdded: revision++
+                onItemRemoved: revision++
                 model: fen.pastillesCenter
                 delegate: PastilleBarre {
                     id: itemCenter
                     required property var modelData
+                    required property int index
+                    cote: "center"; rang: index; rangee: repCenter
                     readonly property var reaction: fen.reagir(centerFlow.x + itemCenter.x, centerFlow.y + itemCenter.y,
                         itemCenter.width, itemCenter.height, "center", 0, false)
                     modele: modelData
@@ -178,7 +201,7 @@ PanelWindow {
                     origine: fen.origine
                     police: fen.police
                     teinte: fen.teinte
-                    fondClip: fond.color
+                    fondClip: fen.couleurFond
                     opacity: reaction.opacite
                     enabled: reaction.opacite > 0.15
                     transform: Translate { x: itemCenter.reaction.dx }
@@ -190,17 +213,21 @@ PanelWindow {
             id: endFlow
             x: fen.vertical ? Math.round((fond.width - width) / 2) : Math.max(fen.pad, fond.width - width - fen.pad)
             y: fen.vertical ? Math.max(fen.pad, fond.height - height - fen.pad) : Math.round((fond.height - height) / 2)
-            columns: fen.vertical ? 1 : Math.max(1, repEnd.count)
+            columns: fen.colonnes(repEnd)
             horizontalItemAlignment: Grid.AlignHCenter
             verticalItemAlignment: Grid.AlignVCenter
             spacing: fen.espacement
             Repeater {
                 id: repEnd
+                property int revision: 0
+                onItemAdded: revision++
+                onItemRemoved: revision++
                 model: fen.pastillesEnd
                 delegate: PastilleBarre {
                     id: itemEnd
                     required property var modelData
                     required property int index
+                    cote: "end"; rang: index; rangee: repEnd
                     readonly property var reaction: fen.reagir(endFlow.x + itemEnd.x, endFlow.y + itemEnd.y,
                         itemEnd.width, itemEnd.height, "end",
                         index === repEnd.count - 1 ? fen.glisseBord : fen.glisseVoisin, false)
@@ -212,7 +239,7 @@ PanelWindow {
                     origine: fen.origine
                     teinte: fen.teinte
                     compact: fen.compactEnd
-                    fondClip: fond.color
+                    fondClip: fen.couleurFond
                     opacity: reaction.opacite
                     enabled: reaction.opacite > 0.15
                     transform: Translate { x: itemEnd.reaction.dx }

@@ -6,11 +6,15 @@ WidgetBarreLibelle {
     readonly property string format: (barre.vertical ? options.vertical_format : "") || options.format
                                      || (barre.type === "date" ? "{:%a %d %b}" : "{:%H:%M}")
     readonly property date instant: /%-?[STX]/.test(format + (options.tooltip_format || "")) ? Etat.maintenant : Etat.minute
-    libelle: barre.vertical && !options.vertical_format ? formater(format).replace(/:/g, "\n") : formater(format)
+    readonly property bool propre: !barre.vertical && !!PetalePanneaux.barrePropre.Heure          // dessinée par le thème (HeureX.qml)
+    readonly property string affichage: barre.vertical && !options.vertical_format ? formater(format).replace(/:/g, "\n") : formater(format)
+    libelle: propre ? "" : affichage
+    visuel: propre ? dessin : null
     infobulle: options.tooltip_format ? formater(options.tooltip_format) : Etat.dateLongue + " · " + Etat.heure
     gauche: () => barre.page("calendrier")
     maximum: barre.vertical ? 38 : 360
 
+    Component { id: dessin; DessinBarre { genre: "Heure"; donnees: ({ widget: horloge }) } }
     function formater(motif) {
         const traduire = s => s.replace(/%(-?)([a-zA-Z%])/g, (original, sansZero, c) => {
             const t = champ(c, original)

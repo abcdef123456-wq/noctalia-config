@@ -27,6 +27,7 @@ WidgetBarreLibelle {
     readonly property real watts: plugin && WidgetBarreSonde.wattsBatterie >= 0 ? WidgetBarreSonde.wattsBatterie
                                   : batterie ? Math.abs(batterie.changeRate) : 0
     readonly property real secondes: batterie ? (enCharge ? batterie.timeToFull : secteur ? 0 : batterie.timeToEmpty) : 0
+    readonly property bool propre: !barre.vertical && !!PetalePanneaux.barrePropre.Batterie      // dessinée par le thème (BatterieX.qml)
     readonly property bool graphique: plugin || options.display_mode === "graphic"
     readonly property bool montrerChiffre: options.show_label !== false && !(graphique && barre.vertical && pourcent >= 100)
     readonly property int seuil: Etat.alerte1
@@ -45,8 +46,8 @@ WidgetBarreLibelle {
         : pourcent <= 8 ? "battery_alert" : "battery_" + Math.max(1, Math.min(6, Math.ceil(pourcent * 6 / 100))) + "_bar"
     plein: true
     encreGlyphe: encre
-    visuel: graphique ? dessin : null
-    libelle: graphique || !montrerChiffre ? "" : valeur(false)
+    visuel: propre ? dessinTheme : graphique ? dessin : null
+    libelle: propre || graphique || !montrerChiffre ? "" : valeur(false)
     infobulle: pourcent + "% · " + (enCharge ? Reglages.t("En charge", "Charging") : secteur ? Reglages.t("Branchée", "Plugged in") : Reglages.t("Sur batterie", "On battery"))
         + (watts > 0 ? "\n" + watts.toFixed(1) + " W" : "") + (secondes > 0 ? " · " + duree(false) : "")
     gauche: () => barre.page("charge", "systeme")
@@ -61,6 +62,7 @@ WidgetBarreLibelle {
         return pourcent + (court ? "" : "%")
     }
 
+    Component { id: dessinTheme; DessinBarre { genre: "Batterie"; donnees: ({ widget: w }) } }
     Component {
         id: dessin
         Item {
