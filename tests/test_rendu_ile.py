@@ -223,22 +223,30 @@ class Rendu(unittest.TestCase):
         n = lire_png(self.dossier / "notifications.png")
         self.assertLess(f[0] * f[1], n[0] * n[1])
 
+    def png(self, m, dossier, echelle):
+        png, journal = m.rendre("fermee", dossier, None, None, None, echelle)
+        self.assertIsNotNone(png, journal)
+        return png
+
     def test_echelle_2_double_la_taille(self):
         m = charger_outil()
         with tempfile.TemporaryDirectory() as t:
-            png, journal = m.rendre("fermee", t, None, None, None, 2)
-            self.assertIsNotNone(png, journal)
-            w1, h1, _ = lire_png(self.dossier / "fermee.png")
-            w2, h2, _ = lire_png(png)
+            # Les deux images par le même chemin : la ligne de commande (setUpClass) lit en plus les polices de
+            # l'utilisateur, et les icônes de la pilule n'ont alors plus la même largeur
+            (w1, h1), (w2, h2) = [lire_png(self.png(m, t, e))[:2] for e in (1, 2)]
             self.assertAlmostEqual(w2 / w1, 2, delta=0.2)
             self.assertAlmostEqual(h2 / h1, 2, delta=0.2)
+
+    # Un nom de thème inconnu : l'île sans capsule dessinée. Contour, lueur et rayon ne servent qu'à elle, les thèmes
+    # fournis dessinent leur propre bord
+    SANS_THEME = "STYLE=sans-theme\n"
 
     def marge_opaque(self, reglages, etat="page"):
         """Nombre de pixels non transparents dans la marge de MARGE px autour de l'île (échelle 1)."""
         m = charger_outil()
         with tempfile.TemporaryDirectory() as t:
             conf = Path(t) / "r.conf"
-            conf.write_text(reglages)
+            conf.write_text(self.SANS_THEME + reglages)
             png, journal = m.rendre(etat, t, str(conf), None, None, 1)
             self.assertIsNotNone(png, journal)
             self.assertEqual(Path(png).read_bytes()[25], 6)
@@ -266,7 +274,7 @@ class Rendu(unittest.TestCase):
         m = charger_outil()
         with tempfile.TemporaryDirectory() as t:
             conf = Path(t) / "r.conf"
-            conf.write_text("ILE_LUEUR=oui\nILE_CONTOUR=degrade\n")
+            conf.write_text(self.SANS_THEME + "ILE_LUEUR=oui\nILE_CONTOUR=degrade\n")
             png, journal = m.rendre("page", t, str(conf), None, None, 2)
             self.assertIsNotNone(png, journal)
             w, h, bpp, lignes = m.lire_png(png)
@@ -282,7 +290,7 @@ class Rendu(unittest.TestCase):
         m = charger_outil()
         with tempfile.TemporaryDirectory() as t:
             conf = Path(t) / "r.conf"
-            conf.write_text("ILE_RAYON=carre\nILE_VERRE=100\nILE_CONTOUR=discret\nILE_CONTOUR_EPAISSEUR=1\nILE_LUEUR=non\n")
+            conf.write_text(self.SANS_THEME + "ILE_RAYON=carre\nILE_VERRE=100\nILE_CONTOUR=discret\nILE_CONTOUR_EPAISSEUR=1\nILE_LUEUR=non\n")
             for e in ETATS:
                 png, journal = m.rendre(e, t, str(conf), None, None, 1)
                 self.assertIsNotNone(png, e + " : " + journal)

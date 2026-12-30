@@ -18,6 +18,10 @@ Item {
     // Ce que l'île prend en plus au survol (Ile.qml) : 20 px de chaque côté (le contenu reste centré, la loupe à
     // droite), la ligne de la progression en dessous
     readonly property real largeurEnPlus: 40
+    // Ce que l'île peut vraiment gagner : une capsule de thème s'arrête au bord de l'écran, et son contenu se serre
+    // (agrandie) pour laisser la place de la loupe. Écran étroit : l'île ne gagne rien, la loupe est là tout de suite
+    property real largeurMax: Infinity
+    readonly property real gain: atlas ? Math.max(0, Math.min(largeurEnPlus, largeurMax - largeurRepos)) : largeurEnPlus
     readonly property real hauteurEnPlus: musique ? 36 : 0
     // Sur la loupe ? (coordonnées de l'île, comme Compact.surVpn)
     function surLoupe(x, y) {
@@ -30,8 +34,8 @@ Item {
         return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0")
     }
 
-    // Invisible jusqu'à 20 px gagnés (la moitié), entière à 36
-    opacity: montre ? Math.max(0, Math.min(1, (width - largeurRepos - 20) / 16)) : 0
+    // Invisible jusqu'à la moitié du gain (20 px), entière à 90 % (36)
+    opacity: !montre ? 0 : gain > 0 ? Math.max(0, Math.min(1, (width - largeurRepos - gain / 2) / (gain * 0.4))) : 1
     visible: opacity > 0.01
     Behavior on opacity {
         id: fondu

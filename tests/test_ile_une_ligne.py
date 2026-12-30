@@ -35,7 +35,7 @@ ETAPES = """
     function note(nom) {
         console.log("ETAPE " + JSON.stringify({ nom: nom, h: i.height, w: i.width, ligne: f.ligne, mode: c.mode,
             ouverte: Etat.ecranOuvert, recherche: Etat.recherche, survol: s.opacity, loupe: s.surLoupe(i.width - 20, f.ligne / 2),
-            ancre: f._ancreGestes, largeur: c.largeur, ecran: f.modelData.width }))
+            ancre: f._ancreGestes, ecran: f.modelData.width }))
     }
     function plus(ms, fn) { Qt.createQmlObject('import QtQuick; Timer { interval: ' + ms + '; running: true }', racine).triggered.connect(fn) }
     note("repos")
@@ -77,7 +77,7 @@ class UneLigne(unittest.TestCase):
         self.assertFalse(repos["loupe"], "la loupe n'existe pas hors survol")
         # ancre de la goutte (plugin nc-gestes) : la ligne au repos, centrée, puis l'émail dont la goutte est faite
         # (surface de la pilule, accent) ; le survol ne la change pas
-        self.assertEqual(repos["ancre"].split()[1:5], ["%d" % round((repos["ecran"] - repos["largeur"]) / 2), "9", "%d" % round(repos["largeur"]), "30"])
+        self.assertEqual(repos["ancre"].split()[1:5], ["%d" % round((repos["ecran"] - repos["w"]) / 2), "9", "%d" % round(repos["w"]), "30"])
         self.assertRegex(" ".join(repos["ancre"].split()[5:]), r"^#[0-9a-f]{6} #[0-9a-f]{6}$")
         self.assertEqual(e["survol"]["ancre"], repos["ancre"])
         # survol : l'île grandit un peu (progression dessous, loupe au bout de la ligne), avec ses ressorts
@@ -104,8 +104,9 @@ class UneLigne(unittest.TestCase):
 
     def test_ligne_de_la_barre_et_aucune_animation(self):
         """ILE_LIGNE (nc-reglages, pastilles de la barre du haut) donne la hauteur au repos ; sans animation pour cet
-        écran (ILE_ANIM_ECRANS … :aucun), le survol agrandit et replie l'île tout de suite, sans ressort."""
-        e = self.etapes("ILE_LIGNE=34\nILE_ANIM_ECRANS=ecran-rendu:aucun\n")
+        écran (ILE_ANIM_ECRANS … :aucun), le survol agrandit et replie l'île tout de suite, sans ressort.
+        Île sans thème dessiné (un nom inconnu) : les capsules des thèmes s'arrêtent à 32 (Ile.qml, hauteurAtlas)."""
+        e = self.etapes("STYLE=sans-theme\nILE_LIGNE=34\nILE_ANIM_ECRANS=ecran-rendu:aucun\n")
         self.assertEqual(e["repos"]["ligne"], 34)
         self.assertEqual(e["repos"]["h"], 34)
         self.assertEqual(e["repos"]["ancre"].split()[4], "34", e["repos"]["ancre"])

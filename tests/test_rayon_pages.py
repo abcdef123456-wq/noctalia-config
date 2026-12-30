@@ -31,7 +31,7 @@ class Rendu(unittest.TestCase):
     Timer { id: controle; interval: 2000; onTriggered: {
         var fen = vs.instances[0], fond = fen.ilot
         var bouton = trouver(fond, "nc-ile-reglages")
-        var page = trouver(fond, "nc-ile-page-notifications")
+        var page = fond.children.find(c => c.contenu !== undefined && c.modelData === "notifications")
         if (!verifier(fen.ouverte && page && page.visible && bouton && bouton.visible, "page Notifications visible")) return
         var carte = mesure(page)
         if (!verifier(carte && carte.radius > 0, "carte arrondie par défaut")) return
@@ -39,23 +39,24 @@ class Rendu(unittest.TestCase):
         verifier(carte.radius === 0, "carte carrée avec ILE_RAYON=carre")
         Reglages.valeurs = Object.assign({}, Reglages.valeurs, { ILE_RAYON: "rond" })
         verifier(carte.radius > 0, "carte arrondie avec ILE_RAYON=rond")
-        verifier(fond.radius > 50 && fond.radius <= 16 / (1 - Math.SQRT1_2), "rayon rond borné")
+        verifier(fond.radius > (PetalePanneaux.actif ? 0 : 50) && fond.radius <= 16 / (1 - Math.SQRT1_2), "rayon rond borné")
         var p = bouton.mapToItem(fond, bouton.width, bouton.height), r = fond.radius
         var dx = Math.max(0, p.x - (fond.width - r)), dy = Math.max(0, p.y - (fond.height - r))
-        verifier(p.x <= fond.width && p.y <= fond.height && dx * dx + dy * dy <= r * r,
-                 "coin extérieur de la cible dans le fond : " + p)
+        // Au rayon borné, ce coin est juste sur l'arc : 0,01 px pour les arrondis du calcul
+        verifier(p.x <= fond.width && p.y <= fond.height && Math.hypot(dx, dy) <= r + 0.01,
+                 "coin extérieur de la cible dans le fond : " + p + ", à " + (Math.hypot(dx, dy) - r) + " px de l'arc")
         verifier(bouton.vue === "notifications" && bouton.section === "Notifications", "section choisie par nom de page")
         trouver(bouton, "bouton-reglages-zone").clicked(null)
         verifier(!fen.ouverte, "clic ferme la page"); fin.start()
     } }
     Timer { id: fin; interval: 300; onTriggered: { console.log("FINI"); Qt.quit() } }
 """
-        for forme in ("pilule", "encoche"):
-            with self.subTest(forme=forme), tempfile.TemporaryDirectory(prefix="nc-coins-") as d:
+        # Sans thème dessiné (un nom inconnu), le fond de l'île suit ILE_RAYON ; un thème fourni garde le sien
+        for style, forme in (("sans-theme", "pilule"), ("sans-theme", "encoche"), ("noctalia", "pilule")):
+            with self.subTest(style=style, forme=forme), tempfile.TemporaryDirectory(prefix="nc-coins-") as d:
                 root = Path(d)
                 conf = root / "reglages.conf"
-                conf.write_text("ILE_FORME=" + forme
-                                + "\nEFFETS=aucun\n")
+                conf.write_text("STYLE=" + style + "\nILE_FORME=" + forme + "\nEFFETS=aucun\n")
                 with patch.object(outil, "PILOTE", pilote):
                     ile = outil.preparer(root, "page", conf, None)
                 # Remplacer le lien de la copie, jamais le script réel de nc-reglages.

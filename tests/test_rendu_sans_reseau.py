@@ -298,7 +298,7 @@ ShellRoot { property int etape:0
  """ + self.TROUVER + """
  Parametres { id:p; visible:true }
  Timer { interval:200; running:true; repeat:true; onTriggered:{
-  if(etape===3){ p.catalogue=""" + json.dumps([ligne]) + """; p.section="S" }
+  if(etape===3){ p.catalogueBrut=""" + json.dumps([ligne]) + """; p.organiserSections(p.catalogueBrut); p.section="catalogue:s" }
   if(etape===12){ constat(trouver(p.contentItem))
    var e=Qt.createQmlObject('import QtQuick; Text{textFormat:Text.MarkdownText;width:300}',p.contentItem); e.text="![w](""" + self.base + """/temoin.png)" }
   etape++
