@@ -898,7 +898,7 @@ def restaurer(fichier, avec_code):
     # Lu AVANT la restauration, sur ce PC : l'archive ne choisit jamais où vont les fonds d'écran
     fonds_dest = fonds_sur()
     fonds_rel = fonds_rel_de(fonds_dest)
-    ecrits, ignores, non_remis, retirees, gardees, avant, copies = set(), [], [], [], [], None, set()
+    ecrits, ignores, rates, non_remis, retirees, gardees, avant, copies = set(), [], [], [], [], [], None, set()
     try:
         with ouvrir(fichier) as t:
             membres, ignores, non_remis = lire_membres(t, fonds_dest, avec_code)
@@ -927,11 +927,16 @@ def restaurer(fichier, avec_code):
                     ecrire_membre(t, m, n, dest, fonds_rel, avec_code, retirees, gardees)
                     if m.isfile():
                         ecrits.add(n)
-                except (Refus, OSError):             # un membre qui ne passe pas (nom trop long, droits…) : ignoré
+                except Refus:                        # un membre qu'on ne veut pas écrire : ignoré
                     ignores.append(m.name)
+                except OSError as e:                 # ce PC n'a pas pu l'écrire (droits, disque) : dit, et code 1 à la fin
+                    rates.append(f"{propre(n)} ({e.strerror or e})")
     except (OSError, EOFError, tarfile.TarError, zlib.error, Abimee) as e:
         echec(f"restauration interrompue ({e}) ; une partie des fichiers a pu être remise.",
               f"restore interrupted ({e}); some files may have been restored.")
+    if rates and not ecrits:
+        montrer_ignores(ignores)
+        echec(f"rien n'a été remis : {', '.join(rates[:5])}", f"nothing was restored: {', '.join(rates[:5])}")
     print(T(f"Sauvegarde remise ({len(ecrits)} fichiers).", f"Backup restored ({len(ecrits)} files).")
           + (T(f" Avant : {avant.replace(HOME, '~')}", f" Before: {avant.replace(HOME, '~')}") if avant else ""))
     montrer_ignores(ignores)
@@ -969,6 +974,8 @@ def restaurer(fichier, avec_code):
         print(T("Fichiers remis, mais nc-reglages n'a pas pu appliquer les réglages (absent ?) : lance « nc-reglages appliquer ».",
                 "Files restored, but nc-reglages could not apply the settings (missing?): run \"nc-reglages appliquer\"."),
               file=sys.stderr)
+    if rates:
+        echec(f"{len(rates)} fichier(s) NON remis : {', '.join(rates[:5])}", f"{len(rates)} file(s) NOT restored: {', '.join(rates[:5])}")
 
 
 def main():

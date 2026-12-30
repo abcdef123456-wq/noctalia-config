@@ -165,6 +165,7 @@ CapsuleIle {
                         color: PetalePanneaux.secondaire; font.pixelSize: 11
                     }
                 }
+                TemoinsIle { anchors.verticalCenter: parent.verticalCenter; visible: presents && !pluie.etroite }
                 Bouton {
                     id: vpn
                     objectName: "nc-pluie-verte-vpn"

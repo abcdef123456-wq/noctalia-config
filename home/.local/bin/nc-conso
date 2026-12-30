@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""nc-conso : qu'est-ce qui vide la batterie ? Pour la page Charge de l'île. Lecture seule : ne règle rien, n'écrit rien.
+"""nc-conso : qu'est-ce qui vide la batterie ? Pour le tiroir Batterie du Centre de contrôle. Lecture seule : ne règle rien, n'écrit rien.
   nc-conso                  une mesure en JSON (deux relevés à 1 s d'écart, pour avoir déjà les programmes)
-  nc-conso suivre           une ligne JSON toutes les 2 s, tant qu'on le laisse tourner (l'île le lance quand la page
-                            Charge est affichée et l'arrête dès qu'elle ne l'est plus : rien en arrière-plan)
+  nc-conso suivre           une ligne JSON toutes les 2 s, tant qu'on le laisse tourner (l'île le lance quand le tiroir
+                            Batterie est affiché et l'arrête dès qu'il ne l'est plus : rien en arrière-plan)
   nc-conso suivre --fois N  N lignes puis s'arrête
-  nc-conso a-batterie       code 0 si le PC a une batterie (pas celle d'une souris), 1 sinon (l'île : page Batterie)
+  nc-conso a-batterie       code 0 si le PC a une batterie (pas celle d'une souris), 1 sinon (l'île : tiroir Batterie)
   nc-conso pourquoi [--json]  « Pourquoi ça se vide ? » : les faits, sans IA, en un seul JSON (une mesure de 1 s)
   nc-conso pourquoi --ia      la même chose, avec 2 ou 3 phrases plus naturelles de nc-ia et les actions remises dans
                             l'ordre, si l'IA est permise (voir plus bas) ; sinon, ou si elle échoue, les phrases fixes
@@ -211,7 +211,7 @@ def restant(r, w):
 
 # ── Santé de la batterie ──
 def historique_sante():
-    """Médiane des 30 derniers relevés quotidiens de nc-sysinfo (la même santé que la page Système), ou None."""
+    """Médiane des 30 derniers relevés quotidiens de nc-sysinfo (la même santé que le tiroir Batterie), ou None."""
     base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local/state")
     t = lire(os.path.join(base, "nc/batterie-sante"))
     v = []
@@ -760,6 +760,7 @@ def faits_pourquoi():
     sortie["sur_batterie"] = True
     m = Mesureur()
     m.marquer_scripts = True
+    m.n = 1                                              # premier relevé muet : la carte NVIDIA n'est lue qu'au suivant
     m.mesurer(time.monotonic())
     time.sleep(nombre(os.environ.get("NC_CONSO_PAS")) or 1.0)
     m.n = 0                                              # l'état de la carte NVIDIA sur la mesure utilisée
@@ -1047,6 +1048,7 @@ def main():
             recus = sys.stdin.read(20001)
         return pourquoi("--ia" in a, recus if "--ia" in a else None)
     m = Mesureur()
+    m.n = 1                                      # premier relevé muet : la carte NVIDIA n'est lue qu'au suivant
     try:
         if not a:
             m.mesurer(time.monotonic())

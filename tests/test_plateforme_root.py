@@ -288,12 +288,6 @@ class PlateformeRoot(unittest.TestCase):
         self.assertFalse((self.tmp / "lance").exists())
 
     # ── Les sources ──
-    def test_systeme_qml_sans_chemin_en_dur(self):
-        qml = (REPO / "home/.config/quickshell/nc-ile/Systeme.qml").read_text(encoding="utf-8")
-        self.assertNotIn("/usr/local/bin", qml)
-        # le chemin reçu est revérifié avant le lancement : vide ou étrange, rien n'est lancé
-        self.assertRegex(qml, r'onClicked: if \(/\^.*nc-limite-charge\$/\.test\(Etat\.limiteBin\)\)\n\s*Etat\.inverser')
-
     def test_plus_d_appel_en_dur(self):
         # nc-energie, nc-vpn, nc-ile-etat, nc-profile-sync : aucun /usr/local/bin/nc-…-root dans le code exécuté
         for nom in ("nc-energie", "nc-vpn", "nc-ile-etat", "nc-profile-sync"):

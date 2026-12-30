@@ -398,7 +398,7 @@ class ThemeSync(Base):
 
     def test_palette_custom_couleurs_exactes_du_terminal(self):
         """Une palette « custom » du thème (Retro, Synthwave, Apple) donne au terminal ses couleurs exactes ;
-        une palette intégrée à Noctalia : couleurs recalculées comme avant."""
+        une palette intégrée à Noctalia : celles de colors.json (tests/test_lisibilite.py), recalculées s'il ne les a pas."""
         pal = self.home / ".config/noctalia/palettes"
         pal.mkdir(parents=True)
         shutil.copy(REPO / "home/.config/noctalia/palettes/Retro.json", pal / "Retro.json")

@@ -4,7 +4,7 @@
 //   qs -c nc-ile                         lancer (service : nc-ile.service)
 //   qs -c nc-ile ipc call ile controle   ouvrir / fermer le panneau Centre de contrôle sur l'écran actif (Super + C)
 //   qs -c nc-ile ipc call ile ouvrir     ouvrir sur ce qui se passe (musique…) ; … suivante / precedente : changer de page
-//   qs -c nc-ile ipc call ile basculer   ouvrir / fermer l'île sur l'ancienne page Centre
+//   qs -c nc-ile ipc call ile basculer   ouvrir / fermer l'île sur les notifications
 //   qs -c nc-ile ipc call ile luminosite montrer la luminosité (touches de luminosité)
 //   qs -c nc-ile ipc call ile page wifi  ouvrir une page : wifi, bluetooth, son, notifications, charge (Batterie)
 //   qs -c nc-ile ipc call ile pageOu charge systeme   la même, avec une page de repli si elle n'existe pas

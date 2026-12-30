@@ -21,7 +21,7 @@ map("v", "<A-Up>", ":m '<-2<CR>gv=gv", { desc = "Monter la sélection" })
 map("x", "<C-c>", '"+y', { desc = "Copier (presse-papiers)" })
 
 -- Collé par-dessus une sélection sans perdre ce qu'on vient de copier
-map("x", "p", '"_dP', { desc = "Coller sans écraser le presse-papiers" })
+map("x", "p", "P", { desc = "Coller sans écraser le presse-papiers" })
 
 -- Indenter ou désindenter une sélection sans la perdre
 map("v", "<", "<gv", { desc = "Désindenter" })

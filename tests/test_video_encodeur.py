@@ -12,6 +12,7 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -45,6 +46,9 @@ ENCODEURS = """Encoders:
  A....D aac                  AAC (Advanced Audio Coding)"""
 LIGNE_NVENC = " V....D h264_nvenc           NVIDIA NVENC H.264 encoder (codec h264)\n"
 
+# Lancé en arrière-plan par un script, « sleep » ignorerait SIGINT ; wf-recorder, lui, pose son propre traitement
+DURE = f"exec {sys.executable} -c 'import signal, time; signal.signal(signal.SIGINT, signal.SIG_DFL); time.sleep(30)'"
+
 FAUX = {
     "slurp": 'echo "0,0 2560x1600"',
     "xdg-user-dir": 'echo "$HOME/Videos"',
@@ -56,7 +60,7 @@ FAUX = {
 if [ -n "${{NC_TEST_WF_ECHEC:-}}" ]; then
   for a; do [ "$a" = "$NC_TEST_WF_ECHEC" ] && {{ echo "Failed to open encoder" >&2; exit 1; }}; done
 fi
-exec sleep 30''',
+{DURE}''',
 }
 
 
@@ -360,6 +364,65 @@ class VideoEncodeur(unittest.TestCase):
         redemarre = self.commande()
         redemarre.communicate(timeout=20)
         self.assertEqual(len([l for l in self.wf.read_text().splitlines() if l]), 2)
+
+    def test_arret_attend_la_fin_de_l_enregistreur(self):
+        """Audit : après 5 s, l'état était effacé et la vidéo dite enregistrée alors que wf-recorder écrivait encore."""
+        self.reglages("VIDEO_ENCODEUR=processeur\n")
+        self.ecrire_faux("wf-recorder", """for a; do [ "$precedent" = -f ] && fichier="$a"; precedent="$a"; done
+echo debut > "$fichier"; echo lance >> "$NC_TEST_WF"
+exec %s -c '
+import os, signal, sys, time
+def fin(*_):
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    time.sleep(7)
+    open(os.environ["JOURNAL"], "a").write("fini\\n")
+    sys.exit()
+signal.signal(signal.SIGINT, fin)
+time.sleep(60)'""" % sys.executable)
+        self.lancer()
+        etat = self.run_dir / "nc-video"
+        arret = self.commande()
+        time.sleep(5.8)
+        self.assertTrue(etat.exists(), "l'enregistreur tourne encore : son suivi est gardé")
+        self.commande().communicate(timeout=20)             # un autre appui n'en lance pas un deuxième
+        self.assertEqual(self.wf.read_text().count("lance"), 1)
+        arret.communicate(timeout=20)
+        self.assertFalse(etat.exists())
+        for _ in range(30):
+            if "Vidéo enregistrée" in self.journal.read_text():
+                break
+            time.sleep(0.1)
+        j = self.journal.read_text()
+        self.assertLess(j.index("finalisation"), j.index("fini"))
+        self.assertLess(j.index("fini"), j.index("Vidéo enregistrée"))
+
+    def test_notification_de_fin_ne_retient_pas_le_verrou(self):
+        """La notification « Vidéo enregistrée » attend jusqu'à 10 minutes : le raccourci doit marcher pendant ce temps."""
+        self.reglages("VIDEO_ENCODEUR=processeur\n")
+        self.ecrire_faux("wf-recorder", """for a; do [ "$precedent" = -f ] && echo x > "$a"; precedent="$a"; done
+echo lance >> "$NC_TEST_WF"; """ + DURE)
+        self.ecrire_faux("notify-send", 'echo "notify-send $*" >> "$JOURNAL"; case "$*" in *enregistrée*) sleep 3 ;; esac')
+        for _ in range(3):                                  # départ, arrêt, départ
+            self.commande().communicate(timeout=20)
+        self.assertEqual(self.wf.read_text().count("lance"), 2)
+
+    def test_sans_fichier_d_etat_l_enregistreur_est_arrete(self):
+        """Audit : si son suivi ne pouvait pas être écrit, l'enregistreur tournait sans que rien puisse l'arrêter."""
+        self.reglages("VIDEO_ENCODEUR=processeur\n")
+        self.ecrire_faux("wf-recorder", 'echo $$ > "$HOME/pid"; exec sleep 30')
+        (self.run_dir / "nc-video").mkdir()                 # aucune écriture possible à ce nom
+        self.addCleanup((self.run_dir / "nc-video").rmdir)
+        p = self.commande()
+        p.communicate(timeout=20)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("pas démarré", self.journal.read_text())
+        pid = int((self.home / "pid").read_text())
+        for _ in range(30):
+            if not Path(f"/proc/{pid}").exists() or Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[0] == "Z":
+                return
+            time.sleep(0.1)
+        os.kill(pid, signal.SIGKILL)
+        self.fail("l'enregistreur tourne toujours")
 
     def test_encodeur_qui_meurt_apres_une_seconde(self):
         self.reglages("VIDEO_ENCODEUR=processeur\n")

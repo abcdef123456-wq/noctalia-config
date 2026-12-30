@@ -1,4 +1,5 @@
-"""Mode jeu : « ne pas déranger » revient à l'état d'avant la partie (fichier nc-mode-jeu-dnd dans XDG_RUNTIME_DIR).
+"""Mode jeu : « ne pas déranger » et le profil d'énergie reviennent à l'état d'avant la partie (fichiers nc-mode-jeu-dnd et
+nc-mode-jeu-profil dans XDG_RUNTIME_DIR).
 Les lignes de shell que energie.lua passe à hl.exec_cmd sont rejouées sous sh avec un faux qs, sans Hyprland."""
 import os
 from pathlib import Path
@@ -13,7 +14,7 @@ LUA = shutil.which("lua5.4") or shutil.which("lua")
 # Le jeu est « en place » (fichier nc-mode-jeu) quand arg[3] vaut « sortie » : nc.mode_jeu() sort alors du jeu.
 HARNAIS = r'''
 nc = { profil = { profil = "balanced", batterie = false }, t = function(fr) return fr end,
-       reglage = function(cle, d) if cle == "JEU_PERFORMANCE" then return false end return d end,
+       reglage = function(cle, d) if cle == "JEU_PERFORMANCE" then return os.getenv("JEU_PERFORMANCE") == "oui" end return d end,
        guillemets = function(s) return "'" .. s .. "'" end }
 hl = { config = function() end, animation = function() end, gesture = function() end, device = function() end,
        exec_cmd = function(c) print(c) end }
@@ -43,14 +44,18 @@ class DndEnModeJeu(unittest.TestCase):
         (self.d / "bin").mkdir()
         (self.d / "harnais.lua").write_text(HARNAIS)
         for nom, corps in (("qs", FAUX_QS), ("hyprctl", "#!/bin/sh\n"), ("notify-send", "#!/bin/sh\n"),
-                           ("sleep", "#!/bin/sh\n"), ("noctalia", '#!/bin/sh\necho "noctalia $*" >> "$JOURNAL"\n')):
+                           ("sleep", "#!/bin/sh\n"), ("gdbus", '#!/bin/sh\necho "(<\'$(cat "$PROFIL_ETAT")\'>,)"\n'),
+                           ("noctalia", '#!/bin/sh\necho "noctalia $*" >> "$JOURNAL"\n[ "$2" = power-set ] && echo "$3" > "$PROFIL_ETAT"\nexit 0\n')):
             p = self.d / "bin" / nom
             p.write_text(corps)
             p.chmod(0o755)
         self.etat = self.d / "etat"
+        self.profil = self.d / "profil"
+        self.profil.write_text("balanced\n")
         self.env = dict(os.environ, HOME=str(self.d), XDG_RUNTIME_DIR=str(self.d), XDG_CONFIG_HOME=str(self.d),
                         XDG_STATE_HOME=str(self.d), TMPDIR=str(self.d), PATH=f"{self.d / 'bin'}:{os.environ['PATH']}",
-                        JOURNAL=str(self.d / "journal"), DND_ETAT=str(self.etat))
+                        JOURNAL=str(self.d / "journal"), DND_ETAT=str(self.etat),
+                        PROFIL_ETAT=str(self.profil), JEU_PERFORMANCE="non")
         self.env.pop("QS_MUET", None)
 
     def passer(self, jeu_en_place):
@@ -119,6 +124,27 @@ class DndEnModeJeu(unittest.TestCase):
         journal = (self.d / "journal").read_text()
         self.assertIn("noctalia msg notification-dnd-set on", journal)
         self.assertIn("noctalia msg notification-dnd-set off", journal)
+
+    def test_profil_performance_puis_celui_d_avant(self):
+        self.env["JEU_PERFORMANCE"] = "oui"
+        self.entrer()
+        self.assertEqual(self.profil.read_text().strip(), "performance")
+        self.entrer()   # deux appuis avant le rechargement : « performance » n'est pas noté comme le profil d'avant
+        self.sortir()
+        self.assertEqual(self.profil.read_text().strip(), "balanced")
+        self.assertFalse((self.d / "nc-mode-jeu-profil").exists())
+
+    def test_jeu_performance_non_ne_touche_pas_au_profil(self):
+        self.entrer()
+        self.sortir()
+        self.assertNotIn("power-set", (self.d / "journal").read_text())
+
+    def test_reglage_coupe_pendant_le_jeu_le_profil_revient_quand_meme(self):
+        self.env["JEU_PERFORMANCE"] = "oui"
+        self.entrer()
+        self.env["JEU_PERFORMANCE"] = "non"
+        self.sortir()
+        self.assertEqual(self.profil.read_text().strip(), "balanced")
 
 
 if __name__ == "__main__":

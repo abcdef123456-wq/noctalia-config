@@ -24,10 +24,10 @@ Singleton {
     property bool fondActif: false
     property bool occupe: false
     property string message: ""
-    property bool pageOuverte: false          // appui long sur Ne pas déranger : la page existe même sans mode
+    property bool pageOuverte: false          // « Créer et régler mes modes » du Centre : la page existe même sans mode ni réglage
     property bool restaure: false             // Ne pas déranger remis une fois après un redémarrage de l'île
     readonly property bool aModes: modes.length > 0
-    readonly property bool pagePossible: reglage && (aModes || pageOuverte)
+    readonly property bool pagePossible: reglage && aModes
     // Pastille de la pilule : seulement si un mode est actif ; le nom est caché pendant un partage d'écran (privé)
     readonly property bool pastille: reglage && actif !== ""
     readonly property string nomVisible: Partage.silence ? "" : actifNom
@@ -53,7 +53,7 @@ Singleton {
     function renommer(id, nom) { if (sur(id)) lancer(["renommer", id, String(nom).slice(0, 24)]) }
     function regler(id, cle, valeur) { if (sur(id) && /^[a-z_]{1,12}$/.test(cle)) lancer(["regler", id, cle, String(valeur).slice(0, 40)]) }
     function supprimer(id) { if (sur(id)) lancer(["supprimer", id]) }
-    function ouvrirPage() { pageOuverte = true; Etat.aller("concentration") }
+    function ouvrirPage(ecran) { pageOuverte = true; Etat.ouvrirContexte(ecran, "concentration") }
 
     function lu(texte) {
         var r = {}

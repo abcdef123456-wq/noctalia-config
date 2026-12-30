@@ -76,7 +76,7 @@ fenetres = { jeu }
 nc.jeu = false   -- coupé à la main : ni variable ni marque
 emettre("window.close", jeu)
 print(bascules, cmds[#cmds])''', d)
-            self.assertEqual(out, "1\tnoctalia msg power-set balanced", "1 bascule à l'ouverture, aucune à la fin ; le profil est remis")
+            self.assertEqual(out, "1\tnil", "1 bascule à l'ouverture, aucune à la fin ; le profil est l'affaire de nc.mode_jeu")
 
     def test_roblox_n_est_pas_un_jeu_les_autres_si(self):
         for classe, jeu in (("robloxstudiobeta.exe", False), ("RobloxPlayerBeta.exe", False), ("ROBLOX", False), ("org.vinegarhq.Sober", False),
@@ -85,7 +85,7 @@ print(bascules, cmds[#cmds])''', d)
                 out = self.lancer('''
 emettre("window.open", { class = %s, address = "0x1" })
 print(bascules, #cmds)''' % json.dumps(classe), d)
-                self.assertEqual(out, "1\t1" if jeu else "0\t0")
+                self.assertEqual(out, "1\t0" if jeu else "0\t0")
                 self.assertEqual((Path(d) / "nc-jeu-auto").exists(), jeu)
 
     def test_studio_qui_se_ferme_ne_coupe_pas_un_autre_jeu(self):
@@ -102,7 +102,7 @@ print(bascules, #cmds, io.open(os.getenv("XDG_RUNTIME_DIR") .. "/nc-jeu-auto") ~
 fenetres = { jeu, studio }
 emettre("window.close", jeu)
 print(bascules, cmds[#cmds], io.open(os.getenv("XDG_RUNTIME_DIR") .. "/nc-jeu-auto") ~= nil)''', d)
-            self.assertEqual(out.splitlines(), ["1\t1\ttrue", "2\tnoctalia msg power-set balanced\tfalse"])
+            self.assertEqual(out.splitlines(), ["1\t0\ttrue", "2\tnil\tfalse"])
 
     def fermeture_avec_note(self, note, classe, fenetres, mode_jeu=False):
         """Une note déjà là, une fenêtre qui se ferme ; rend (bascules, dernière commande), et si la note reste."""
@@ -119,15 +119,16 @@ print(bascules, cmds[#cmds])""" % (json.dumps(classe), fenetres), d, jeu=mode_je
             return out, (Path(d) / "nc-jeu-auto").exists()
 
     def test_note_sans_jeu_ouvert_reprise_a_toute_fermeture(self):
-        """Posée par Studio avant ce changement : une fenêtre ordinaire qui se ferme, ou Studio, ramène le profil d'avant."""
+        """Posée par Studio avant ce changement : une fenêtre ordinaire qui se ferme, ou Studio, la reprend. Les notes
+        d'avant ce changement ont le profil en 1re ligne."""
         studio = '{ { class = "robloxstudiobeta.exe", address = "0x2" } }'
         # Mode jeu déjà coupé à la main : il n'est pas touché
-        self.assertEqual(self.fermeture_avec_note("balanced\njeu", "kitty", studio), ("0\tnoctalia msg power-set balanced", False))
-        self.assertEqual(self.fermeture_avec_note("balanced\njeu", "robloxstudiobeta.exe", "{}"), ("0\tnoctalia msg power-set balanced", False))
+        self.assertEqual(self.fermeture_avec_note("balanced\njeu", "kitty", studio), ("0\tnil", False))
+        self.assertEqual(self.fermeture_avec_note("balanced\njeu", "robloxstudiobeta.exe", "{}"), ("0\tnil", False))
         # Mis par l'automatisme et toujours là : coupé
-        self.assertEqual(self.fermeture_avec_note("power-saver\njeu", "kitty", studio, mode_jeu=True), ("1\tnoctalia msg power-set power-saver", False))
+        self.assertEqual(self.fermeture_avec_note("power-saver\njeu", "kitty", studio, mode_jeu=True), ("1\tnil", False))
         # Mis à la main : gardé
-        self.assertEqual(self.fermeture_avec_note("balanced", "kitty", "{}", mode_jeu=True), ("0\tnoctalia msg power-set balanced", False))
+        self.assertEqual(self.fermeture_avec_note("balanced", "kitty", "{}", mode_jeu=True), ("0\tnil", False))
 
     def test_note_gardee_tant_qu_un_jeu_tourne(self):
         jeu = '{ { class = "steam_app_1", address = "0x1" } }'

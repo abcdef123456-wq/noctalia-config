@@ -6,6 +6,7 @@ copie tout sous ~/.config et ~/.local/state, ce cas n'est pas pris en charge).
 
 Rien ne touche au vrai HOME : HOME, XDG_*, PATH temporaires, faux hyprctl et faux noctalia.
 """
+import fcntl
 import importlib.machinery
 import importlib.util
 import json
@@ -16,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -134,6 +136,26 @@ class Dossiers(unittest.TestCase):
         self.lancer("nc-noctalia-avant", NOCTALIA_STATE_HOME=etat, XDG_STATE_HOME=xdg)
         self.assertNotIn("lockscreen_widgets", (etat / "noctalia/settings.toml").read_text())
         self.assertEqual((xdg / "noctalia/settings.toml").read_text(), ETAT)
+
+    def test_settings_toml_relu_sous_le_verrou_de_nc_dock(self):
+        """Audit : une appli épinglée pendant qu'un écran se branche disparaissait, l'autre script réécrivant l'ancien
+        fichier entier."""
+        run = self.racine / "run"
+        run.mkdir()
+        for script in ("nc-noctalia-avant",) + (("nc-verrou-place",) if sys.version_info >= (3, 11) else ()):
+            config, etat = self.racine / script / "cfg", self.racine / script / "st"
+            self.poser(config, etat)
+            f = etat / "noctalia/settings.toml"
+            with open(run / "nc-dock.verrou", "w") as v:
+                fcntl.flock(v, fcntl.LOCK_EX)
+                p = subprocess.Popen([sys.executable, str(BIN / script)],
+                                     env=self.env(XDG_CONFIG_HOME=config, XDG_STATE_HOME=etat, XDG_RUNTIME_DIR=run))
+                time.sleep(1)
+                self.assertIsNone(p.poll(), script + " n'attend pas nc-dock")
+                f.write_text('[dock]\npinned = ["kitty"]\n\n' + ETAT)
+            self.assertEqual(p.wait(timeout=20), 0)
+            self.assertIn('pinned = ["kitty"]', f.read_text())
+            self.assertNotIn("cx = 1.0\n", f.read_text(), script + " : le travail est fait aussi")
 
     # ── Vue.qml et Recherche.qml : la vraie expression du chemin, évaluée par Quickshell hors écran ──
     @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")

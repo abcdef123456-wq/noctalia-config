@@ -2,12 +2,14 @@
 import json
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.environ.get("NC_GARMIN_BIN") or os.path.join(REPO, "home", ".local", "bin", "nc-garmin")
@@ -87,6 +89,12 @@ class Base(unittest.TestCase):
         self.cache = os.path.join(self.cache_dir, "nc", "garmin.json")
         self.venv = os.path.join(self.data, "nc", "garmin-venv")
         self.reglages(GARMIN_ACTIF="oui")
+
+        # Faux nc-reglages (à côté de nc-garmin) : « set CLE VALEUR » ajoute la ligne, la dernière l'emporte
+        faux = os.path.join(tree, "bin", "nc-reglages")
+        with open(faux, "w") as f:
+            f.write('#!/bin/sh\n[ "$1" = set ] && echo "$2=$3" >> "$HOME/.config/nc/reglages.conf"\n')
+        os.chmod(faux, 0o755)
 
     def reglages(self, **kv):
         with open(os.path.join(self.cfg, "nc", "reglages.conf"), "w") as f:
@@ -190,6 +198,18 @@ class TestPermissions(Base):
         self.assertEqual(self.mode(self.garmin), 0o700)
         self.assertEqual(self.mode(os.path.join(self.garmin, "hydratation.json")), 0o600)
 
+    def test_dossier_cree_au_meme_instant(self):
+        """Une autre commande crée le dossier entre notre contrôle et notre mkdir : ce n'est pas un échec."""
+        code = ("import importlib.machinery as im, importlib.util as iu, os\n"
+                "l = im.SourceFileLoader('g', %r); m = iu.module_from_spec(iu.spec_from_loader('g', l)); l.exec_module(m)\n"
+                "vrai = os.mkdir\n"
+                "def devance(p, mode=0o777, **k): vrai(p, mode, **k); vrai(p, mode, **k)\n"
+                "m.os.mkdir = devance\nm.main()\n" % self.bin)
+        os.makedirs(os.path.dirname(self.garmin), exist_ok=True)
+        r = subprocess.run([sys.executable, "-c", code, "hydratation", "+250"], env=self.env(), capture_output=True, text=True, timeout=30)
+        self.assertEqual((r.returncode, json.loads(r.stdout)["hydratation_ml"]), (0, 250), r.stdout + r.stderr)
+        self.assertEqual(self.mode(self.garmin), 0o700)
+
     def test_dossier_jetons_neuf_en_0700(self):
         self.faux_venv()
         os.makedirs(self.garmin, mode=0o700)
@@ -277,6 +297,33 @@ class TestCache(Base):
         d, _ = self.js("sync", "--force", PATH=path, NC_SYSFS=os.path.join(self.tmp, "sys"))
         self.assertTrue(d["synchronise"])
 
+    def test_economie_chargeur_usb_c_et_pile_de_souris(self):
+        """Audit : seul « Mains » comptait comme le secteur, et la pile d'une souris comme une batterie du PC."""
+        import importlib.machinery
+        import importlib.util
+        spec = importlib.util.spec_from_loader("nc_garmin", importlib.machinery.SourceFileLoader("nc_garmin", self.bin))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        bin_ = os.path.join(self.tmp, "bin")
+        os.makedirs(bin_)
+        with open(os.path.join(bin_, "powerprofilesctl"), "w") as f:
+            f.write("#!/bin/sh\necho power-saver\n")
+        os.chmod(f.name, 0o755)
+        for attendu, *alims in ((False, ("BAT0", "Battery", "", ""), ("ucsi", "USB_C", "1", "")),
+                                (False, ("BAT0", "Battery", "", ""), ("usb", "USB", "1", "")),
+                                (False, ("souris", "Battery", "", "Device"),),
+                                (True, ("BAT0", "Battery", "", "System"), ("ucsi", "USB_C", "0", ""))):
+            sysfs = tempfile.mkdtemp(dir=self.tmp)
+            for n, *vals in alims:
+                d = os.path.join(sysfs, "class/power_supply", n)
+                os.makedirs(d)
+                for nom, v in zip(("type", "online", "scope"), vals):
+                    if v:
+                        with open(os.path.join(d, nom), "w") as f:
+                            f.write(v)
+            with mock.patch.dict(os.environ, {"NC_SYSFS": sysfs, "PATH": bin_ + os.pathsep + os.environ["PATH"]}):
+                self.assertIs(m.economie_sur_batterie(), attendu, alims)
+
 
 class TestCatalogueEtReglages(Base):
     def test_ids_egalite_stricte(self):
@@ -329,6 +376,54 @@ class TestCatalogueEtReglages(Base):
         self.assertEqual(self.js("etat-json")[0]["metriques"]["hydratation_ml"], 750)
         self.assertEqual(self.js("hydratation", "reset")[0]["hydratation_ml"], 0)
         self.assertEqual(self.js("hydratation", "+999")[0]["erreur"], "usage")
+
+    def test_deux_verres_en_meme_temps(self):
+        """Audit : lire puis réécrire sans verrou perdait un verre d'eau."""
+        l = [subprocess.Popen([sys.executable, self.bin, "hydratation", "+250"], env=self.env(), stdout=subprocess.DEVNULL) for _ in range(8)]
+        self.assertEqual([p.wait(timeout=60) for p in l], [0] * 8)
+        self.assertEqual(self.js("etat-json")[0]["metriques"]["hydratation_ml"], 2000)
+
+    def test_demo_un_seul_reglage(self):
+        """Audit : la page écrivait un marqueur, les réglages une clé ; l'un ou l'autre suffisait, et on ne pouvait plus
+        arrêter depuis l'autre côté."""
+        self.reglages(GARMIN_ACTIF="oui", GARMIN_DEMO="oui")
+        self.assertFalse(self.js("demo", "non")[0]["demo"])
+        self.assertTrue(self.js("demo", "basculer")[0]["demo"])
+        self.reglages(GARMIN_ACTIF="oui", GARMIN_DEMO="non")                 # coupée dans les réglages
+        self.assertFalse(self.js("etat-json")[0]["demo"])
+        os.makedirs(self.garmin, exist_ok=True)
+        marqueur = os.path.join(self.garmin, "demo")
+        open(marqueur, "w").close()                                          # d'une ancienne version
+        self.assertTrue(self.js("etat-json")[0]["demo"], "reprise dans le réglage")
+        self.assertFalse(os.path.exists(marqueur))
+        self.assertFalse(self.js("demo", "non")[0]["demo"])
+        os.unlink(os.path.join(os.path.dirname(self.bin), "nc-reglages"))
+        self.assertEqual(self.js("demo", "oui")[0]["erreur"], "reglage")
+
+    def test_tout_retirer_et_echec_dit(self):
+        """Audit : « Tout retirer » laissait l'eau, le choix des indicateurs et le fichier de la barre ; un effacement
+        refusé répondait quand même « déconnecté »."""
+        self.pret()
+        self.js("hydratation", "+250")
+        self.js("widgets", "tout")
+        self.js("etat-json")
+        barre = os.path.join(self.run_dir, "nc-garmin-barre.json")
+        self.assertTrue(os.path.exists(barre))
+        # Jetons impossibles à retirer : un dossier monté ailleurs, un disque en lecture seule… (simulé)
+        code = ("import importlib.machinery as im, importlib.util as iu, sys\n"
+                "l = im.SourceFileLoader('g', %r); m = iu.module_from_spec(iu.spec_from_loader('g', l)); l.exec_module(m)\n"
+                "def refus(p, *a, **k): raise PermissionError(13, 'refus')\n"
+                "m.shutil.rmtree = refus\nm.main()\n" % self.bin)
+        for cmd in ("logout", "desinstaller"):
+            r = subprocess.run([sys.executable, "-c", code, cmd], env=self.env(), capture_output=True, text=True, timeout=30)
+            d = json.loads(r.stdout)
+            self.assertEqual((r.returncode, d["connecte"], d["erreur"]), (1, True, "effacement"), r.stdout + r.stderr)
+            self.assertIn(self.garmin, d["message"])
+        d, r = self.js("desinstaller")
+        self.assertEqual((r.returncode, d), (0, {"installe": False, "connecte": False, "contrat": 1}))
+        for p in (self.garmin, self.venv, self.cache, barre):
+            self.assertFalse(os.path.lexists(p), p)
+        self.assertEqual(self.js("logout")[0], {"connecte": False, "contrat": 1})      # déjà parti : pas un échec
 
     def test_demo_sans_reseau(self):
         d, _ = self.js("demo", "oui")
@@ -427,6 +522,37 @@ esac
         args = open(piplog).read()
         for a in ("--require-hashes", "--no-deps", "--only-binary=:all:", req):
             self.assertIn(a, args)
+
+    def test_pip_rate_ne_passe_pas_pour_installe(self):
+        """Audit : le venv sans la bibliothèque suffisait à afficher « installé »."""
+        bin_ = os.path.join(self.tmp, "fbin")
+        os.makedirs(bin_)
+        py = os.path.join(bin_, "python3")
+        with open(py, "w") as f:
+            f.write('''#!/bin/sh
+case "$1" in
+  -c) echo 3.12 ;;
+  -m) d="$3"; mkdir -p "$d/bin"
+      printf '#!/bin/sh\\nexit 0\\n' > "$d/bin/python"; chmod +x "$d/bin/python"
+      printf '#!/bin/sh\\ntouch "%s"; sleep "%s"; exit 1\\n' "$PIPLA" "$PIPDORT" > "$d/bin/pip"; chmod +x "$d/bin/pip" ;;
+esac
+''')
+        os.chmod(py, 0o755)
+        la = os.path.join(self.tmp, "pip-la")
+        env = dict(PATH=bin_ + os.pathsep + os.environ["PATH"], PIPLA=la, PIPDORT="0")
+        self.assertEqual(self.js("installer", **env)[0]["erreur"], "pip_echec")
+        self.assertFalse(os.path.exists(self.venv))
+        os.unlink(la)
+        p = subprocess.Popen([sys.executable, self.bin, "installer"], env=self.env(**dict(env, PIPDORT="20")), stdout=subprocess.DEVNULL)
+        fin = time.time() + 20
+        while not os.path.exists(la) and time.time() < fin:
+            time.sleep(0.05)
+        p.send_signal(signal.SIGHUP)                                         # le terminal est fermé
+        p.wait(timeout=20)
+        self.assertFalse(os.path.exists(self.venv))
+        self.faux_venv()                                                     # déjà installé : un pip raté n'enlève rien
+        self.assertEqual(self.js("installer", **dict(env, PIPDORT="0"))[0]["erreur"], "pip_echec")
+        self.assertTrue(os.path.exists(self.venv))
 
     def test_installer_texte_sans_json_et_defaut_en_json(self):
         bin_ = os.path.join(self.tmp, "fbin")

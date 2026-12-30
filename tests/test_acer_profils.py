@@ -222,6 +222,19 @@ class Turbo(unittest.TestCase):
         self.assertEqual(self.run_turbo("off").returncode, 0)
         self.assertFalse(self.fichier.exists())
 
+    def test_echec_pas_annonce_active(self):
+        """Audit : « Turbo activé » s'affichait après une écriture ou un redémarrage refusés."""
+        (self.home / "faux/systemctl").write_text("#!/bin/sh\nexit 1\n")
+        r = self.run_turbo("on")
+        self.assertEqual((r.returncode, r.stdout), (1, ""))
+        self.assertIn("pas appliqué", r.stderr)
+        self.fichier.unlink()
+        self.fichier.parent.rmdir()
+        self.fichier.parent.write_text("")                  # un fichier à la place du dossier : écriture impossible
+        r = self.run_turbo("on")
+        self.assertEqual((r.returncode, r.stdout), (1, ""))
+        self.assertIn("pas activé", r.stderr)
+
     def test_valeur_invalide_code_2(self):
         for a in (("tout",), ("",), ()):
             self.assertEqual(self.run_turbo(*a).returncode, 2, a)

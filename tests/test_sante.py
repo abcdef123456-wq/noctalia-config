@@ -246,9 +246,9 @@ class Source(unittest.TestCase):
         for nom in ("Etat.qml", "Compact.qml", "Ile.qml", "Sante.qml", "Chaleur.qml", "JaugeSante.qml", "Courbe.qml"):
             self.assertEqual(len(re.findall(r"(?m)^\s*component ", (QML / nom).read_text())), 1 if nom == "Compact.qml" else 0, nom)
 
-    def test_page_apres_systeme_seulement_avec_capteurs(self):
+    def test_page_seulement_avec_capteurs(self):
         etat = (QML / "Etat.qml").read_text()
-        self.assertIn('["son", "reseau", "bluetooth", "systeme"], capteursSante ? ["sante"] : [], ["calendrier"]', etat)
+        self.assertIn('capteursSante ? ["sante"] : [], ["presse"]', etat)
         self.assertIn('sante: pSante', (QML / "Ile.qml").read_text())
         # Bouton et pastilles Performance seulement si le service de profils le propose (Quickshell 0.3 : hasPerformanceProfile)
         self.assertIn("readonly property bool performanceDisponible: PowerProfiles.hasPerformanceProfile", etat)

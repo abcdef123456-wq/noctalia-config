@@ -193,7 +193,7 @@ SUITES = """
     // Une étape toutes les 900 ms : chaque ouverture part d'une bannière posée
     var etapes = [
         function() { Notifs.montrer(notif("a", "On se retrouve à 18 h ?")) },
-        function() { phase("page", function() { Etat.basculer(nom, true); Etat.aller("systeme") }) },
+        function() { phase("page", function() { Etat.basculer(nom, true); Etat.aller("presse") }) },
         function() { Etat.fermer() },
         function() { Notifs.montrer(notif("b", "On se retrouve à 18 h ?")) },
         function() { phase("spotlight", function() { Etat.chercher(nom) }) },
@@ -235,7 +235,7 @@ class PendantUneBanniere(unittest.TestCase):
         for theme in THEMES_CAPSULE:
             with tempfile.TemporaryDirectory(prefix="nct-banniere-") as d:
                 conf = Path(d) / "reglages.conf"
-                conf.write_text(f"STYLE={theme}\nILE_PAGE_SYSTEME=oui\n" + REGLAGES)
+                conf.write_text(f"STYLE={theme}\nILE_PAGE_PRESSE=oui\n" + REGLAGES)
                 png, journal = m.rendre("fermee", d, str(conf), None)
             cls.journal[theme] = journal
             t = re.search(r"SUITES (\{.*\})", journal)

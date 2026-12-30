@@ -91,7 +91,7 @@ A_TAPER = [
     ("nc-rtx-veille", "nc-rtx-veille", "La carte NVIDIA d'un PC hybride dort-elle (0 W) ? Sinon, ce qui la garde "
                                        "allumée (nvidia-persistenced, une appli ouverte dessus)."),
     ("nc-conso", "nc-conso pourquoi", "Qu'est-ce qui vide la batterie ? Lecture seule : « pourquoi » donne les faits (sans IA) comme le "
-                                      "bouton « Pourquoi ça se vide ? » de la page Charge de l'île ; sans argument, une mesure en JSON."),
+                                      "bouton « Pourquoi ça se vide ? » du Centre de contrôle (Batterie) ; sans argument, une mesure en JSON."),
     ("nc-gpu-mode", "nc-gpu-mode info", "Mode graphique d'un portable à MUX : hybride ou carte dédiée. « actuel » le dit, « info » "
                                         "explique comment basculer sur ce PC ; basculer redémarre le PC, après une question."),
     ("nc-dictee", "nc-dictee status", "Dictée vocale (Super + D : maintenir, parler, relâcher, le texte est écrit dans la fenêtre "
@@ -203,7 +203,7 @@ ANGLAIS = {
     "nc-rtx-veille": ("nc-rtx-veille", "Is the NVIDIA card of a hybrid laptop asleep (0 W)? If not, what keeps it on "
                                        "(nvidia-persistenced, an app opened on it)."),
     "nc-conso": ("nc-conso pourquoi", "What is draining the battery? Read-only: “pourquoi” gives the facts (no AI), like the "
-                                      "“Why is it draining?” button on the island's Battery page; with no argument, one measurement as JSON."),
+                                      "“Why is it draining?” button in the Control Center (Battery); with no argument, one measurement as JSON."),
     "nc-gpu-mode": ("nc-gpu-mode info", "Graphics mode of a laptop with a MUX: hybrid or dedicated card. “actuel” tells which, "
                                         "“info” explains how to switch on this PC; “basculer” restarts the PC, after a question."),
     "nc-dictee": ("nc-dictee status", "Voice dictation (Super + D: hold, speak, release, and the text is written in the active "

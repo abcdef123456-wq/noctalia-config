@@ -94,6 +94,88 @@ class PresseBackports(Base):
             self.assertIn("historique du presse-papiers de l'île indisponibles", r.stdout)
 
 
+class Demarrage(Base):
+    """Fichiers de démarrage du système : morceaux extraits, /etc remplacé par un dossier jetable, sudo qui lance vraiment."""
+
+    def setUp(self):
+        super().setUp()
+        (self.r / "etc/default").mkdir(parents=True)
+        faux(self.bin, "sudo", 'exec "$@"')
+
+    def morceau(self, debut, fin):
+        return entre(debut, fin).replace("/etc/", f"{self.r}/etc/")
+
+    def initramfs(self, echecs, hooks="HOOKS=(base udev kms block)"):
+        conf = self.r / "etc/mkinitcpio.conf"
+        conf.write_text(f"# HOOKS=(plymouth)\n{hooks}\n")
+        faux(self.bin, "mkinitcpio", f'grep ^HOOKS "{conf}" >> "{self.journal}"; [ "$(wc -l < "{self.journal}")" -gt {echecs} ]')
+        r = self.bash(PREAMBULE + "INITRD=mkinitcpio; rebuilt=0\n"
+                      + self.morceau('        case "$INITRD" in\n          mkinitcpio)', '        if [ "$rebuilt" = 1 ]; then') + "echo rebuilt=$rebuilt")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout, conf.read_text()
+
+    def test_initramfs_reussi(self):
+        sortie, conf = self.initramfs(0)
+        self.assertIn("rebuilt=1", sortie)
+        self.assertIn("HOOKS=(base udev kms plymouth block)\n", conf)
+
+    def test_initramfs_en_echec_remis_comme_avant(self):
+        for hooks in ("HOOKS=(base udev kms block)", "HOOKS=(base systemd block)"):
+            with self.subTest(hooks):
+                self.journal.unlink(missing_ok=True)
+                sortie, conf = self.initramfs(1, hooks)
+                self.assertIn("rebuilt=0", sortie)
+                self.assertEqual(conf, f"# HOOKS=(plymouth)\n{hooks}\n")
+                self.assertEqual(self.log().splitlines()[-1], hooks, "l'initramfs est refait avec le fichier d'avant")
+                self.assertIn("remis comme avant et l'initramfs refait", sortie)
+
+    def test_initramfs_toujours_en_echec_previent(self):
+        sortie, _ = self.initramfs(9)
+        self.assertIn("ne redémarre pas avant que « sudo mkinitcpio -P » réussisse", sortie)
+        self.journal.unlink()
+        sortie, conf = self.initramfs(9, "HOOKS=(base udev plymouth block)")
+        self.assertIn("HOOKS=(base udev plymouth block)\n", conf, "un crochet déjà là n'est pas retiré")
+        self.assertEqual(len(self.log().splitlines()), 1)
+
+    def test_option_splash_quels_que_soient_les_guillemets(self):
+        grub = self.r / "etc/default/grub"
+        for avant, apres in (('"quiet"', '"quiet splash"'), ("'quiet loglevel=3'", "'quiet loglevel=3 splash'")):
+            grub.write_text(f"GRUB_CMDLINE_LINUX_DEFAULT={avant}\n")
+            r = self.bash(PREAMBULE + self.morceau("    if ! grep -qE '^GRUB_CMDLINE_LINUX(_DEFAULT)?=", "    # Thème GRUB : nom du PC"))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(grub.read_text(), f"GRUB_CMDLINE_LINUX_DEFAULT={apres}\n")
+
+
+class Refus(Base):
+    def test_ancienne_barre_cachee_dans_le_bon_groupe(self):
+        f = self.home / ".config/autostart/waybar.desktop"
+        f.parent.mkdir(parents=True)
+        f.write_text("[Desktop Entry]\nExec=waybar\nHidden=false\n\n[Desktop Action x]\nExec=waybar -x\n")
+        r = self.bash(PREAMBULE + f'backup() {{ :; }}; demarrages=("{f}")\n'
+                      + entre('      for f in "${demarrages[@]}"; do', "      for b in waybar hyprpanel eww polybar; do pkill"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(f.read_text(), "[Desktop Entry]\nHidden=true\nExec=waybar\n\n[Desktop Action x]\nExec=waybar -x\n")
+
+    def test_un_premier_choix_refuse_n_arrete_pas_l_installation(self):
+        faux(self.bin, "nc-reglages", "exit 1")
+        (self.home / ".local/bin").mkdir(parents=True)
+        (self.bin / "nc-reglages").rename(self.home / ".local/bin/nc-reglages")
+        r = self.bash(PREAMBULE + 'say() { :; }; choisir() { CHOIX=2; }; ask() { [ "$2" = n ]; }; LAPTOP=1\n'
+                      + entre("    regle() {", '    ask "$(t "Tableau de bord Santé Garmin') + "echo suite")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("suite", r.stdout)
+        for cle in ("STYLE", "THEME_MODE", "NPD_NUIT", "COUVERCLE", "BOUTON_ARRET"):
+            self.assertIn(f"Réglage non enregistré : {cle}", r.stdout)
+
+    def test_chsh_refuse_le_dit(self):
+        faux(self.bin, "zsh", "")
+        for code, attendu in ((1, "! Shell par défaut inchangé"), (0, "ok zsh est ton shell")):
+            faux(self.bin, "chsh", f"exit {code}")
+            r = self.bash(PREAMBULE + entre("      changer_shell() {", "      if ! have chsh; then") + "changer_shell")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(attendu, r.stdout)
+
+
 class Restauration(Base):
     BLOC = (entre("maj_verrou() {", 'if [ "${NC_MAJ_RETOUR:-0}" = 1 ]; then')
             + entre("# ── Retour arrière", "# ── Une seule étape root facultative"))
@@ -122,10 +204,31 @@ class Restauration(Base):
         (self.home / ".config/nvim/ajoute.lua").write_text("ajout local\n")
         (self.r / "dehors").write_text("ne pas toucher\n")
 
-    def lance(self):
-        script = (PREAMBULE + f'STATE="{self.state}"; OLD_STATE="{self.home}/.local/state/legion-dotfiles"; ANNULE=10; MODE=restore\n'
+    def lance(self, avant=""):
+        script = (PREAMBULE + avant + f'STATE="{self.state}"; OLD_STATE="{self.home}/.local/state/legion-dotfiles"; ANNULE=10; MODE=restore\n'
                   'ask() { return 0; }; say() { printf "== %s\\n" "$*"; }\n' + self.BLOC)
         return self.bash(script)
+
+    def test_restore_remet_barre_notifications_et_reglages_d_avant(self):
+        self.prepare()
+        faux(self.bin, "gsettings", f'echo "gsettings $*" >> "{self.journal}"')
+        faux(self.bin, "systemctl", f'echo "systemctl $*" >> "{self.journal}"; [ "$3" != mako.service ]')
+        recente = self.state / "backup-20260201-000000/silencieux"
+        recente.mkdir(parents=True)
+        (recente / "resume.txt").write_text("mako.service masked\n    to undo: systemctl --user unmask mako.service\n")
+        (recente / "gsettings-avant.sh").write_text("gsettings set org.x icon-theme 'NC'\n")
+        (self.sauv / "silencieux/resume.txt").write_text(
+            "waybar.service masqué (ancienne barre)\n    pour revenir : systemctl --user unmask waybar.service\n"
+            "services et minuteries\n    pour les arrêter : systemctl --user disable --now NOM\n")
+        (self.sauv / "silencieux/gsettings-avant.sh").write_text("gsettings set org.x icon-theme 'Adwaita'\n")
+        (self.state / "origine").write_text("noctalia-config/backup-20260101-000000\n")
+        r = self.lance("ORIGINE=1\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        lignes = [x for x in self.log().splitlines() if "unmask" in x or "gsettings" in x]
+        self.assertEqual(lignes, ["gsettings set org.x icon-theme NC", "systemctl --user unmask mako.service",
+                                  "gsettings set org.x icon-theme Adwaita", "systemctl --user unmask waybar.service"])
+        self.assertIn("ok waybar.service réactivé", r.stdout)
+        self.assertIn("! mako.service encore bloqué. Dans ta session : systemctl --user unmask mako.service", r.stdout)
 
     def test_restore_deplace_sans_rien_supprimer(self):
         self.prepare()

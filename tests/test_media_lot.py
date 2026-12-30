@@ -102,6 +102,12 @@ class Verrou(Base):
         self.assertEqual(champs[6], "a*b", r.stdout + r.stderr)
         self.assertEqual(champs[7], f"{self.home}/ic-y.png")
 
+    def test_identifiant_entier_garde(self):
+        """Audit : org.mozilla.firefox était réduit à « org » avant de chercher son icône."""
+        self.faux("busctl", 'echo \'as 1 "org.mpris.MediaPlayer2.org.mozilla.firefox.instance_1_23"\'')
+        r = self.lancer(VERROU, sortie=self.SORTIE.replace("a*b", "org"), CURL_CODE="1")
+        self.assertEqual(r.stdout.rstrip("\n").split("\t")[6], "org.mozilla.firefox", r.stdout + r.stderr)
+
     def test_nom_avec_barre_oblique_inverse(self):
         icones = self.home / ".cache/nc/icones-lecteurs"
         icones.parent.mkdir(parents=True)

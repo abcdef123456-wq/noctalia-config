@@ -113,13 +113,16 @@
         "group:jour"
       ]
     },
+    "widget.logo": {
+      "color": "#2d353b"
+    },
     "widget.workspaces": {
       "style": "minimal",
       "show_labels": true,
       "label_source": "id",
       "labels_only_when_occupied": false,
       "focused_color": "#1e2326",
-      "occupied_color": "#4f5b58",
+      "occupied_color": "#3d4744",
       "empty_color": "#7a8478"
     },
     "widget.t-date": {

@@ -60,6 +60,22 @@ class Base(unittest.TestCase):
         return json.loads(r.stdout)
 
 
+class Catalogue(Base):
+    def test_catalogue_disparu_pendant_la_recherche(self):
+        """Audit : un catalogue AppStream remplacé par une mise à jour au mauvais moment arrêtait la recherche."""
+        r = subprocess.run(["python3", "-c", f"""
+import importlib.machinery, importlib.util
+from pathlib import Path
+c = importlib.machinery.SourceFileLoader("ncl", {str(BIN / 'nc-logiciels')!r})
+m = importlib.util.module_from_spec(importlib.util.spec_from_loader("ncl", c)); c.exec_module(m)
+reste = Path({str(self.home)!r}) / "xml/reste.xml"
+reste.parent.mkdir(); reste.write_text("<components/>")
+m.fichiers_catalogue = lambda: [reste.with_name("disparu.xml"), reste]
+print(m.index_icones())
+"""], env=self.env, capture_output=True, text=True, timeout=20)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "{}"), r.stderr)
+
+
 class Installe(Base):
     def verifier(self, attendu_appel):
         res = self.chercher("vlc")

@@ -36,6 +36,7 @@ except ImportError:             # openSUSE : le module est dans un paquet à par
     curses = None
 import contextlib
 import fcntl
+import glob
 import importlib.machinery
 import importlib.util
 import json
@@ -135,7 +136,7 @@ HOME =os.path.expanduser("~")
 BIN = os.path.join(HOME, ".local/bin")
 FICHIER = os.path.join(HOME, ".config/nc/reglages.conf")
 STYLE_FICHIER = os.path.join(HOME, ".config/nc/style.conf")       # valeurs du style du bureau (écrit ici)
-STYLE_AVANT = os.path.join(HOME, ".config/nc/style-avant")         # palette Noctalia d'avant le style Apple
+STYLE_AVANT = os.path.join(HOME, ".config/nc/style-avant")         # palette Noctalia d'avant le premier thème à palette
 VEILLE_SRC = os.path.join(HOME, ".config/hypr/hypridle.conf")
 VEILLE_OUT = os.path.join(HOME, ".config/nc/hypridle.conf")
 VEILLE_UNITE = os.path.join(HOME, ".config/systemd/user/hypridle.service.d/nc-reglages.conf")
@@ -351,16 +352,19 @@ class R:
                 return v
             raise ValueError(T("max, low ou une fréquence en Hz (ex. 60)", "max, low or a refresh rate in Hz (e.g. 60)"))
         if self.genre == "dossier":
-            if v == "auto":
+            auto = self.cle != "FONDS_DOSSIER"      # Noctalia et les scripts des fonds le lisent tel quel : un vrai dossier
+            if v == "auto" and auto:
                 return v
             v = os.path.expanduser(v)
             if not v.startswith("/"):
-                raise ValueError(T("un chemin complet (ex. ~/Images/Captures), ou auto",
-                                   "a full path (e.g. ~/Pictures/Screenshots), or auto"))
+                raise ValueError(T("un chemin complet (ex. ~/Images/Captures)", "a full path (e.g. ~/Pictures/Screenshots)")
+                                 + (T(", ou auto", ", or auto") if auto else ""))
             if v == HOME or v.startswith(HOME + "/"):
                 v = "~" + v[len(HOME):]
             return v
         if self.genre == "texte":
+            if not v and not self.defaut:
+                return v                             # vide est la valeur de la config : on peut toujours y revenir
             # Mots anglais acceptés pour les valeurs gardées en français
             if self.cle in ("CLAVIER_DISPOSITION", "CLAVIER_VARIANTE") and v.lower() == "system":
                 v = "systeme"
@@ -490,21 +494,15 @@ _FREQ_AIDE = L("Fréquence de l'écran du portable dans ce profil.", "Refresh ra
 _JAMAIS = L("Jamais", "Never")
 
 REGLAGES = [
-    # Par défaut sur l'île : Notifications et Musique.
-    # Les réglages rapides et outils détaillés vivent désormais dans le panneau Centre de contrôle (Super + C),
-    # et restent activables ici sur l'île à la demande (même liste dans Reglages.qml).
+    # Par défaut sur l'île : Notifications et Musique (même liste dans Reglages.qml). Les réglages rapides et les outils
+    # (son, réseau, système, météo…) vivent dans le panneau Centre de contrôle (Super + C).
     *[R("ILE_PAGE_" + cle.upper(), "Pages de l’île", L(fr, en), "ouinon",
         "oui" if cle in ("musique", "notifications") else "non",
         L("Afficher cette page dans l’île. Les réglages rapides restent disponibles dans le Centre de contrôle (Super + C). Toutes désactivées : seule la pilule reste, avec le Spotlight.",
           "Show this island page. Quick settings remain available in the Control Center (Super + C). All disabled: keep only the pill and Spotlight."))
       for cle, fr, en in (
           ("musique", "Musique", "Music"), ("notifications", "Notifications", "Notifications"),
-          ("centre", "Centre de contrôle", "Control center"), ("son", "Son", "Sound"),
-          ("reseau", "Réseau", "Network"), ("bluetooth", "Bluetooth", "Bluetooth"),
-          ("charge", "Batterie", "Battery"), ("systeme", "Système", "System"), ("sante", "Santé", "Health"),
-          ("calendrier", "Calendrier", "Calendar"), ("meteo", "Météo", "Weather"),
-          ("presse", "Presse-papiers", "Clipboard"), ("fenetres", "Fenêtres", "Windows"),
-          ("minuteur", "Minuteur", "Timer"),
+          ("sante", "Santé", "Health"), ("presse", "Presse-papiers", "Clipboard"),
           ("claude", "Agents IA", "AI agents"), ("assistant", "JARVIS", "JARVIS"),
           ("appel", "Appel", "Call"), ("terminal", "Terminal", "Terminal"))],
     R("ILE_STYLE", "Île", L("Couleurs", "Colors"), "choix", "terminal",
@@ -651,9 +649,11 @@ REGLAGES = [
     R("ILE_MAJUSCULES", "Île", L("Textes en majuscules", "Uppercase texts"), "ouinon", "non",
       L("Les textes de l'île s'écrivent en majuscules.", "The island's texts are written in capitals.")),
     R("ILE_COULEURS", "Île", L("Source des couleurs", "Color source"), "choix", "theme",
-      L("L’île, le lanceur et les panneaux gardent les couleurs du thème ou prennent celles du fond d’écran.",
-        "The island, launcher and panels keep the theme colors or use the wallpaper colors."),
-      [("theme", L("Thème", "Theme")), ("fond", L("Fond d’écran", "Wallpaper"))]),
+      L("Pour tout le bureau : barre, île, lanceur, panneaux, fenêtres et terminal gardent les couleurs du thème, ou suivent "
+        "celles du fond d’écran.",
+        "For the whole desktop: bar, island, launcher, panels, windows and terminal keep the theme colors, or follow the "
+        "wallpaper colors."),
+      [("theme", L("Thème", "Theme")), ("fond", L("Fond d’écran", "Wallpaper"))], groupe="style"),
     R("ILE_ACCENTS", "Île", L("Jauges et barres", "Gauges and bars"), "choix", "texte",
       L("Jauges, barres de la musique et du volume : couleur du texte, ou couleur d'accent du thème.",
         "Gauges, music and volume bars: text color, or the theme's accent color."),
@@ -711,9 +711,9 @@ REGLAGES = [
         "notification says how many arrived. Your Focus setting is not touched. No: nothing changes.")),
     R("ILE_CASQUE_BATTERIE", "Île", L("Batterie des casques Bluetooth", "Bluetooth headset battery"), "ouinon", "oui",
       L("À la connexion d'un casque ou d'écouteurs qui donnent leur batterie (AirPods…), la pilule montre son nom et son niveau "
-        "pendant 3 s ; la page Son l'affiche à côté du casque. Rien si le casque ne donne pas son niveau.",
+        "pendant 3 s ; le Son du Centre de contrôle l'affiche à côté du casque. Rien si le casque ne donne pas son niveau.",
         "When headphones or earbuds that report their battery connect (AirPods…), the pill shows the name and level for 3 s; "
-        "the Sound page shows it next to the device. Nothing if the device does not report its level.")),
+        "the Control Center's Sound drawer shows it next to the device. Nothing if the device does not report its level.")),
     R("ILE_PRESSE_ACTIONS", "Île", L("Actions rapides du presse-papiers", "Clipboard quick actions"), "ouinon", "oui",
       L("Un texte copié qui est une couleur (pastille et conversions), un lien (Ouvrir), un chemin (Ouvrir le dossier) ou un "
         "calcul (résultat avec qalc, sans réseau) reçoit sa ligne d'action dans la page Presse-papiers. Rien n'est lancé sans ton clic, "
@@ -722,7 +722,7 @@ REGLAGES = [
         "with qalc, offline) gets an action line in the Clipboard page. Nothing runs without your click, except the calculation "
         "preview. Hidden while your screen is shared.")),
     R("ILE_METEO", "Île", L("Météo à côté de l'heure", "Weather next to the time"), "ouinon", "oui",
-      L("Et une page Météo dans l'île (Open-Meteo, sans compte).", "And a Weather page in the island (Open-Meteo, no account).")),
+      L("Et la météo au Centre de contrôle (Open-Meteo, sans compte).", "And the weather in the Control Center (Open-Meteo, no account).")),
     R("METEO_VILLE", "Île", L("Ville de la météo", "Weather city"), "texte", "auto",
       L("Automatique : position estimée par ipwho.is d'après ton IP, météo par Open-Meteo. Sinon, le nom d'une ville "
         "(seul le nom part vers Open-Meteo ; ville introuvable : message dans l'île).",
@@ -814,8 +814,8 @@ REGLAGES = [
         "you create one; nothing applies without your click. A badge in the pill while a mode is on (without its name during screen sharing).")),
     R("POMODORO_CONCENTRATION", "Île", L("Pomodoro : Ne pas déranger pendant le travail", "Pomodoro: Do Not Disturb while working"),
       "ouinon", "oui",
-      L("Pomodoro (page Minuteur de l'île, ou « Pomodoro » dans le Spotlight) : 25 min de travail, 5 de pause, 15 toutes les 4.",
-        "Pomodoro (the island's Timer page, or “Pomodoro” in Spotlight): 25 min of work, 5 of break, 15 every 4.")),
+      L("Pomodoro (Minuteur du Centre de contrôle, ou « Pomodoro » dans le Spotlight) : 25 min de travail, 5 de pause, 15 toutes les 4.",
+        "Pomodoro (the Control Center's Timer, or “Pomodoro” in Spotlight): 25 min of work, 5 of break, 15 every 4.")),
     R("SPOTLIGHT_ENTREE", "Île", L("Entrée sur une appli déjà ouverte", "Enter on an app that's already open"), "choix", "nouvelle",
       L("Spotlight (Super + R). Ctrl + Entrée fait l'autre choix.", "Spotlight (Super + R). Ctrl + Enter does the other one."),
       [("nouvelle", L("Ouvre une nouvelle fenêtre", "Opens a new window")),
@@ -904,7 +904,8 @@ REGLAGES = [
         "wallpaper colors. Your other settings always take precedence over the style's."),
       lambda: choix_styles(), groupe="style"),
     R("THEME_MODE", "Apparence", L("Thème", "Theme"), "choix", "dark",
-      L("Les couleurs suivent toujours le fond d'écran.", "Colors always follow the wallpaper."),
+      L("Version sombre ou claire des couleurs. D'où elles viennent : « Source des couleurs », page Île.",
+        "Dark or light version of the colors. Where they come from: \"Color source\", Island page."),
       [("dark", L("Sombre", "Dark")), ("light", L("Clair", "Light"))], groupe="noctalia"),
     R("POLICE", "Apparence", L("Police de l'interface", "Interface font"), "choix", "Adwaita Sans",
       L("Barre, panneaux et menus de Noctalia.", "Noctalia's bar, panels and menus."),
@@ -919,8 +920,10 @@ REGLAGES = [
       L("Une ou plusieurs polices installées, séparées par des virgules (la première installée est prise). Vide : la police de Noctalia.",
         "One or more installed fonts, separated by commas (the first installed one is used). Empty: Noctalia's font.")),
     R("VERROU_COULEUR", "Apparence", L("Couleur du texte du verrouillage", "Lock screen text color"), "choix", "blanc",
-      L("L'heure, la date, le pourcentage de la batterie et le titre de la musique du verrouillage.",
-        "The lock screen time, date, battery percentage and music title."),
+      L("L'heure, la date, le pourcentage de la batterie et le titre de la musique du verrouillage. Si l'heure ne se lit pas "
+        "sur le fond d'écran, elle passe en blanc ou en foncé.",
+        "The lock screen time, date, battery percentage and music title. If the time is hard to read on the wallpaper, it "
+        "turns white or dark."),
       [("blanc", L("Blanc", "White")), ("accent", L("Couleur d'accent du bureau", "Desktop accent color"))]),
     R("VERROU_PHOTO", "Apparence", L("Ta photo sur le verrouillage", "Your photo on the lock screen"), "ouinon", "non",
       L("Ta photo de profil (~/.face) à la place du cadenas.", "Your profile picture (~/.face) instead of the padlock.")),
@@ -1757,12 +1760,12 @@ REGLAGES = [
         "Island Notifications page: “Summarize” and “Suggested replies” (copied to the clipboard, never sent to the app). Only "
         "when you click, never during screen sharing. The notification text goes to the chosen AI: the AI on this PC (Ollama) is "
         "preferred if it answers, otherwise nc-ia's choice (IA_PREFERENCE); it has no tools.")),
-    R("IA_MAJ", "Intelligence artificielle", L("Mises à jour expliquées (page Système)", "Updates explained (System page)"), "ouinon", "oui",
-      L("Quand des mises à jour du système attendent, un bouton « Expliquer » de la page Système demande à l'IA ce qui change "
+    R("IA_MAJ", "Intelligence artificielle", L("Mises à jour expliquées (page Notifications)", "Updates explained (Notifications page)"), "ouinon", "oui",
+      L("Quand des mises à jour du système attendent, un bouton « Expliquer » de la page Notifications demande à l'IA ce qui change "
         "d'important, s'il faut redémarrer et s'il y a un risque connu (elle dit « je ne sais pas » plutôt que d'inventer). "
         "Seulement au clic : la liste des paquets (noms et versions, rien d'autre) part à l'IA choisie. Sans IA, le bouton "
         "n'existe pas.",
-        "When system updates are waiting, an “Explain” button on the System page asks the AI what matters, whether a restart is "
+        "When system updates are waiting, an “Explain” button on the Notifications page asks the AI what matters, whether a restart is "
         "needed and whether there is a known risk (it says “I don't know” rather than inventing). Only on click: the package list "
         "(names and versions, nothing else) goes to the chosen AI. Without AI, the button does not exist.")),
     # JARVIS qui pilote ce PC (nc-noeud, issue #12) : coupé par défaut ; « oui » active le service, « non » l'arrête
@@ -1950,9 +1953,9 @@ REGLAGES = [
     # Mises à jour
     R("MAJ_SYSTEME", "Mises à jour", L("Mises à jour du système", "System updates"), "choix", "notif",
       L("Paquets des dépôts, de l'AUR (paru ou yay) et Flatpak. Notification : quand de nouvelles arrivent, avec les versions "
-        "et les paquets importants d'abord ; dans l'île, page Système et page Notifications (« Chercher »).",
+        "et les paquets importants d'abord ; dans l'île, page Notifications (« Chercher »).",
         "Repo, AUR (paru or yay) and Flatpak packages. Notification: when new ones arrive, with versions and important "
-        "packages first; in the island, System page and Notifications page (“Check”)."),
+        "packages first; in the island, Notifications page (“Check”)."),
       [("notif", L("Dans l'île et une notification", "In the island and a notification")),
        ("ile", L("Dans l'île seulement", "In the island only")),
        ("non", L("Ne pas vérifier", "Don't check"))]),
@@ -2099,8 +2102,7 @@ MATERIEL = {
     **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_COULEURS", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
                           "BARRE_REACTION", "BARRE_CONTENU")},
-    **{"ILE_PAGE_" + x.upper(): "ile" for x in ("musique", "claude", "minuteur", "charge", "centre", "assistant", "notifications", "son",
-                                               "reseau", "bluetooth", "systeme", "sante", "calendrier", "meteo", "presse", "fenetres", "appel", "terminal")},
+    **{"ILE_PAGE_" + x.upper(): "ile" for x in ("musique", "claude", "assistant", "notifications", "sante", "presse", "appel", "terminal")},
     # Idem pour les réglages que seule la fenêtre de l'île lit (Spotlight, vue des fenêtres, Google, Ne pas déranger la
     # nuit, Pomodoro, ville de la météo, images en Économie) : vérifiés en comparant avec les clés lues par nc-ile
     **{c: "ile" for c in ("SPOTLIGHT_ENTREE", "SPOTLIGHT_FICHIERS", "SPOTLIGHT_PAQUETS", "SPOTLIGHT_RESULTATS", "SPOTLIGHT_AIDE", "SPOTLIGHT_EMOJI", "IA_TEXTE",
@@ -2660,6 +2662,7 @@ _NOCT_PERMIS = {
         "magnification": _bool, "magnification_scale": _nb(1, 2), "background_opacity": _nb(0, 1), "radius": _nb(0, 60),
         "border_width": _nb(0, 8), "shadow": _bool, "margin_edge": _nb(0, 40), "item_spacing": _nb(0, 40),
         "show_dots": _bool},
+    "widget.logo": {"color": _couleur},      # passe devant la couleur « primary » de config.toml (logo sur une pastille colorée)
     "theme": {"pure_black_dark": _bool},
 }
 
@@ -3402,7 +3405,11 @@ def relancer_hypridle():
     except OSError:
         pass
     subprocess.run(["systemctl", "--user", "daemon-reload"])
-    subprocess.run(["systemctl", "--user", "restart", "hypridle.service"], capture_output=True)
+    # try-restart : une veille coupée exprès (service arrêté) le reste, même quand une mise à jour repasse par ici ; en
+    # panne, elle n'a pas été coupée : relancée. Hors session Hyprland (installation, restauration) : pas un échec
+    verbe = "restart" if sortie(["systemctl", "--user", "is-active", "hypridle.service"]).strip() == "failed" else "try-restart"
+    subprocess.run(["systemctl", "--user", verbe, "hypridle.service"], capture_output=True,
+                   check=bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")))
 
 
 def appliquer_bt_musique(vals):
@@ -3432,13 +3439,10 @@ def appliquer_bt_musique(vals):
         except OSError:
             pass
         return
-    try:
-        os.makedirs(os.path.dirname(conf), exist_ok=True)
-        with ouvrir_atomique(conf) as f:
-            f.write("# noctalia-config (nc-reglages) : pas de bascule automatique du casque Bluetooth en mode appel\n"
-                    "wireplumber.settings = {\n  bluetooth.autoswitch-to-headset-profile = false\n}\n")
-    except OSError:
-        pass
+    os.makedirs(os.path.dirname(conf), exist_ok=True)
+    with ouvrir_atomique(conf) as f:
+        f.write("# noctalia-config (nc-reglages) : pas de bascule automatique du casque Bluetooth en mode appel\n"
+                "wireplumber.settings = {\n  bluetooth.autoswitch-to-headset-profile = false\n}\n")
 
 
 def appliquer_veille(vals):
@@ -3905,6 +3909,57 @@ def regler_barre(vals):
         raise
 
 
+def suit_le_fond(vals, theme):
+    """La règle des couleurs de tout le bureau (la même que palette_fixe dans nc-theme-sync) : ILE_COULEURS=fond, ou un
+    thème sans palette à lui, suit le fond d'écran ; sinon tout garde la palette du thème."""
+    return vals.get("ILE_COULEURS") == "fond" or theme["palette"][0] == "fond"
+
+
+def barre_aux_couleurs_du_fond(noct, clair):
+    """La table « noctalia » d'un thème sans couleur fixe : chaque hexadécimal devient un rôle de la palette du fond. Fond
+    sombre ou clair : une surface ; couleur vive : primary, secondary, tertiary, dans l'ordre où elles arrivent. Le texte
+    prend le rôle fait pour son fond : 4,5:1 au moins avec tous les fonds livrés (tests/test_lisibilite.py)."""
+    noct = json.loads(json.dumps(noct))
+    vives = {}
+
+    def role(h):
+        clarte = _lum(h)
+        if 0.1 < clarte < 0.75:
+            return vives.setdefault(h.lower(), ("primary", "secondary", "tertiary")[len(vives) % 3])
+        return "surface_variant" if (clarte >= 0.75) == clair else "on_surface"
+
+    def hexa(v):
+        return isinstance(v, str) and v.startswith("#")
+
+    noct.pop("widget.logo", None)
+    bureaux = noct.get("widget.workspaces", {})
+    groupe = {}                                      # widget -> le groupe de pastilles qui le contient
+    for kv in noct.values():
+        for d, p in [(kv, "capsule_")] + [(g, "") for g in kv.get("capsule_group", [])]:
+            groupe.update((m, d) for m in d.get("members", []))
+            if hexa(d.get(p + "border")):
+                d[p + "border"] = role(d[p + "border"])
+            if hexa(d.get(p + "fill")):
+                d[p + "fill"] = f = role(d[p + "fill"])
+                d[p + "foreground"] = {"surface_variant": "on_surface", "on_surface": "surface"}.get(f, "on_" + f)
+            elif hexa(d.get(p + "foreground")):
+                del d[p + "foreground"]
+        for k in [k for k, v in kv.items() if k.endswith("_color") and hexa(v)]:
+            del kv[k]                                # la couleur de config.toml ou de Noctalia, qui est un rôle
+    if bureaux.get("style") == "minimal":
+        # Numéros sans pilule : c'est du texte posé sur la pastille. Aucun couple de rôles ne reste lisible sur une couleur
+        # vive : la pastille devient une surface, et sa couleur passe au contour
+        bureaux.update(focused_color="on_surface", occupied_color="on_surface_variant")
+        g = groupe.get("workspaces", {})
+        if g.get("fill") not in (None, "surface_variant"):
+            g.update(border=g["fill"], fill="surface_variant", foreground="on_surface")
+            g.setdefault("border_width", 1)
+    g = groupe.get("logo", {})
+    if clair or g.get("fill") in ("primary", "secondary", "tertiary"):
+        noct["widget.logo"] = {"color": g.get("foreground", "on_surface")}      # « primary » ne se voit pas toujours là
+    return noct
+
+
 def appliquer_noctalia(vals, bascule_explicite=False):
     # Le même verrou protège la demande et les deux sorties, y compris pendant les applications d’un thème.
     with verrou():
@@ -3944,7 +3999,10 @@ def _appliquer_noctalia(vals, bascule_explicite):
     # Retouches de Noctalia du thème (oled : fonds noirs purs ; apple : barre de menus façon Mac, une bande translucide
     # sur toute la largeur, sans pastilles, le dock étant déjà en verre dépoli) ; un thème refusé n'en donne aucune
     try:
-        noct_theme = theme_choisi(style_vals().get("STYLE", "noctalia"))["noctalia"]
+        theme = theme_choisi(style_vals().get("STYLE", "noctalia"))
+        noct_theme = theme["noctalia"]
+        if suit_le_fond(vals, theme):
+            noct_theme = barre_aux_couleurs_du_fond(noct_theme, vals.get("THEME_MODE") == "light")
     except ValueError:
         noct_theme = {}
     for table, kv in noct_theme.items():
@@ -4119,7 +4177,7 @@ def appliquer_curseur(vals):
     if choisi != "systeme":
         subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", theme], capture_output=True)
     subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", taille], capture_output=True)
-    subprocess.run(["hyprctl", "reload"], capture_output=True)      # variables XCURSOR_SIZE des applis lancées ensuite
+    recharger_hyprland()                                            # variables XCURSOR_SIZE des applis lancées ensuite
 
 
 _style_choisi = [""]       # thème que la personne vient de choisir (regler STYLE), pas une simple réapplication
@@ -4190,10 +4248,19 @@ def appliquer_style(vals):
         os.makedirs(os.path.dirname(STYLE_FICHIER), exist_ok=True)
         with ouvrir_atomique(STYLE_FICHIER) as f:
             f.write(texte)
+    quitte = re.search(r"^FONDS_DOSSIER=(.+)$", ancien, re.M)
+    if _style_choisi[0] == style and quitte and not theme["fonds"]:
+        # Thème sans fonds à lui choisi par la personne : ne pas rester sur une image du thème quitté
+        racine = os.path.expanduser(valeur(vals, "FONDS_DOSSIER"))
+        images = sorted(glob.glob(os.path.join(glob.escape(racine), "*.*")))
+        images = [f for f in images if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".bmp", ".avif", ".jxl"))]
+        if images and sortie(["noctalia", "msg", "wallpaper-get"]).startswith(quitte[1].rstrip("/") + "/"):
+            sortie(["noctalia", "msg", "wallpaper-set", images[0]])
     # Palette de Noctalia (couleurs de tout le bureau : barre, applis GTK et Qt, terminal…) ; celle d'avant le premier
     # style est gardée pour la remettre
     actuelle = sortie(["noctalia", "msg", "color-scheme-get"]).strip()
-    cible = theme["palette"] if theme["palette"][0] != "fond" else None
+    fond_force = valeur(vals, "ILE_COULEURS") == "fond"
+    cible = None if fond_force or theme["palette"][0] == "fond" else theme["palette"]
     des_styles = {" ".join(t["palette"]) for t in charger_themes()[0].values() if t["palette"][0] != "fond"}
     if not actuelle:
         pass                                       # Noctalia ne tourne pas : palette changée au prochain passage
@@ -4203,6 +4270,15 @@ def appliquer_style(vals):
                 f.write(actuelle + "\n")
         if actuelle != " ".join(cible):
             subprocess.run(["noctalia", "msg", "color-scheme-set"] + cible, capture_output=True)
+    elif fond_force and not actuelle.startswith("wallpaper "):
+        # nc-wallpaper-colors choisit la méthode qui va au fond affiché ; image illisible : « vibrant »
+        fond = sortie(["noctalia", "msg", "wallpaper-get"]).strip()
+        try:
+            pose = subprocess.run([os.path.join(HOME, ".local/bin/nc-wallpaper-colors"), fond], capture_output=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            pose = None
+        if not pose or pose.returncode:
+            subprocess.run(["noctalia", "msg", "color-scheme-set", "wallpaper", "vibrant"], capture_output=True)
     elif actuelle in des_styles:
         try:
             avant = open(STYLE_AVANT, encoding="utf-8").read().split()
@@ -4298,10 +4374,10 @@ def appliquer_groupe(g, vals):
             appliquer_noctalia(vals)
     elif g == "couvercle":
         subprocess.run(["systemctl", "--user", "enable", "nc-couvercle.service"], capture_output=True)
-        subprocess.run(["systemctl", "--user", "restart", "nc-couvercle.service"], capture_output=True)
+        subprocess.run(["systemctl", "--user", "restart", "nc-couvercle.service"], capture_output=True, check=True)
     elif g == "bt-appel":
         subprocess.run(["systemctl", "--user", "enable", "nc-bt-appel.service"], capture_output=True)
-        subprocess.run(["systemctl", "--user", "restart", "nc-bt-appel.service"], capture_output=True)
+        subprocess.run(["systemctl", "--user", "restart", "nc-bt-appel.service"], capture_output=True, check=True)
     elif g == "bt-musique":
         appliquer_bt_musique(vals)
     elif g == "claude":
@@ -4333,13 +4409,20 @@ def appliquer_groupe(g, vals):
     elif g == "curseur":
         appliquer_curseur(vals)
     elif g == "firefox":
-        ff = os.path.join(HOME, ".local/bin/nc-firefox")
+        def firefox(*args):
+            r = subprocess.run([os.path.join(HOME, ".local/bin/nc-firefox"), *args], capture_output=True, text=True)
+            if r.returncode == 4:
+                raise OSError(T("ce Firefox refuse les extensions non signées : le style est posé, pas les couleurs en direct",
+                                "this Firefox refuses unsigned extensions: the style is in place, not the live colors"))
+            dit = (r.stderr or "").strip().splitlines()
+            if r.returncode and (dit or args[0] != "desinstaller"):      # rien à retirer (pas de profil) : pas un échec
+                raise OSError(dit[-1] if dit else T("aucun profil Firefox trouvé (ouvre Firefox une première fois)",
+                                                    "no Firefox profile found (open Firefox once first)"))
         if vals.get("FIREFOX_STYLE") == "oui":
-            subprocess.run([ff, "installer"], capture_output=True)
-            quoi = "installer" if vals.get("FIREFOX_COULEURS") == "oui" else "desinstaller"
-            subprocess.run([ff, "extension", quoi], capture_output=True)
+            firefox("installer")
+            firefox("extension", "installer" if vals.get("FIREFOX_COULEURS") == "oui" else "desinstaller")
         else:
-            subprocess.run([ff, "desinstaller"], capture_output=True)      # retire aussi l'extension
+            firefox("desinstaller")      # retire aussi l'extension
     elif g == "navigateurs":
         # Copies des lanceurs Chromium (XWayland) posées ou retirées selon le réglage ; le navigateur est à relancer
         subprocess.run([os.path.join(HOME, ".local/bin/nc-navigateurs"), "appliquer"], capture_output=True)
@@ -5212,10 +5295,11 @@ class Ecran:
             return self.poser(r, None if ch[i][0] == origine else ch[i][0])
         sep = "" if EN and r.unite in ("%", "/s") else " "
         aide = {"entier": T("De ", "From ") + f"{r.mini}{T(' à ', ' to ')}{r.maxi}{sep + r.unite if r.unite else ''}",
-                "dossier": T("Un chemin (ex. ~/Images/Captures), ou auto", "A path (e.g. ~/Pictures/Screenshots), or auto"),
+                "dossier": T("Un chemin (ex. ~/Images/Captures)", "A path (e.g. ~/Pictures/Screenshots)")
+                + (T(", ou auto", ", or auto") if r.cle != "FONDS_DOSSIER" else ""),
                 "texte": T("Ex. us, fr, us,fr — ou systeme", "E.g. us, fr, us,fr — or system")}.get(r.genre, "")
         t = self.saisir(r.nom, valeur(self.vals, r.cle), aide)
-        if t:
+        if t is not None:                    # None : Échap ; vide : poser dit si ce réglage l'accepte
             self.poser(r, t)
 
     def action_raccourci(self, it):
@@ -5422,8 +5506,7 @@ class Ecran:
                     self.action_raccourci(cur)
                 elif c == curses.KEY_LEFT:
                     self.focus = "sections"
-        if self.attente:
-            appliquer(self.attente, self.vals)
+        return appliquer(self.attente, self.vals) if self.attente else []
 
 
 def tui(section=0):
@@ -5438,11 +5521,13 @@ def tui(section=0):
     for sig in (signal.SIGHUP, signal.SIGTERM):
         signal.signal(sig, lambda *_: sys.exit(1))
     try:
-        curses.wrapper(lambda e: Ecran(e, section).boucle())
+        echecs = curses.wrapper(lambda e: Ecran(e, section).boucle())
     finally:
         # Jamais bloqué dans le mode « capture » de Hyprland, même après une erreur
         if sortie(["hyprctl", "submap"]).strip() == "nc-capture":
             subprocess.run(["hyprctl", "eval", "hl.dispatch(hl.dsp.submap('reset'))"], capture_output=True)
+    if echecs:                               # dernier changement appliqué en quittant : l'écran n'est plus là pour le dire
+        sys.exit(message_non_applique(echecs))
 
 
 # ── Ligne de commande ───────────────────────────────────────────────────────────────────────────────────────────
@@ -5541,9 +5626,15 @@ def composants(vals):
     else:
         res.append(("claude", "Claude Code dans l'île", "Claude Code in the island", "desactive" if hooks else "absent",
                     "installer", ["nc-claude", "installer"]))
-    ff = vals.get("FIREFOX_STYLE") == "oui"
+    # L'état du profil, pas du réglage : l'installation a pu être refusée, ou faite par install.sh
+    try:
+        nf = charger("ncfirefox", "nc-firefox")
+        p = nf.profil()
+        ff = bool(p) and all(nf.pose_par_nc(p / f) for f in nf.FICHIERS)
+    except Exception:                          # absent ou illisible : jamais une raison de fermer les réglages
+        ff = False
     res.append(("firefox", "Firefox au style de l'île", "Firefox in the island style", "installe" if ff else "absent",
-                None if ff else "installer", None if ff else ["nc-firefox", "installer"]))
+                None if ff else "installer", None if ff else ["nc-reglages", "set", "FIREFOX_STYLE", "oui"]))
     return res
 
 

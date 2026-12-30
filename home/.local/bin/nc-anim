@@ -17,6 +17,7 @@ import re
 import select
 import subprocess
 import sys
+import tempfile
 import time
 
 
@@ -595,11 +596,17 @@ def main():
                        f"nc-anim: the name \"{a[1]}\" is already used by the config: pick another one"))
         os.makedirs(PERSO, exist_ok=True)
         chemin = os.path.join(PERSO, a[1] + ".py")
-        if os.path.exists(chemin):
+        # Écrite à côté (nom en « . » : pas listée) puis publiée d'un coup ; link refuse d'écraser celle qui existe
+        fd, tmp = tempfile.mkstemp(prefix=".", dir=PERSO)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(T(MODELE, MODELE_EN).format(nom=a[1]))
+            os.chmod(tmp, 0o755)
+            os.link(tmp, chemin)
+        except FileExistsError:
             sys.exit(T(f"nc-anim : elle existe déjà : {chemin}", f"nc-anim: it already exists: {chemin}"))
-        with open(chemin, "w", encoding="utf-8") as f:
-            f.write(T(MODELE, MODELE_EN).format(nom=a[1]))
-        os.chmod(chemin, 0o755)
+        finally:
+            os.unlink(tmp)
         print(T(f"Créée : {chemin}\nModifie-la, essaie-la avec : nc-anim {a[1]}\n"
                 f"Puis choisis-la : nc-reglages → Animations → Bouton d'arrêt.",
                 f"Created: {chemin}\nEdit it, try it with: nc-anim {a[1]}\n"

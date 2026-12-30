@@ -31,7 +31,7 @@ elif cmd.startswith("dispatch"):
         a = re.search(r"address:(0x[0-9a-fA-F]+)", cmd)[1]
         m = re.search(r"workspace = ('[^']+'|[0-9]+)", cmd)[1].strip("'")
         for c in d["clients"]:
-            if c["address"] == a:
+            if c["address"] == a and a not in d.get("refuse", []):
                 c["workspace"] = dict(id=-99 if m == "special:reduites" else int(m), name=m)
         # fenêtre qui se ferme pendant le masquage
         if m == "special:reduites" and a in d.get("ferme_au_masquage", []):
@@ -90,6 +90,23 @@ class PleinMasque(unittest.TestCase):
         self.assertEqual(self.bureaux(), {"0x1": "1", "0x2": "1", "0x3": "1", "0x4": "2"})
         self.assertFalse(self.plein.exists(), "plus de propriétaire : fichier retiré")
         self.assertEqual((self.root / "nc-reduites").read_text().strip(), "")
+
+    def test_retour_refuse_garde_pour_le_prochain_essai(self):
+        """Audit : la ligne de suivi était effacée avant le retour ; une fenêtre refusée restait cachée pour de bon."""
+        self.donner([client("0x1", 1), client("0x2", 1), client("0x3", 1)])
+        self.assertEqual(self.fen("plein-masquer", "0x1").returncode, 0)
+        etat = json.loads(self.state.read_text())
+        self.donner(etat["clients"], refuse=["0x2"])
+        self.assertEqual(self.fen("plein-rendre", "0x1").returncode, 1)
+        self.assertEqual(self.bureaux(), {"0x1": "1", "0x2": "special:reduites", "0x3": "1"})
+        self.assertEqual(self.lignes(), ["0x1 1 0x2"])
+        # Un nouveau masquage ne l'oublie pas non plus
+        self.assertEqual(self.fen("plein-masquer", "0x1").returncode, 0)
+        self.assertEqual(self.lignes(), ["0x1 1 0x2 0x3"])
+        self.donner(json.loads(self.state.read_text())["clients"])
+        self.assertEqual(self.fen("plein-rendre", "0x1").returncode, 0)
+        self.assertEqual(self.bureaux(), {"0x1": "1", "0x2": "1", "0x3": "1"})
+        self.assertFalse(self.plein.exists())
 
     def test_nom_anglais(self):
         self.donner([client("0x1", 1), client("0x2", 1)])

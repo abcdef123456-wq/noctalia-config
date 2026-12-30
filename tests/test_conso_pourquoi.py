@@ -1,4 +1,4 @@
-"""« Pourquoi ça se vide ? » de la page Charge : nc-conso pourquoi --json (les faits, sans IA) et --ia (nc-ia).
+"""« Pourquoi ça se vide ? » du tiroir Batterie : nc-conso pourquoi --json (les faits, sans IA) et --ia (nc-ia).
 
 Faux /sys (NC_SYSFS), faux /proc (NC_PROC), faux nc-rtx-veille (NC_RTX_VEILLE), faux nc-ia (NC_IA) et faux outils
 (hyprctl, bluetoothctl, brightnessctl, gdbus) dans un PATH à eux : rien ne touche la vraie session, aucune action réelle
@@ -390,7 +390,7 @@ class Faits(Base):
                 patch.object(m2.time, "sleep", dormir):
             f = m2.faits_pourquoi()
         self.assertEqual({x["id"]: x for x in f["causes"]}["programmes"]["noms"], ["Rapide"])
-        # Et la sortie de suivre (page Charge) n'a pas de champ « script »
+        # Et la sortie de suivre (tiroir Batterie) n'a pas de champ « script »
         self.assertNotIn("script", json.dumps(m2.Mesureur().mesurer(0)["top"]))
 
     def test_la_phrase_nvidia_nomme_l_appli_que_l_action_relance(self):
@@ -798,7 +798,7 @@ def preparer_qml(d, noms, etat_extra=""):
                                    '  property var batterie: ({ timeToFull: 0, timeToEmpty: 4680 })\n'
                                    '  property var hauteurs: ({})\n'
                                    '  function annoncerHauteur(nom, h) { var t = Object.assign({}, hauteurs); t[nom] = Math.round(h); hauteurs = t }\n%s }' % (d, etat_extra))
-    (root / "qmldir").write_text("\n".join(("singleton " if n in ("Couleurs", "Reglages", "Etat") else "") + n + " 1.0 " + n + ".qml"
+    (root / "qmldir").write_text("\n".join(("singleton " if n in ("Couleurs", "Reglages", "Etat", "PetalePanneaux") else "") + n + " 1.0 " + n + ".qml"
                                            for n in tuple(noms) + ("Reglages", "Etat")))
     return root
 
@@ -822,7 +822,7 @@ class Carte(unittest.TestCase):
 
     def test_carte(self):
         with tempfile.TemporaryDirectory(prefix="nc-pourquoi-qml-") as d:
-            root = preparer_qml(d, ("Pourquoi", "Texte", "Ico", "Module", "Couleurs"))
+            root = preparer_qml(d, ("Pourquoi", "Texte", "Ico", "Module", "Couleurs", "PetalePanneaux"))
             faits = {"sur_batterie": True, "langue": "fr", "ia": False, "phrases": "Fixe <b>gras</b> https://x.fr tourne.",
                      "batterie": {"pct": 70, "watts": 10.0},
                      "causes": [{"id": "luminosite", "poids": 5, "unite": "score", "phrase": "x", "action": "luminosite_baisser"}],
@@ -941,7 +941,7 @@ class Carte(unittest.TestCase):
         """Page cachée puis rouverte pendant qu'une action tourne : l'état reste « en cours », une 2e confirmation ne
         lance rien, et « C'est fait. » n'apparaît qu'à la fin de la première."""
         with tempfile.TemporaryDirectory(prefix="nc-pourquoi-reouv-") as d:
-            root = preparer_qml(d, ("Pourquoi", "Texte", "Ico", "Module", "Couleurs"))
+            root = preparer_qml(d, ("Pourquoi", "Texte", "Ico", "Module", "Couleurs", "PetalePanneaux"))
             faits = {"sur_batterie": True, "langue": "fr", "ia": False, "phrases": "Fixe.", "batterie": None,
                      "causes": [{"id": "luminosite", "poids": 5, "unite": "score", "phrase": "x", "action": "luminosite_baisser"}],
                      "actions": [{"id": "luminosite_baisser", "libelle": "Luminosité 100 % → 60 %", "detail": "d",
@@ -994,89 +994,14 @@ class Carte(unittest.TestCase):
             appels = (root / "appels").read_text().splitlines()
             self.assertEqual((appels.count("debut un"), appels.count("fin un")), (1, 1), str(appels))
 
-    def test_hauteur_de_la_page_ouverte(self):
-        """La page Charge entière, carte ouverte avec le pire cas (nom d'appli long, 3 actions, 2e confirmation, ligne
-        d'état) reste sous les 580 px de l'île ; les hauteurs mesurées sont affichées dans le message en cas d'échec."""
-        with tempfile.TemporaryDirectory(prefix="nc-pourquoi-haut-") as d:
-            noms = ("Charge", "Pourquoi", "Texte", "Ico", "Module", "Couleurs")
-            root = preparer_qml(d, noms)
-            long_ = "Un-nom-d-application-vraiment-tres-long-et-sans-espace"
-            phrases = " ".join(["Une phrase assez longue pour prendre de la place dans la carte de l'île."] * 5)
-            faits = {"sur_batterie": True, "langue": "fr", "ia": False, "phrases": phrases, "batterie": {"pct": 70, "watts": 10.0},
-                     "causes": [{"id": "rtx", "poids": 8, "unite": "score", "phrase": "x", "action": "rtx_relancer"}],
-                     "actions": [{"id": "rtx_relancer", "libelle": "Relancer %s sur la carte intégrée" % long_,
-                                  "detail": "%s sera fermé puis rouvert (enregistre ton travail)" % long_, "commande": ["/bin/true"]},
-                                 {"id": "profil_economie", "libelle": "Passer en Économie", "detail": "", "commande": ["/bin/true"]},
-                                 {"id": "luminosite_baisser", "libelle": "Luminosité 100 % → 60 %", "detail": "", "commande": ["/bin/true"]}]}
-            mesure = {"batterie": {"statut": "Discharging", "pct": 63, "watts": 12.3, "restant": 4680},
-                      "top": [{"nom": "Firefox", "pct": 8.2, "watts": 4.1}, {"nom": "Code", "pct": 4.0, "watts": 2.0},
-                             {"nom": "Discord", "pct": 2.1, "watts": 1.0}, {"nom": "Kitty", "pct": 0.4, "watts": 0.2},
-                             {"nom": "Hyprland", "pct": 0.3, "watts": 0.1}],
-                      "rtx": {"etat": "allumee", "cause": "Firefox"},
-                      "sante": {"garde": 92, "cycles": 143, "limite": {"active": True, "seuil": 80}}}
-            (root / "faits.json").write_text(json.dumps(faits))
-            (root / "mesure.json").write_text(json.dumps(mesure))
-            (root / "bin/nc-conso").write_text(textwrap.dedent('''\
-                #!/bin/sh
-                case "$2" in
-                  --json) cat "$HOME/faits.json" ;;
-                  --ia) printf '{"ia": false}' ;;
-                  *) cat "$HOME/mesure.json"; echo; sleep 3 ;;
-                esac
-                '''))
-            (root / "bin/nc-conso").chmod(0o755)
-            (root / "shell.qml").write_text(ENTETE_QML + textwrap.dedent('''\
-                ShellRoot {
-                    property int etape: 0
-                    property int attente: 0
-                    property var page: null
-                ''') + OUTILS_QML + textwrap.dedent('''\
-                    Window {
-                        id: w; visible: true; width: 432; height: 600; color: Couleurs.fond
-                        Item { x: 16; y: 16; width: 378; height: 560; Loader { id: chargeur; anchors.fill: parent; source: "Charge.qml" } }
-                    }
-                    function bilan() { return "page fermée " + fermee + " px, carte ouverte " + Etat.hauteurs.charge + " px (+32 de marge, limite 580)" }
-                    property real fermee: 0
-                    Timer { interval: 100; running: true; repeat: true; onTriggered: {
-                        if (etape === 0) { if (chargeur.status !== Loader.Ready) return; page = chargeur.item; etape++ }
-                        else if (etape === 1) {
-                            var q = trouver(page, "pourquoi")
-                            if (!q || !q.visible) { return }
-                            fermee = Etat.hauteurs.charge
-                            verifier(fermee + 32 <= 580, "page fermée trop haute : " + fermee)
-                            q.ouvrir(); attente = 0; etape++ }
-                        else if (etape === 2) {
-                            var q = trouver(page, "pourquoi")
-                            if (!q.res) return
-                            // Pire cas : première action en confirmation + la ligne d'état d'une action d'avant
-                            q.etatAction = "echec"; q.derniereAction = "rtx_relancer"
-                            q.choix = "rtx_relancer"
-                            verifier(q.etatAction === "", "la ligne d'état doit disparaître à l'ouverture d'une confirmation")
-                            q.etatAction = "echec"            // et si elle revenait quand même, la page tient
-                            attente = 0; etape++ }
-                        else if (etape === 3) {
-                            if (++attente < 5) return
-                            verifier(Etat.hauteurs.charge + 32 <= 580, bilan())
-                            console.log("HAUTEURS " + bilan())
-                            Qt.quit() } } }
-                    Timer { interval: 15000; running: true; onTriggered: Qt.exit(9) }
-                }'''))
-            r, sortie = lancer_qs(root, d)
-            self.assertEqual(r.returncode, 0, sortie)
-            hauteurs = [l for l in sortie.splitlines() if "HAUTEURS" in l]
-            self.assertTrue(hauteurs, sortie)
-            print("\n" + hauteurs[0].strip())
-
 
 class Source(unittest.TestCase):
     """Garde-fous lus dans le source."""
 
-    def test_pas_de_composant_interne_dans_charge_et_pourquoi(self):
-        for nom in ("Charge.qml", "Pourquoi.qml"):
-            t = (QML / nom).read_text()
-            self.assertNotRegex(t, r"(?m)^\s*component\s+\w+\s*:", nom + " : jamais de nouveau `component` interne")
+    def test_pas_de_composant_interne_dans_pourquoi(self):
+        self.assertNotRegex((QML / "Pourquoi.qml").read_text(), r"(?m)^\s*component\s+\w+\s*:")
         # Le bouton n'existe que sur batterie en décharge
-        self.assertIn("actif: charge.decharge", (QML / "Charge.qml").read_text())
+        self.assertIn('vue.bat.statut === "Discharging"', (QML / "ControleOutils.qml").read_text())
         self.assertIn("visible: actif", (QML / "Pourquoi.qml").read_text())
 
     def test_texte_de_l_ia_en_texte_brut(self):

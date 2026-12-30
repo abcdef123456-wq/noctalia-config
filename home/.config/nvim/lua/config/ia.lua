@@ -392,6 +392,7 @@ end
 -- (a l'ajouter dessous, r remplacer la sélection, y copier, q fermer).
 local function faire(enonce, debut, fin)
   local buf, origine = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
+  local tick = vim.b[buf].changedtick
   local ft = type_fichier(buf)
   local n, c = vim.api.nvim_buf_line_count(buf), vim.api.nvim_win_get_cursor(origine)[1]
   local a = math.max(1, c - 150)
@@ -415,11 +416,22 @@ local function faire(enonce, debut, fin)
       local function lignes()
         return vim.split(code, "\n")
       end
+      -- Fichier modifié depuis la demande : les numéros de ligne ne valent plus, l'aperçu reste ouvert pour copier
+      local function change()
+        if vim.api.nvim_buf_is_valid(buf) and vim.b[buf].changedtick ~= tick then
+          vim.notify("Le fichier a changé pendant la réponse : rien n'est modifié (y pour copier).", vim.log.levels.WARN,
+            { title = "IA" })
+          return true
+        end
+      end
       montrer(code, {
         origine = origine, ft = vim.bo[buf].filetype, titre = "Résultat de la tâche",
         aide = (debut and "a ajouter dessous · r remplacer la sélection" or "a ajouter dessous") .. " · y copier · q fermer",
         touches = {
           a = function(_, ferme)
+            if change() then
+              return
+            end
             ferme()
             if vim.api.nvim_buf_is_valid(buf) then
               vim.api.nvim_buf_set_lines(buf, ligne, ligne, false, lignes())
@@ -428,6 +440,9 @@ local function faire(enonce, debut, fin)
           r = function()
             if not debut then
               return vim.notify("Pas de sélection à remplacer : a pour ajouter.", vim.log.levels.INFO, { title = "IA" })
+            end
+            if change() then
+              return
             end
             fermer(vim.api.nvim_get_current_win(), origine)
             if vim.api.nvim_buf_is_valid(buf) then

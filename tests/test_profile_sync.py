@@ -21,7 +21,7 @@ BIN = REPO / "home/.local/bin"
 
 FAUX = {
     # call … Get : le profil de NC_TEST_PROFIL ; monitor : rien (le flux se ferme, le script sort après un passage)
-    "gdbus": 'case "$*" in *Properties.Get*) echo "(<\'$NC_TEST_PROFIL\'>,)" ;; esac\nexit 0',
+    "gdbus": 'case "$*" in *Properties.Set*) echo "gdbus $*" >> "$JOURNAL" ;; *Properties.Get*) echo "(<\'$NC_TEST_PROFIL\'>,)" ;; esac\nexit 0',
     "hyprctl": 'echo "hyprctl $*" >> "$JOURNAL"\nexit 0',
     "noctalia": 'echo "noctalia $*" >> "$JOURNAL"\nexit 0',
     # Le clavier lumineux : « set N » écrit vraiment dans le faux /sys (comme le vrai brightnessctl)
@@ -236,6 +236,33 @@ class ProfileSync(unittest.TestCase):
         self.reglages("BAT_CLAVIER=non\n")
         self.lancer("balanced")
         self.assertEqual(self.clavier(), 2)
+
+    def test_clavier_restauration_ratee_puis_reessayee(self):
+        self.secteur(False)
+        self.lancer("balanced")
+        bon = (self.faux / "brightnessctl").read_text()
+        (self.faux / "brightnessctl").write_text("#!/bin/sh\nexit 1\n")
+        self.secteur(True)
+        self.lancer("balanced")
+        self.assertEqual((self.run_dir / "nc-kbd-saved").read_text().strip(), "3", "le niveau d'avant reste à remettre")
+        (self.faux / "brightnessctl").write_text(bon)
+        self.lancer("balanced")
+        self.assertEqual(self.clavier(), 3)
+        self.assertFalse((self.run_dir / "nc-kbd-saved").exists())
+
+    def test_economie_auto_sur_le_total_des_batteries(self):
+        self.reglages("ECO_AUTO=20\n")
+        self.secteur(False)
+        bat1 = self.alim / "BAT1"
+        bat1.mkdir()
+        for f, v in ((self.alim / "BAT0/capacity", 8), (self.alim / "BAT0/energy_full", 20000000), (bat1 / "type", "Battery"),
+                     (bat1 / "capacity", 90), (bat1 / "energy_full", 60000000)):
+            f.write_text(f"{v}\n")
+        self.lancer("balanced")
+        self.assertNotIn("Properties.Set", self.journal.read_text(), "70 % en tout : pas d'Économie")
+        (bat1 / "capacity").write_text("20\n")                 # (8 × 20 + 20 × 60) / 80 = 17 %
+        self.lancer("balanced")
+        self.assertIn("Properties.Set", self.journal.read_text())
 
     def test_clavier_economie_eteint(self):
         self.lancer("power-saver")

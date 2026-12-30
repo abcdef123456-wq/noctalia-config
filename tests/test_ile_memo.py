@@ -40,6 +40,20 @@ class Memo(unittest.TestCase):
         for mauvais in ("../x", "A", "a b", ""):
             self.assertEqual(self.lancer("lire", mauvais).returncode, 1)
 
+    def test_ecritures_en_meme_temps(self):
+        """Audit : deux écritures du même nom partageaient un seul .tmp, que l'une vidait ou renommait sous l'autre."""
+        valeurs = [json.dumps([i] * 60000).encode() for i in range(8)]
+        l = [subprocess.Popen([str(SCRIPT), "ecrire", "centre"], stdin=subprocess.PIPE, stderr=subprocess.PIPE, env=self.env) for _ in valeurs]
+        for p, v in zip(l, valeurs):
+            p.stdin.write(v)
+        for p in l:
+            p.stdin.close()
+        for p in l:
+            self.assertEqual((p.wait(timeout=30), p.stderr.read()), (0, b""))
+            p.stderr.close()
+        self.assertIn((self.etat / "nc/ile/centre.json").read_bytes(), valeurs)
+        self.assertEqual([p.name for p in (self.etat / "nc/ile").iterdir()], ["centre.json"])
+
     def test_images(self):
         r = self.lancer("image", "abc123", entree=PNG)
         self.assertEqual(r.returncode, 0, r.stderr)

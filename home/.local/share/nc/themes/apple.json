@@ -71,7 +71,8 @@
       "style": "minimal",
       "show_labels": true,
       "label_source": "id",
-      "labels_only_when_occupied": false
+      "labels_only_when_occupied": false,
+      "occupied_color": "on_surface_variant"
     }
   },
   "theme_sync": {

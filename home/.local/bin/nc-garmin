@@ -10,15 +10,17 @@ cesser de marcher si Garmin change son service.
   nc-garmin demo oui|non|basculer        des chiffres d'exemple, sans compte ni réseau
   nc-garmin hydratation +250|+500|reset  l'eau bue aujourd'hui (gardée ici, pas chez Garmin)
   nc-garmin installer                    crée le venv et installe garminconnect (versions et hachages épinglés)
-  nc-garmin desinstaller                 retire le venv, les jetons et le cache
+  nc-garmin desinstaller                 retire le venv, les jetons, le cache, l'eau notée et le choix des indicateurs
   nc-garmin login | logout               connexion dans un terminal kitty (mot de passe et code MFA tapés là, jamais en argument) | oubli des jetons
   nc-garmin resume                       une ligne pour le résumé du matin (vide si inactif ; l'île le masque en partage d'écran)
 Pour les tests : HOME, XDG_*, NC_SYSFS, NC_GARMIN_REQUIREMENTS."""
+import fcntl
 import json
 import math
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -97,7 +99,10 @@ def ensure_dir(p):
         st = os.lstat(p)
     except FileNotFoundError:
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        os.mkdir(p, 0o700)
+        try:
+            os.mkdir(p, 0o700)
+        except FileExistsError:  # une autre commande vient de le créer : contrôlé comme s'il était déjà là
+            return ensure_dir(p)
         os.chmod(p, 0o700)  # le umask ne doit pas ouvrir le dossier
         return
     if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
@@ -132,6 +137,12 @@ def write_private(p, texte):
         except OSError:
             pass
         raise
+
+
+def verrouiller():
+    """Une seule commande à la fois lit puis réécrit l'eau ou les indicateurs ; le verrou tient jusqu'à la fin du processus."""
+    ensure_dir(chemins()["dir"])
+    fcntl.flock(os.open(os.path.join(chemins()["dir"], ".verrou"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600), fcntl.LOCK_EX)
 
 
 def read_private(p):
@@ -188,6 +199,7 @@ MESSAGES = {
     "permissions": T("Dossier ou fichier refusé (lien ou autre propriétaire).", "Folder or file refused (link or other owner)."),
     "venv_absent": T("Le module venv manque : installe python3-venv (Debian, Ubuntu) ou python3 complet.", "The venv module is missing: install python3-venv (Debian, Ubuntu) or the full python3."),
     "pip_echec": T("pip a échoué : relance nc-garmin installer (réseau ?).", "pip failed: run nc-garmin installer again (network?)."),
+    "reglage": T("La démo n'a pas pu être changée : nc-reglages a refusé.", "The demo could not be changed: nc-reglages refused."),
     "kitty_absent": T("kitty est requis pour la connexion.", "kitty is required to log in."),
     "pas_de_python": T("python3 3.12 minimum est requis.", "python3 3.12 or newer is required."),
 }
@@ -274,11 +286,17 @@ def actif():
 
 
 def demo_actif():
-    if reglage("GARMIN_DEMO", "non") == "oui":
-        return True
+    # Avant, le bouton de la page écrivait un marqueur à part : repris une fois dans le réglage, le seul lu
+    if os.path.lexists(chemins()["demo"]) and (reglage("GARMIN_DEMO", "non") == "oui" or regler_demo("oui")):
+        effacer("demo")
+    return reglage("GARMIN_DEMO", "non") == "oui"
+
+
+def regler_demo(v):
     try:
-        return stat.S_ISREG(os.lstat(chemins()["demo"]).st_mode)
-    except OSError:
+        return subprocess.run([os.path.join(RACINE, "bin", "nc-reglages"), "set", "GARMIN_DEMO", v], capture_output=True, timeout=30,
+                              stdin=subprocess.DEVNULL).returncode == 0
+    except (OSError, subprocess.SubprocessError):
         return False
 
 
@@ -347,7 +365,9 @@ def economie_sur_batterie():
             return open(os.path.join(base, n, f)).read().strip()
         except OSError:
             return ""
-    if any(lire(n, "type") == "Mains" and lire(n, "online") == "1" for n in noms) or not any(lire(n, "type") == "Battery" for n in noms):
+    # Même règle que nc-gpu-regle : un chargeur USB-C compte comme le secteur, la pile d'une souris n'est pas une batterie du PC
+    if any(lire(n, "type") in ("Mains", "USB", "USB_C") and lire(n, "online") == "1" for n in noms) or \
+            not any(lire(n, "type") == "Battery" and lire(n, "scope") != "Device" for n in noms):
         return False
     if not shutil.which("powerprofilesctl"):
         return False
@@ -397,6 +417,7 @@ def cmd_widgets(args):
     exiger_actif()
     if not args:
         erreur("usage", 2)
+    verrouiller()
     a, act = args[0], widgets_actifs()
     if a == "defaut":
         act = list(DEFAUT)
@@ -428,21 +449,18 @@ def cmd_demo(args):
     a = args[0] if args else ""
     if a == "basculer":
         a = "non" if demo_actif() else "oui"
-    if a == "oui":
-        write_private(chemins()["demo"], "oui\n")
-    elif a == "non":
-        try:
-            os.unlink(chemins()["demo"])
-        except FileNotFoundError:
-            pass
-    else:
+    if a not in ("oui", "non"):
         erreur("usage", 2)
+    effacer("demo")
+    if not regler_demo(a):
+        erreur("reglage")
     sortie({"demo": demo_actif()})
 
 
 def cmd_hydratation(args):
     exiger_actif()
     a = args[0] if args else ""
+    verrouiller()
     if a == "reset":
         ml = 0
     elif a in ("+250", "+500"):
@@ -477,6 +495,23 @@ def cmd_installer():
         erreur("pas_de_python")
     venv = chemins()["venv"]
     os.makedirs(os.path.dirname(venv), exist_ok=True)
+    if installe():
+        poser_venv(py, venv)
+    else:
+        # Une première installation ratée ou coupée (terminal fermé) ne laisse pas un venv sans la bibliothèque : il suffit
+        # à passer pour « installé »
+        signal.signal(signal.SIGHUP, lambda *_: sys.exit(1))
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+        try:
+            poser_venv(py, venv)
+        except BaseException:
+            effacer("venv")
+            raise
+    evenement(etape="fini")
+    sortie({"installe": installe()})
+
+
+def poser_venv(py, venv):
     evenement(etape="venv")
     if subprocess.run([py, "-m", "venv", venv], capture_output=True, timeout=300).returncode != 0 or not installe():
         erreur("venv_absent")
@@ -487,24 +522,33 @@ def cmd_installer():
                        timeout=900, env=env, stdin=subprocess.DEVNULL)
     if r.returncode != 0:
         erreur("pip_echec")
-    evenement(etape="fini")
-    sortie({"installe": installe()})
 
 
-def effacer(p):
-    try:
-        if os.path.islink(p) or os.path.isfile(p):
-            os.unlink(p)
-        elif os.path.isdir(p):
-            shutil.rmtree(p)
-    except OSError:
-        pass
+def effacer(*noms):
+    """Retire ces chemins (noms de chemins()) ; rend ceux qui sont encore là. Un absent n'est pas un échec."""
+    restes = []
+    for p in (chemins()[n] for n in noms):
+        try:
+            if p and os.path.isdir(p) and not os.path.islink(p):
+                shutil.rmtree(p)
+            elif p:
+                os.unlink(p)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            restes.append(p)
+    return restes
+
+
+def bilan(restes, d):
+    if restes:
+        sortie({"installe": installe(), "connecte": connecte(), "erreur": "effacement",
+                "message": T("Pas pu effacer : ", "Could not erase: ") + ", ".join(restes)}, 1)
+    sortie(d)
 
 
 def cmd_desinstaller():
-    for k in ("venv", "jetons", "cache"):
-        effacer(chemins()[k])
-    sortie({"installe": False, "connecte": False})
+    bilan(effacer("venv", "dir", "cache", "barre"), {"installe": False, "connecte": False})
 
 
 def cmd_login():
@@ -524,9 +568,7 @@ def cmd_login():
 
 
 def cmd_logout():
-    effacer(chemins()["jetons"])
-    effacer(chemins()["cache"])
-    sortie({"connecte": False})
+    bilan(effacer("jetons", "cache"), {"connecte": False})
 
 
 def cmd_resume():

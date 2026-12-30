@@ -228,7 +228,7 @@ os.execv(os.environ["NCR_QS"], [os.environ["NCR_QS"], "-p", os.environ["NCR_SHEL
             souris.mouseMove(i, i.width / 2 + 2, f.ligne / 2 + 2)
             clavier(WlrKeyboardFocus.None)
             // Changement automatique : ce n'est pas une interaction.
-            Etat.vueNom = "centre"
+            Etat.vueNom = "assistant"
             sortir(); souris.wait(180); entrer(); souris.wait(450)
             verifier(f.ouverte && f.ouverteParSurvol, "le retour n'annule pas le repli")
             sortir()
@@ -451,8 +451,8 @@ class Clic(unittest.TestCase):
                 if page == "oui":
                     self.assertEqual(c["vue"], "appel", c)
 
-    def test_clic_bulle_sans_page_minuteur_ouvre_le_centre(self):
-        e, journal = self.etapes("musique", CLIC_BULLE, 1900, "ILE_PAGE_MINUTEUR=non\n")
+    def test_clic_bulle_du_minuteur_ouvre_le_centre(self):
+        e, journal = self.etapes("musique", CLIC_BULLE, 1900)
         self.assertEqual(e["clic-bulle"], {"nom": "clic-bulle", "montre": True, "musique": True, "ouverte": "", "recherche": False,
                                            "centre": "minuteur"}, journal[-1500:])
 
