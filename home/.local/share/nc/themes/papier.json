@@ -51,7 +51,7 @@
       "background_opacity": 1.0,
       "capsule_fill": "surface_variant",
       "capsule_opacity": 1.0,
-      "capsule_thickness": 0.78,
+      "capsule_thickness": 0.85,
       "capsule_padding": 12,
       "widget_spacing": 8,
       "capsule_group": [
@@ -60,10 +60,11 @@
           "members": [
             "workspaces"
           ],
-          "fill": "#fffdf7",
-          "foreground": "#111111",
-          "border": "#111111",
+          "fill": "surface",
+          "foreground": "on_surface",
+          "border": "on_surface",
           "border_width": 2,
+          "padding": 4,
           "radius": 0
         },
         {
@@ -71,9 +72,9 @@
           "members": [
             "nc/fenetres:titre"
           ],
-          "fill": "#fffdf7",
-          "foreground": "#111111",
-          "border": "#111111",
+          "fill": "surface",
+          "foreground": "on_surface",
+          "border": "on_surface",
           "border_width": 2,
           "radius": 0
         },
@@ -82,10 +83,11 @@
           "members": [
             "tray"
           ],
-          "fill": "#fffdf7",
-          "foreground": "#111111",
-          "border": "#111111",
+          "fill": "surface",
+          "foreground": "on_surface",
+          "border": "on_surface",
           "border_width": 2,
+          "padding": 8,
           "radius": 0
         },
         {
@@ -93,26 +95,29 @@
           "members": [
             "t-date"
           ],
-          "fill": "#fffdf7",
-          "foreground": "#111111",
-          "border": "#111111",
+          "fill": "surface",
+          "foreground": "on_surface",
+          "border": "on_surface",
           "border_width": 2,
+          "padding": 2,
           "radius": 0
         },
         {
           "id": "status",
-          "fill": "#fffdf7",
-          "foreground": "#111111",
-          "border": "#111111",
+          "fill": "surface",
+          "foreground": "on_surface",
+          "border": "on_surface",
           "border_width": 2,
+          "padding": 8,
           "radius": 0
         },
         {
           "id": "sys",
-          "fill": "#fffdf7",
-          "foreground": "#111111",
-          "border": "#111111",
+          "fill": "surface",
+          "foreground": "on_surface",
+          "border": "on_surface",
           "border_width": 2,
+          "padding": 8,
           "radius": 0
         }
       ],

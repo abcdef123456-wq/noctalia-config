@@ -50,17 +50,26 @@
       "thickness": 34,
       "capsule": true,
       "background_opacity": 0.0,
-      "capsule_padding": 14,
-      "widget_spacing": 12,
+      "capsule_padding": 8,
+      "widget_spacing": 8,
       "capsule_group": [
         {
-          "id": "gauche",
+          "id": "logo",
           "members": [
-            "logo",
+            "logo"
+          ],
+          "fill": "surface_variant",
+          "foreground": "on_surface",
+          "padding": 5
+        },
+        {
+          "id": "bureaux",
+          "members": [
             "workspaces"
           ],
-          "fill": "#f7b6c8",
-          "foreground": "#4a1f2c"
+          "fill": "surface_variant",
+          "foreground": "on_surface",
+          "padding": 0
         },
         {
           "id": "droite",
@@ -68,26 +77,30 @@
             "tray",
             "t-date"
           ],
-          "fill": "#c2255c",
-          "foreground": "#ffffff"
+          "fill": "primary",
+          "foreground": "on_primary",
+          "padding": 8
         },
         {
           "id": "status",
-          "fill": "#fde4ec",
-          "foreground": "#4a1f2c",
-          "border": "#e8799a",
-          "border_width": 1
+          "fill": "surface",
+          "foreground": "on_surface",
+          "border": "outline",
+          "border_width": 1,
+          "padding": 8
         },
         {
           "id": "sys",
-          "fill": "#fde4ec",
-          "foreground": "#4a1f2c",
-          "border": "#e8799a",
-          "border_width": 1
+          "fill": "surface",
+          "foreground": "on_surface",
+          "border": "outline",
+          "border_width": 1,
+          "padding": 8
         }
       ],
       "start": [
-        "group:gauche"
+        "group:logo",
+        "group:bureaux"
       ],
       "center": [],
       "end": [
@@ -96,14 +109,14 @@
       ]
     },
     "widget.logo": {
-      "color": "#4a1f2c"
+      "color": "on_surface"
     },
     "widget.workspaces": {
       "style": "minimal",
       "show_labels": true,
       "label_source": "name",
-      "focused_color": "#4a1f2c",
-      "occupied_color": "#93234a"
+      "focused_color": "on_surface",
+      "occupied_color": "on_surface_variant"
     },
     "widget.t-date": {
       "type": "clock",
