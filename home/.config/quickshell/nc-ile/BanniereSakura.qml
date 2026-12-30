@@ -9,9 +9,11 @@ Item {
     id: p
     required property var banniere
 
-    // ── Ce que lit Banniere.qml ; l'origine est au bas de la pilule ──
-    readonly property int largeurVoulue: 452
-    readonly property int hauteurVoulue: Math.ceil(planche.y + planche.height)
+    // ── Ce que lit Ile.qml, toit et cordon compris : au plus 76 px de haut sans bouton, 112 avec une rangée ──
+    readonly property int largeurVoulue: 400
+    readonly property int hauteurVoulue: Math.ceil(rangee.visible ? rangee.y + rangee.height + 8 : textes.y + hauteurTextes + (lignes > 1 ? 7 : 8))
+    readonly property int lignes: banniere.texte === "" ? 0 : ligneTexte.lineCount
+    readonly property int hauteurTextes: ligneTitre.y + 16 + 14 * lignes
 
     readonly property color papier: PetalePanneaux.papier
     readonly property color encre: PetalePanneaux.encre
@@ -31,7 +33,7 @@ Item {
 
     component Corps: Text {
         textFormat: Text.PlainText
-        font.family: p.corps; font.pixelSize: 14
+        font.family: p.corps; font.pixelSize: 12
         color: p.sec; elide: Text.ElideRight
     }
 
@@ -40,83 +42,76 @@ Item {
         opacity: Math.min(1, p.banniere.entree / .12, (1 - p.depart) / .2)
         scale: 1 - .14 * p.remontee; transformOrigin: Item.Top
         transform: Rotation {
-            origin.x: 226; axis { x: 1; y: 0; z: 0 }
+            origin.x: 200; axis { x: 1; y: 0; z: 0 }
             angle: p.depart > 0 ? 12 * p.phase(p.depart, 0, .3) - 100 * p.remontee : p.arrivee(p.banniere.entree)
         }
 
-        OmbreSakura { x: 14; y: 72; width: 424; height: planche.height + 3; flou: 34; force: .3; rayon: 10 }
-        Rectangle { x: 224.75; y: -4; width: 2.5; height: 50; color: p.encre; antialiasing: true }
-        Item {
+        Rectangle { x: 199; y: -4; width: 2; height: 12; color: p.encre; antialiasing: true }
+        Shape {                              // la planche, sous le toit
             id: planche
-            x: 18; y: 62; width: 416
-            height: Math.max(104, contenu.y + contenu.height + 21 - y)
-            Shape {
-                width: 416; height: parent.height
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    fillColor: p.papier; strokeColor: PetalePanneaux.filet; strokeWidth: 1
-                    PathSvg { path: `M208 -38L0 0V${planche.height - 10}a10 10 0 0 0 10 10H406a10 10 0 0 0 10 -10V0Z` }
-                }
+            x: 11; width: 378; height: p.hauteurVoulue
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: p.papier; strokeColor: PetalePanneaux.filet; strokeWidth: 1
+                PathSvg { path: `M189 8L.5 20V${planche.height - 8.5}a8 8 0 0 0 8 8H369.5a8 8 0 0 0 8 -8V20Z` }
             }
         }
         Shape {
-            width: 452; height: 73
+            width: 400; height: 25
             preferredRendererType: Shape.CurveRenderer
-            ShapePath { fillColor: p.accent; strokeWidth: -1; PathSvg { path: "M226 20L0 61V73L226 33L452 73V61Z" } }
+            ShapePath { fillColor: p.accent; strokeWidth: -1; PathSvg { path: "M200 4L0 18V24L200 10L400 24V18Z" } }
         }
-        Rectangle { x: 220.5; y: 41.5; width: 11; height: 11; radius: 5.5; color: Qt.tint(p.papier, Qt.alpha(p.encre, .62)) }
+        Rectangle { x: 197.5; y: 13.5; width: 5; height: 5; radius: 2.5; color: Qt.tint(p.papier, Qt.alpha(p.encre, .62)) }
 
         Rectangle {
-            x: 36; y: contenu.y + textes.height / 2 - 26; width: 54; height: 54; radius: 27; color: PetalePanneaux.rose
+            x: 24; y: Math.round(textes.y + (p.hauteurTextes - height) / 2); width: 32; height: 32; radius: 16; color: PetalePanneaux.rose
             ClippingRectangle {
-                anchors.centerIn: parent; width: 38; height: 38; radius: 8; color: "transparent"
-                Image { id: image; anchors.fill: parent; source: p.banniere.icone; sourceSize: Qt.size(76, 76); fillMode: Image.PreserveAspectCrop }
+                anchors.centerIn: parent; width: 22; height: 22; radius: 5; color: "transparent"
+                Image { id: image; anchors.fill: parent; source: p.banniere.icone; sourceSize: Qt.size(44, 44); fillMode: Image.PreserveAspectCrop }
             }
-            Ico { anchors.centerIn: parent; nom: "notifications"; taille: 29; graisse: 400; color: p.accent; visible: image.status !== Image.Ready }
+            Ico { anchors.centerIn: parent; nom: "notifications"; taille: 19; graisse: 400; color: p.accent; visible: image.status !== Image.Ready }
         }
 
-        Column {
-            id: contenu
-            // Sans texte, le titre descend au milieu de l'icône
-            x: 106; y: 72 + Math.max(0, (73 - textes.height) / 2); width: 304
-            Column {
-                id: textes
-                width: parent.width; spacing: 1
-                Item {
-                    width: parent.width; height: 21
-                    Corps { width: parent.width - quand.width - 12; height: parent.height; verticalAlignment: Text.AlignVCenter
-                            text: p.banniere.appli; color: p.accentTexte; font.weight: Font.DemiBold }
-                    Corps { id: quand; anchors.right: parent.right; height: parent.height; verticalAlignment: Text.AlignVCenter; text: p.banniere.quand }
-                }
-                Corps {
-                    width: parent.width; height: 26; verticalAlignment: Text.AlignVCenter
-                    text: p.banniere.titre; color: p.encre
-                    font.family: p.titre; font.weight: Font.DemiBold; font.pixelSize: 20
-                }
-                Corps {
-                    visible: text !== ""
-                    width: parent.width; text: p.banniere.texte; font.pixelSize: 15
-                    topPadding: 2; lineHeightMode: Text.FixedHeight; lineHeight: 22
-                    wrapMode: Text.Wrap; maximumLineCount: 2
-                }
+        Item {
+            id: textes
+            // Deux lignes de texte : le nom de l'appli passe à droite du titre, pour rester sous le toit sans rien agrandir
+            readonly property bool serre: p.lignes > 1
+            x: 68; y: p.lignes === 0 ? 25 : 24; width: 308
+            Corps {
+                id: appli
+                x: textes.serre ? parent.width - width : 0; y: textes.serre ? 1 : 0
+                width: Math.min(implicitWidth, textes.serre ? Math.max(90, parent.width - ligneTitre.implicitWidth - 12) : quand.x - 12)
+                height: textes.serre ? 16 : 13; verticalAlignment: Text.AlignVCenter; horizontalAlignment: textes.serre ? Text.AlignRight : Text.AlignLeft
+                text: p.banniere.appli; color: p.accentTexte; font.weight: Font.DemiBold
             }
-            Item { width: 1; height: 12; visible: boutons.visible }
-            Flow {
-                id: boutons
-                visible: p.banniere.boutons.length > 0
-                width: parent.width; spacing: 8
-                Repeater {
-                    model: p.banniere.boutons
-                    Rectangle {
-                        required property var modelData
-                        width: Math.min(libelle.implicitWidth + 28, boutons.width); height: 31; radius: 15.5
-                        color: zone.pressed ? PetalePanneaux.filet : PetalePanneaux.rose
-                        border.width: 1; border.color: survol.hovered ? p.accent : PetalePanneaux.filet
-                        Corps { id: libelle; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 20)
-                                text: parent.modelData.text; color: p.encre; font.weight: Font.DemiBold }
-                        HoverHandler { id: survol }
-                        MouseArea { id: zone; anchors.fill: parent; onClicked: p.banniere.agir(parent.modelData) }
-                    }
+            Corps { id: quand; visible: !textes.serre; anchors.right: parent.right; height: 13; verticalAlignment: Text.AlignVCenter; text: p.banniere.quand }
+            Corps {
+                id: ligneTitre
+                y: textes.serre ? 0 : 13; width: textes.serre ? appli.x - 12 : parent.width; height: 16; verticalAlignment: Text.AlignVCenter
+                text: p.banniere.titre; color: p.encre
+                font.family: p.titre; font.weight: Font.DemiBold; font.pixelSize: 14
+            }
+            Corps {
+                id: ligneTexte
+                y: ligneTitre.y + 16; width: parent.width; text: p.banniere.texte
+                wrapMode: Text.Wrap; maximumLineCount: 2; lineHeightMode: Text.FixedHeight; lineHeight: 14
+            }
+        }
+        Flow {
+            id: rangee
+            visible: p.banniere.boutons.length > 0
+            x: 24; y: textes.y + p.hauteurTextes + 6; width: 352; spacing: 5
+            Repeater {
+                model: p.banniere.boutons
+                Rectangle {
+                    required property var modelData
+                    width: Math.min(Math.ceil(libelle.implicitWidth) + 18, rangee.width); height: 24; radius: 12
+                    color: zone.pressed ? PetalePanneaux.filet : PetalePanneaux.rose
+                    border.width: 1; border.color: survol.hovered ? p.accent : PetalePanneaux.filet
+                    Corps { id: libelle; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 18)
+                            text: parent.modelData.text; color: p.encre; font.weight: Font.DemiBold }
+                    HoverHandler { id: survol }
+                    MouseArea { id: zone; anchors.fill: parent; onClicked: p.banniere.agir(parent.modelData) }
                 }
             }
         }

@@ -583,11 +583,13 @@ PanelWindow {
     readonly property bool annonce: !ouverte && !enCarte && Notifs.banniere !== null
         && (!Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === modelData.name)
     readonly property bool annoncePropre: annonce && PetalePanneaux.bannierePropre !== ""      // dessinée par le thème (coucheBanniere)
-    readonly property bool banniere: annonce && !annoncePropre
-    // Taille de la bannière ; son contenu (plus bas) se pose à cette taille dès son arrivée et la garde en partant
-    readonly property int hauteurBanniere: hauteurBanniereDe(Notifs.banniere)
-    function hauteurBanniereDe(n) { return (n && n.body !== "" ? 92 : 74) + (Notifs.boutons(n).length > 0 ? 36 : 0) }
-    readonly property real largeurBanniere: (PetalePanneaux.angulaire || themePapier || ocean || foret || neutre || kanagawa || dracula || catppuccin || nord || oled || lanceurTailleFixe) ? Math.min(440, modelData.width) : 440
+    // Pas « !annoncePropre » : relue après celle-ci, elle valait un instant oui, et la pilule d'un thème à bannière propre
+    // grandissait d'un coup avec le dessin commun dedans
+    readonly property bool banniere: annonce && PetalePanneaux.bannierePropre === ""
+    // Taille de la bannière, celle de son contenu (Banniere.qml) : il se pose à cette taille dès son arrivée et la garde en partant
+    readonly property int hauteurBanniereMin: 56
+    readonly property int hauteurBanniere: chargeurBanniere.item ? chargeurBanniere.item.hauteurVoulue : hauteurBanniereMin
+    readonly property real largeurBanniere: Math.min(400, modelData.width)
 
     // Point d'activité du micro (orange) ou de la caméra (vert), à droite de la pilule, comme sur iPhone
     // Spotlight : clic n'importe où à côté = fermer (sous l'île, qui garde ses propres clics)
@@ -1370,16 +1372,16 @@ PanelWindow {
             enabled: fen.banniere
             sourceComponent: Banniere {
                 width: fen.largeurBanniere
-                height: fen.hauteurBanniereDe(vue)                  // vue : la dernière notification, gardée pendant la sortie
+                height: hauteurVoulue
                 // Chemin fait depuis la pilule (0) jusqu'à la taille de cette bannière (1), plafonné : une notification
-                // remplacée par une plus petite (128 -> 74 px) ou un ressort qui dépasse ne l'effacent pas
+                // remplacée par une plus petite ou un ressort qui dépasse ne l'effacent pas
                 readonly property real forme: Math.max(0, Math.min(1, (ile.height - fen.hauteurPilule) / Math.max(20, height - fen.hauteurPilule)))
                 // Nulle dès qu'une page, le Spotlight, une capsule ou une carte prend la place : rien par-dessus
                 readonly property real presence: fen.ouverte || fen.enCarte ? 0 : forme
-                // Rayon (Kanagawa) : chemin jusqu'à la plus petite bannière (74 px), pour qu'il ne bouge pas d'une
-                // notification à l'autre (74 -> 128 px : il repartait vers celui de la pilule)
+                // Rayon (Kanagawa) : chemin jusqu'à la plus petite bannière, pour qu'il ne bouge pas d'une
+                // notification à l'autre, plus haute (il repartait vers celui de la pilule)
                 readonly property real presenceRayon: fen.ouverte || fen.enCarte ? 0
-                    : Math.max(0, Math.min(1, (ile.height - fen.hauteurPilule) / Math.max(20, fen.hauteurBanniereDe(null) - fen.hauteurPilule)))
+                    : Math.max(0, Math.min(1, (ile.height - fen.hauteurPilule) / Math.max(20, fen.hauteurBanniereMin - fen.hauteurPilule)))
                 scale: Math.min(1, ile.width / width)               // la largeur seule : pas de saut quand la hauteur change
                 opacity: Math.max(0, Math.min(1, (presence - .15) / .45))
                 visible: opacity > 0.01

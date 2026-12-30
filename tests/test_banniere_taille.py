@@ -1,0 +1,60 @@
+"""Taille des notifications, hors écran : 400 px de large au plus, 76 px de haut sans bouton et 112 avec une rangée, pour les
+quatre thèmes qui dessinent la leur et pour le dessin commun ; les cinq boutons d'une capture tiennent sur une rangée, et des
+noms trop longs passent à la suivante sans déborder. La pilule d'un thème à notification propre ne bouge pas à l'arrivée."""
+from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
+import shutil
+import unittest
+
+from tests import test_presentations_themes as commun
+
+SCENARIO = commun.OUTILS + """
+    var pilule = []
+    function parTexte(item, t) { if (item.text === t && item.visible) return item; for (var n = 0; n < item.children.length; n++) { var x = parTexte(item.children[n], t); if (x) return x } return null }
+    function montrer(corps, boutons) {
+        Notifs.montrer({ id: "essai" + corps + boutons.length, synthetique: true, appName: "Capture d'écran", summary: "Capture enregistrée", body: corps,
+                         image: "", appIcon: "", desktopEntry: "", urgency: 1, resident: false, hasInlineReply: false, hints: {},
+                         actions: boutons.map(t => ({ identifier: t, text: t, invoke: function() {} })) })
+    }
+    function mesurer(boutons) {
+        var c = f.couche || i, places = boutons.map(t => { var x = parTexte(c, t); return x ? x.mapToItem(c, 0, 0, x.width, x.height) : null })
+        return { taille: [c.width, c.height], rangees: new Set(places.map(p => p && Math.round(p.y))).size,
+                 dedans: places.every(p => p && p.x >= 0 && p.x + p.width <= c.width && p.y + p.height <= c.height) }
+    }
+    var capture = ["Supprimer", "Dossier", "IA", "Habiller", "Épingler"], longs = ["Marquer comme lu", "Supprimer la conversation", "Répondre plus tard"]
+    var deux = "Un message assez long pour prendre deux lignes entières sur la notification, et même un peu plus que cela, coupé à la fin."
+    plus(400, function() { i.heightChanged.connect(function() { pilule.push(i.height) }); montrer("Copiée : Ctrl + V. Clic : annoter.", capture) })
+    plus(1200, function() { r.capture = mesurer(capture); r.propre = !!f.couche; r.pilule = pilule; montrer(deux, []) })
+    plus(2000, function() { r.deux = mesurer([]); montrer(deux, longs) })
+    plus(2800, function() {
+        r.longs = mesurer(longs); r.inter = Qt.fontFamilies().includes("Inter")
+        console.log("PRESENTATION " + JSON.stringify(r))
+    })
+"""
+
+
+@unittest.skipUnless(shutil.which("qs"), "Quickshell (qs) absent")
+class Taille(unittest.TestCase):
+    def test_petite_et_boutons_sur_une_rangee(self):
+        casse = "import QtQuick\nItem { casse }\n"             # sans dessin à lui : le dessin commun
+        for style, fichiers in (("cyberjaune", {}), ("papier", {}), ("sakura", {}), ("vaporwave", {}), ("tokyo", {"BanniereTokyo.qml": casse})):
+            with self.subTest(style=style):
+                r, journal = commun.jouer(style, SCENARIO, fichiers, commun.DEPOT / "home/.local/share/fonts/nc")
+                self.assertIsNotNone(r, journal[-3000:])
+                for erreur in ("ReferenceError", "TypeError", "Binding loop", "Cannot anchor", "Unable to assign"):
+                    self.assertNotIn(erreur, journal)
+                self.assertEqual(r["propre"], not fichiers)
+                for cle in ("capture", "deux", "longs"):
+                    self.assertLessEqual(r[cle]["taille"][0], 400, cle)
+                    self.assertTrue(r[cle]["dedans"], cle + " : un bouton déborde")
+                self.assertLessEqual(r["deux"]["taille"][1], 76)
+                self.assertGreater(r["longs"]["rangees"], 1)
+                self.assertGreater(r["longs"]["taille"][1], r["capture"]["taille"][1], "la hauteur suit les rangées")
+                if r["inter"] or style in ("cyberjaune", "papier"):       # sans Inter, une police de secours plus large
+                    self.assertEqual(r["capture"]["rangees"], 1)
+                    self.assertLessEqual(r["capture"]["taille"][1], 112)
+                if not fichiers:
+                    self.assertEqual(r["pilule"], [], "la pilule a bougé : le dessin commun y est passé un instant")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -92,8 +92,8 @@ def charger_rendu():
     return m
 
 
-def jouer(style, scenario, fichiers):
-    """fichiers : {nom: contenu, ou None pour le retirer} dans la copie de l'île."""
+def jouer(style, scenario, fichiers, polices=None):
+    """fichiers : {nom: contenu, ou None pour le retirer} dans la copie de l'île ; polices : dossier de polices lu en plus."""
     m = charger_rendu()
     m.ACTIONS["fermee"] = scenario
     m.ATTENTE = 4200
@@ -111,7 +111,7 @@ def jouer(style, scenario, fichiers):
     with tempfile.TemporaryDirectory(prefix="nct-present-") as d:
         conf = Path(d) / "reglages.conf"
         conf.write_text("STYLE=" + style + "\n")
-        _, journal = m.essai("fermee", d, str(conf), None, None, 1)        # l'image ne sert pas : un seul essai
+        _, journal = m.essai("fermee", d, str(conf), None, polices, 1)        # l'image ne sert pas : un seul essai
     t = re.search(r"PRESENTATION (\{.*\})", journal)
     return (json.loads(t.group(1)) if t else None), journal
 
@@ -174,7 +174,7 @@ class Presentations(unittest.TestCase):
                 r = self.jouer("cyberjaune", NOTIFICATION, {"BanniereCyberjaune.qml": "import QtQuick\n" + contenu + "\n"})
                 self.assertFalse(r["propre"])
                 self.assertIsNone(r["montree"]["couche"])
-                self.assertEqual(r["montree"]["ile"][0], 440)
+                self.assertEqual(r["montree"]["ile"][0], 400)
 
 
 # heure.luau exécuté en entier par lua, avec un faux Noctalia ; chaque rendu écrit « N images, opacités, taille »
