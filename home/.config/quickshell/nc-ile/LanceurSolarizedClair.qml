@@ -16,7 +16,8 @@ Item {
     readonly property color encreInvite: sec
     readonly property Component curseur: Item {
         visible: p.lanceur.actif
-        Rectangle { x: 1; anchors.verticalCenter: parent.verticalCenter; width: p.lanceur.q === "" ? 2 : 10.5; height: 22; color: p.vif }
+        readonly property bool dessous: !parent || parent.length === 0 || parent.cursorPosition < parent.length          // un bloc cacherait la lettre
+        Rectangle { x: 1; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: parent.dessous ? 10 : 0; width: 10.5; height: parent.dessous ? 2 : 22; color: p.vif }
     }
 
     readonly property color papier: PetalePanneaux.papier
