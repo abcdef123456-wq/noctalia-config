@@ -53,6 +53,9 @@ reprennent le dessin de la variante ; le lanceur garde la composition du thème.
 
 Pour vérifier les deux cartes sans les afficher sur le bureau : `outils/rendu-ile.py --sortie /tmp/ile-rendus notifications lecteur`.
 
+Le choix des thèmes montre la vraie pilule de chaque thème, en image. Après une retouche d'une pilule, refaire les images qui ne
+sont plus à jour : `outils/rendu-ile.py --sortie /tmp/iles cartes`, puis `cp /tmp/iles/*.png home/.config/quickshell/nc-ile/assets/iles/`.
+
 ### Sakura
 
 Dans **Réglages → Île et alertes → Île → Variante Sakura**, choisissez **Pétale** (par défaut),

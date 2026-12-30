@@ -84,12 +84,17 @@ Singleton {
     readonly property color vert: couleursFond ? (Couleurs.couleursFond ? Couleurs.vert : Couleurs.v("vert", "#9bd5ac")) : soleil ? "#276147" : synthwave ? "#87e6b6" : tokyo ? "#9ece6a" : vapeur ? "#8ce9c9" : apple ? "#7ada94" : oled ? accent : nord ? "#aac699" : catppuccin ? "#a6e3a1" : dracula ? "#abe4bd" : kanagawa ? "#aac9a5" : brut ? "#a8e5b4" : neutre ? "#2b533d" : cyberJaune ? sarcelle : foret ? accent : ocean ? "#6ee096" : themePapier ? "#38563B" : penombre ? "#bdd0a1" : angulaire ? accent : roseAube ? "#37646c" : "#4f6958"
     readonly property color ambre: couleursFond ? (Couleurs.couleursFond ? Couleurs.orange : Couleurs.v("orange", "#e8c08a")) : soleil ? "#765218" : synthwave ? "#ffd27d" : tokyo ? "#e0af68" : vapeur ? "#ffc888" : apple ? "#ffd480" : oled ? "#ccc" : nord ? "#ebcb8b" : catppuccin ? "#fab387" : dracula ? "#e9cb9b" : gruvbox ? "#fabd2f" : kanagawa ? "#e4bd87" : brut ? "#ffbd83" : neutre ? "#634716" : cyberJaune ? "#ffc16b" : foret ? "#e4c58b" : matrice ? "#e8c65e" : ocean ? "#f0cd67" : themePapier ? "#76501F" : penombre ? "#e9c28c" : pluieVerte ? "#e6bf83" : retro ? "#ffb000" : roseAube ? "#795226" : "#794c24"
     readonly property color danger: couleursFond ? (Couleurs.couleursFond ? Couleurs.rouge : Couleurs.v("rouge", "#ffa5af")) : soleil ? "#93382b" : synthwave ? "#ff9da7" : tokyo ? "#f7768e" : vapeur ? "#ff9caf" : apple ? "#ff9b9f" : oled ? encre : nord ? "#ebacb3" : catppuccin ? "#f38ba8" : dracula ? "#f2a7c5" : gruvbox ? "#fb9187" : kanagawa ? "#edaaa3" : brut ? "#ffa39a" : neutre ? "#802b36" : cyberJaune ? "#ff9d98" : foret ? "#eca6a1" : matrice ? "#ff8f8f" : ocean ? "#ff8585" : themePapier ? accent : penombre ? "#f3a5a8" : pluieVerte ? "#ffa7a5" : retro ? "#ff9090" : roseAube ? "#8b3d4e" : "#973749"
-    readonly property string titre: angulaire || tokyo || soleil ? mono : ocean || neutre || catppuccin || nord || oled || apple || noctalia || vapeur || synthwave ? corps
+    // La police du thème, ou celle choisie dans les réglages, quand elle est installée ; sinon ces remplaçantes
+    readonly property string titre: Couleurs.policeTheme ? Couleurs.policeTheme : angulaire || tokyo || soleil ? mono : ocean || neutre || catppuccin || nord || oled || apple || noctalia || vapeur || synthwave ? corps
         : kanagawa && Qt.fontFamilies().includes("Noto Serif JP") ? "Noto Serif JP"
         : (roseAube || penombre || themePapier || foret || dracula) && Qt.fontFamilies().includes("Source Serif 4") ? "Source Serif 4" : "Noto Serif"
     readonly property real rayonChenal: 7
     readonly property string mono: Qt.fontFamilies().includes("JetBrains Mono") ? "JetBrains Mono" : "DejaVu Sans Mono"
-    readonly property string corps: angulaire && !gruvbox ? mono
+    // Onglets du lanceur sur la ligne de recherche (Recherche.qml) : 164 px en tout, dont 36 de marges
+    readonly property TextMetrics mesureOnglets: TextMetrics { font.family: Couleurs.policeTheme; font.pixelSize: 11; font.bold: true
+        text: "ApplisFichiersActions" }                     // le français, plus long que l'anglais
+    readonly property bool policeTropLarge: (catppuccin || nord || oled || apple || soleil) && mesureOnglets.advanceWidth > 128
+    readonly property string corps: Couleurs.policeTheme && !policeTropLarge ? Couleurs.policeTheme : angulaire && !gruvbox ? mono
         : apple || noctalia || vapeur ? Couleurs.police
         : catppuccin && Qt.fontFamilies().includes("Nunito") ? "Nunito"
         : (ocean || neutre || catppuccin || nord || oled || synthwave) && Qt.fontFamilies().includes("Inter") ? "Inter" : "Noto Sans"

@@ -1,7 +1,8 @@
 // Carrousel des thèmes (Super + Alt + T, `qs -c nc-ile ipc call ile themes`, ou « Thèmes » dans la recherche). Une VRAIE fenêtre
 // (FloatingWindow), titre « Thèmes ». Chaque carte est un mini bureau dessiné en direct avec les vraies valeurs du thème :
-// fond de départ (miniature si elle existe, sinon la couleur de fond de la palette), mini-pilule (rayon, police, majuscules,
-// contour), disposition (MiniDisposition : barre, fenêtres, dock selon le thème), pastilles de la palette, nom. Rien n'est généré dans un fichier.
+// fond de départ (miniature si elle existe, sinon la couleur de fond de la palette), vraie île du thème (image livrée dans
+// assets/iles, sinon une mini-pilule : rayon, police, majuscules, contour), disposition (MiniDisposition : barre, fenêtres, dock
+// selon le thème), pastilles de la palette, nom. Rien n'est généré dans un fichier.
 // Les thèmes viennent de `nc-reglages themes --json` (lecture seule). Gauche/droite ou molette : changer de carte ;
 // Entrée (ou clic sur la carte du milieu) : `nc-reglages set STYLE <nom>` ; Échap : fermer sans rien changer.
 // Rien ne tourne fermé (la fenêtre n'existe qu'ouverte).
@@ -160,12 +161,23 @@ FloatingWindow {
                         disp: c.t ? c.t.disposition : null
                         surface: c.surface; primaire: c.primaire; secondaire: c.col.secondary || c.primaire
                         couleurBarre: Qt.darker(c.surface, 1.5)
-                        avecIle: false          // la mini-pilule ci-dessous la remplace
+                        avecIle: false          // la vraie île, ci-dessous, la remplace
                     }
-                    // La mini-pilule, avec les vraies valeurs du thème
+                    // La vraie île du thème : une image (outils/rendu-ile.py cartes), car l'île ne sait se dessiner qu'aux couleurs du
+                    // thème actif. Deux fois sa taille dans le fichier, montrée à 80 %
+                    Image {
+                        id: vraieIle
+                        objectName: "nc-themes-ile"
+                        anchors.horizontalCenter: parent.horizontalCenter; y: 5
+                        source: c.t ? "assets/iles/" + encodeURIComponent(c.t.nom) + ".png" : ""
+                        width: implicitWidth * 0.4; height: implicitHeight * 0.4
+                        mipmap: true
+                    }
+                    // Thème ajouté par quelqu'un, sans image : une mini-pilule, avec les vraies valeurs du thème
                     Rectangle {
                         id: pilule
                         objectName: "nc-themes-pilule"
+                        visible: vraieIle.status !== Image.Ready
                         anchors.horizontalCenter: parent.horizontalCenter; y: 8
                         width: 74; height: 18
                         readonly property bool noir: ct.rv(c.t, "ILE_STYLE", "terminal") === "noir"
