@@ -1,0 +1,7 @@
+Police du thème Océan (lanceur, notification, écran de verrouillage, barre), d'après Jost*, version 3.710, d'Owen Earl (Indestructible Type) :
+https://github.com/indestructible-type/Jost, licence SIL OFL 1.1 (OFL.txt, à côté). « Copyright 2020 The Jost Project Authors ».
+Elle s'appelle « NC Jost » : graisses fixées, caractères réduits aux lettres latines.
+
+nc-jost.ttf            NC Jost, moyen (graisse 500)
+nc-jost-demi-gras.ttf  NC Jost, demi-gras (600)
+nc-jost-italique.ttf   NC Jost, moyen italique (500)
