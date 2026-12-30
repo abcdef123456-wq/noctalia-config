@@ -1,6 +1,6 @@
 -- Écran de verrouillage du thème Sakura, « Kakejiku » : un rouleau suspendu. L'heure en est l'œuvre ; le mot de passe se tape
 -- dans le tissu du bas (le champ lui-même est celui de Noctalia, posé dessus par verrou-sakura.json).
-local M = { largeur = 520, hauteur = 930, photo = { x = 142, y = 715, taille = 34 } }
+local M = { largeur = 520, hauteur = 930, photo = { x = 121, y = 726, taille = 28 } }
 
 local function meler(a, b, part)                       -- « part » de a dans b
   local s = "#"
@@ -43,6 +43,11 @@ function M.svg(c)
   local rose, filet = k.mSurfaceVariant or "#fde4ec", k.mOutline or "#efc9d4"
   local corps = (horloge == "petite" and 128 or 172) * (c.police and .8 or 1)          -- une autre police peut être plus large
   local date = c.police and 20 or 24
+  -- Le message prend place entre l'œuvre et le mot de passe : l'œuvre remonte d'autant. Dessous, le tissu reste libre :
+  -- Noctalia y écrit « Verr. Maj. » et « Échec de l'authentification »
+  local message = enLignes(c.message)
+  local bande = #message > 0 and 13 + 17 * #message or 0
+  local haut = #message > 0 and -bande - 12 or 0
 
   local s = {}
   local function p(modele, ...) table.insert(s, string.format(modele, ...)) end
@@ -63,33 +68,32 @@ function M.svg(c)
   p('<path d="M62 62L170 8L278 62" fill="none" stroke="%s" stroke-width="2.5"/><circle cx="170" cy="7" r="5" fill="%s"/>', encre, encre)
   rect(4, 64, 332, 752, rose)
   rect(4, 64, 332, 752, "url(#a)")
-  for _, x in ipairs({ 92.5, 231.5 }) do rect(x, 69.5, 16, 112, papier, 'stroke="' .. filet .. '"') end
+  for _, x in ipairs({ 92.5, 231.5 }) do rect(x, 69.5, 16, 112 + haut, papier, 'stroke="' .. filet .. '"') end
   rect(0, 58, 340, 11, meler(encre, papier, .8), 'rx="3"')
 
   -- L'œuvre : l'heure, la date et le sceau
-  rect(36, 195, 268, 446, papier)
-  rect(36, 180, 268, 15, accent)
-  rect(36, 641, 268, 11, accent)
+  rect(36, 195 + haut, 268, 446, papier)
+  rect(36, 180 + haut, 268, 15, accent)
+  rect(36, 641 + haut, 268, 11, accent)
   local trait = 'text-anchor="middle"' .. (horloge ~= "fine" and "" or c.police and ' font-weight="400"'
     or ' font-weight="400" font-family="NC Serif JP Fin, Noto Serif CJK JP, Noto Serif, serif"')
-  for i, x in ipairs({ c.heure, c.minute }) do texte(170, 125.4 + 166 * i + corps * .349, corps, encre, trait, x) end
-  texte(58, 577, date, encre, "", c.jour)
-  texte(58, 608, date, encre, "", c.tr((c.t.day == 1 and "1er" or c.t.day) .. " " .. c.mois, c.mois .. " " .. c.t.day))
-  rect(246, 565, 42, 42, accent, 'rx="6"')
-  texte(267, 597, 29, k.mOnPrimary or "#ffffff", 'text-anchor="middle" style="font-family:\'NC Serif JP\',\'Noto Serif CJK JP\',\'Noto Sans CJK JP\',serif"', "桜")
+  for i, x in ipairs({ c.heure, c.minute }) do texte(170, haut + 125.4 + 166 * i + corps * .349, corps, encre, trait, x) end
+  texte(58, 577 + haut, date, encre, "", c.jour)
+  texte(58, 608 + haut, date, encre, "", c.tr((c.t.day == 1 and "1er" or c.t.day) .. " " .. c.mois, c.mois .. " " .. c.t.day))
+  rect(246, 565 + haut, 42, 42, accent, 'rx="6"')
+  texte(267, 597 + haut, 29, k.mOnPrimary or "#ffffff", 'text-anchor="middle" style="font-family:\'NC Serif JP\',\'Noto Serif CJK JP\',\'Noto Sans CJK JP\',serif"', "桜")
 
   -- Ton message : une bande de papier cousue au tissu
-  local message = enLignes(c.message)
   if #message > 0 then
-    local h = 13 + 17 * #message
-    rect(36.5, 680.5 - h / 2, 267, h, papier, string.format('rx="3" stroke="%s"', filet))
-    for i, l in ipairs(message) do texte(170, 676.5 - 8.5 * #message + 17 * i, 14, encre, 'text-anchor="middle"', l) end
+    rect(36.5, 646.5 - bande, 267, bande, papier, string.format('rx="3" stroke="%s"', filet))
+    for i, l in ipairs(message) do texte(170, 648.5 - bande + 17 * i, 14, encre, 'text-anchor="middle"', l) end
   end
 
-  -- La place du mot de passe, avec le cadenas (ou ta photo)
-  rect(46.5, 709.5, 247, 45, papier, string.format('rx="22.5" stroke="%s"', filet))
+  -- La place du mot de passe : le cadenas (ou ta photo), le champ de Noctalia, puis son œil. Le champ garde sa taille sur
+  -- un petit écran (208 × 38) : d'où cette largeur
+  rect(24.5, 716.5, 291, 47, papier, string.format('rx="23.5" stroke="%s"', filet))
   if not c.photo then
-    p('<path fill="%s" fill-rule="evenodd" d="M63.5 729.5a2 2 0 0 1 2-2h.5v-2.500a4 4 0 0 1 8 0v2.500h.5a2 2 0 0 1 2 2v8.500a2 2 0 0 1 -2 2h-9a2 2 0 0 1 -2 -2zM68 727.500h4v-2.500a2 2 0 0 0 -4 0zM70 732a1.700 1.700 0 1 0 .01 0z"/>', accent)
+    p('<path fill="%s" fill-rule="evenodd" d="M38.5 737.5a2 2 0 0 1 2-2h.5v-2.500a4 4 0 0 1 8 0v2.500h.5a2 2 0 0 1 2 2v8.500a2 2 0 0 1 -2 2h-9a2 2 0 0 1 -2 -2zM43 735.500h4v-2.500a2 2 0 0 0 -4 0zM45 740a1.700 1.700 0 1 0 .01 0z"/>', accent)
   end
 
   -- La baguette du bas
