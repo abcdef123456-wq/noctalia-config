@@ -80,9 +80,9 @@ Item {
             Item {                           // une ligne par bande (19 px)
                 id: message
                 x: p.photo ? 49 + image.width : 92; y: 9; width: 360 - x
-                Mot { id: appli; x: p.deux ? parent.width - width : 0; y: 2; width: Math.min(implicitWidth, p.deux ? 87 : parent.width - quand.width - 8); text: p.banniere.appli.toUpperCase(); font.weight: Font.Bold; color: p.t.tape }
-                Mot { id: quand; anchors.right: parent.right; y: 2; text: p.banniere.quand.toUpperCase(); visible: !p.deux }
-                Mot { y: p.deux ? 0 : 19; width: p.deux ? appli.x - 8 : parent.width; text: p.banniere.titre.toUpperCase(); font.pixelSize: 14; font.weight: Font.Bold; color: p.t.encre }
+                Mot { id: appli; x: p.deux ? parent.width - width : 0; y: 2; width: Math.min(implicitWidth, p.deux ? 87 : parent.width - quand.width - 8); text: p.banniere.appli; font.capitalization: Font.AllUppercase; font.weight: Font.Bold; color: p.t.tape }
+                Mot { id: quand; anchors.right: parent.right; y: 2; text: p.banniere.quand; font.capitalization: Font.AllUppercase; visible: !p.deux }
+                Mot { y: p.deux ? 0 : 19; width: p.deux ? appli.x - 8 : parent.width; text: p.banniere.titre; font.capitalization: Font.AllUppercase; font.pixelSize: 14; font.weight: Font.Bold; color: p.t.encre }
                 Mot {
                     id: texte
                     y: p.deux ? 21 : 40; width: parent.width
@@ -130,7 +130,7 @@ Item {
                                 id: nom
                                 anchors.fill: parent; anchors.leftMargin: 3; anchors.rightMargin: 3
                                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                text: bouton.modelData.text.toUpperCase(); font.weight: Font.Bold; font.pixelSize: boutons.serres ? 11 : 12
+                                text: bouton.modelData.text; font.capitalization: Font.AllUppercase; font.weight: Font.Bold; font.pixelSize: boutons.serres ? 11 : 12
                                 color: bouton.premier && !zone.containsMouse ? p.t.phosphore : p.t.encre
                             }
                             MouseArea { id: zone; anchors.fill: parent; hoverEnabled: true; onClicked: p.banniere.agir(bouton.modelData) }
