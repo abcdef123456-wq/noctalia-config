@@ -198,6 +198,18 @@ class TestPermissions(Base):
         self.assertEqual(self.mode(self.garmin), 0o700)
         self.assertEqual(self.mode(os.path.join(self.garmin, "hydratation.json")), 0o600)
 
+    def test_dossier_cree_au_meme_instant(self):
+        """Une autre commande crée le dossier entre notre contrôle et notre mkdir : ce n'est pas un échec."""
+        code = ("import importlib.machinery as im, importlib.util as iu, os\n"
+                "l = im.SourceFileLoader('g', %r); m = iu.module_from_spec(iu.spec_from_loader('g', l)); l.exec_module(m)\n"
+                "vrai = os.mkdir\n"
+                "def devance(p, mode=0o777, **k): vrai(p, mode, **k); vrai(p, mode, **k)\n"
+                "m.os.mkdir = devance\nm.main()\n" % self.bin)
+        os.makedirs(os.path.dirname(self.garmin), exist_ok=True)
+        r = subprocess.run([sys.executable, "-c", code, "hydratation", "+250"], env=self.env(), capture_output=True, text=True, timeout=30)
+        self.assertEqual((r.returncode, json.loads(r.stdout)["hydratation_ml"]), (0, 250), r.stdout + r.stderr)
+        self.assertEqual(self.mode(self.garmin), 0o700)
+
     def test_dossier_jetons_neuf_en_0700(self):
         self.faux_venv()
         os.makedirs(self.garmin, mode=0o700)

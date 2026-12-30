@@ -315,98 +315,6 @@ def cyberjaune_ville():
     sauver3(img, "cyberjaune-avenue", grain=0.9, seed=311)
 
 
-def cyberjaune_circuits():
-    rng = np.random.default_rng(312)
-    noir_t, rouge_t, cyan_t, puces = Toile(), Toile(), Toile(), Toile()
-    calme = (1050, 2790, 0, 760)          # zone calme : haut au centre
-
-    def dans_calme(x, y, m=60):
-        return calme[0] - m < x < calme[1] + m and y < calme[3] + m
-
-    dirs = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
-    pas = 54
-    for i in range(70):
-        # départ sur un bord latéral ou le bas
-        cote = rng.integers(0, 3)
-        if cote == 0:
-            x, y = -20.0, (rng.integers(0, H // pas)) * pas + 30.0
-            d = 0
-        elif cote == 1:
-            x, y = W + 20.0, (rng.integers(0, H // pas)) * pas + 30.0
-            d = 4
-        else:
-            x, y = (rng.integers(0, W // pas)) * pas + 30.0, H - 230.0
-            d = 6
-        pts = [(x, y)]
-        for _ in range(int(rng.integers(3, 8))):
-            L = float(rng.integers(2, 7) * pas)
-            vx, vy = dirs[d]
-            n = math.hypot(vx, vy)
-            nx, ny = x + vx / n * L, y + vy / n * L
-            if dans_calme(nx, ny) or not (-60 < nx < W + 60 and -60 < ny < H):
-                break
-            x, y = nx, ny
-            pts.append((x, y))
-            d = (d + int(rng.choice([-1, 1, -2, 2]))) % 8
-        if len(pts) < 2:
-            continue
-        ep = float(rng.choice([8, 12, 16]))
-        noir_t.ligne(pts, ep)
-        for p in pts[1:-1]:
-            noir_t.ell(p[0], p[1], ep / 2)
-        x, y = pts[-1]
-        R = 22 + ep
-        noir_t.ell(x, y, R)
-        noir_t.ell(x, y, R - 8, v=0)
-        noir_t.ell(x, y, R - 14)
-        t_ = rng.random()
-        if t_ < 0.22:
-            cyan_t.ell(x, y, R - 14)
-        elif t_ < 0.34:
-            rouge_t.ell(x, y, R - 14)
-    # puces à pattes
-    for (cx, cy, w_, h_) in [(430, 640, 420, 300), (3340, 760, 380, 340), (780, 1500, 300, 420),
-                             (3060, 1560, 440, 280), (1900, 1520, 360, 260)]:
-        if dans_calme(cx, cy, 0):
-            continue
-        n = 9
-        for k in range(n):
-            px = cx - w_ / 2 + (k + 0.5) * w_ / n
-            puces.rect(px - 9, cy - h_ / 2 - 52, px + 9, cy - h_ / 2 + 4)
-            puces.rect(px - 9, cy + h_ / 2 - 4, px + 9, cy + h_ / 2 + 52)
-        puces.rect(cx - w_ / 2, cy - h_ / 2, cx + w_ / 2, cy + h_ / 2)
-        puces.ell(cx - w_ / 2 + 44, cy - h_ / 2 + 44, 14, v=0)
-        puces.rect(cx - w_ / 2 + 80, cy - 24, cx + w_ / 2 - 80, cy + 24, v=0)
-        puces.rect(cx - w_ / 2 + 96, cy - 10, cx + w_ / 2 - 96, cy + 10)
-    # bande à rayures diagonales en bas
-    rayures, zone = Toile(), Toile()
-    zone.rect(0, 2190, W, H)
-    for k in range(-4, 60):
-        x0 = k * 120
-        rayures.poly([(x0, H), (x0 + 60, H), (x0 + 60 + 240, 2190), (x0 + 240, 2190)])
-    bande = rayures.a() * zone.a()
-    z_haut = Toile()
-    z_haut.poly([(0, 0), (520, 0), (0, 520)])
-    z2 = Toile()
-    for k in range(-4, 14):
-        z2.poly([(k * 90, 0), (k * 90 + 45, 0), (k * 90 - 475, 520), (k * 90 - 520, 520)])
-    coin = z2.a() * z_haut.a()
-    noir = np.maximum(np.maximum(noir_t.a(), puces.a()), np.maximum(bande, coin))
-    jaune = hexc("#fcee0a")
-    y_ = np.arange(H, dtype=F32)[:, None]
-    x_ = np.arange(W, dtype=F32)[None, :]
-    lum = 1.0 + 0.05 * (1 - np.hypot((x_ - W / 2) / W, (y_ - 120) / H) * 1.6)
-    grain_f = fbm(W // 4, H // 4, rng, base=6, octaves=4)
-    lum = lum * (0.97 + 0.05 * np.asarray(Image.fromarray((grain_f * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), F32) / 255)
-    img = jaune[None, None, :] * lum[..., None]
-    ombre = blur(np.roll(np.roll(noir, 7, 0), 9, 1), 9)
-    img = img * (1 - 0.30 * ombre)[..., None]
-    mix(img, hexc("#0d0d0d"), noir)
-    mix(img, hexc("#00f0ff"), cyan_t.a() * (1 - bande))
-    mix(img, hexc("#ff003c"), rouge_t.a() * (1 - bande))
-    sauver3(img, "cyberjaune-puces", grain=0.8, seed=312)
-
-
 def _lueur(a, s1=10, s2=40):
     """Lueur douce d'un masque : somme de deux flous."""
     return blur(a, s1) * 0.8 + blur(a, s2) * 1.2
@@ -1015,7 +923,6 @@ IMAGES = {
     "matrice-collines": matrice_relief,
     "matrice-planete": matrice_cercle,
     "cyberjaune-avenue": cyberjaune_ville,
-    "cyberjaune-puces": cyberjaune_circuits,
 }
 
 

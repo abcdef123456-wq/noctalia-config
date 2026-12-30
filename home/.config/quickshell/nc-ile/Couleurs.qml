@@ -61,6 +61,13 @@ Singleton {
         }
         return "Adwaita Sans"
     }
+    // Pour la pilule, le lanceur et les textes des panneaux ; vide : ils gardent la leur. « Inter » en fin de liste n'est que
+    // le secours des thèmes ; Doto (faite de points) et Orbitron (très large) ne se lisent pas en petit
+    readonly property string policeTheme: {
+        const installees = Qt.fontFamilies()
+        return String(Reglages.val("ILE_POLICE", "")).split(",").map(n => n.trim())
+            .find((n, i) => installees.includes(n) && !["Doto", "Orbitron"].includes(n) && (n !== "Inter" || i === 0)) || ""
+    }
     // Délègue à Mouvement quand présent (repli autonome pour les essais hors écran ne chargeant que Couleurs)
     readonly property string animNom: {
         if (typeof Mouvement !== "undefined") return Mouvement.profilBase
