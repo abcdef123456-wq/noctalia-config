@@ -193,6 +193,7 @@ if not os.environ.get("NC_TEST_ISOLE"):
                  "PI_CONFIG_DIR"):
         os.environ.pop(_cle, None)
     os.environ["LANG"] = "C.UTF-8"
+    os.environ["NC_LID_DIR"] = str(_racine / "capot")     # absent : le vrai capot, fermé, changeait la disposition attendue
     # Fedora coupe *.debug dans son qtlogging.ini : console.log, donc le « FINI » des tests hors écran, ne sortait plus
     os.environ["QT_LOGGING_RULES"] = "qml.debug=true;js.debug=true"
     _n = int(os.environ.get("GIT_CONFIG_COUNT", "0") or 0)
