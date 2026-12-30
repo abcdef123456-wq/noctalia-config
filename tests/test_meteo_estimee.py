@@ -163,9 +163,9 @@ class MeteoEstimee(unittest.TestCase):
         etat = (REPO / "home/.config/quickshell/nc-ile/Etat.qml").read_text()
         self.assertRegex(etat, r'running: etat\.ecranVu && Reglages\.val\("ILE_METEO"')
         self.assertIn("ville introuvable", etat)
-        page = (REPO / "home/.config/quickshell/nc-ile/Meteo.qml").read_text()
+        page = (REPO / "home/.config/quickshell/nc-ile/ControleOutils.qml").read_text()
         self.assertIn("Etat.meteoErreur", page)
-        self.assertIn("p.m.perime", page)
+        self.assertIn("Etat.meteo.perime", page)
 
 
 if __name__ == "__main__":

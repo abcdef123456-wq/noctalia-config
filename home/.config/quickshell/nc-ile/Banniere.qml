@@ -215,8 +215,7 @@ Item {
         }
         Texte {
             width: parent.width
-            // Balises retirées, puis entités décodées (&amp; en dernier : « &amp;lt; » doit rester « &lt; », pas devenir « < »)
-            text: b.vue ? b.vue.body.replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/&amp;/g, "&") : ""
+            text: Notifs.corps(b.vue)
             textFormat: Text.PlainText
             visible: text !== ""
             font.pixelSize: 13; color: b.petale ? PetalePanneaux.secondaire : Couleurs.texteDoux

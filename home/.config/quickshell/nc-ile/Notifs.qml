@@ -52,6 +52,7 @@ Singleton {
     // Au tir on revérifie tout à l'heure réelle puis on réarme. Un minuteur ne compte pas la veille : au retour de l'écran, idem.
     function armer() {
         var dues = attentes.map(a => a.due).concat(Object.keys(reports).map(k => reports[k]))
+                           .concat(Object.keys(masques).map(k => masques[k]).filter(fin => fin > 0))
         var e = E.prochaine(Reglages.val("NPD_NUIT", "non") === "oui", Reglages.val("NPD_DEBUT", "22:00"), Reglages.val("NPD_FIN", "07:00"), dues, Date.now())
         if (e === null) { echeance.stop(); return }
         echeance.interval = E.delai(e, Date.now())
@@ -296,6 +297,9 @@ Singleton {
     }
     function verifierReports() {
         var maintenant = Date.now(), r = Object.assign({}, reports), change = false
+        // Appli masquée 1 h : l'heure passée, elle réapparaît
+        var finis = Object.keys(masques).filter(k => masques[k] > 0 && masques[k] <= maintenant)
+        if (finis.length) { let m = Object.assign({}, masques); finis.forEach(k => delete m[k]); masques = m; garder() }
         for (let k in r) if (r[k] <= maintenant) { delete r[k]; change = true }
         if (change) reports = r
         var dues = attentes.filter(a => a.due <= maintenant)
@@ -325,6 +329,7 @@ Singleton {
         var m = Object.assign({}, masques); m[cleAppli(notif)] = duree === "toujours" ? -1 : Date.now() + 3600000; masques = m
         if (banniere && cleAppli(banniere) === cleAppli(notif)) banniere = null
         garder()
+        armer()
     }
     function demasquerAppli(cle) { var m = Object.assign({}, masques); delete m[cle]; masques = m; garder() }
     readonly property var applisMasquees: Object.keys(masques).filter(k => masques[k] < 0 || masques[k] > Date.now())
@@ -365,6 +370,11 @@ Singleton {
         if (duTheme) return duTheme
         if (notif.appIcon) return notif.appIcon.indexOf("/") >= 0 ? notif.appIcon : Quickshell.iconPath(notif.appIcon, true)
         return img
+    }
+    // Corps en texte simple : balises retirées, puis entités décodées (&amp; en dernier : « &amp;lt; » doit rester « &lt; »)
+    function corps(notif) {
+        return String(notif && notif.body || "").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"")
+            .replace(/&#39;/g, "'").replace(/&amp;/g, "&")
     }
     // Nom affiché : les mêmes noms simples que dans le lanceur (nc-icones)
     function nomAppli(notif) {

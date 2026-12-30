@@ -3154,7 +3154,7 @@ if [ "$MODE" = full ]; then
     if cmp -s "$REPO/system/nc-limite-charge" /usr/local/bin/nc-limite-charge && sudo grep -qxF "$ligne" "$regle" 2>/dev/null; then
       ok "$(t "Interrupteur de protection de la batterie (île) : déjà en place." "Battery protection switch (island): already set up.")"
     else
-      info "$(t "Interrupteur « Protéger la batterie » dans la page Système de l'île (charge arrêtée vers 80 %) : un petit" "“Protect Battery” switch on the island's System page (charging stops around 80%): a small")"
+      info "$(t "Interrupteur « Protéger la batterie » au Centre de contrôle, dans Batterie (charge arrêtée vers 80 %) : un petit" "“Protect Battery” switch in the Control Center, under Battery (charging stops around 80%): a small")"
       info "$(t "utilitaire qui ne fait que ça (/usr/local/bin/nc-limite-charge), lancé depuis l'île sans mot de passe." "tool that does only that (/usr/local/bin/nc-limite-charge), run from the island without a password.")"
       if ! sudo_peut_demander && ! sudo -n true 2>/dev/null; then # sudo ne peut ni demander ni passer sans mot de passe : rien à poser
         info "$(t "Pas de terminal pour sudo : à faire dans un terminal : nc-maj" "No terminal for sudo: do this in a terminal: nc-maj")"

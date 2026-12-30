@@ -493,21 +493,15 @@ _FREQ_AIDE = L("Fréquence de l'écran du portable dans ce profil.", "Refresh ra
 _JAMAIS = L("Jamais", "Never")
 
 REGLAGES = [
-    # Par défaut sur l'île : Notifications et Musique.
-    # Les réglages rapides et outils détaillés vivent désormais dans le panneau Centre de contrôle (Super + C),
-    # et restent activables ici sur l'île à la demande (même liste dans Reglages.qml).
+    # Par défaut sur l'île : Notifications et Musique (même liste dans Reglages.qml). Les réglages rapides et les outils
+    # (son, réseau, système, météo…) vivent dans le panneau Centre de contrôle (Super + C).
     *[R("ILE_PAGE_" + cle.upper(), "Pages de l’île", L(fr, en), "ouinon",
         "oui" if cle in ("musique", "notifications") else "non",
         L("Afficher cette page dans l’île. Les réglages rapides restent disponibles dans le Centre de contrôle (Super + C). Toutes désactivées : seule la pilule reste, avec le Spotlight.",
           "Show this island page. Quick settings remain available in the Control Center (Super + C). All disabled: keep only the pill and Spotlight."))
       for cle, fr, en in (
           ("musique", "Musique", "Music"), ("notifications", "Notifications", "Notifications"),
-          ("centre", "Centre de contrôle", "Control center"), ("son", "Son", "Sound"),
-          ("reseau", "Réseau", "Network"), ("bluetooth", "Bluetooth", "Bluetooth"),
-          ("charge", "Batterie", "Battery"), ("systeme", "Système", "System"), ("sante", "Santé", "Health"),
-          ("calendrier", "Calendrier", "Calendar"), ("meteo", "Météo", "Weather"),
-          ("presse", "Presse-papiers", "Clipboard"), ("fenetres", "Fenêtres", "Windows"),
-          ("minuteur", "Minuteur", "Timer"),
+          ("sante", "Santé", "Health"), ("presse", "Presse-papiers", "Clipboard"),
           ("claude", "Agents IA", "AI agents"), ("assistant", "JARVIS", "JARVIS"),
           ("appel", "Appel", "Call"), ("terminal", "Terminal", "Terminal"))],
     R("ILE_STYLE", "Île", L("Couleurs", "Colors"), "choix", "terminal",
@@ -714,9 +708,9 @@ REGLAGES = [
         "notification says how many arrived. Your Focus setting is not touched. No: nothing changes.")),
     R("ILE_CASQUE_BATTERIE", "Île", L("Batterie des casques Bluetooth", "Bluetooth headset battery"), "ouinon", "oui",
       L("À la connexion d'un casque ou d'écouteurs qui donnent leur batterie (AirPods…), la pilule montre son nom et son niveau "
-        "pendant 3 s ; la page Son l'affiche à côté du casque. Rien si le casque ne donne pas son niveau.",
+        "pendant 3 s ; le Son du Centre de contrôle l'affiche à côté du casque. Rien si le casque ne donne pas son niveau.",
         "When headphones or earbuds that report their battery connect (AirPods…), the pill shows the name and level for 3 s; "
-        "the Sound page shows it next to the device. Nothing if the device does not report its level.")),
+        "the Control Center's Sound drawer shows it next to the device. Nothing if the device does not report its level.")),
     R("ILE_PRESSE_ACTIONS", "Île", L("Actions rapides du presse-papiers", "Clipboard quick actions"), "ouinon", "oui",
       L("Un texte copié qui est une couleur (pastille et conversions), un lien (Ouvrir), un chemin (Ouvrir le dossier) ou un "
         "calcul (résultat avec qalc, sans réseau) reçoit sa ligne d'action dans la page Presse-papiers. Rien n'est lancé sans ton clic, "
@@ -725,7 +719,7 @@ REGLAGES = [
         "with qalc, offline) gets an action line in the Clipboard page. Nothing runs without your click, except the calculation "
         "preview. Hidden while your screen is shared.")),
     R("ILE_METEO", "Île", L("Météo à côté de l'heure", "Weather next to the time"), "ouinon", "oui",
-      L("Et une page Météo dans l'île (Open-Meteo, sans compte).", "And a Weather page in the island (Open-Meteo, no account).")),
+      L("Et la météo au Centre de contrôle (Open-Meteo, sans compte).", "And the weather in the Control Center (Open-Meteo, no account).")),
     R("METEO_VILLE", "Île", L("Ville de la météo", "Weather city"), "texte", "auto",
       L("Automatique : position estimée par ipwho.is d'après ton IP, météo par Open-Meteo. Sinon, le nom d'une ville "
         "(seul le nom part vers Open-Meteo ; ville introuvable : message dans l'île).",
@@ -817,8 +811,8 @@ REGLAGES = [
         "you create one; nothing applies without your click. A badge in the pill while a mode is on (without its name during screen sharing).")),
     R("POMODORO_CONCENTRATION", "Île", L("Pomodoro : Ne pas déranger pendant le travail", "Pomodoro: Do Not Disturb while working"),
       "ouinon", "oui",
-      L("Pomodoro (page Minuteur de l'île, ou « Pomodoro » dans le Spotlight) : 25 min de travail, 5 de pause, 15 toutes les 4.",
-        "Pomodoro (the island's Timer page, or “Pomodoro” in Spotlight): 25 min of work, 5 of break, 15 every 4.")),
+      L("Pomodoro (Minuteur du Centre de contrôle, ou « Pomodoro » dans le Spotlight) : 25 min de travail, 5 de pause, 15 toutes les 4.",
+        "Pomodoro (the Control Center's Timer, or “Pomodoro” in Spotlight): 25 min of work, 5 of break, 15 every 4.")),
     R("SPOTLIGHT_ENTREE", "Île", L("Entrée sur une appli déjà ouverte", "Enter on an app that's already open"), "choix", "nouvelle",
       L("Spotlight (Super + R). Ctrl + Entrée fait l'autre choix.", "Spotlight (Super + R). Ctrl + Enter does the other one."),
       [("nouvelle", L("Ouvre une nouvelle fenêtre", "Opens a new window")),
@@ -1760,12 +1754,12 @@ REGLAGES = [
         "Island Notifications page: “Summarize” and “Suggested replies” (copied to the clipboard, never sent to the app). Only "
         "when you click, never during screen sharing. The notification text goes to the chosen AI: the AI on this PC (Ollama) is "
         "preferred if it answers, otherwise nc-ia's choice (IA_PREFERENCE); it has no tools.")),
-    R("IA_MAJ", "Intelligence artificielle", L("Mises à jour expliquées (page Système)", "Updates explained (System page)"), "ouinon", "oui",
-      L("Quand des mises à jour du système attendent, un bouton « Expliquer » de la page Système demande à l'IA ce qui change "
+    R("IA_MAJ", "Intelligence artificielle", L("Mises à jour expliquées (page Notifications)", "Updates explained (Notifications page)"), "ouinon", "oui",
+      L("Quand des mises à jour du système attendent, un bouton « Expliquer » de la page Notifications demande à l'IA ce qui change "
         "d'important, s'il faut redémarrer et s'il y a un risque connu (elle dit « je ne sais pas » plutôt que d'inventer). "
         "Seulement au clic : la liste des paquets (noms et versions, rien d'autre) part à l'IA choisie. Sans IA, le bouton "
         "n'existe pas.",
-        "When system updates are waiting, an “Explain” button on the System page asks the AI what matters, whether a restart is "
+        "When system updates are waiting, an “Explain” button on the Notifications page asks the AI what matters, whether a restart is "
         "needed and whether there is a known risk (it says “I don't know” rather than inventing). Only on click: the package list "
         "(names and versions, nothing else) goes to the chosen AI. Without AI, the button does not exist.")),
     # JARVIS qui pilote ce PC (nc-noeud, issue #12) : coupé par défaut ; « oui » active le service, « non » l'arrête
@@ -1953,9 +1947,9 @@ REGLAGES = [
     # Mises à jour
     R("MAJ_SYSTEME", "Mises à jour", L("Mises à jour du système", "System updates"), "choix", "notif",
       L("Paquets des dépôts, de l'AUR (paru ou yay) et Flatpak. Notification : quand de nouvelles arrivent, avec les versions "
-        "et les paquets importants d'abord ; dans l'île, page Système et page Notifications (« Chercher »).",
+        "et les paquets importants d'abord ; dans l'île, page Notifications (« Chercher »).",
         "Repo, AUR (paru or yay) and Flatpak packages. Notification: when new ones arrive, with versions and important "
-        "packages first; in the island, System page and Notifications page (“Check”)."),
+        "packages first; in the island, Notifications page (“Check”)."),
       [("notif", L("Dans l'île et une notification", "In the island and a notification")),
        ("ile", L("Dans l'île seulement", "In the island only")),
        ("non", L("Ne pas vérifier", "Don't check"))]),
@@ -2102,8 +2096,7 @@ MATERIEL = {
     **{c: "ile" for c in ("ILE_HEURE", "ILE_DATE", "ILE_STYLE", "ILE_CONTOUR", "ILE_RAYON", "ILE_FORME", "ILE_CONTOUR_EPAISSEUR", "ILE_VERRE", "ILE_POLICE", "ILE_ANIM", "ILE_ANIM_VITESSE", "ILE_ANIM_ECRANS", "ILE_LUEUR", "ILE_CONTOUR_FERMEE", "ILE_BANDE", "ILE_MAJUSCULES", "ILE_COULEURS", "ILE_ACCENTS", "ILE_SURVOL", "ILE_BANNIERES", "ILE_METEO", "ILE_PRESSE", "PRESSE_DUREE",
                           "ILE_LANCEUR_FONDU", "AIMANT_APERCU", "ILE_ANIM_BATTERIE", "ILE_BANNIERE_DUREE", "ILE_TELECHARGEMENTS", "PAUSE_YEUX", "CHALEUR_ALERTE", "ILE_APPEL", "ILE_TERMINAL", "ILE_CASQUE_BATTERIE", "ILE_PRESSE_ACTIONS", "FONDS_JOUR_NUIT", "NOTIFS_IA", "IA_CHALEUR", "IA_MAJ",
                           "BARRE_REACTION", "BARRE_CONTENU")},
-    **{"ILE_PAGE_" + x.upper(): "ile" for x in ("musique", "claude", "minuteur", "charge", "centre", "assistant", "notifications", "son",
-                                               "reseau", "bluetooth", "systeme", "sante", "calendrier", "meteo", "presse", "fenetres", "appel", "terminal")},
+    **{"ILE_PAGE_" + x.upper(): "ile" for x in ("musique", "claude", "assistant", "notifications", "sante", "presse", "appel", "terminal")},
     # Idem pour les réglages que seule la fenêtre de l'île lit (Spotlight, vue des fenêtres, Google, Ne pas déranger la
     # nuit, Pomodoro, ville de la météo, images en Économie) : vérifiés en comparant avec les clés lues par nc-ile
     **{c: "ile" for c in ("SPOTLIGHT_ENTREE", "SPOTLIGHT_FICHIERS", "SPOTLIGHT_PAQUETS", "SPOTLIGHT_RESULTATS", "SPOTLIGHT_AIDE", "SPOTLIGHT_EMOJI", "IA_TEXTE",

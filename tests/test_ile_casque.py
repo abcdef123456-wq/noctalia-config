@@ -37,15 +37,14 @@ class Source(unittest.TestCase):
     def test_peripheriques_page_bluetooth(self):
         self.assertRegex(self.code, r"UPowerDeviceType\.Mouse[\s\S]*UPowerDeviceType\.Keyboard[\s\S]*UPowerDeviceType\.GamingInput")
         self.assertIn("function niveauAppareil(nom, adresse)", self.cb)
-        liste = (QML / "PageListe.qml").read_text()
+        liste = (QML / "ControleBluetooth.qml").read_text()
         self.assertIn("CasqueBatterie.niveauAppareil(f[1], f[0])", liste)
-        self.assertIn("<= 20", liste)
-        self.assertIn("Couleurs.orange", (QML / "Ligne.qml").read_text())
+        self.assertIn("row.bat <= 20 ? vue.erreur", liste)
 
     def test_reaction_de_3_secondes_et_page_son(self):
         self.assertIn('activite("casque", 3000)', self.etat)
         self.assertIn("CasqueBatterie.niveauPour(casqueNom)", self.etat)
-        self.assertIn("CasqueBatterie.niveauPour", (QML / "Son.qml").read_text())
+        self.assertIn("CasqueBatterie.niveauPour", (QML / "ControleAudio.qml").read_text())
 
     def test_reglage_et_readme(self):
         import os

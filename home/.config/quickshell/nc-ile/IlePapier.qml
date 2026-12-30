@@ -180,6 +180,7 @@ CapsuleIle {
                         text: Etat.meteo.temp + "°"; color: PetalePanneaux.secondaire; font.pixelSize: 11
                     }
                 }
+                TemoinsIle { anchors.verticalCenter: parent.verticalCenter; visible: presents && !ile.etroite }
             }
         }
         Rectangle {

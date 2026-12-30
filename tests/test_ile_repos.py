@@ -58,18 +58,15 @@ class Repos(unittest.TestCase):
 
     def test_spotlight_sans_releve_du_centre(self):
         m = charger_rendu()
-        # La refonte coupe l'ancienne page Centre par défaut. On l'active pour vérifier ses relevés.
-        reglages = self.t / "reglages.conf"
-        reglages.write_text("ILE_PAGE_CENTRE=oui\n")
         # Le faux nc-ile-etat note ses appels. On lit le journal avant de quitter le Spotlight, puis après.
         m.FAUX["nc-ile-etat"] = m.FAUX["nc-ile-etat"].replace("#!/bin/sh\n", '#!/bin/sh\necho "$1" >> "$HOME/appels"\n', 1)
         mesurer = ('var f = Qt.createQmlObject("import Quickshell.Io; FileView { blockLoading: true }", racine);'
                    ' f.path = Quickshell.env("HOME") + "/appels"; console.log("%s " + JSON.stringify(f.text()));')
-        m.ACTIONS["recherche"] = ('Etat.vueNom = "centre"; ' + m.ACTIONS["recherche"] + "; "
-                                 + plus_tard(4500, mesurer % "AVANT" + ' Etat.aller("centre")') + "; "
+        m.ACTIONS["recherche"] = (m.ACTIONS["recherche"] + "; "
+                                 + plus_tard(4500, mesurer % "AVANT" + ' Etat.ouvrirControle(nom, "")') + "; "
                                  + plus_tard(5800, mesurer % "APRES"))
         m.ATTENTE = 6000
-        j = self.rendre(m, "recherche", reglages)
+        j = self.rendre(m, "recherche")
 
         def appels(marque):
             trouve = re.search(rf'{marque} (".*?")\n', j)
@@ -80,19 +77,19 @@ class Repos(unittest.TestCase):
         # 4,5 s de Spotlight : une lecture à l'ouverture, pas une toutes les 2 s
         avant = appels("AVANT")
         self.assertEqual(avant.count("sans-media"), 1, avant)
-        # De retour sur le centre : une nouvelle lecture, sans attendre le relevé suivant
+        # Puis le Centre : une nouvelle lecture, sans attendre le relevé suivant
         apres = appels("APRES")
         self.assertEqual(apres.count("sans-media"), 2, apres)
 
-    def test_page_systeme_refermee_sans_releve(self):
-        # Une commande lancée depuis la page Système (interrupteur), puis l'île refermée : la relecture qui suit la
-        # commande (tout de suite, puis 1,5 s après) ne relance pas « nc-ile-etat systeme » pour une page cachée
+    def test_tiroir_systeme_referme_sans_releve(self):
+        # Une commande lancée depuis le tiroir Système (interrupteur), puis le Centre refermé : la relecture qui suit la
+        # commande (tout de suite, puis 1,5 s après) ne relance pas « nc-ile-etat systeme » pour un tiroir caché
         m = charger_rendu()
         m.FAUX["nc-ile-etat"] = m.FAUX["nc-ile-etat"].replace("#!/bin/sh\n", '#!/bin/sh\necho "$1" >> "$HOME/appels"\n', 1)
         mesurer = ('var f = Qt.createQmlObject("import Quickshell.Io; FileView { blockLoading: true }", racine);'
                    ' f.path = Quickshell.env("HOME") + "/appels"; console.log("%s " + JSON.stringify(f.text()));')
-        m.ACTIONS["page"] = (m.ACTIONS["page"] + "; "
-                             + plus_tard(1000, mesurer % "OUVERTE" + ' Etat.faire(["true"], "protection"); Etat.fermer();'
+        m.ACTIONS["page"] = ('Etat.ouvrirControle(nom, "systeme"); '
+                             + plus_tard(1000, mesurer % "OUVERTE" + ' Etat.faire(["true"], "protection"); Etat.fermerControle();'
                                          ' Etat.lirePage()') + "; "
                              + plus_tard(3500, mesurer % "FERMEE"))
         m.ATTENTE = 4000
@@ -105,23 +102,21 @@ class Repos(unittest.TestCase):
             return json.loads(trouve.group(1)).split()
 
         ouverte = appels("OUVERTE")
-        self.assertGreaterEqual(ouverte.count("systeme"), 1, ouverte)     # la page ouverte est bien relevée
+        self.assertGreaterEqual(ouverte.count("systeme"), 1, ouverte)     # le tiroir ouvert est bien relevé
         fermee = appels("FERMEE")
         self.assertEqual(fermee.count("systeme"), ouverte.count("systeme"), fermee)
 
     def demande_en_file(self, geste):
-        """Page Système ouverte, relevé « systeme » lent (1,5 s) en cours ; 300 ms après : une seconde demande (mise en
-        file par LectureFile), puis geste (fermer l'île, changer de page). Rend les appels notés 2,5 s après, et le
+        """Tiroir Système ouvert, relevé « systeme » lent (1,5 s) en cours ; 300 ms après : une seconde demande (mise en
+        file par LectureFile), puis geste (fermer le Centre, changer de tiroir). Rend les appels notés 2,5 s après, et le
         journal de l'île."""
         m = charger_rendu()
         m.FAUX["nc-ile-etat"] = m.FAUX["nc-ile-etat"].replace(
             "#!/bin/sh\n", '#!/bin/sh\necho "$1" >> "$HOME/appels"\n[ "$1" = systeme ] && sleep 1.5\n', 1)
         mesurer = ('var f = Qt.createQmlObject("import Quickshell.Io; FileView { blockLoading: true }", racine);'
                    ' f.path = Quickshell.env("HOME") + "/appels"; console.log("APPELS " + JSON.stringify(f.text()));')
-        notifications = ('var v = Object.assign({}, Reglages.valeurs); v.ILE_PAGE_NOTIFICATIONS = "oui";'
-                         ' Reglages.valeurs = v; ')
-        m.ACTIONS["page"] = (notifications + m.ACTIONS["page"] + "; "
-                             + plus_tard(300, 'Etat.lirePage(); ' + geste + '; console.log("VUE " + Etat.vueActive'
+        m.ACTIONS["page"] = ('Etat.ouvrirControle(nom, "systeme"); '
+                             + plus_tard(300, 'Etat.lirePage(); ' + geste + '; console.log("VUE " + Etat.controleSection'
                                               ' + " " + Etat.pageSys)') + "; "
                              + plus_tard(2800, mesurer))
         m.ATTENTE = 3200
@@ -131,16 +126,16 @@ class Repos(unittest.TestCase):
             self.fail(j[-1500:])
         return json.loads(trouve.group(1)).split(), j
 
-    def test_releve_en_file_oublie_quand_l_ile_se_ferme(self):
-        # La demande en file ne relance pas « systeme » à la fin du relevé en cours : l'île est fermée
-        appels, j = self.demande_en_file("Etat.fermer()")
-        self.assertIn("VUE systeme false", j)
+    def test_releve_en_file_oublie_quand_le_centre_se_ferme(self):
+        # La demande en file ne relance pas « systeme » à la fin du relevé en cours : le Centre est fermé
+        appels, j = self.demande_en_file("Etat.fermerControle()")
+        self.assertIn("VUE accueil false", j)
         self.assertEqual(appels.count("systeme"), 1, appels)
 
-    def test_releve_en_file_oublie_sur_une_page_sans_releve(self):
-        # Passage sur Notifications (aucun relevé de page) : pas de « systeme » de plus non plus
-        appels, j = self.demande_en_file('Etat.aller("notifications")')
-        self.assertIn("VUE notifications false", j)
+    def test_releve_en_file_oublie_sur_un_tiroir_sans_releve(self):
+        # Passage sur Son (aucun relevé de tiroir) : pas de « systeme » de plus non plus
+        appels, j = self.demande_en_file('Etat.allerControle("son")')
+        self.assertIn("VUE son false", j)
         self.assertEqual(appels.count("systeme"), 1, appels)
 
 

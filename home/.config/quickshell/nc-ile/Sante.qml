@@ -18,8 +18,8 @@ Item {
     readonly property var temps: m.temps.slice().sort((a, b) => ordre.indexOf(a.id) - ordre.indexOf(b.id))
     readonly property var fans: m.fans
     readonly property bool aCharge: m.cpu !== undefined
-    // Relevé seulement quand la page est vraiment affichée (même garde que la page Batterie : à sa création dans un
-    // Loader, elle se croit visible le temps d'une image) et l'écran allumé
+    // Relevé seulement quand la page est vraiment affichée (à sa création dans un Loader, elle se croit visible le temps
+    // d'une image) et l'écran allumé
     property bool affichee: false
     onVisibleChanged: if (visible) attente.restart(); else { attente.stop(); affichee = false }
     Timer { id: attente; interval: 150; onTriggered: sa.affichee = sa.visible }

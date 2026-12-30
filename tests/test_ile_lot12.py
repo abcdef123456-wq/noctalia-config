@@ -48,10 +48,10 @@ class LotIle12(unittest.TestCase):
         self.assertRegex(install, r"GENERIC=\([^)]*\bsound-theme-freedesktop\b")
 
     def test_micro_pas_encore_lie_est_neutre(self):
-        son = lire("Son.qml")
+        son = lire("ControleAudio.qml")
         self.assertIn("readonly property bool lie:", son)
-        self.assertRegex(son, r'mic\.lie && mic\.coupe \? Couleurs\.rouge')
-        self.assertRegex(son, r'!mic\.lie \? "…"')
+        self.assertRegex(son, r'color: !carteMicro\.lie \? vue\.secondaire')
+        self.assertIn("enabled: carteMicro.lie", son)
 
     def test_veilleur_presse_papiers_relance_et_sans_stderr(self):
         pp = lire("PressePapiers.qml")

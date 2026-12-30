@@ -49,7 +49,6 @@ class Source(unittest.TestCase):
         sections = re.search(r"sections: \(\{(.*?)\}\)", (QML / "ReglagesIle.qml").read_text(), re.S).group(1)
         for s in re.findall(r':\s*"([^"]+)"', sections) + ["Île"]:
             self.assertTrue(demandee(s), "ReglagesIle : section inconnue : " + s)
-        self.assertIn('"nc-reglages", "fenetre"', (QML / "Systeme.qml").read_text())
 
     def test_page_sante_ouvre_la_section_des_deux_reglages_de_chaleur(self):
         """Le ⚙ de la page Santé ouvre la section qui contient CHALEUR_ALERTE ET IA_CHALEUR."""
@@ -114,14 +113,14 @@ class HorsEcran(unittest.TestCase):
         j = self.lancer('''
             Timer { interval: 100; running: true; onTriggered: {
                 var c = Qt.createComponent("ReglagesIle.qml"); verifier(c.status === Component.Ready, c.errorString())
-                var vues = ["charge", "son", "claude", "systeme", "meteo", "concentration"]
+                var vues = ["sante", "claude", "notifications", "terminal", "concentration"]
                 for (var i = 0; i < vues.length; i++) cliquer(c.createObject(w.contentItem, { vue: vues[i] }))
                 attente.start() } }
             Timer { id: attente; interval: 1200; onTriggered: { console.log("FINI"); Qt.exit(0) } }
         ''')
         self.assertCountEqual([l for l in j if "nc-reglages" in l], [
-            "nc-reglages fenetre Énergie", "nc-reglages fenetre Son et luminosité", "nc-reglages fenetre Agents IA (coucou)",
-            "nc-reglages fenetre Mises à jour", "nc-reglages fenetre Île", "nc-reglages fenetre Île"], j)
+            "nc-reglages fenetre Île", "nc-reglages fenetre Agents IA (coucou)", "nc-reglages fenetre Notifications",
+            "nc-reglages fenetre Terminal", "nc-reglages fenetre Île"], j)
 
 
 if __name__ == "__main__":

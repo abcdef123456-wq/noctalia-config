@@ -137,6 +137,7 @@ CapsuleIle {
                     text: Etat.meteo.temp + "°"; color: sakura.secondaire; font.pixelSize: 12
                 }
             }
+            TemoinsIle { anchors.verticalCenter: parent.verticalCenter; visible: presents && sakura.largeurMax >= 220 }
             BoutonSakura {
                 id: bouclierVpn
                 objectName: "nc-sakura-vpn"

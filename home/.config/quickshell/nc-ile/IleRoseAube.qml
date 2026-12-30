@@ -233,6 +233,7 @@ CapsuleIle {
                 font.family: PetalePanneaux.corps; font.pixelSize: 11
             }
         }
+        TemoinsIle { anchors.verticalCenter: parent.verticalCenter; visible: presents && !aube.etroite }
     }
     ControleAction {
         x: reperes.x; y: 0; width: reperes.width; height: aube.hauteurRepos
