@@ -37,14 +37,6 @@ Item {
         cadre: Qt.rect(-2, 0, chaine.pas + 4, 28); finesse: 2
         contenu: Relief.sommet(rang % 5, chaine.pas / 2, 27.5, 20, chaine.pas / 2 + 1, chaine.pas / 2 + 1, teintes, 31 + rang * 7)
     }
-    component Numero: Text {
-        property var bureau
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: 25 - baselineOffset
-        visible: chaine.bureaux.montreNom(bureau)
-        text: chaine.bureaux.nom(bureau); textFormat: Text.PlainText
-        font: mesure.font
-    }
 
     Item {
         visible: chaine.affiche >= 0
@@ -69,13 +61,19 @@ Item {
                 rang: cel.index
                 teintes: cel.survole ? Object.assign({}, base, { bord: Relief.hexa(c.encre) }) : base
             }
-            Numero { bureau: cel.modelData; color: chaine.sur(cel.occupe ? c.melange(chaine.roche, chaine.ombre, .7) : chaine.pierre) }
-            Item {
-                anchors.fill: parent
+            Sommet {
+                id: soleil
+                rang: cel.index; teintes: chaine.eclaire(cel.ton)
                 opacity: cel.allume ? 1 : 0; visible: opacity > 0
                 Behavior on opacity { enabled: chaine.bureaux.mouv.actif; NumberAnimation { duration: chaine.bureaux.mouv.dureeCourte } }
-                Sommet { rang: cel.index; teintes: chaine.eclaire(cel.ton) }
-                Numero { bureau: cel.modelData; color: chaine.sur(cel.ton) }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 25 - baselineOffset
+                visible: chaine.bureaux.montreNom(cel.modelData)
+                text: chaine.bureaux.nom(cel.modelData); textFormat: Text.PlainText
+                font: mesure.font
+                color: chaine.sur(soleil.opacity > .5 ? cel.ton : cel.occupe ? c.melange(chaine.roche, chaine.ombre, .7) : chaine.pierre)
             }
             BureauZone { id: zone; anchors.fill: parent; bureaux: chaine.bureaux; bureau: cel.modelData }
         }
