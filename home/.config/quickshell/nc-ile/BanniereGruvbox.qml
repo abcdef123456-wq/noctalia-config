@@ -64,17 +64,19 @@ Item {
 
             Flow {
                 id: touches
-                // Une rangée trop longue pour la largeur de la plaque se centre sous le coffret
+                // Une rangée trop longue pour la largeur de la plaque se centre sous le coffret ; plus longue encore (autre police),
+                // elle s’écrit plus petit
+                readonly property int marge: p.banniere.boutons.length > 4 ? 14 : 22
                 readonly property real besoin: {
                     let s = -4
-                    for (let i = 0; i < choix.count; i++) s += (choix.itemAt(i)?.width ?? 0) + 4
+                    for (let i = 0; i < p.banniere.boutons.length; i++) s += Math.ceil(jauge.advanceWidth(p.banniere.boutons[i].text)) + marge + 4
                     return s
                 }
+                FontMetrics { id: jauge; font.family: p.police; font.weight: Font.DemiBold; font.pixelSize: 14 }
                 visible: p.banniere.boutons.length > 0
-                x: besoin <= 288 ? 102 : Math.max(12, Math.round(200 - besoin / 2)); width: 388 - x; spacing: 4
+                x: besoin <= 288 ? 102 : Math.max(12, Math.round(200 - besoin / 2)); width: 398 - x; spacing: 4
                 y: p.haut + p.coffre - (1 - p.sorties) * height
                 Repeater {
-                    id: choix
                     model: p.banniere.boutons
                     Item {
                         id: touche
@@ -83,7 +85,7 @@ Item {
                         // Un ou deux choix : le premier est mis en avant
                         readonly property bool pleine: index === 0 && p.banniere.boutons.length < 3
                         readonly property color ton: pleine ? p.accent : p.facade
-                        width: Math.min(libelle.implicitWidth + 22, 378); height: 25
+                        width: Math.min(Math.ceil(libelle.implicitWidth) + touches.marge, 378); height: 25
                         Rectangle { y: -8; width: parent.width; height: zone.pressed ? 31 : 33; radius: 4; color: p.mel(touche.ton, p.fonce, .58) }
                         Rectangle { y: -8; width: parent.width; height: zone.pressed ? 29 : 30; radius: 4; color: survol.hovered ? p.mel(touche.ton, "white", .82) : touche.ton }
                         Rectangle {          // l’ombre du coffret
@@ -91,7 +93,7 @@ Item {
                             gradient: Gradient { GradientStop { position: 0; color: Qt.alpha(p.fonce, .38) } GradientStop { position: 1; color: Qt.alpha(p.fonce, 0) } }
                         }
                         Mot { id: libelle; y: zone.pressed ? 0 : 1; height: 22; anchors.horizontalCenter: parent.horizontalCenter; verticalAlignment: Text.AlignVCenter
-                              width: Math.min(implicitWidth, parent.width - 16); text: touche.modelData.text; font.family: p.police; font.pixelSize: 14; font.weight: Font.DemiBold
+                              width: Math.min(implicitWidth, parent.width - 12); text: touche.modelData.text; font.family: p.police; font.pixelSize: touches.besoin > 380 ? 12 : 14; font.weight: Font.DemiBold
                               color: touche.pleine ? PetalePanneaux.surAccent : p.fonce }
                         HoverHandler { id: survol }
                         MouseArea { id: zone; anchors.fill: parent; onClicked: p.banniere.agir(touche.modelData) }
