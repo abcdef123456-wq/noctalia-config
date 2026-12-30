@@ -2,14 +2,16 @@
 « themes », la recherche et le raccourci. Hors écran (vrai qs lancé par « qs -p », HOME et XDG_* isolés, faux nc-reglages qui
 note ses arguments, vraies touches par QtTest) : nombre de cartes impair (5, ou 3 si l'écran est étroit), carte du milieu plus
 grande, carte du thème actif au milieu, flèches, Entrée = « set STYLE <nom> » (liste d'arguments), Échap = rien n'est changé,
-liste vide = aucune carte et aucune commande. Sauté sans Quickshell."""
+liste vide = aucune carte et aucune commande. Sauté sans Quickshell. Vraie île dans la carte : une image par thème, à jour."""
 import json
 import re
+import runpy
 import shutil
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tests import _ile_hors_ecran as H
 
@@ -66,10 +68,13 @@ class Sources(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("qs"), "Quickshell requis")
 class HorsEcran(unittest.TestCase):
-    def lancer(self, corps, themes=THEMES, largeur=1600, faux=FAUX):
+    def lancer(self, corps, themes=THEMES, largeur=1600, faux=FAUX, images=()):
         with tempfile.TemporaryDirectory(prefix="nc-choixtheme-") as d:
             root = H.preparer(d, ("Couleurs", "Texte", "Ico", "MiniDisposition", "PetalePanneaux"),
                               extra={"ChoixTheme.qml": fenetre_hors_ecran(largeur)}, singletons=("PetalePanneaux",))
+            (root / "assets/iles").mkdir(parents=True)
+            for nom in images:
+                shutil.copy2(QML / "assets/iles/nord.png", root / "assets/iles" / (nom + ".png"))
             bin_ = root / "home/.local/bin"
             bin_.mkdir(parents=True)
             H.faux(root, "nc-reglages", faux.replace("@ROOT@", str(root)))
@@ -195,12 +200,25 @@ class HorsEcran(unittest.TestCase):
         themes = [dict(t, miniature="/tmp/a #b/c%d.jpg") if t["nom"] == "gamma" else t for t in THEMES]
         j = self.lancer(self.ATTENDRE + '''
                 var mid = trouver(fen.contentItem, "nc-themes-centre-2"), src = ""
-                function chercher(o) { if (o.source !== undefined && String(o.source) !== "") src = String(o.source); for (var i = 0; i < o.children.length; i++) chercher(o.children[i]) }
+                function chercher(o) { if (o.source !== undefined && String(o.source) !== "" && o.objectName !== "nc-themes-ile") src = String(o.source); for (var i = 0; i < o.children.length; i++) chercher(o.children[i]) }
                 chercher(mid)
                 verifier(src.indexOf("%23b/c%25d.jpg") > 0 && src.indexOf("#") < 0, "« # » et « % » encodés (Qt garde l'espace) : " + src)
                 console.log("FINI"); Qt.exit(0)
             } }
         ''', themes=themes)
+        self.assertEqual(j, [])
+
+    def test_vraie_ile_du_theme_sinon_mini_pilule(self):
+        j = self.lancer(self.ATTENDRE + '''
+                var mid = trouver(fen.contentItem, "nc-themes-centre-2"), autre = trouver(fen.contentItem, "nc-themes-autre-1")
+                var ile = trouver(mid, "nc-themes-ile"), bureau = ile.parent
+                verifier(ile.status === Image.Ready && !trouver(mid, "nc-themes-pilule").visible, "gamma a son image : pas de mini-pilule")
+                verifier(Math.abs(ile.x + ile.width / 2 - bureau.width / 2) < 1 && ile.width > 60 && ile.width < bureau.width
+                         && Math.abs(ile.width / ile.height - ile.implicitWidth / ile.implicitHeight) < 0.01, "île centrée, sans déformation")
+                verifier(trouver(autre, "nc-themes-pilule").visible && trouver(autre, "nc-themes-ile").width === 0, "beta, sans image : mini-pilule")
+                console.log("FINI"); Qt.exit(0)
+            } }
+        ''', images=("gamma",))
         self.assertEqual(j, [])
 
     def test_liste_vide_aucune_carte_aucune_commande(self):
@@ -221,6 +239,43 @@ class PoliceEnListe(unittest.TestCase):
         self.assertIn("font.family: ct.police(c.t)", qml)
         self.assertIn('var liste = ct.rv(t, "ILE_POLICE", "").split(","), installees = Qt.fontFamilies()', qml)
         self.assertIn('if (n !== "" && installees.indexOf(n) >= 0) return n', qml)
+
+
+class ImagesDesIles(unittest.TestCase):
+    """assets/iles : la pilule de chaque thème, faite par outils/rendu-ile.py ; son empreinte est écrite dans le PNG."""
+    def setUp(self):
+        self.outil = runpy.run_path(str(REPO / "outils/rendu-ile.py"))
+
+    def test_chaque_theme_qui_a_son_ile_a_son_image(self):
+        themes = {f.stem for f in (REPO / "home/.local/share/nc/themes").glob("*.json")}
+        avec_ile = themes & set(re.findall(r'Couleurs\.themeActif === "([\w-]+)"', lire("PetalePanneaux.qml")))
+        self.assertEqual(set(self.outil["PILULES"]), avec_ile, "PILULES dans outils/rendu-ile.py")
+        self.assertEqual({f.stem for f in (QML / "assets/iles").iterdir()}, avec_ile)
+        for f in (QML / "assets/iles").iterdir():
+            self.assertTrue(self.outil["png_valide"](f), f.name + " : coin transparent")
+
+    @unittest.skipUnless(shutil.which("qs"), "Quickshell requis pour refaire les images")
+    def test_images_a_jour(self):
+        self.assertEqual(sorted(self.outil["cartes_a_refaire"]()), [], "île changée, image à refaire : outils/rendu-ile.py "
+                         "--sortie /tmp/iles cartes && cp /tmp/iles/*.png home/.config/quickshell/nc-ile/assets/iles/")
+
+    def test_une_ile_changee_demande_son_image(self):
+        with tempfile.TemporaryDirectory(prefix="nc-choixtheme-") as d:
+            copie = Path(d) / "nc-ile"
+            shutil.copytree(QML, copie)
+            a_refaire = self.outil["cartes_a_refaire"]
+            with patch.dict(a_refaire.__globals__, QML=copie):
+                for fichier, attendu in (("IleNord.qml", {"nord"}), ("CadreKanagawa.qml", {"nord", "kanagawa"}),
+                                         ("PetalePanneaux.qml", set(self.outil["PILULES"]))):
+                    (copie / fichier).write_text((copie / fichier).read_text() + "// retouche\n")
+                    self.assertEqual(set(a_refaire()), attendu, fichier)
+
+    def test_la_copie_a_photographier_se_prepare(self):
+        """Sans rendu : l'heure figée se pose encore dans Etat.qml."""
+        with tempfile.TemporaryDirectory(prefix="nc-choixtheme-") as d:
+            ile = self.outil["preparer"](Path(d), "carte", None, None)
+            self.assertIn("new Date(2026, 0, 1, 12, 30)", (ile / "Etat.qml").read_text())
+
 
 class RegleDeFenetre(unittest.TestCase):
     def test_flottante_centree_limitee_a_quickshell(self):
