@@ -380,7 +380,7 @@ show_caps_lock = true
             self.assertEqual((r.returncode, r.stderr), (0, ""))
             texte = (self.home / ".config/noctalia/zx-verrou.toml").read_text()
             return texte, tomllib.loads(texte)["lockscreen_widgets"]["widget"], tomllib.loads(reglages.read_text())["lockscreen_widgets"]["widget"]
-        avant, _, mien = lancer("noctalia")
+        avant, _, mien = lancer("sans-verrou")
         self.assertNotIn("box_width", avant)
         self.assertEqual((mien["h"]["cx"], mien["h"]["cy"], mien["m"]["settings"]["input_opacity"]), (800.0, 300.0, 0.5), "ton réglage est gardé")
         (self.greffon / "verrou-essai.luau").write_text(THEME_LUA)
@@ -391,7 +391,7 @@ show_caps_lock = true
         for ou in (pose, mien):
             self.assertEqual([ou["h"][c] for c in ("cx", "cy", "box_width", "box_height")], [320.0, 440.0, 340.0, 880.0])
             self.assertEqual((ou["m"]["settings"]["input_opacity"], ou["m"]["settings"]["show_media"]), (0.0, False))
-        apres, _, mien = lancer("noctalia")
+        apres, _, mien = lancer("sans-verrou")
         self.assertEqual(apres, avant)
         self.assertEqual((mien["h"]["box_width"], mien["h"]["box_height"], mien["m"]["settings"]["input_opacity"]), (640.0, 280.0, 0.35))
         self.assertFalse(mien["m"]["settings"]["show_caps_lock"], "ton réglage, que le thème ne touchait pas, est gardé")
