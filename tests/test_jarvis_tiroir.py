@@ -192,9 +192,9 @@ class JarvisChatTiroir(unittest.TestCase):
             (root / "qml/Agents.qml").write_text(
                 'pragma Singleton\nimport QtQuick\nQtObject { property var ias: ({ assistant: { couleur: "#10b981" } }) }\n'
             )
-            singletons = {"Etat", "Reglages", "Agents", "Partage", "Mouvement", "Couleurs", "AssistantEtat", "PetalePanneaux"}
+            singletons = {"Cadence", "Etat", "Reglages", "Agents", "Partage", "Mouvement", "Couleurs", "AssistantEtat", "PetalePanneaux"}
             noms = [
-                "Etat", "Reglages", "Agents", "Partage", "Mouvement", "Couleurs", "AssistantEtat", "PetalePanneaux",
+                "Cadence", "CadenceFenetre", "Ressort", "Etat", "Reglages", "Agents", "Partage", "Mouvement", "Couleurs", "AssistantEtat", "PetalePanneaux",
                 "LanceurFondu", "JarvisChat", "JarvisBouton", "JarvisChamp", "JarvisResultat",
                 "Assistant", "AssistantReglages", "AssistantCommande",
                 "AssistantOrbe", "AssistantPieces", "Texte", "Ico", "BoutonReglages", "Etincelle", "Pas",

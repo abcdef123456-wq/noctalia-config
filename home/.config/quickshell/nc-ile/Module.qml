@@ -8,8 +8,8 @@ Rectangle {
     signal appuiLong()
     color: Couleurs.carte
     radius: Couleurs.rayon(24, width, height)
-    scale: zone.pressed && cliquable ? 0.97 : 1
-    Behavior on scale { SpringAnimation { spring: 6; damping: 0.45 } }
+    scale: ressort.valeur
+    Ressort { id: ressort; cible: zone.pressed && cliquable ? 0.97 : 1; raideur: 6; amorti: 0.45 }
     MouseArea {
         id: zone
         anchors.fill: parent

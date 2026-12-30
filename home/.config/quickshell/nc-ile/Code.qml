@@ -29,6 +29,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: code
+    CadenceFenetre {}
     signal fermer()
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
@@ -365,8 +366,8 @@ PanelWindow {
         x: Math.round((code.largeurEcran - width) / 2); y: Math.round((code.hauteurEcran - height) * 0.4)
         width: code.largeurCarte; height: code.hauteurCarte
         // Entrée : un petit ressort de 0,94 à 1 pendant le fondu de Hyprland ; direct en sobre
-        scale: code.entree ? 1 : 0.94
-        Behavior on scale { enabled: !Reglages.sobre && code.ressortEntree; SpringAnimation { spring: 4; damping: 0.32; epsilon: 0.001 } }
+        scale: ressortCarte.valeur
+        Ressort { id: ressortCarte; cible: code.entree ? 1 : 0.94; raideur: 4; amorti: 0.32; epsilon: 0.001; anime: !Reglages.sobre && code.ressortEntree }
         // Contour aux couleurs de l'île (ILE_CONTOUR : dégradé de l'accent, discret, aucun)
         Rectangle {
             anchors.fill: fondVerre; anchors.margins: -1.5; radius: fondVerre.radius + 1.5
@@ -508,10 +509,10 @@ PanelWindow {
                     z: -1
                     visible: liste.currentItem !== null
                     width: liste.width; height: liste.currentItem ? liste.currentItem.height : 0
-                    y: liste.currentItem ? liste.currentItem.y : 0
+                    y: ressortChoix.valeur
                     radius: Couleurs.rayon(12, width, height)
                     color: Qt.alpha(Couleurs.accent, 0.22)
-                    Behavior on y { enabled: !Reglages.sobre; SpringAnimation { spring: 5; damping: 0.4; epsilon: 0.5 } }
+                    Ressort { id: ressortChoix; cible: liste.currentItem ? liste.currentItem.y : 0; raideur: 5; amorti: 0.4; epsilon: 0.5; anime: !Reglages.sobre }
                 }
             }
             // Première ouverture : une phrase pour se lancer (disparaît dès qu'un projet a été ouvert)

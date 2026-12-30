@@ -110,7 +110,7 @@ class FondVivantHorsEcran(unittest.TestCase):
     def executer(self, fichiers, shell, etat="", delai=10):
         with tempfile.TemporaryDirectory(prefix="nc-fond-") as d:
             root = Path(d); q = root / "qml"; q.mkdir(); (root / "runtime").mkdir(mode=0o700)
-            for nom in ("Lueurs.qml", "Lueur.qml", "Gouttes.qml"):
+            for nom in ("Lueurs.qml", "Lueur.qml", "Gouttes.qml", "Cadence.qml", "CadenceFenetre.qml"):
                 shutil.copy2(QML / nom, q / nom)
             for nom, texte in fichiers.items():
                 (q / nom).write_text(texte)
@@ -118,8 +118,8 @@ class FondVivantHorsEcran(unittest.TestCase):
             (q / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { function val(k, d) { return d } }\n')
             (q / "Etat.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property bool ecranVu: true; property bool jeu: false; property bool joue: true\n'
                                         ' property var meteo: ({ code: 63 }); property string dossierSession: "' + str(root / "runtime") + '"\n' + etat + ' }\n')
-            noms = ["Couleurs", "Reglages", "Etat", "Lueurs", "Lueur", "Gouttes"] + [n[:-4] for n in fichiers]
-            (q / "qmldir").write_text("\n".join(("singleton " if n in ("Couleurs", "Reglages", "Etat") else "") + n + " 1.0 " + n + ".qml" for n in noms))
+            noms = ["Couleurs", "Reglages", "Etat", "Cadence", "CadenceFenetre", "Lueurs", "Lueur", "Gouttes"] + [n[:-4] for n in fichiers]
+            (q / "qmldir").write_text("\n".join(("singleton " if n in ("Couleurs", "Reglages", "Etat", "Cadence") else "") + n + " 1.0 " + n + ".qml" for n in noms))
             (q / "shell.qml").write_text('''import QtQuick
 import QtQuick.Window
 import Quickshell

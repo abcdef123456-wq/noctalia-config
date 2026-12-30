@@ -10,6 +10,7 @@ import Quickshell.Hyprland
 
 PanelWindow {
     id: w
+    CadenceFenetre {}
     screen: Quickshell.screens.find(s => Hyprland.focusedMonitor && s.name === Hyprland.focusedMonitor.name) || Quickshell.screens[0]
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore

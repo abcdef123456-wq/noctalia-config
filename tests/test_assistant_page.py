@@ -23,7 +23,7 @@ class PageAssistant(unittest.TestCase):
             if configuration is not None:
                 (root / "catalogue.json").write_text(json.dumps(configuration))
             noms = ["Assistant.qml", "AssistantEtat.qml", "Defilement.qml", "Texte.qml", "Ico.qml",
-                    "Etincelle.qml", "Pas.qml", "LogoAssistant.qml", "Couleurs.qml", "AssistantReglages.qml", "JarvisBouton.qml", "JarvisChamp.qml", "AssistantCommande.qml", "AssistantOrbe.qml", "AssistantPieces.qml", "JarvisResultat.qml", "JarvisEtat.qml"]
+                    "Etincelle.qml", "Pas.qml", "LogoAssistant.qml", "Couleurs.qml", "AssistantReglages.qml", "JarvisBouton.qml", "JarvisChamp.qml", "AssistantCommande.qml", "AssistantOrbe.qml", "AssistantPieces.qml", "JarvisResultat.qml", "JarvisEtat.qml", "Ressort.qml"]
             mocks_compact = []
             if compact:
                 noms += ["Compact.qml", "PetalePanneaux.qml"]

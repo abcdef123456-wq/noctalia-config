@@ -77,8 +77,8 @@ class FicheEditable(unittest.TestCase):
             (q / "Reglages.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject {property bool en: false; property bool sobre: false;'
                                             f' property bool iaCoupee: {"true" if ia_coupee else "false"};'
                                             ' function t(fr,en){return fr} function val(k,d){return k === "IA_MODE" ? ' + mode + ' : d}}')
-            (q / "qmldir").write_text("\n".join(("singleton " if n in ("Reglages", "Couleurs", "Raccourcis", "Gabarit") else "") + n + " 1.0 " + n + ".qml"
-                                                for n in ("Reglages", "Couleurs", "Raccourcis", "Gabarit", "Fiche", "Texte", "Ico", "Defilement", "GroupeTouches")))
+            (q / "qmldir").write_text("\n".join(("singleton " if n in ("Cadence", "Reglages", "Couleurs", "Raccourcis", "Gabarit") else "") + n + " 1.0 " + n + ".qml"
+                                                for n in ("Cadence", "CadenceFenetre", "Ressort", "Reglages", "Couleurs", "Raccourcis", "Gabarit", "Fiche", "Texte", "Ico", "Defilement", "GroupeTouches")))
             (root / "catalogue.json").write_text(json.dumps(catalogue(), ensure_ascii=False))
             b = root / ".local/bin"; b.mkdir(parents=True)
             (b / "nc-reglages").write_text(FAUX); (b / "nc-reglages").chmod(0o755)

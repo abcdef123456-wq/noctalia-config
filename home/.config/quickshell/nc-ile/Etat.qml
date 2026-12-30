@@ -573,7 +573,16 @@ Singleton {
     // La pendule s'arrête quand personne ne voit l'île, et redonne l'heure juste tout de suite au réveil. Le minuteur
     // (et le Pomodoro) garde sa fin en heure absolue (Date.now) mais sa fin est détectée par cette pendule : elle
     // continue tant qu'un minuteur court, pour que la sonnerie et la notification partent à l'heure.
-    Timer { interval: 1000; running: etat.ecranVu || etat.minuteurFin > 0; repeat: true; triggeredOnStart: true; onTriggered: etat.majHeure() }
+    // Une horloge de Quickshell, pas un Timer QML : tant qu'une animation court sans fenêtre dessinée (écran éteint, jeu en
+    // plein écran), Qt n'avance plus aucun Timer QML. Relancer « battement » les remet tous à l'heure : chaque seconde, et
+    // chaque minute quand personne ne voit l'île.
+    readonly property bool penduleActive: ecranVu || minuteurFin > 0
+    onPenduleActiveChanged: if (penduleActive) majHeure()
+    SystemClock {
+        precision: etat.penduleActive ? SystemClock.Seconds : SystemClock.Minutes
+        onDateChanged: { battement.restart(); if (etat.penduleActive) etat.majHeure() }
+    }
+    PauseAnimation { id: battement; duration: 1 }
     // En anglais : noms de Reglages.locale (0 = dimanche, comme getDay())
     readonly property var jours: Reglages.en ? [0, 1, 2, 3, 4, 5, 6].map(i => Reglages.locale.dayName(i, Locale.LongFormat))
                                              : ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"]
@@ -975,23 +984,23 @@ Singleton {
     // Écran éteint ou session verrouillée : jamais.
     readonly property bool barresAffichees: joue && ecranVu && ecranOuvert !== "" && !recherche && vueActive === "musique" && !PetalePanneaux.actif
     property real dernierSon: 0
-    // 30 images/s, sans animation entre deux pas (une animation de 70 ms à chaque pas faisait redessiner l'île à 165 Hz)
+    // Au rythme de Pas.qml, sans animation entre deux pas (une animation de 70 ms à chaque pas faisait redessiner l'île à 165 Hz)
     Timer {
-        interval: 33; repeat: true
+        interval: Cadence.pas; repeat: true
         running: etat.barresAffichees && etat.maintenant.getTime() - etat.dernierSon > 1500 && !Reglages.sobre
         property real t: 0
         onTriggered: {
-            t += 0.165
+            t += interval * 0.005
             var b = []
             for (let i = 0; i < 5; i++) b.push(0.25 + 0.22 * Math.sin(t + i * 1.3) + 0.12 * Math.sin(t * 1.7 + i))
             etat.bandes = b
         }
     }
-    // cava (analyse du son, 30 fois par seconde) : seulement quand l'onde se voit (page Musique ouverte ; la pilule d'une
+    // cava (analyse du son, au même rythme) : seulement quand l'onde se voit (page Musique ouverte ; la pilule d'une
     // ligne n'en a plus), pas en Économie ni sans effets ; l'onde reste alors immobile
     Process {
         running: etat.barresAffichees && !Reglages.sobre
-        command: ["sh", "-c", "f=\"${XDG_RUNTIME_DIR:-/tmp}/nc-ile-cava.conf\"; printf '[general]\\nbars = 10\\nframerate = 30\\n[input]\\nmethod = pipewire\\nsource = auto\\n[output]\\nmethod = raw\\nraw_target = /dev/stdout\\ndata_format = ascii\\nascii_max_range = 100\\nbar_delimiter = 59\\nframe_delimiter = 10\\n' > \"$f\"; exec cava -p \"$f\""]
+        command: ["sh", "-c", "f=\"${XDG_RUNTIME_DIR:-/tmp}/nc-ile-cava.conf\"; printf '[general]\\nbars = 10\\nframerate = " + Math.round(1000 / Cadence.pas) + "\\n[input]\\nmethod = pipewire\\nsource = auto\\n[output]\\nmethod = raw\\nraw_target = /dev/stdout\\ndata_format = ascii\\nascii_max_range = 100\\nbar_delimiter = 59\\nframe_delimiter = 10\\n' > \"$f\"; exec cava -p \"$f\""]
         stdout: SplitParser {
             onRead: data => {
                 var v = data.split(";")

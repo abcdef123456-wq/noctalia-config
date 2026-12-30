@@ -21,6 +21,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: fiche
+    CadenceFenetre {}
     signal fermer()
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
@@ -559,9 +560,9 @@ PanelWindow {
             }
             Rectangle {
                 width: 16; height: 16; radius: 8; y: 2
-                x: interrupteur.allume ? interrupteur.width - width - 2 : 2
+                x: ressortBille.valeur
                 color: "#ffffff"                         // blanche, comme sur l'iPhone
-                Behavior on x { enabled: !Reglages.sobre; SpringAnimation { spring: 3.4; damping: 0.36 } }
+                Ressort { id: ressortBille; cible: interrupteur.allume ? interrupteur.width - 18 : 2; raideur: 3.4; amorti: 0.36; anime: !Reglages.sobre }
             }
             MouseArea {
                 objectName: "nc-fiche-interrupteur-" + ligne.r.cle

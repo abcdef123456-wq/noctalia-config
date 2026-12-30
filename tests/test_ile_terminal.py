@@ -313,14 +313,14 @@ class Banc(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nc-terminal-") as d:
             root = Path(d)
             (root / "run").mkdir(mode=0o700)
-            for nom in ("Terminal", "PageTerminal", "Texte", "Ico", "Module", "Couleurs"):
+            for nom in ("Terminal", "PageTerminal", "Texte", "Ico", "Module", "Ressort", "Couleurs"):
                 shutil.copy2(QML / (nom + ".qml"), root)
             (root / "Etat.qml").write_text(STUB_ETAT % (root / "run"))
             (root / "Reglages.qml").write_text(STUB_REGLAGES)
             (root / "Partage.qml").write_text("pragma Singleton\nimport QtQuick\nQtObject { property bool silence: false }")
             singletons = ("Terminal", "Etat", "Reglages", "Couleurs", "Partage")
             (root / "qmldir").write_text("\n".join(("singleton " if n in singletons else "") + n + " 1.0 " + n + ".qml"
-                                                   for n in singletons + ("PageTerminal", "Texte", "Ico", "Module")))
+                                                   for n in singletons + ("PageTerminal", "Texte", "Ico", "Module", "Ressort")))
             (root / "shell.qml").write_text(ENTETE % (root / "run", os.getpid()) + textwrap.indent(textwrap.dedent(scenario), " " * 8) + PIED)
             journal = Path(os.environ["NC_TEST_JOURNAL"])
             avant = journal.read_text()

@@ -107,8 +107,8 @@ class EspaceDeCode(unittest.TestCase):
             (q / "Agents.qml").write_text(FAUX_AGENTS); (q / "Etat.qml").write_text(FAUX_ETAT); (q / "Partage.qml").write_text(FAUX_PARTAGE)
             if partage:
                 (q / "Partage.qml").write_text(FAUX_PARTAGE.replace("property int sessions: 0", "property int sessions: %d" % partage))
-            (q / "qmldir").write_text("\n".join(("singleton " if n in ("Reglages", "Couleurs", "Mouvement", "Agents", "Etat", "Partage") else "") + n + " 1.0 " + n + ".qml"
-                                                for n in ("Reglages", "Couleurs", "Mouvement", "Agents", "Etat", "Partage", "LanceurFondu", "Code", "CodeProjet", "CodeApercu", "CodeAgent", "CodeAction", "CodeAide", "CodeChoixNouveau", "CodeReglages", "CodeReglageLigne", "CodeModeles", "PastilleChoix", "CodeDepot", "Texte", "Ico")))
+            (q / "qmldir").write_text("\n".join(("singleton " if n in ("Cadence", "Reglages", "Couleurs", "Mouvement", "Agents", "Etat", "Partage") else "") + n + " 1.0 " + n + ".qml"
+                                                for n in ("Cadence", "CadenceFenetre", "Ressort", "Reglages", "Couleurs", "Mouvement", "Agents", "Etat", "Partage", "LanceurFondu", "Code", "CodeProjet", "CodeApercu", "CodeAgent", "CodeAction", "CodeAide", "CodeChoixNouveau", "CodeReglages", "CodeReglageLigne", "CodeModeles", "PastilleChoix", "CodeDepot", "Texte", "Ico")))
             b = root / ".local/bin"; b.mkdir(parents=True)
             (b / "nc-code").write_text(FAUX_NC_CODE); (b / "nc-code").chmod(0o755)
             (b / "nc-reglages").write_text(FAUX_NC_REGLAGES); (b / "nc-reglages").chmod(0o755)

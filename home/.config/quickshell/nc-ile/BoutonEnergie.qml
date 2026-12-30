@@ -13,8 +13,8 @@ Rectangle {
     height: 32; radius: Couleurs.rayon(16, width, height)
     opacity: actif ? 1 : 0.4
     color: zone.containsMouse && actif ? Qt.lighter(teinte, 1.12) : teinte
-    scale: zone.pressed && actif ? 0.95 : 1
-    Behavior on scale { SpringAnimation { spring: 6; damping: 0.45 } }
+    scale: ressort.valeur
+    Ressort { id: ressort; cible: zone.pressed && actif ? 0.95 : 1; raideur: 6; amorti: 0.45 }
     Row {
         id: ligne
         anchors.centerIn: parent; spacing: 6

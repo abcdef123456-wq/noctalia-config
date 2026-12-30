@@ -17,6 +17,7 @@ PanelWindow {
     exclusiveZone: 42
     color: "transparent"
     mask: Region {}
+    CadenceFenetre { seule: true }
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "nc-ile-bande"
 }

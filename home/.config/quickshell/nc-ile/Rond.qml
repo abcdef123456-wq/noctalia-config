@@ -15,8 +15,8 @@ Rectangle {
     width: taille; height: taille; radius: taille / 2
     color: actif ? couleur : (zone.containsMouse ? Couleurs.gris4 : Couleurs.gris3)
     Behavior on color { ColorAnimation { duration: 160 } }
-    scale: zone.pressed ? 0.9 : 1
-    Behavior on scale { SpringAnimation { spring: 6; damping: 0.4 } }
+    scale: ressort.valeur
+    Ressort { id: ressort; cible: zone.pressed ? 0.9 : 1; raideur: 6; amorti: 0.4 }
     Ico { anchors.centerIn: parent; nom: r.icone; taille: r.taille * 0.48; color: r.couleurIcone }
     MouseArea {
         id: zone

@@ -6,6 +6,7 @@ import "WidgetBarreActions.js" as Actions
 
 PanelWindow {
     id: fen
+    CadenceFenetre {}
     required property var barre
     required property var definitions
     required property string police

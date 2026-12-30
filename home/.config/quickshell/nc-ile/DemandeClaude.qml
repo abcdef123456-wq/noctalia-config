@@ -37,8 +37,8 @@ Item {
         color: principal ? (zb.containsMouse ? Qt.lighter(teinte, 1.12) : teinte)
                          : (zb.containsMouse ? Couleurs.gris4 : Couleurs.gris2)
         opacity: enabled ? 1 : 0.45
-        scale: zb.pressed ? 0.94 : 1
-        Behavior on scale { SpringAnimation { spring: 6; damping: 0.4 } }
+        scale: ressort.valeur
+        Ressort { id: ressort; cible: zb.pressed ? 0.94 : 1; raideur: 6; amorti: 0.4 }
         Texte { id: lb; anchors.centerIn: parent; text: parent.texte; font.pixelSize: 13; font.weight: Font.DemiBold
                 color: parent.principal ? "#ffffff" : Couleurs.texte; width: Math.min(implicitWidth, 180) }
         MouseArea { id: zb; anchors.fill: parent; hoverEnabled: true; onClicked: parent.clic() }

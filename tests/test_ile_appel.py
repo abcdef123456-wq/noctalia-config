@@ -193,7 +193,7 @@ class Banc(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nc-appel-") as d:
             root = Path(d)
             (root / "run").mkdir(mode=0o700)
-            for nom in ("Appel", "PageAppel", "Texte", "Ico", "Module", "Couleurs"):
+            for nom in ("Appel", "PageAppel", "Texte", "Ico", "Module", "Ressort", "Couleurs"):
                 shutil.copy2(QML / (nom + ".qml"), root)
             (root / "Etat.qml").write_text(STUB_ETAT)
             (root / "Reglages.qml").write_text(STUB_REGLAGES)
@@ -203,7 +203,7 @@ class Banc(unittest.TestCase):
             (root / "AssistantEtat.qml").write_text('pragma Singleton\nimport QtQuick\nQtObject { property string activitePilule: "" }')
             singletons = ("Appel", "Etat", "Reglages", "Couleurs", "Partage", "AssistantEtat")
             (root / "qmldir").write_text("\n".join(("singleton " if n in singletons else "") + n + " 1.0 " + n + ".qml"
-                                                   for n in singletons + ("PageAppel", "Texte", "Ico", "Module", "AppelSource", "NiveauMicro")))
+                                                   for n in singletons + ("PageAppel", "Texte", "Ico", "Module", "Ressort", "AppelSource", "NiveauMicro")))
             (root / "shell.qml").write_text(ENTETE + textwrap.indent(textwrap.dedent(scenario), " " * 8) + PIED)
             env = dict(os.environ, HOME=d, XDG_RUNTIME_DIR=str(root / "run"), XDG_CACHE_HOME=str(root / "cache"),
                        QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software")

@@ -48,6 +48,7 @@ Scope {
                     WlrLayershell.namespace: "nc-coin"
                     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
                     color: "transparent"
+                    CadenceFenetre { seule: true }
                     MouseArea {
                         anchors.fill: parent
                         hoverEnabled: true

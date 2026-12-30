@@ -11,6 +11,7 @@ import Quickshell.Wayland
 
 PanelWindow {
     id: ap
+    CadenceFenetre {}
     property bool montre: true               // faux : le cadre se fond (le rectangle reste où il était)
     property real rx: 0
     property real ry: 0
@@ -32,19 +33,19 @@ PanelWindow {
         objectName: "cadre"
         // Vrai une fois le premier placement fait : le cadre apparaît à sa place, il ne vient pas du coin de l'écran
         property bool anime: false
-        x: ap.rx - (ap.screen ? ap.screen.x : 0)
-        y: ap.ry - (ap.screen ? ap.screen.y : 0)
-        width: Math.max(0, ap.rw)
-        height: Math.max(0, ap.rh)
+        x: ressortX.valeur
+        y: ressortY.valeur
+        width: ressortL.valeur
+        height: ressortH.valeur
         radius: ap.arrondi
         color: Qt.rgba(Couleurs.accent.r, Couleurs.accent.g, Couleurs.accent.b, 0.20)
         border.width: 2
         border.color: Qt.rgba(Couleurs.accent.r, Couleurs.accent.g, Couleurs.accent.b, 0.75)
         opacity: ap.montre ? 1 : 0
-        Behavior on x { enabled: cadre.anime; SpringAnimation { spring: 3.4; damping: 0.4 } }
-        Behavior on y { enabled: cadre.anime; SpringAnimation { spring: 3.4; damping: 0.4 } }
-        Behavior on width { enabled: cadre.anime; SpringAnimation { spring: 3.4; damping: 0.4 } }
-        Behavior on height { enabled: cadre.anime; SpringAnimation { spring: 3.4; damping: 0.4 } }
+        Ressort { id: ressortX; cible: ap.rx - (ap.screen ? ap.screen.x : 0); raideur: 3.4; amorti: 0.4; anime: cadre.anime }
+        Ressort { id: ressortY; cible: ap.ry - (ap.screen ? ap.screen.y : 0); raideur: 3.4; amorti: 0.4; anime: cadre.anime }
+        Ressort { id: ressortL; cible: Math.max(0, ap.rw); raideur: 3.4; amorti: 0.4; anime: cadre.anime }
+        Ressort { id: ressortH; cible: Math.max(0, ap.rh); raideur: 3.4; amorti: 0.4; anime: cadre.anime }
         Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         Component.onCompleted: cadre.anime = true
     }

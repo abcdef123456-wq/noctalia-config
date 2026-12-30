@@ -160,8 +160,8 @@ Item {
                         objectName: "boutonPerformance"
                         visible: Chaleur.performancePossible
                         width: perfTexte.implicitWidth + 36; height: 32; radius: Couleurs.rayon(16, width, height); color: Couleurs.orange
-                        scale: zonePerf.pressed ? 0.95 : 1
-                        Behavior on scale { SpringAnimation { spring: 6; damping: 0.45 } }
+                        scale: ressortPerf.valeur
+                        Ressort { id: ressortPerf; cible: zonePerf.pressed ? 0.95 : 1; raideur: 6; amorti: 0.45 }
                         Row {
                             anchors.centerIn: parent; spacing: 6
                             Ico { nom: "bolt"; taille: 16; color: Couleurs.surCouleur; anchors.verticalCenter: parent.verticalCenter }
@@ -314,8 +314,8 @@ Item {
                                 width: (colProfil.width - 16) / 3; height: 36; radius: Couleurs.rayon(18, width, height)
                                 color: actif ? modelData.couleur : (zoneP.containsMouse ? Couleurs.gris3 : Couleurs.gris2)
                                 Behavior on color { ColorAnimation { duration: 160 } }
-                                scale: zoneP.pressed ? 0.95 : 1
-                                Behavior on scale { SpringAnimation { spring: 6; damping: 0.45 } }
+                                scale: ressortProfil.valeur
+                                Ressort { id: ressortProfil; cible: zoneP.pressed ? 0.95 : 1; raideur: 6; amorti: 0.45 }
                                 Row {
                                     anchors.centerIn: parent; spacing: 6
                                     Ico { nom: pastille.modelData.icone; taille: 16; color: pastille.actif ? Couleurs.surCouleur : Couleurs.texte; anchors.verticalCenter: parent.verticalCenter; rotation: pastille.modelData.icone === "bolt" ? 0 : 90 }
