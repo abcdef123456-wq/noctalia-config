@@ -97,19 +97,22 @@ Item {
                 wrapMode: Text.Wrap; maximumLineCount: 2; lineHeightMode: Text.FixedHeight; lineHeight: 14
             }
         }
+        FontMetrics { id: mesure; font.family: p.corps; font.pixelSize: 12; font.weight: Font.DemiBold }
         Flow {
             id: rangee
+            readonly property var rang: p.banniere.ranger(mesure, width)
             visible: p.banniere.boutons.length > 0
-            x: 24; y: textes.y + p.hauteurTextes + 6; width: 352; spacing: 5
+            x: 24; y: textes.y + p.hauteurTextes + 6; width: 352; spacing: rang.ecart
             Repeater {
                 model: p.banniere.boutons
                 Rectangle {
                     required property var modelData
-                    width: Math.min(Math.ceil(libelle.implicitWidth) + 18, rangee.width); height: 24; radius: 12
+                    required property int index
+                    width: rangee.rang.largeurs[index]; height: 24; radius: 12
                     color: zone.pressed ? PetalePanneaux.filet : PetalePanneaux.rose
                     border.width: 1; border.color: survol.hovered ? p.accent : PetalePanneaux.filet
-                    Corps { id: libelle; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 18)
-                            text: parent.modelData.text; color: p.encre; font.weight: Font.DemiBold }
+                    Corps { anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 6)
+                            text: parent.modelData.text; font.pixelSize: rangee.rang.taille; color: p.encre; font.weight: Font.DemiBold }
                     HoverHandler { id: survol }
                     MouseArea { id: zone; anchors.fill: parent; onClicked: p.banniere.agir(parent.modelData) }
                 }

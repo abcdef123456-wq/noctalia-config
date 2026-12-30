@@ -85,17 +85,21 @@ Item {
 
         // ── Les boutons de la notification : une case à cocher chacun, cochée au clic ──
         Rectangle { x: 14; y: f.basTexte; width: f.largeur - 28; height: 1; color: PetalePanneaux.filet; visible: cases.visible }
+        FontMetrics { id: mesure; font.family: f.police; font.pixelSize: 12; font.weight: Font.DemiBold }
         Flow {
             id: cases
-            x: 14; y: f.basTexte + 3; width: f.largeur - 14        // chaque case porte son écart de 14 px
+            // Marge : la case et son blanc, 16 px. L'écart, 14 px au plus, est porté par chaque case
+            readonly property var rang: f.banniere.ranger(mesure, width - 14, [[8, 14, 12], [8, 10, 12], [8, 9, 11]])
+            x: 14; y: f.basTexte + 3; width: f.largeur - 14
             visible: f.banniere.boutons.length > 0
             Repeater {
                 model: f.banniere.boutons
                 Item {
                     id: bouton
                     required property var modelData
+                    required property int index
                     property bool coche: false
-                    width: Math.min(cases.width, 30 + Math.ceil(nom.implicitWidth)); height: 22
+                    width: cases.rang.largeurs[index] + cases.rang.ecart; height: 22
                     Rectangle {
                         y: 5; width: 11; height: 11
                         color: zone.containsMouse ? PetalePanneaux.rose : "transparent"
@@ -106,9 +110,9 @@ Item {
                         preferredRendererType: Shape.CurveRenderer
                         ShapePath { fillColor: "transparent"; strokeColor: f.accent; strokeWidth: 2; PathSvg { path: "M2.5 6l2.6 3L10.5 1.5" } }
                     }
-                    Mot { id: nom; x: 16; width: parent.width - x - 14; height: 21; verticalAlignment: Text.AlignVCenter
-                          text: bouton.modelData.text; font.weight: Font.DemiBold; color: zone.containsMouse ? f.accent : f.encre }
-                    MouseArea { id: zone; width: parent.width - 14; height: 22; hoverEnabled: true; onClicked: { bouton.coche = true; f.banniere.agir(bouton.modelData) } }
+                    Mot { x: 16; width: zone.width - x + 4; height: 21; verticalAlignment: Text.AlignVCenter
+                          text: bouton.modelData.text; font.pixelSize: cases.rang.taille; font.weight: Font.DemiBold; color: zone.containsMouse ? f.accent : f.encre }
+                    MouseArea { id: zone; width: parent.width - cases.rang.ecart; height: 22; hoverEnabled: true; onClicked: { bouton.coche = true; f.banniere.agir(bouton.modelData) } }
                 }
             }
         }

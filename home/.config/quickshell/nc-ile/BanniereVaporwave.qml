@@ -95,20 +95,20 @@ Item {
             Flow {
                 id: rangee
                 visible: p.banniere.boutons.length > 0
-                x: 7; y: etiquette.y + etiquette.height + 5; width: 386; spacing: 4
-                readonly property var noms: p.banniere.boutons.map(b => Math.ceil(mesure.advanceWidth(b.text)) + 14)
-                readonly property int reste: Math.max(0, width + spacing - noms.reduce((somme, n) => somme + n + spacing, 0))
+                x: 7; y: etiquette.y + etiquette.height + 5; width: 386; spacing: rang.ecart
+                readonly property var rang: p.banniere.ranger(mesure, width)
+                readonly property int reste: Math.max(0, width - rang.largeurs.reduce((somme, l) => somme + l + spacing, -spacing))
                 Repeater {
                     model: p.banniere.boutons
                     Rectangle {
                         required property var modelData
                         required property int index
                         readonly property bool vif: survol.hovered || zone.pressed
-                        width: Math.min(rangee.width, rangee.noms[index] + Math.floor((rangee.reste + index) / rangee.noms.length)); height: 22; radius: 3
+                        width: rangee.rang.largeurs[index] + Math.floor((rangee.reste + index) / rangee.rang.largeurs.length); height: 22; radius: 3
                         color: vif ? teinte.accent : teinte.clair
                         Mot {
-                            anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 10)
-                            text: parent.modelData.text; font.weight: Font.DemiBold; color: parent.vif ? PetalePanneaux.surAccent : teinte.sombre
+                            anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 6)
+                            text: parent.modelData.text; font.pixelSize: rangee.rang.taille; font.weight: Font.DemiBold; color: parent.vif ? PetalePanneaux.surAccent : teinte.sombre
                         }
                         HoverHandler { id: survol }
                         MouseArea { id: zone; anchors.fill: parent; onClicked: p.banniere.agir(parent.modelData) }

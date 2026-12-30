@@ -31,6 +31,15 @@ Item {
     property real entree: 1              // arrivée, 0 à 1 à vitesse constante
     property real sortie: 0              // départ, 0 à 1
     property real largeurPilule: 0
+    // Rangée de boutons trop pleine : elle se serre par paliers [marge, écart, taille du texte] ; si le dernier déborde encore
+    // (noms longs), retour au premier, et Flow passe à la rangée suivante. Mesurée sans attendre Flow, qui se place après coup
+    // (l'île partait d'abord vers une bannière sans boutons).
+    function ranger(mesure, place, paliers = [[8, 5, 12], [6, 4, 12], [5, 3, 12], [5, 3, 11]]) {
+        const noms = boutons.map(x => mesure.advanceWidth(x.text) / mesure.font.pixelSize)
+        const essais = paliers.map(([marge, ecart, taille]) => ({ ecart: ecart, taille: taille,
+            largeurs: noms.map(n => Math.min(place, Math.ceil(n * taille) + 2 * marge)) }))
+        return essais.find(e => e.largeurs.reduce((somme, l) => somme + l + e.ecart, -e.ecart) <= place) || essais[0]
+    }
     // Hauteur du dessin commun, qui suit son texte et ses rangées de boutons (lue par Ile.qml) : au plus 76 px sans bouton,
     // 112 avec une rangée
     readonly property int lignes: texte === "" ? 0 : corps.lineCount
@@ -38,15 +47,13 @@ Item {
     readonly property int marge: lignes > 1 ? 7 : 9
     readonly property int hauteurHaut: Math.max(image.height, hauteurTextes)
     readonly property int hauteurVoulue: marge + hauteurHaut + (rangees > 0 ? 6 + rangees * 29 - 5 + 9 : marge)
-    // Largeur de chaque bouton, et rangées qu'ils prennent : mesurées sans attendre Flow, qui se place après coup (l'île
-    // partait d'abord vers une bannière sans boutons)
     FontMetrics { id: mesure; font.family: b.policeCorps; font.pixelSize: 12; font.weight: Font.DemiBold; font.capitalization: corps.font.capitalization }
-    readonly property var largeurs: boutons.map(x => Math.min(rangee.width, Math.ceil(mesure.advanceWidth(x.text)) + 16))
+    readonly property var rang: ranger(mesure, rangee.width)
     readonly property int rangees: {
         let n = 0, reste = -1
-        for (const l of largeurs) {
+        for (const l of rang.largeurs) {
             if (l > reste) { n++; reste = rangee.width }
-            reste -= l + rangee.spacing
+            reste -= l + rang.ecart
         }
         return n
     }
@@ -258,21 +265,21 @@ Item {
         id: rangee
         visible: !b.propre && b.boutons.length > 0
         z: 2      // au-dessus de la zone de clic de la bannière
-        x: 14; y: b.marge + b.hauteurHaut + 6; width: b.width - 28; spacing: 5
+        x: 14; y: b.marge + b.hauteurHaut + 6; width: b.width - 28; spacing: b.rang.ecart
         Repeater {
             model: b.propre ? [] : b.boutons
             Rectangle {
                 required property var modelData
                 required property int index
-                width: b.largeurs[index]; height: 24
+                width: b.rang.largeurs[index]; height: 24
                 radius: PetalePanneaux.angulaire ? 2 : b.petale ? 12 : Couleurs.rayon(12, width, height)
                 color: PetalePanneaux.themePapier ? (zb.pressed ? PetalePanneaux.boisRose : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                      : b.actionSurvol ? (zb.pressed ? PetalePanneaux.accent : survolAction.hovered ? PetalePanneaux.rose : PetalePanneaux.fondDoux)
                      : b.petale ? (zb.pressed ? PetalePanneaux.filet : PetalePanneaux.rose)
                      : (zb.pressed ? Couleurs.gris4 : Couleurs.gris2)
                 Texte {
-                    id: lb; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 14)
-                    text: parent.modelData.text; font.pixelSize: 12; font.weight: Font.DemiBold
+                    id: lb; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 6)
+                    text: parent.modelData.text; font.pixelSize: b.rang.taille; font.weight: Font.DemiBold
                     font.family: b.policeCorps
                     color: b.actionSurvol && zb.pressed ? PetalePanneaux.papier
                           : PetalePanneaux.penombre && zb.pressed ? PetalePanneaux.encre

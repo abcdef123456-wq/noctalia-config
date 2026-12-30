@@ -151,21 +151,23 @@ Item {
                     wrapMode: Text.Wrap; maximumLineCount: 2; lineHeightMode: Text.FixedHeight; lineHeight: 13
                 }
             }
+            FontMetrics { id: mesure; font.family: p.mono; font.pixelSize: 12; font.capitalization: Font.AllUppercase }
             Flow {
                 id: rangee
+                readonly property var rang: p.banniere.ranger(mesure, width)
                 visible: p.banniere.boutons.length > 0
-                topPadding: 6; width: parent.width; spacing: 4
+                topPadding: 6; width: parent.width; spacing: rang.ecart
                 Repeater {
                     model: p.banniere.boutons
                     Rectangle {
                         id: bouton
                         required property var modelData
-                        width: Math.min(contenu.width, Math.ceil(nom.implicitWidth) + 14); height: 22
+                        required property int index
+                        width: rangee.rang.largeurs[index]; height: 22
                         color: appui.pressed || survol.hovered ? p.accent : p.encre
                         Mono {
-                            id: nom
-                            anchors.fill: parent; horizontalAlignment: Text.AlignHCenter
-                            text: bouton.modelData.text
+                            anchors.fill: parent; anchors.margins: 3; anchors.bottomMargin: 2; horizontalAlignment: Text.AlignHCenter
+                            text: bouton.modelData.text; font.pixelSize: rangee.rang.taille
                             color: appui.pressed || survol.hovered ? PetalePanneaux.surAccent : p.papier
                         }
                         HoverHandler { id: survol }

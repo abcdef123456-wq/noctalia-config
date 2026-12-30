@@ -1,6 +1,7 @@
 """Taille des notifications, hors écran : 400 px de large au plus, 76 px de haut sans bouton et 112 avec une rangée, pour les
-quatre thèmes qui dessinent la leur et pour le dessin commun ; les cinq boutons d'une capture tiennent sur une rangée, et des
-noms trop longs passent à la suivante sans déborder. La pilule d'un thème à notification propre ne bouge pas à l'arrivée."""
+quatre thèmes qui dessinent la leur et pour le dessin commun ; les six boutons d'une capture (« Cloud » compris) tiennent sur
+une rangée, en français et en anglais, et des noms trop longs passent à la suivante sans déborder. La pilule d'un thème à
+notification propre ne bouge pas à l'arrivée."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
 import shutil
 import unittest
@@ -20,13 +21,18 @@ SCENARIO = commun.OUTILS + """
         return { taille: [c.width, c.height], rangees: new Set(places.map(p => p && Math.round(p.y))).size,
                  dedans: places.every(p => p && p.x >= 0 && p.x + p.width <= c.width && p.y + p.height <= c.height) }
     }
-    var capture = ["Supprimer", "Dossier", "IA", "Habiller", "Épingler"], longs = ["Marquer comme lu", "Supprimer la conversation", "Répondre plus tard"]
+    var capture = ["Supprimer", "Dossier", "IA", "Cloud", "Habiller", "Épingler"], anglais = ["Delete", "Folder", "AI", "Cloud", "Dress up", "Pin"]
+    var longs = ["Marquer comme lu", "Supprimer la conversation", "Répondre à tout le monde plus tard"]
     var deux = "Un message assez long pour prendre deux lignes entières sur la notification, et même un peu plus que cela, coupé à la fin."
     plus(400, function() { i.heightChanged.connect(function() { pilule.push(i.height) }); montrer("Copiée : Ctrl + V. Clic : annoter.", capture) })
     plus(1200, function() { r.capture = mesurer(capture); r.propre = !!f.couche; r.pilule = pilule; montrer(deux, []) })
     plus(2000, function() { r.deux = mesurer([]); montrer(deux, longs) })
     plus(2800, function() {
         r.longs = mesurer(longs); r.inter = Qt.fontFamilies().includes("Inter")
+        montrer("Copied: Ctrl + V. Click to annotate.", anglais)
+    })
+    plus(3600, function() {
+        r.anglais = mesurer(anglais)
         console.log("PRESENTATION " + JSON.stringify(r))
     })
 """
@@ -43,15 +49,16 @@ class Taille(unittest.TestCase):
                 for erreur in ("ReferenceError", "TypeError", "Binding loop", "Cannot anchor", "Unable to assign"):
                     self.assertNotIn(erreur, journal)
                 self.assertEqual(r["propre"], not fichiers)
-                for cle in ("capture", "deux", "longs"):
+                for cle in ("capture", "anglais", "deux", "longs"):
                     self.assertLessEqual(r[cle]["taille"][0], 400, cle)
                     self.assertTrue(r[cle]["dedans"], cle + " : un bouton déborde")
                 self.assertLessEqual(r["deux"]["taille"][1], 76)
                 self.assertGreater(r["longs"]["rangees"], 1)
                 self.assertGreater(r["longs"]["taille"][1], r["capture"]["taille"][1], "la hauteur suit les rangées")
                 if r["inter"] or style in ("cyberjaune", "papier"):       # sans Inter, une police de secours plus large
-                    self.assertEqual(r["capture"]["rangees"], 1)
-                    self.assertLessEqual(r["capture"]["taille"][1], 112)
+                    for cle in ("capture", "anglais"):
+                        self.assertEqual(r[cle]["rangees"], 1, cle)
+                        self.assertLessEqual(r[cle]["taille"][1], 112, cle)
                 if not fichiers:
                     self.assertEqual(r["pilule"], [], "la pilule a bougé : le dessin commun y est passé un instant")
 
