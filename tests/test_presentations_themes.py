@@ -298,7 +298,9 @@ class VerrouDuTheme(unittest.TestCase):
                 self.style(nom)
                 self.places(nom)
                 for langue in ("fr", "en"):
-                    for rendu in self.heure(1798462380, langue, "Un <mot> & 'deux'"):
+                    rendus = self.heure(1798462380, langue, "Un <mot> & 'deux'")[1:]    # la première image est effacée à la minute suivante
+                    self.assertTrue(rendus)
+                    for rendu in rendus:
                         self.assertEqual(rendu[1][0], "image", "dessin commun : le verrou du thème est en erreur")
                         svg = xml.dom.minidom.parse(rendu[1][2]).toxml()
                         self.assertIn("&lt;mot&gt;", svg)
