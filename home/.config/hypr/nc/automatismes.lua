@@ -392,6 +392,27 @@ end
 hl.on("window.open", rapport_quickshell)
 hl.on("window.class", rapport_quickshell)
 
+-- Terminaux des bureaux cachés (terminal déroulant, bloc-notes) : moitié moins transparents que les autres, car il n'y a pas
+-- de flou derrière (nc/regles.lua). kitty reprend l'opacité de sa configuration chaque fois qu'il la relit : ceux qui le lui
+-- demandent (nc-reglages, nc-theme-sync) rechargent ensuite Hyprland, qui repasse ici.
+-- shortcut: l'opacité vaut pour tout le processus kitty ; à revoir si plusieurs fenêtres en partagent un (--single-instance)
+local opacites = {}                                         -- processus kitty caché → l'opacité demandée
+local function opacite_cachee(w, ws, attente)
+    if not w or not w.pid or (w.class ~= "kitty" and w.class ~= "dropterm") then return end
+    local o, nom = nc.reglage("TERMINAL_OPACITE", 88), ws and ws.name
+    local voulue = o < 100 and (nom == "special:term" or nom == "special:magic") and string.format("%.3f", (o + 100) / 200) or nil
+    if not voulue and not opacites[w.pid] then return end
+    -- Au retour, « --toggle » sur la valeur en place : kitty revient à celle de sa configuration
+    hl.exec_cmd(string.format('%skitty @ --to "unix:$XDG_RUNTIME_DIR/kitty-%d" set-background-opacity --all %s >/dev/null 2>&1',
+        attente or "", w.pid, voulue or "--toggle " .. opacites[w.pid]))
+    opacites[w.pid] = voulue
+end
+hl.on("window.open", function(w) opacite_cachee(w, w and w.workspace) end)
+hl.on("window.move_to_workspace", function(w, ws) opacite_cachee(w, ws) end)
+hl.on("config.reloaded", function()
+    for _, w in ipairs(hl.get_windows() or {}) do opacite_cachee(w, w.workspace, "sleep 0.5; ") end     -- kitty relit en 20 à 100 ms
+end)
+
 -- Terminal déroulant (Super + touche sous Échap, bureau caché « special:term ») : rangé dès qu'on va ailleurs — une autre
 -- fenêtre activée (clic, Alt + Tab, appli qui s'ouvre) ou un autre bureau ; il revient tel quel au prochain appel.
 -- Ce qu'on y lance s'ouvre sur le bureau du dessous.

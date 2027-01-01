@@ -47,8 +47,8 @@ SCENARIO = H.ENTETE + "import QtTest\nShellRoot {\n" + H.OUTILS + r"""
         [() => reduite(), "Super + F : la petite île", () => {
             const t = textes(petite)
             verifier(t.indexOf(Etat.heure) >= 0, "l'heure : " + t)
-            verifier(petite.width < 130 && petite.width < ile.width && petite.height <= 22, "petite : " + petite.width + " × " + petite.height)
-            verifier(Math.abs(zone.width - petite.width) < 1 && zone.height <= 26 && (enBas ? zone.y + zone.height === fen.cible.height : zone.y === 0),
+            verifier(petite.width < 150 && petite.width < ile.width && petite.height === 24, "petite : " + petite.width + " × " + petite.height)
+            verifier(Math.abs(zone.width - petite.width) < 1 && zone.height <= 28 && (enBas ? zone.y + zone.height === fen.cible.height : zone.y === 0),
                      "les clics autour vont à la fenêtre : " + [zone.x, zone.y, zone.width, zone.height])
             verifier(!ile.auRepos, "un lanceur ne part pas d'une pilule cachée")
             Etat.activite("volume", 700)

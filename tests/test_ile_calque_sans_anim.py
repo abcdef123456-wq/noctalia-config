@@ -19,7 +19,7 @@ class CalqueSansAnim(unittest.TestCase):
         harnais = r'''
 hl = setmetatable({ layer_rule = function(r) if r.no_anim then print(r.name .. "\t" .. r.match.namespace) end end },
                   { __index = function() return function() end end })
-nc = setmetatable({ reglage = function(c, d) return VALEUR or d end },
+nc = setmetatable({ reglage = function(c, d) return type(d) == "string" and VALEUR or d end },
                   { __index = function() return function() return "" end end })
 dofile(FICHIER)
 '''.replace("FICHIER", json.dumps(str(REGLES))).replace("VALEUR", json.dumps(valeur) if valeur is not None else "nil")

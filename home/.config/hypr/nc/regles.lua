@@ -78,6 +78,10 @@ hl.window_rule({
 -- Bureaux cachés (terminal déroulant, bloc-notes) : vraie transparence, on voit les fenêtres derrière, sans flou.
 -- Avec le flou, Hyprland le refait à chaque image de l'ouverture : trop lourd pour une puce intégrée.
 hl.window_rule({ name = "bureaux-caches", match = { workspace = "s[true]" }, no_blur = true })
+-- Thème à terminal plein : kitty garde un fond qui peut devenir transparent (kitty.conf), donc Hyprland calculerait un flou invisible
+if nc.reglage("TERMINAL_OPACITE", 88) >= 100 then
+    hl.window_rule({ name = "terminal-plein", match = { class = "^(kitty|dropterm)$" }, no_blur = true })
+end
 
 -- Sélecteur de projets de l'espace de code (Super + X ; nc-code) sans l'île Quickshell : fenêtre kitty flottante et
 -- centrée, façon Spotlight. Exclue de la mémoire des fenêtres flottantes (nc/automatismes.lua) : sa taille est toujours celle-ci.

@@ -9,8 +9,8 @@ Rectangle {
     readonly property bool partage: Etat.enregistre || Partage.indicateur
     readonly property bool temoin: partage || Etat.cameraActive || Etat.microActif
     readonly property color encre: PetalePanneaux.actif ? PetalePanneaux.encre : Couleurs.texte
-    implicitWidth: rangee.implicitWidth + (effacee ? 0 : 20); implicitHeight: 20
-    radius: PetalePanneaux.angulaire ? 3 : Couleurs.rayon(10, width, height)
+    implicitWidth: rangee.implicitWidth + (effacee ? 0 : 24); implicitHeight: 24
+    radius: PetalePanneaux.angulaire ? 3 : Couleurs.rayon(12, width, height)
     color: effacee ? "transparent" : Qt.alpha(PetalePanneaux.actif ? PetalePanneaux.papier : Couleurs.fond, .92)
     border.width: effacee ? 0 : 1; border.color: Qt.alpha(encre, .14)
 
@@ -19,16 +19,16 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         color: petite.encre
-        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; font.pixelSize: 12; font.features: ({ "tnum": 1 })
+        font.family: PetalePanneaux.actif ? PetalePanneaux.corps : Couleurs.police; font.pixelSize: 14; font.features: ({ "tnum": 1 })
     }
     Row {
         id: rangee
         anchors.centerIn: parent
-        height: parent.height; spacing: 7
+        height: parent.height; spacing: 8
         Rectangle {
             visible: petite.temoin
             anchors.verticalCenter: parent.verticalCenter
-            width: 7; height: 7; radius: 3.5
+            width: 8; height: 8; radius: 4
             color: petite.partage ? Couleurs.rouge : Etat.cameraActive ? Couleurs.vert : Couleurs.orange
         }
         Mot { text: Etat.heure; font.weight: Font.DemiBold }

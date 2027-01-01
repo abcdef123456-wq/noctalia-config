@@ -3544,6 +3544,8 @@ def appliquer_terminal(vals):
     elif os.path.exists(KITTY_OUT):
         os.remove(KITTY_OUT)
     subprocess.run(["pkill", "-USR1", "-x", "kitty"], capture_output=True)      # kitty relit sa config
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):       # puis Hyprland : terminaux des bureaux cachés (nc/automatismes.lua)
+        subprocess.run(["hyprctl", "reload", "config-only"], capture_output=True)
 
 
 def barre_config(chemin):
