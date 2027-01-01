@@ -143,6 +143,61 @@ assert(c.match.namespace == "^nc-range-terminal$" and c.no_anim == true, "sans a
         qml = (REPO / "home/.config/quickshell/nc-ile/RangeTerminal.qml").read_text()
         self.assertIn('onSortiChanged: { ecran = ""; if (sorti !== "") pose.restart(); else pose.stop() }', qml)
 
+    def test_terminaux_caches_moins_transparents(self):
+        # Dans les deux bureaux cachés, moitié moins transparents que les autres : à l'ouverture, à l'arrivée d'une fenêtre et
+        # après un changement de thème (configuration relue) ; au retour, l'opacité de kitty. Rien pour une autre appli, une
+        # fenêtre réduite ou un terminal plein.
+        self.assertIn("\ndynamic_background_opacity yes\n", (REPO / "home/.config/kitty/kitty.conf").read_text())
+        source = (REPO / "home/.config/hypr/nc/automatismes.lua").read_text()
+        debut = source.index("-- Terminaux des bureaux cachés")
+        fin = source.index("-- Terminal déroulant (Super + touche sous Échap", debut)
+        harness = r'''
+local h, cmds, opacite = {}, {}, 90
+local cache, bureau = { name = "special:magic" }, { name = "1" }
+local magic = { class = "kitty", pid = 11, workspace = cache }
+hl = { on = function(e, f) h[e] = f end, exec_cmd = function(c) cmds[#cmds + 1] = c end,
+       get_windows = function() return { magic, { class = "kitty", pid = 12, workspace = bureau } } end }
+nc = { reglage = function(c, d) assert(c == "TERMINAL_OPACITE"); return opacite end }
+''' + source[debut:fin] + r'''
+local function dernier(pid, valeur, quoi)
+  assert(#cmds == 1, quoi .. " : " .. #cmds .. " commande(s)")
+  assert(cmds[1]:find("kitty-" .. pid .. '"', 1, true) and cmds[1]:find("set-background-opacity --all " .. valeur .. " ", 1, true), quoi .. " : " .. cmds[1])
+  cmds = {}
+end
+h["config.reloaded"](); assert(cmds[1]:sub(1, 6) == "sleep ", "kitty relit d'abord sa configuration"); dernier(11, "0.950", "configuration relue")
+h["window.open"]({ class = "dropterm", pid = 13, workspace = { name = "special:term" } }); dernier(13, "0.950", "terminal déroulant ouvert")
+h["window.open"]({ class = "kitty", pid = 14, workspace = bureau }); h["window.open"]({ class = "firefox", pid = 15, workspace = cache })
+h["window.move_to_workspace"]({ class = "kitty", pid = 12 }, { name = "special:reduites" })
+assert(#cmds == 0, "ni un bureau ordinaire, ni une autre appli, ni une fenêtre réduite")
+h["window.move_to_workspace"]({ class = "kitty", pid = 12 }, cache); dernier(12, "0.950", "envoyé dans un bureau caché")
+h["window.move_to_workspace"]({ class = "kitty", pid = 12 }, bureau); dernier(12, "--toggle 0.950", "ramené")
+h["window.move_to_workspace"]({ class = "kitty", pid = 12 }, { name = "2" }); assert(#cmds == 0, "ramené une seule fois")
+opacite = 100; h["window.open"]({ class = "kitty", pid = 16, workspace = cache }); assert(#cmds == 0, "thème à terminal plein : rien")
+'''
+        r = subprocess.run(["lua", "-"], input=harness, text=True, capture_output=True, timeout=5)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_terminal_plein_sans_flou(self):
+        # kitty peut devenir transparent à tout moment : sans cette règle, Hyprland calcule un flou que personne ne voit
+        harness = r'''
+local opacite, regles
+hl = { window_rule = function(r) regles[r.name or ""] = r end, layer_rule = function() end, workspace_rule = function() end,
+       on = function() end, exec_cmd = function() end }
+nc = { reglage = function(c, d) return c == "TERMINAL_OPACITE" and opacite or d end }
+opacite, regles = 100, {}; dofile(arg[1]); assert(regles["terminal-plein"].no_blur == true)
+opacite, regles = 90, {}; dofile(arg[1]); assert(regles["terminal-plein"] == nil, "terminal transparent : le flou reste")
+'''
+        r = subprocess.run(["lua", "-", str(REPO / "home/.config/hypr/nc/regles.lua")],
+                           input=harness, text=True, capture_output=True, timeout=5)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_kitty_relu_avant_hyprland(self):
+        # Dans l'autre sens, kitty effacerait l'opacité des bureaux cachés
+        for script in ("nc-reglages", "nc-theme-sync"):
+            source = (REPO / "home/.local/bin" / script).read_text()
+            relu = source.index('"pkill", "-USR1", "-x", "kitty"' if script == "nc-reglages" else "signal.SIGUSR1")
+            self.assertIn('["hyprctl", "reload", "config-only"]', source[relu:], script)
+
     def test_zone_de_l_ile_seulement_quand_il_est_sorti(self):
         qml = (REPO / "home/.config/quickshell/nc-ile/RangeTerminal.qml").read_text()
         self.assertIn('model: r.ecran === "" ? []', qml)
