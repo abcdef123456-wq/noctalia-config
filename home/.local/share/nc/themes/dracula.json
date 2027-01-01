@@ -36,7 +36,8 @@
     "DOCK": "non",
     "ILE_BANDE": "oui",
     "FENETRES_ESPACE": "0",
-    "FENETRES_MARGE": "0"
+    "FENETRES_MARGE": "0",
+    "COINS_ECRAN": "non"
   },
   "noctalia": {
     "bar.default": {

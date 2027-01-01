@@ -37,7 +37,8 @@
     "FENETRES_OMBRE": "0",
     "ANIM_BUREAUX": "slide",
     "VERROU_COULEUR": "accent",
-    "DOCK": "non"
+    "DOCK": "non",
+    "COINS_ECRAN": "non"
   },
   "noctalia": {
     "bar.default": {

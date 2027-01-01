@@ -38,7 +38,8 @@
     "DOCK_AUTO": "oui",
     "ILE_BANDE": "non",
     "FENETRES_COLONNE_LARGEUR": "0.50",
-    "FENETRES_SEULE_CENTREE": "16:10"
+    "FENETRES_SEULE_CENTREE": "16:10",
+    "COINS_ECRAN": "non"
   },
   "noctalia": {
     "bar.default": {

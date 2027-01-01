@@ -151,13 +151,13 @@ assert(larg(RENDU) <= LIMITE)
 
 
 class SansPastilles(unittest.TestCase):
-    """Tout thème dont la barre est sans pastilles (apple, oled, barres plates des recettes) : aucun groupe (Noctalia lui
+    """Tout thème dont la barre est sans pastilles (oled, barres plates des recettes) : aucun groupe (Noctalia lui
     donne toujours la sienne) ; ses membres restent, posés à nu."""
     def test_tout_ou_rien(self):
         for install in bc.INSTALLS:
             plats = sorted(p.stem for p in bc.THEMES.glob("*.json")
                            if json.loads(p.read_text(encoding="utf-8")).get("noctalia", {}).get("bar.default", {}).get("capsule") is False)
-            self.assertTrue({"apple", "oled"} <= set(plats))
+            self.assertIn("oled", plats)
             for style in plats:
                 with bc.nc_isole(install=install, style=style) as (nc, f):
                     for c in bc.COMBOS:
@@ -167,13 +167,7 @@ class SansPastilles(unittest.TestCase):
                             listes = b.get("start", []) + b.get("center", []) + b["end"]
                             self.assertFalse([w for w in listes if w.startswith("group:")], "un groupe garde sa pastille")
                             self.assertNotIn("capsule_group", b)
-                            if style == "apple":
-                                for w in ("network", "bluetooth", "volume", "nc/batterie:batterie", "power_profile"):
-                                    self.assertIn(w, b["end"])
                             self.assertEqual("cpu" in b["end"], c.get("BARRE_SYSTEME") != "non")
-                            if style == "apple":
-                                self.assertEqual(b["start"], ["logo", "workspaces", "nc/fenetres:titre"],
-                                                 "logo, bureaux numérotés, titre : sans trou (vu à l'écran)")
 
 class TitreEcran(unittest.TestCase):
     """titre.luau : outputName() est vide dans le rappel de runStream ; l'écran est lu au chargement et dans update()."""

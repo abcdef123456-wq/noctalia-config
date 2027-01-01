@@ -53,22 +53,31 @@
   },
   "noctalia": {
     "bar.default": {
-      "capsule": false,
-      "background_opacity": 0.72,
       "position": "top",
-      "margin_edge": 0,
-      "thickness": 30,
-      "capsule_thickness": 0.94,
+      "margin_edge": 5,
+      "margin_ends": 10,
+      "thickness": 28,
+      "capsule": true,
+      "background_opacity": 0.0,
+      "capsule_thickness": 1.0,
+      "capsule_padding": 9,
+      "capsule_fill": "surface",
+      "capsule_opacity": 0.72,
       "font_weight": 500,
-      "widget_spacing": 12,
-      "start": [
-        "logo",
-        "workspaces",
-        "nc/fenetres:titre"
+      "widget_spacing": 8,
+      "capsule_group": [
+        {
+          "id": "accueil",
+          "members": [
+            "logo",
+            "workspaces"
+          ]
+        }
       ],
-      "margin_ends": 0,
-      "radius": 0,
-      "padding": 12
+      "start": [
+        "group:accueil",
+        "nc/fenetres:titre"
+      ]
     },
     "widget.logo": {
       "color": "on_surface"
@@ -78,6 +87,7 @@
       "show_labels": true,
       "label_source": "id",
       "labels_only_when_occupied": false,
+      "focused_color": "on_surface",
       "occupied_color": "on_surface_variant"
     }
   },
