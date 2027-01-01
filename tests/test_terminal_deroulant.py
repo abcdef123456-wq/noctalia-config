@@ -5,6 +5,7 @@ tant qu'il est sorti."""
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -176,6 +177,28 @@ opacite = 100; h["window.open"]({ class = "kitty", pid = 16, workspace = cache }
 '''
         r = subprocess.run(["lua", "-"], input=harness, text=True, capture_output=True, timeout=5)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_kitty_neuf_pas_encore_a_l_ecoute(self):
+        # kitty montre sa fenêtre une centaine de ms avant de répondre aux demandes : la première échoue, il faut la refaire
+        source = (REPO / "home/.config/hypr/nc/automatismes.lua").read_text()
+        debut = source.index("-- Terminaux des bureaux cachés")
+        fin = source.index("-- Terminal déroulant (Super + touche sous Échap", debut)
+        harness = r'''
+local ouvre
+hl = { on = function(e, f) if e == "window.open" then ouvre = f end end, exec_cmd = print }
+nc = { reglage = function() return 90 end }
+''' + source[debut:fin] + r'''
+ouvre({ class = "dropterm", pid = 13, workspace = { name = "special:term" } })
+'''
+        commande = subprocess.run(["lua", "-"], input=harness, text=True, capture_output=True, timeout=5).stdout
+        with tempfile.TemporaryDirectory() as d:
+            faux, journal = Path(d, "kitty"), Path(d, "journal")
+            faux.write_text('#!/bin/sh\necho "$*" >> "$JOURNAL"\n[ "$(wc -l < "$JOURNAL")" -ge 3 ]\n')
+            faux.chmod(0o755)
+            env = {"PATH": d + ":/usr/bin:/bin", "JOURNAL": str(journal), "XDG_RUNTIME_DIR": "/run/essai"}
+            subprocess.run(["sh", "-c", commande], env=env, timeout=10, capture_output=True)
+            self.assertEqual(journal.read_text().splitlines(),
+                             ["@ --to unix:/run/essai/kitty-13 set-background-opacity --all 0.950"] * 3)
 
     def test_terminal_plein_sans_flou(self):
         # kitty peut devenir transparent à tout moment : sans cette règle, Hyprland calcule un flou que personne ne voit

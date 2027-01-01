@@ -402,8 +402,10 @@ local function opacite_cachee(w, ws, attente)
     local o, nom = nc.reglage("TERMINAL_OPACITE", 88), ws and ws.name
     local voulue = o < 100 and (nom == "special:term" or nom == "special:magic") and string.format("%.3f", (o + 100) / 200) or nil
     if not voulue and not opacites[w.pid] then return end
-    -- Au retour, « --toggle » sur la valeur en place : kitty revient à celle de sa configuration
-    hl.exec_cmd(string.format('%skitty @ --to "unix:$XDG_RUNTIME_DIR/kitty-%d" set-background-opacity --all %s >/dev/null 2>&1',
+    -- Au retour, « --toggle » sur la valeur en place : kitty revient à celle de sa configuration. Plusieurs essais : un kitty
+    -- neuf montre sa fenêtre une centaine de ms avant de répondre
+    hl.exec_cmd(string.format('%sfor i in $(seq 20); do kitty @ --to "unix:$XDG_RUNTIME_DIR/kitty-%d" '
+        .. 'set-background-opacity --all %s >/dev/null 2>&1 && break; sleep 0.05; done',
         attente or "", w.pid, voulue or "--toggle " .. opacites[w.pid]))
     opacites[w.pid] = voulue
 end
