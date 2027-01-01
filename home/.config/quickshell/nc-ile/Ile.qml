@@ -412,7 +412,20 @@ PanelWindow {
     WlrLayershell.keyboardFocus: recherche ? WlrKeyboardFocus.Exclusive : (ouverte && !ouverteParSurvol ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
     readonly property bool recherche: ouverte && Etat.recherche
     // Pilule cachée le temps que le lanceur (Code.qml) sort d'elle : ni survol ni clic ne l'activent (le clic est avalé)
-    readonly property bool pilCachee: Etat.lanceurFondu === modelData.name
+    readonly property bool lanceurSorti: Etat.lanceurFondu === modelData.name
+    readonly property bool pilCachee: lanceurSorti || petite
+    // Une fenêtre en plein écran (pas seulement agrandie) sur cet écran : l'île se réduit à l'heure et à la batterie
+    // (PetiteIle.qml), et ne prend plus les clics autour. Sous la souris, ouverte ou avec quelque chose à dire, elle revient.
+    readonly property var bureauVu: Hyprland.monitors.values.find(m => m.name === modelData.name)?.activeWorkspace ?? null
+    readonly property var enPleinEcran: bureauVu?.hasFullscreen ? bureauVu.toplevels.values.find(t => t.lastIpcObject?.fullscreen >= 2) ?? null : null
+    readonly property bool petite: enPleinEcran !== null && !sourisEnHaut && !lanceurSorti && Etat.activiteType === ""
+        && !grande && !retourRecherche.running
+    property bool sourisEnHaut: false
+    property real reduction: petite ? 1 : 0
+    // Hyprland n'annonce pas une vidéo mise en plein écran sous Super + F (sa fenêtre l'était déjà) : relire, sauf en mode jeu
+    Timer { interval: 2000; repeat: true; running: fen.enPleinEcran !== null && Etat.ecranVu && !Etat.jeu; onTriggered: Hyprland.refreshToplevels() }
+    // L'une s'efface avant que l'autre arrive : jamais deux heures l'une sur l'autre
+    Behavior on reduction { enabled: !Notifs.enPause && fen.mouv.actif; NumberAnimation { duration: fen.mouv.dureeContour; easing.type: Easing.OutCubic } }
     // « oui » garde l'agrandissement et la loupe ; « ouvrir » déploie ensuite les pages.
     property bool lanceurOuvert: false
     property bool ouverteParSurvol: false
@@ -447,7 +460,7 @@ PanelWindow {
         Etat.chercher(modelData.name)
     }
 
-    mask: masqueIle
+    mask: petite ? masquePetite : masqueIle
     Region {
         id: masqueIle
         item: fen.recherche ? fondClic : (capsule.item?.zonePrincipale ?? ile)
@@ -456,7 +469,9 @@ PanelWindow {
         Region { item: pastilleAgentsSatellite.montre ? pastilleAgentsSatellite : null }
         Region { item: capsule.item?.zoneContexte ?? null }
         Region { item: capsule.item?.zoneCarte ?? null }
+        Region { item: zonePetite.visible ? zonePetite : null }
     }
+    Region { id: masquePetite; item: zonePetite }
 
     function ancrePourPanneauAgents(source) {
         const cible = source
@@ -774,6 +789,31 @@ PanelWindow {
         NumberAnimation { id: departBanniere; target: coucheBanniere; property: "sortie"; from: 0; to: 1; duration: 360; onFinished: coucheBanniere.garde = false }
     }
 
+    PetiteIle {
+        id: petiteIle
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: fen.basAtlas ? parent.height - height - 3 : 3
+        effacee: (fen.enPleinEcran?.lastIpcObject.fullscreenClient ?? 0) >= 2      // demandé par l'appli : une vidéo, un jeu
+        opacity: effacee && !temoin ? 0 : Math.max(0, 2 * fen.reduction - 1)
+        visible: opacity > 0
+        scale: 1 + .3 * (1 - fen.reduction); transformOrigin: fen.basAtlas ? Item.Bottom : Item.Top
+        TapHandler { enabled: fen.petite; onTapped: fen.clicPilule() }
+    }
+    // Ce que l'île prend à la souris en plein écran, depuis le bord : la petite, sinon une ligne de 2 px, puis toute la pilule
+    Item {
+        id: zonePetite
+        objectName: "nc-ile-petite-zone"
+        z: 2
+        visible: fen.enPleinEcran !== null || fen.reduction > 0      // le masque ne suit pas l'échelle de l'île : il est relu à la fin
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: fen.basAtlas ? parent.height - height : 0
+        width: !fen.petite ? ile.width : petiteIle.effacee ? 160 : petiteIle.width
+        height: !fen.petite ? fen.margeIle + ile.height : petiteIle.effacee ? 2 : petiteIle.height + 3
+        // La marge : les bulles à côté de la pilule (musique, minuteur, agents) comptent aussi
+        HoverHandler { id: survolPetite; margin: fen.petite ? 0 : 80; onHoveredChanged: attentePetite.restart() }
+        Timer { id: attentePetite; interval: survolPetite.hovered ? 120 : 400; onTriggered: fen.sourisEnHaut = survolPetite.hovered }
+    }
+
     Rectangle {
         id: ile
         objectName: "nc-ile-fond-compact"
@@ -852,15 +892,16 @@ PanelWindow {
             : fen.fondAtlas ? (fen.kanagawa || fen.recherche || retourSpot ? 1 : 0)
             : fen.surfaceThematique || (!fen.capsuleActive && Couleurs.forme === "cadre") ? 1 : 0
         border.color: fen.oled || fen.lanceurTailleFixe || fen.fondAtlas || fen.surfaceThematique ? PetalePanneaux.filet : Couleurs.accent
-        opacity: fen.pilCachee || coucheSpot.visible ? 0 : 1
+        opacity: fen.lanceurSorti || coucheSpot.visible ? 0 : Math.max(0, 1 - 2 * fen.reduction)
+        scale: 1 - .35 * fen.reduction; transformOrigin: fen.basAtlas ? Item.Bottom : Item.Top
         // Pilule au repos, fermée et à sa taille : le lanceur peut partir d'elle (LanceurFondu.qml)
-        readonly property bool auRepos: !fen.ouverte && !fen.banniere && !fen.enCarte && Math.abs(width - cibleLargeur) < 1
+        readonly property bool auRepos: !fen.ouverte && !fen.banniere && !fen.enCarte && fen.reduction === 0 && Math.abs(width - cibleLargeur) < 1
                                         && Math.abs(height - cibleHauteur) < 1 && cibleHauteur === fen.hauteurPilule
         // Au repos, une capsule de thème peut céder la place à Compact dès l’annonce.
         // Attendre tout de même la fin du fondu si une carte ou le lanceur cachait la pilule.
         readonly property bool peutAnnoncerTel: visible && !pointFerme && !fen.transitionAtlas && !spotFixe
-            && compact.opacity >= 0.99 && opacity >= 0.99
-            && !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.pilCachee
+            && compact.opacity >= 0.99 && (opacity >= 0.99 || fen.reduction > 0)       // petite : elle revient pour l'annonce
+            && !fen.ouverte && !fen.banniere && !fen.enCarte && !fen.lanceurSorti
         Component.onCompleted: Etat.enregistrerPilule(fen.modelData.name, ile)
         Component.onDestruction: Etat.oublierPilule(fen.modelData.name, ile)
 

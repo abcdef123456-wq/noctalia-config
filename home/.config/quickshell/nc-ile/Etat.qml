@@ -844,6 +844,8 @@ Singleton {
     }
     // ── fin de la pause des yeux
 
+    // Hyprland dit qu'un plein écran change, pas lequel : relire les fenêtres (ici et pour la petite île, Ile.qml)
+    Connections { target: Hyprland; function onRawEvent(e) { if (e.name === "fullscreen") Hyprland.refreshToplevels() } }
     // Une fenêtre en plein écran, lue seulement quand on la demande (pas de liaison qui suit chaque événement)
     function pleinEcranActif() {
         var t = Hyprland.activeToplevel
