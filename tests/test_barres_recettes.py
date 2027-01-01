@@ -10,7 +10,8 @@
   collée au bord (ancien nord, que l'utilisateur n'aimait pas) : sans fond, à 6 px du bord au moins, tout dans des
   groupes posés au centre, start et end vides ;
 - une barre collée au bord avec un fond le pose jusqu'aux coins de l'écran (radius 0, margin_ends 0 : vu sur
-  brutaliste, coins arrondis qui laissent voir le fond) ; l'air des pastilles passe par padding (12 au moins).
+  brutaliste, coins arrondis qui laissent voir le fond) ; l'air des pastilles passe par padding (12 au moins). Les coins
+  noirs de Noctalia (COINS_ECRAN) rognent ses deux bouts : non par défaut, le choix fait à la main reste le plus fort.
 Règles sur les fichiers des thèmes : pas de session, pas de Noctalia."""
 from tests import _isolation  # noqa: F401  (HOME, XDG_*, langue : avant tout le reste)
 import contextlib
@@ -19,6 +20,8 @@ from pathlib import Path
 import re
 import unittest
 from unittest.mock import patch
+
+from tests import test_barre_composition as composition
 
 THEMES = Path(__file__).resolve().parents[1] / "home/.local/share/nc/themes"
 
@@ -111,6 +114,15 @@ class Regles(unittest.TestCase):
                     with self.subTest(theme=nom, barre=t):
                         self.assertEqual((b.get("radius"), b.get("margin_ends")), (0, 0), "coins de l'écran mal remplis")
                         self.assertGreaterEqual(b.get("padding", 0), 12, "rien plaqué contre le bord")
+
+    def test_coins_de_l_ecran_droits_sous_une_barre_pleine(self):
+        pleines = [n for n, d in themes().items() if "bar.default" in d.get("noctalia", {}) and barre(d)["margin_edge"] == 0 and barre(d)["fond"] > 0]
+        self.assertIn("tokyo", pleines)
+        for nom in pleines:
+            conf = "\n".join([nom] + [f"{k}={v}" for k, v in themes()[nom]["reglages"].items()])       # style.conf, comme à l'application
+            with self.subTest(theme=nom), composition.nc_isole(style=conf) as (nc, f):
+                for choix, actifs in (({}, False), ({"COINS_ECRAN": "oui"}, True)):
+                    self.assertIs(composition.barre(nc, f, nc["effectifs"](choix))["shell"]["screen_corners"]["enabled"], actifs)
 
     def test_controle_du_controle(self):
         """Les règles attrapent bien les défauts vus : bandeau de 36, texte sans fond, heure en double."""

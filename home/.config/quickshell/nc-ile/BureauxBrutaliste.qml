@@ -1,5 +1,5 @@
 // Barre du thème Brut, les bureaux : un rang de blocs. En béton, il y a des fenêtres ; foncé, le bureau est vide. Le bloc de couleur
-// avance du rang et glisse seul (x) ; il porte sa propre copie des numéros, qui se lisent aussi pendant le trajet.
+// avance du rang et glisse seul (x) ; il emporte le numéro du bureau affiché, qui n'est écrit que là.
 import QtQuick
 
 Item {
@@ -31,7 +31,7 @@ Item {
             genre: modelData.urgent ? "danger" : plein ? "beton" : "mortier"
             Rectangle { anchors.fill: parent; visible: bloc.survole; color: bloc.plein ? bloc.fonce : bloc.clair; opacity: .16 }
             Numero {
-                visible: rang.bureaux.montreNom(bloc.modelData)
+                visible: bloc.index !== rang.affiche && rang.bureaux.montreNom(bloc.modelData)
                 text: rang.bureaux.nom(bloc.modelData); color: bloc.plein ? bloc.fonce : bloc.clair
             }
             BureauZone { id: zone; anchors.fill: parent; bureaux: rang.bureaux; bureau: bloc.modelData }
@@ -41,19 +41,10 @@ Item {
         id: vif
         visible: rang.affiche >= 0
         genre: "choix"; e: rang.e
-        x: Math.max(0, rang.affiche) * rang.pas; width: rang.pas - 2; height: 24
-        Behavior on x { enabled: rang.bureaux.mouv.actif; NumberAnimation { duration: rang.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
-        Item {
-            anchors.fill: parent; clip: true
-            Repeater {
-                model: rang.liste
-                Numero {
-                    required property var modelData
-                    required property int index
-                    x: index * rang.pas - vif.x
-                    text: rang.bureaux.nom(modelData); color: vif.surAccent
-                }
-            }
-        }
+        property real glisse: Math.max(0, rang.affiche) * rang.pas
+        // Un bureau vide disparaît dès qu'on le quitte : le repère reste dans la rangée
+        x: Math.min(glisse, Math.max(0, rang.liste.length - 1) * rang.pas); width: rang.pas - 2; height: 24
+        Behavior on glisse { enabled: rang.bureaux.mouv.actif; NumberAnimation { duration: rang.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
+        Numero { text: rang.affiche >= 0 ? rang.bureaux.nom(rang.liste[rang.affiche]) : ""; color: vif.surAccent }
     }
 }

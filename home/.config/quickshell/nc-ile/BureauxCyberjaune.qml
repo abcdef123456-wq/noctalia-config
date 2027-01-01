@@ -1,5 +1,5 @@
 // Barre du thème Cyberjaune, les bureaux : cases de même largeur, tôle aux coins coupés sur le bureau affiché.
-// La tôle glisse seule (x) ; elle porte sa propre copie des numéros, à l'encre sombre : ils se lisent aussi pendant le trajet.
+// La tôle glisse seule (x) ; elle emporte le numéro du bureau affiché, qui n'est écrit que là.
 import QtQuick
 
 Item {
@@ -29,12 +29,12 @@ Item {
             }
             Text {
                 anchors.centerIn: parent; anchors.verticalCenterOffset: 1       // les chiffres de cette police sont un peu hauts
-                visible: rail.bureaux.montreNom(cel.modelData)
+                visible: cel.index !== rail.affiche && rail.bureaux.montreNom(cel.modelData)
                 text: rail.bureaux.nom(cel.modelData); textFormat: Text.PlainText
                 font: mesure.font; color: cel.encre
             }
             Rectangle {                    // bureau vide, sans numéro
-                visible: !rail.bureaux.montreNom(cel.modelData)
+                visible: cel.index !== rail.affiche && !rail.bureaux.montreNom(cel.modelData)
                 anchors.centerIn: parent; width: 6; height: 6
                 color: "transparent"; border.width: 1; border.color: cel.encre
             }
@@ -47,25 +47,17 @@ Item {
         }
     }
     Item {
-        id: tole
         visible: rail.affiche >= 0
-        x: Math.max(0, rail.affiche) * rail.pas; width: rail.pas; height: rail.height
-        clip: true
-        Behavior on x { enabled: rail.bureaux.mouv.actif; NumberAnimation { duration: rail.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
+        property real glisse: Math.max(0, rail.affiche) * rail.pas
+        // Un bureau vide disparaît dès qu'on le quitte : le repère reste dans la rangée
+        x: Math.min(glisse, Math.max(0, rail.liste.length - 1) * rail.pas); width: rail.pas; height: rail.height
+        Behavior on glisse { enabled: rail.bureaux.mouv.actif; NumberAnimation { duration: rail.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
         PlaqueCyberjaune { anchors.fill: parent; hd: 6; bg: 6; epaisseur: 0; fond: rail.barre.teinte("primary", Couleurs.accent) }
-        Item {
-            x: -tole.x
-            Repeater {
-                model: rail.liste
-                Text {
-                    required property var modelData
-                    required property int index
-                    x: index * rail.pas; y: 1; width: rail.pas; height: rail.height
-                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                    text: rail.bureaux.nom(modelData); textFormat: Text.PlainText
-                    font: mesure.font; color: rail.barre.teinte("on_primary", Couleurs.surAccent)
-                }
-            }
+        Text {
+            y: 1; width: parent.width; height: parent.height
+            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+            text: rail.affiche >= 0 ? rail.bureaux.nom(rail.liste[rail.affiche]) : ""; textFormat: Text.PlainText
+            font: mesure.font; color: rail.barre.teinte("on_primary", Couleurs.surAccent)
         }
     }
 }

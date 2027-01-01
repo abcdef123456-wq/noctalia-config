@@ -8,18 +8,18 @@ from tests import test_themes as tt
 
 # zy-reglages.toml d'apple et d'oled tels qu'ils sortaient de 6c144c5 (sans police : fc-list est un faux vide), barres
 # épaissies et reserve_space d'apple en plus (défauts vus à l'écran, test_defauts_ecran_v3) ; bureaux numérotés (vu à l'écran :
-# l'utilisateur ne voyait pas les numéros ; chiffre d'oled en primary, il était blanc sur sa pilule blanche) ; barre
-# collée d'apple jusqu'aux coins de l'écran (radius 0, l'air des bouts en padding) ; dans un thème, la rotation passe aussi
+# l'utilisateur ne voyait pas les numéros ; chiffre d'oled en primary, il était blanc sur sa pilule blanche) ; apple
+# en pastilles de verre, à la hauteur de l'île ; dans un thème, la rotation passe aussi
 # par « Mes fonds » (recursive)
 ENTETE = "# Écrit par nc-reglages (tes réglages de Noctalia). Ne pas éditer : nc-reglages.\n\n"
 APPLE = ENTETE + ('[lockscreen]\nblur_intensity = 0.35\ntransition = ["fade"]\n\n'
                   '[dock]\nposition = "bottom"\nenabled = true\nauto_hide = false\nmagnification = true\nicon_size = 56\nreserve_space = true\n\n'
-                  '[bar.default]\ncapsule = false\nbackground_opacity = 0.72\nposition = "top"\nmargin_edge = 0\nthickness = 30\n'
-                  'capsule_thickness = 0.94\nfont_weight = 500\nwidget_spacing = 12\n'
-                  'margin_ends = 0\nradius = 0\npadding = 12\n\n'
+                  '[bar.default]\nposition = "top"\nmargin_edge = 5\nmargin_ends = 10\nthickness = 28\ncapsule = true\nbackground_opacity = 0.0\n'
+                  'capsule_thickness = 1.0\ncapsule_padding = 9\ncapsule_fill = "surface"\ncapsule_opacity = 0.72\n'
+                  'font_weight = 500\nwidget_spacing = 8\n\n'
                   '[widget.logo]\ncolor = "on_surface"\n\n'
                   '[widget.workspaces]\nstyle = "minimal"\nshow_labels = true\nlabel_source = "id"\nlabels_only_when_occupied = false\n'
-                  'occupied_color = "on_surface_variant"\nempty_color = "outline"\n\n'
+                  'focused_color = "on_surface"\noccupied_color = "on_surface_variant"\nempty_color = "outline"\n\n'
                   '[wallpaper]\ntransition = ["fade"]\ndirectory = "@FONDS@"\n\n'
                   '[wallpaper.automation]\nrecursive = true\n')
 OLED = ENTETE + ('[theme]\npure_black_dark = true\n\n'

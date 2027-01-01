@@ -18,10 +18,12 @@ import QtQuick
 QtObject {
     id: h
     property var clics: []
+    property int vu: 2
+    property int ouverts: 3
     readonly property var focusedMonitor: ({ name: "essai" })
     readonly property var activeToplevel: null
     readonly property var toplevels: ({ values: [] })
-    readonly property var workspaces: ({ values: [1, 2, 3].map(i => ({ id: i, name: String(i), monitor: focusedMonitor, active: i === 2, focused: i === 2, urgent: false,
+    readonly property var workspaces: ({ values: [1, 2, 3].filter(i => i <= ouverts).map(i => ({ id: i, name: String(i), monitor: focusedMonitor, active: i === vu, focused: i === vu, urgent: false,
         toplevels: { values: i < 3 ? [{}] : [] }, activate: () => h.clics = h.clics.concat([i]) })) })
     signal rawEvent(var e)
     function monitorFor(e) { return focusedMonitor }
@@ -66,6 +68,9 @@ ShellRoot {
     readonly property var barre: ({ position: "%s", thickness: 34, capsule_padding: 8, widget_spacing: 6, capsule_group: [] })
     readonly property var definitions: ({ vide: { type: "text", text: "" }, mot: { type: "text", text: "Bonjour" }, b: { type: "workspaces", labels_only_when_occupied: true }, h: { type: "clock", format: "%%H:%%M" } })
     function zones(item) { return (item.bureau && item.bureaux ? [item] : []).concat(...Array.from(item.children).map(zones)) }
+    function ecrits(item, mot) {       // où ce texte est écrit : le milieu de chaque exemplaire visible
+        return (item.visible && item.text === mot ? [Math.round(item.mapToItem(ligne, item.width / 2, 0).x)] : []).concat(...Array.from(item.children).map(c => ecrits(c, mot)))
+    }
     TestEvent { id: souris }
     QtObject {
         id: bande
@@ -113,6 +118,12 @@ ShellRoot {
         zones(ligne).forEach(z => souris.mouseClick(z, z.width / 2, z.height / 2, Qt.LeftButton, Qt.NoModifier, 0))
         r.clics = Hyprland.clics
         r.bande = !!fondBande.item
+        r.numeros = [ecrits(ligne, "2")]           // au repos sur le bureau 2, puis à l'instant où l'on passe au 1
+        Hyprland.vu = 1
+        r.numeros.push(ecrits(ligne, "1"))
+        const w = zones(ligne)[0].bureaux
+        Hyprland.ouverts = 1                       // les autres, vides, disparaissent aussitôt
+        r.reste = [ecrits(ligne, "1")[0], Math.round(w.mapToItem(ligne, w.implicitWidth, 0).x)]
         console.log("BARRE " + JSON.stringify(r)); Qt.quit()
     } }
 }
@@ -185,6 +196,17 @@ class BarreDessinee(unittest.TestCase):
                     if not debout:         # le même thème, barre mise sur le côté
                         r = self.jouer(style, {}, "right")
                         self.assertEqual((r["pastilles"], r["fonds"], r["clics"]), (commun["pastilles"], commun["fonds"], [1, 2, 3]))
+
+    def test_le_repere_plein_emporte_son_numero(self):
+        """Repère plein qui glisse : le numéro du bureau affiché n'est écrit que dedans, et part avec lui. Écrit aussi à sa place,
+        il se voyait à côté du repère le temps qu'il arrive."""
+        for style in ("apple", "brutaliste", "clair-neutre", "cyberjaune", "dracula", "everforest", "gruvbox", "synthwave"):
+            with self.subTest(theme=style):
+                r = self.jouer(style, {})
+                repos, depart = r["numeros"]
+                self.assertEqual((len(repos), len(depart)), (1, 1), "un seul exemplaire du numéro")
+                self.assertLessEqual(abs(repos[0] - depart[0]), 2, "il part de la place du repère")
+                self.assertLess(r["reste"][0], r["reste"][1] - 5, "un bureau vide disparaît : le repère reste dans la rangée")
 
     def test_barre_verticale_dessin_commun(self):
         self.assertEqual(self.jouer("cyberjaune", DESSINS, "left"), self.jouer("noctalia", {}, "left"))

@@ -1,5 +1,5 @@
 // Barre du thème Forêt, les bureaux : des numéros gravés dans l'écorce. Celui qu'on affiche est dans une entaille, le bois nu ;
-// elle glisse seule (x) et porte sa propre copie des numéros, qui se lisent aussi pendant le trajet.
+// elle glisse seule (x) et emporte le numéro du bureau affiché, qui n'est écrit que là.
 import QtQuick
 import Quickshell
 import "ImageSvg.js" as Svg
@@ -39,7 +39,7 @@ Item {
             x: index * rang.pas; width: rang.pas; height: 24
             Entaille { visible: cel.modelData.urgent; bois: c.danger; lisere: Svg.mel(c.danger, .6, c.fonce) }
             Text {
-                visible: rang.bureaux.montreNom(cel.modelData)
+                visible: cel.index !== rang.affiche && rang.bureaux.montreNom(cel.modelData)
                 anchors.horizontalCenter: parent.horizontalCenter; y: 17 - baselineOffset
                 text: rang.bureaux.nom(cel.modelData); textFormat: Text.PlainText
                 font.family: c.police; font.pixelSize: 14; font.weight: cel.occupe || cel.modelData.urgent ? Font.Bold : Font.Normal; color: cel.encre
@@ -48,25 +48,17 @@ Item {
         }
     }
     Item {
-        id: entaille
         visible: rang.affiche >= 0
-        x: Math.max(0, rang.affiche) * rang.pas; width: rang.pas; height: 24
-        clip: true
-        Behavior on x { enabled: rang.bureaux.mouv.actif; NumberAnimation { duration: rang.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
+        property real glisse: Math.max(0, rang.affiche) * rang.pas
+        // Un bureau vide disparaît dès qu'on le quitte : le repère reste dans la rangée
+        x: Math.min(glisse, Math.max(0, rang.liste.length - 1) * rang.pas); width: rang.pas; height: 24
+        Behavior on glisse { enabled: rang.bureaux.mouv.actif; NumberAnimation { duration: rang.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
         Entaille { bois: c.bois; lisere: Svg.mel(c.ecorce, .7, c.bois) }
-        Item {
-            x: -entaille.x
-            Repeater {
-                model: rang.liste
-                Text {
-                    required property var modelData
-                    required property int index
-                    x: index * rang.pas; y: 17 - baselineOffset; width: rang.pas
-                    horizontalAlignment: Text.AlignHCenter
-                    text: rang.bureaux.nom(modelData); textFormat: Text.PlainText
-                    font: mesure.font; color: c.fonce
-                }
-            }
+        Text {
+            y: 17 - baselineOffset; width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: rang.affiche >= 0 ? rang.bureaux.nom(rang.liste[rang.affiche]) : ""; textFormat: Text.PlainText
+            font: mesure.font; color: c.fonce
         }
     }
 }

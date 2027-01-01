@@ -38,7 +38,8 @@
     "DOCK": "non",
     "DOCK_POSITION": "bottom",
     "DOCK_AUTO": "non",
-    "BARRE_SYSTEME": "non"
+    "BARRE_SYSTEME": "non",
+    "COINS_ECRAN": "non"
   },
   "noctalia": {
     "bar.default": {

@@ -43,7 +43,7 @@ Item {
             required property var modelData
             required property int index
             x: index * feux.pas
-            bureau: modelData
+            bureau: index === feux.affiche ? null : modelData      // son numéro est sur le feu allumé, et part avec lui
             teinte: modelData.urgent ? c.phare : feux.bureaux.occupe(modelData) ? feux.veille : feux.eteint
             Rectangle {
                 anchors.fill: parent; radius: 3; color: "white"; opacity: .16
@@ -54,10 +54,12 @@ Item {
     }
     Verre {
         visible: feux.affiche >= 0
-        x: Math.max(0, feux.affiche) * feux.pas
+        property real glisse: Math.max(0, feux.affiche) * feux.pas
+        // Un bureau vide disparaît dès qu'on le quitte : le repère reste dans la rangée
+        x: Math.min(glisse, Math.max(0, feux.liste.length - 1) * feux.pas)
         bureau: feux.liste[feux.affiche] ?? null
         teinte: feux.plein
-        Behavior on x { enabled: feux.bureaux.mouv.actif; NumberAnimation { duration: feux.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
+        Behavior on glisse { enabled: feux.bureaux.mouv.actif; NumberAnimation { duration: feux.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
         Rectangle { z: -1; x: -1.5; y: -1.5; width: parent.width + 3; height: parent.height + 3; radius: 4.5; color: Qt.alpha(c.accent, .45) }
     }
 }

@@ -37,7 +37,8 @@
     "ANIM_BUREAUX": "slidefade",
     "VERROU_COULEUR": "blanc",
     "DOCK": "non",
-    "THEME_MODE": "light"
+    "THEME_MODE": "light",
+    "COINS_ECRAN": "non"
   },
   "noctalia": {
     "bar.default": {
