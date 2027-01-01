@@ -7,7 +7,7 @@
 -- Taille : dessinée pour un écran de 1600 x 1000 points, réduite sur un écran plus petit, agrandie sur un plus grand ;
 -- fond calé sur le cadre du panneau.
 -- Défilement animé : la position suit la cible avec un amorti exponentiel (onFrameTick).
--- Ouverture : noctalia msg panel-toggle nc/carousel:main
+-- Ouverture : nc-shell-msg wallpapers (transmet le connecteur actif en contexte).
 -- Deux groupes, jamais d'autres fonds : ceux du dossier de Noctalia (le thème, ou la racine dans la base), puis « Mes fonds »
 -- (son sous-dossier mes-fonds, à toi, qu'aucune mise à jour ne touche). Un titre au-dessus de la bande dit le groupe.
 -- Sous la bande : « Ajouter un fond… » (copie dans Mes fonds), « Ouvrir le dossier », et pour un de TES fonds au centre,
@@ -143,7 +143,6 @@ local SPACE = 4              -- écart entre tranches
 local REACH = 3              -- tranches de chaque côté (au moins ; plus sur un écran large : portee)
 local ROW_H = CH + 30
 local BANDE, TEXTE = 44, 15  -- bandes au-dessus (titre du groupe) et au-dessous de la bande de tranches ; taille du texte
-local SCREEN_W = 1600
 local SMOOTH_MS = 55         -- plus petit = plus rapide
 local REPEAT_DELAY = 280     -- flèche maintenue : délai puis cadence
 local REPEAT_EVERY = 115
@@ -202,23 +201,24 @@ local function loadList()
   for _, w in ipairs(all) do w.total = total[w.g] end
 end
 
--- Écran de référence : celui qui a le focus, sinon le premier (focusedOutputName() peut être nil)
-local function currentOutput()
-  local name, out = noctalia.focusedOutputName(), nil
-  for _, o in ipairs(noctalia.outputs()) do
-    if o.name == name or (not out and o.focused) then out = o end
+-- Prendre le connecteur transmis à l'ouverture : le focus vu par le script peut encore être celui d'un autre écran.
+local function currentOutput(connector)
+  local outputs = noctalia.outputs()
+  if connector and connector ~= "" then
+    for _, o in ipairs(outputs) do
+      if o.name == connector then return o end
+    end
   end
-  return out or noctalia.outputs()[1]
-end
-
-local function outputName()
-  local o = currentOutput()
-  return o and o.name or ""
+  local name, focused = noctalia.focusedOutputName(), nil
+  for _, o in ipairs(outputs) do
+    if o.name == name then return o end
+    if o.focused then focused = o end
+  end
+  return focused or outputs[1]
 end
 
 -- Tailles pour l'écran courant (même calcul que nc-carousel-thumbs)
-local function setZoom()
-  local o = currentOutput()
+local function setZoom(o)
   local z = o and math.max(0.6, math.min(1, o.width / 1600, o.height / 1000)) or 1
   -- Écran plus grand que 1600 x 1000 points (1920 x 1080…) : le carrousel grandit avec lui (jusqu'à x2) et son fond
   -- couvre tout l'écran ; jusqu'à 1600 x 1000, rien ne change
@@ -230,7 +230,6 @@ local function setZoom()
   if o then BGW, BGH = o.width - 2 * BORD, o.height - HAUT_BARRE - 2 * BORD else BGW, BGH = px(BASE.BGW), px(BASE.BGH) end
   ROW_H = CH + px(30)
   BANDE, TEXTE = px(44), px(15)
-  SCREEN_W = o and o.width or 1600
 end
 
 local function wrap(i)
@@ -520,11 +519,12 @@ end
 
 function onOpen(context)
   EN = langue() == "en"
-  setZoom()
+  local output = currentOutput(context)
+  setZoom(output)
   query = ""
   holdDir = 0
   inputKey = inputKey + 1
-  current = noctalia.wallpaperPath(outputName())
+  current = output and noctalia.wallpaperPath(output.name) or nil
   message = nil
   aRanger = 0
   ouvert = true

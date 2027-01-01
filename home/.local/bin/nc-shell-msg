@@ -74,8 +74,13 @@ case "${1:-}" in
   settings)        nmsg settings-toggle ;;
   wallpapers)
     noctalia_prete || exit 1
+    # Le calque Quickshell ignore les réserves des barres. Sans l'île, garder le panneau Noctalia.
+    ecran=$(hyprctl -j monitors 2>/dev/null | jq -r 'first(.[] | select(.focused) | .name) // empty' 2>/dev/null)
+    if ile_prete && [ "$(qs -c nc-ile ipc call ile fonds "$ecran" 2>/dev/null)" = ok ]; then
+      exit 0
+    fi
     sans_flou
-    nmsg panel-toggle nc/carousel:main ;;
+    exec noctalia msg panel-toggle nc/carousel:main ${ecran:+"$ecran"} ;;
   sessions)                                   # carrousel des sessions (plugin nc/sessions), sinon le menu de nc-session
     if [ -f "$HOME/.local/share/noctalia/plugins/nc-sessions/plugin.toml" ] \
        && grep -qs '"nc/sessions"' "${XDG_CONFIG_HOME:-$HOME/.config}/noctalia/config.toml" && noctalia_prete; then
