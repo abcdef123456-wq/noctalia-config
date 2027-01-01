@@ -181,7 +181,12 @@ Singleton {
         if (enPause) { enAttente = notif; return }
         banniere = notif
         fin.prolonge = false
-        fin.interval = Math.max(3000, Math.min(5000, Math.round((parseFloat(Reglages.val("ILE_BANNIERE_DUREE", "4")) || 4) * 1000)))
+        var defaut = Math.max(3000, Math.min(5000, Math.round((parseFloat(Reglages.val("ILE_BANNIERE_DUREE", "4")) || 4) * 1000)))
+        var confirmation = notif.urgency === NotificationUrgency.Critical
+                           && notif.actions && notif.actions.length > 0 && notif.expireTimeout > 5000
+        var duree = confirmation ? Math.min(30000, notif.expireTimeout) : defaut
+        fin.interval = duree
+        plafond.interval = confirmation ? duree : 5000
         fin.restart()
         plafond.restart()
     }

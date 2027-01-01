@@ -371,5 +371,30 @@ if (etape === 5) {
 }
 ''')
 
+    def test_confirmation_critique_avec_actions_garde_la_banniere_15s(self):
+        """Une confirmation critique avec boutons d'action (ex. nc-ecrans) reste affichée au-delà de 5 s."""
+        self.executer(r"""
+if (etape === 0) { creer(); etape++; return }
+if (!Notifs.pret) return
+if (etape === 1) {
+    envoi.command = ["notify-send", "-a", "Écrans", "-u", "critical", "-t", "15000",
+                     "-A", "garder=Garder", "-A", "annuler=Annuler", "Garder ?", "Retour 15 s"]
+    envoi.running = true
+    etape++; return
+}
+if (etape === 2) {
+    if (!Notifs.banniere) return
+    verifier(Notifs.banniere.summary === "Garder ?", "bannière de confirmation affichée")
+    test.memo = { t: Date.now() }
+    etape++; return
+}
+if (etape === 3) {
+    verifier(Notifs.banniere !== null && Notifs.banniere.summary === "Garder ?", "bannière coupée trop tôt à " + (Date.now() - test.memo.t) + " ms")
+    if (Date.now() - test.memo.t < 5500) return
+    envoi.running = false
+    Qt.quit()
+}
+""")
+
 if __name__ == "__main__":
     unittest.main()

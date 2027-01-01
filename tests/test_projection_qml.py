@@ -173,3 +173,64 @@ esac
         self.lancer("""
             if (bouton("Actualiser")?.enabled && affiche("Impossible de lire l’état des écrans.")) fini()
         """)
+
+    def test_agencement_visuel_deplacement_echelle_et_application(self):
+        donnees = {
+            "mode": "etendre",
+            "position": "droite",
+            "profils": [],
+            "principal": {
+                "nom": "DP-1", "description": "MSI MAG", "modele": "MAG 274", "actif": True,
+                "miroir": False, "miroirDe": "", "interne": False, "principal": True,
+                "x": 0, "y": 0, "largeur": 2560, "hauteur": 1440, "echelle": 1.0,
+                "rotation": 0, "hz": 300, "modeActuel": "2560x1440@300.00",
+                "modes": ["2560x1440@300.00", "1920x1080@120.00"],
+            },
+            "externes": [{
+                "nom": "HDMI-A-2", "description": "ASUS VG32", "modele": "ASUS VG32VQR", "actif": True,
+                "miroir": False, "miroirDe": "", "interne": False, "principal": False,
+                "x": 2560, "y": 0, "largeur": 2560, "hauteur": 1440, "echelle": 1.0,
+                "rotation": 0, "hz": 144, "modeActuel": "2560x1440@143.97",
+                "modes": ["2560x1440@143.97", "1920x1080@120.00"],
+            }],
+        }
+        appels = self.lancer("""
+            if (etape === 0) {
+                if (!panneau.trouverEcran("HDMI-A-2")) return
+                // Tester l'inversion quand HDMI-A-2 (à droite) passe par-dessus DP-1 (à gauche)
+                const idxAsus = panneau.indexDe("HDMI-A-2")
+                const inv = panneau.verifierInversion(idxAsus, 200, 0, 2560, 0)
+                if (!inv || inv.slotX !== 0) return
+                panneau.majEcran("HDMI-A-2", { x: inv.slotX, y: inv.slotY, echelle: 1.25 })
+                panneau.alignerCoteACote()
+                if (!panneau.aModifications) return
+                const appliquer = bouton("Appliquer l’agencement")
+                if (!appliquer || !appliquer.enabled) return
+                appliquer.Accessible.pressAction()
+                etape++
+            } else if (etape === 1) {
+                const garder = bouton("Garder")
+                if (!garder || !garder.enabled) return
+                garder.Accessible.pressAction()
+                etape++
+            } else if (affiche("Disposition enregistrée.")) {
+                fini()
+            }
+        """, f"""
+case "$1" in
+    etat) printf '%s\\n' '{json.dumps(donnees)}' ;;
+    --confirmer-stdin)
+        printf 'ATTENTE_CONFIRMATION\\n'
+        read -r rep
+        [ "$rep" = "garder" ] || exit 1
+        exit 0 ;;
+    *) exit 99 ;;
+esac
+""")
+        self.assertEqual(appels[0], "nc-ecrans etat")
+        disp = [a for a in appels if a.startswith("nc-ecrans --confirmer-stdin disposition ")]
+        self.assertEqual(len(disp), 1, appels)
+        payload = json.loads(disp[0].removeprefix("nc-ecrans --confirmer-stdin disposition "))
+        self.assertEqual(payload["DP-1"]["x"], 0)
+        self.assertEqual(payload["HDMI-A-2"]["x"], -2048)
+        self.assertAlmostEqual(payload["HDMI-A-2"]["scale"], 1.25)
