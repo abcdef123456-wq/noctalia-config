@@ -75,9 +75,9 @@ hl.window_rule({
     center = true,
 })
 
--- Bureaux cachés (terminal déroulant, bloc-notes) : flou du fond d'écran, déjà calculé, comme sous une fenêtre rangée.
--- Sinon Hyprland refait le flou de toute la fenêtre à chaque image de l'ouverture : trop lourd pour une puce intégrée.
-hl.window_rule({ name = "bureaux-caches", match = { workspace = "s[true]" }, xray = true })
+-- Bureaux cachés (terminal déroulant, bloc-notes) : vraie transparence, on voit les fenêtres derrière, sans flou.
+-- Avec le flou, Hyprland le refait à chaque image de l'ouverture : trop lourd pour une puce intégrée.
+hl.window_rule({ name = "bureaux-caches", match = { workspace = "s[true]" }, no_blur = true })
 
 -- Sélecteur de projets de l'espace de code (Super + X ; nc-code) sans l'île Quickshell : fenêtre kitty flottante et
 -- centrée, façon Spotlight. Exclue de la mémoire des fenêtres flottantes (nc/automatismes.lua) : sa taille est toujours celle-ci.

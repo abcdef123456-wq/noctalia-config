@@ -118,8 +118,9 @@ print("TERMINAL_OK")
         self.assertIn("TERMINAL_OK", r.stdout)
 
     def test_ouverture_fluide(self):
-        # Bureaux cachés : flou du fond d'écran, déjà calculé, au lieu d'un flou refait à chaque image. La zone invisible
-        # de l'île ne s'anime pas (Hyprland referait tout le flou) et n'arrive qu'une fois le terminal descendu.
+        # Bureaux cachés : ce qu'il y a derrière se voit tel quel, sans flou à refaire à chaque image ni flou du fond d'écran
+        # (xray) à la place des vraies fenêtres. La zone invisible de l'île ne s'anime pas (Hyprland referait tout le flou) et
+        # n'arrive qu'une fois le terminal descendu.
         harness = r'''
 local fenetres, calques = {}, {}
 hl = {
@@ -132,7 +133,7 @@ hl = {
 nc = { reglage = function(_, defaut) return defaut end }
 dofile(arg[1])
 local f = assert(fenetres["bureaux-caches"], "règle des bureaux cachés absente")
-assert(f.match.workspace == "s[true]" and f.xray == true, "flou déjà calculé")
+assert(f.match.workspace == "s[true]" and f.no_blur == true and not f.xray, "vraie transparence, sans flou")
 local c = assert(calques["nc-range-terminal-sans-anim"], "règle de la zone invisible absente")
 assert(c.match.namespace == "^nc-range-terminal$" and c.no_anim == true, "sans animation")
 '''
