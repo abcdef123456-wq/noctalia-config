@@ -1,5 +1,5 @@
 // Barre du thème Dracula, les bureaux : une rangée de fenêtres en lancette. Un vitrail là où il y a des fenêtres ouvertes, la nuit
-// ailleurs ; la lumière passe d'une fenêtre à l'autre et porte sa propre copie des numéros, qui se lisent aussi pendant le trajet.
+// ailleurs ; la lumière passe d'une fenêtre à l'autre et emporte le numéro du bureau affiché, qui n'est écrit que là.
 import QtQuick
 
 Item {
@@ -38,7 +38,7 @@ Item {
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.baseline: parent.bottom; anchors.baselineOffset: -5
-                visible: mur.bureaux.montreNom(cel.modelData)
+                visible: cel.index !== mur.affiche && mur.bureaux.montreNom(cel.modelData)
                 text: mur.bureaux.nom(cel.modelData); textFormat: Text.PlainText
                 font: mesure.font; color: mur.sur(cel.verre)
             }
@@ -46,29 +46,21 @@ Item {
         }
     }
     Item {
-        id: lumiere
         visible: mur.affiche >= 0
-        x: Math.max(0, mur.affiche) * mur.pas; y: mur.pied; width: mur.pas - 5; height: 22
-        clip: true
-        Behavior on x { enabled: mur.bureaux.mouv.actif; NumberAnimation { duration: mur.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
+        property real glisse: Math.max(0, mur.affiche) * mur.pas
+        // Un bureau vide disparaît dès qu'on le quitte : le repère reste dans la rangée
+        x: Math.min(glisse, Math.max(0, mur.liste.length - 1) * mur.pas); y: mur.pied; width: mur.pas - 5; height: 22
+        Behavior on glisse { enabled: mur.bureaux.mouv.actif; NumberAnimation { duration: mur.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
         OgiveDracula {
             x: .75; y: .75; width: parent.width - 1.5; height: parent.height - 1.5
             lancette: true
             fond: c.lueur; trait: c.lueur; epaisseur: 1.5
         }
-        Item {
-            x: -lumiere.x
-            Repeater {
-                model: mur.liste
-                Text {
-                    required property var modelData
-                    required property int index
-                    x: index * mur.pas; y: 17 - baselineOffset; width: mur.pas - 5
-                    horizontalAlignment: Text.AlignHCenter
-                    text: mur.bureaux.nom(modelData); textFormat: Text.PlainText
-                    font: mesure.font; color: mur.sur(c.lueur)
-                }
-            }
+        Text {
+            y: 17 - baselineOffset; width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: mur.affiche >= 0 ? mur.bureaux.nom(mur.liste[mur.affiche]) : ""; textFormat: Text.PlainText
+            font: mesure.font; color: mur.sur(c.lueur)
         }
     }
 }

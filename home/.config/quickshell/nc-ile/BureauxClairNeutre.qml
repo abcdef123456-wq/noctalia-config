@@ -1,4 +1,4 @@
-// Barre du thème Clair neutre, les bureaux : leurs numéros sur la bande, et une étiquette blanche posée sous celui qui est affiché.
+// Barre du thème Clair neutre, les bureaux : leurs numéros sur la bande, et une étiquette blanche qui porte celui du bureau affiché.
 import QtQuick
 import QtQuick.Window
 import Quickshell
@@ -13,14 +13,6 @@ Item {
     implicitWidth: liste.length * pas; implicitHeight: 28
     PaletteClairNeutre { id: c }
 
-    Image {                                  // l'étiquette, avec son ombre : une seule image, elle ne fait que glisser
-        readonly property real finesse: QsWindow.window?.devicePixelRatio ?? Screen.devicePixelRatio
-        visible: rang.affiche >= 0
-        x: Math.max(0, rang.affiche) * rang.pas - 4; y: -5; width: 38; height: 38
-        sourceSize: Qt.size(Math.round(38 * finesse), Math.round(38 * finesse))
-        source: Svg.image(38, 38, Svg.ombre(6, 7, 26, 26, 2, 4, 1) + `<rect x="6" y="6" width="26" height="26" rx="2" fill="${c.blanc}"/>`)
-        Behavior on x { enabled: rang.bureaux.mouv.actif; NumberAnimation { duration: rang.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
-    }
     Repeater {
         model: rang.liste
         Item {
@@ -39,13 +31,30 @@ Item {
             }
             Text {
                 anchors.centerIn: parent
-                visible: rang.bureaux.montreNom(place.modelData)
+                visible: !place.choisi && rang.bureaux.montreNom(place.modelData)
                 width: 26; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 8
                 text: rang.bureaux.nom(place.modelData); textFormat: Text.PlainText
-                font.family: c.police; font.pixelSize: 14; font.weight: place.choisi || place.modelData.urgent ? Font.Bold : place.occupe ? Font.DemiBold : Font.Normal
-                color: place.modelData.urgent ? Svg.encreSur(c.danger, c.encre, c.papier) : place.choisi ? c.accent : place.occupe ? c.encre : c.sec
+                font.family: c.police; font.pixelSize: 14; font.weight: place.modelData.urgent ? Font.Bold : place.occupe ? Font.DemiBold : Font.Normal
+                color: place.modelData.urgent ? Svg.encreSur(c.danger, c.encre, c.papier) : place.occupe ? c.encre : c.sec
             }
             BureauZone { id: zone; anchors.fill: parent; bureaux: rang.bureaux; bureau: place.modelData }
+        }
+    }
+    Image {                                  // l'étiquette, avec son ombre et son numéro : elle ne fait que glisser
+        readonly property real finesse: QsWindow.window?.devicePixelRatio ?? Screen.devicePixelRatio
+        visible: rang.affiche >= 0
+        property real glisse: Math.max(0, rang.affiche) * rang.pas
+        // Un bureau vide disparaît dès qu'on le quitte : le repère reste dans la rangée
+        x: Math.min(glisse, Math.max(0, rang.liste.length - 1) * rang.pas) - 4; y: -5; width: 38; height: 38
+        sourceSize: Qt.size(Math.round(38 * finesse), Math.round(38 * finesse))
+        source: Svg.image(38, 38, Svg.ombre(6, 7, 26, 26, 2, 4, 1) + `<rect x="6" y="6" width="26" height="26" rx="2" fill="${c.blanc}"/>`)
+        Behavior on glisse { enabled: rang.bureaux.mouv.actif; NumberAnimation { duration: rang.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
+        Text {
+            anchors.centerIn: parent
+            visible: rang.affiche >= 0 && rang.bureaux.montreNom(rang.liste[rang.affiche])
+            width: 26; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 8
+            text: rang.affiche >= 0 ? rang.bureaux.nom(rang.liste[rang.affiche]) : ""; textFormat: Text.PlainText
+            font.family: c.police; font.pixelSize: 14; font.weight: Font.Bold; color: c.accent
         }
     }
 }

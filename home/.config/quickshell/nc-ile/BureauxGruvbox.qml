@@ -1,5 +1,5 @@
 // Barre du thème Gruvbox, les bureaux : les touches de présélection du poste. Claire, il y a des fenêtres ; foncée, le bureau est vide.
-// La touche allumée glisse seule (x) ; elle porte sa propre copie des numéros, qui se lisent aussi pendant le trajet.
+// La touche allumée glisse seule (x) ; elle emporte le numéro du bureau affiché, qui n'est écrit que là.
 import QtQuick
 
 Item {
@@ -38,7 +38,7 @@ Item {
             plate: !pleine
             ton: modelData.urgent ? c.danger : pleine ? c.facade : c.mel(PetalePanneaux.encre, c.cadran, (survole ? .12 : 0) + (c.nuit ? .16 : .06))
             Numero {
-                visible: clavier.bureaux.montreNom(preselection.modelData)
+                visible: preselection.index !== clavier.affiche && clavier.bureaux.montreNom(preselection.modelData)
                 text: clavier.bureaux.nom(preselection.modelData)
                 color: preselection.encre
             }
@@ -50,23 +50,12 @@ Item {
         }
     }
     Item {
-        id: lampe
         visible: clavier.affiche >= 0
-        x: Math.max(0, clavier.affiche) * clavier.pas; width: clavier.pas - 2; height: 24
-        clip: true
-        Behavior on x { enabled: clavier.bureaux.mouv.actif; NumberAnimation { duration: clavier.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
+        property real glisse: Math.max(0, clavier.affiche) * clavier.pas
+        // Un bureau vide disparaît dès qu'on le quitte : le repère reste dans la rangée
+        x: Math.min(glisse, Math.max(0, clavier.liste.length - 1) * clavier.pas); width: clavier.pas - 2; height: 24
+        Behavior on glisse { enabled: clavier.bureaux.mouv.actif; NumberAnimation { duration: clavier.bureaux.mouv.dureeContour; easing.type: Easing.OutCubic } }
         Touche { ton: c.accent; enfoncee: true }
-        Item {
-            x: -lampe.x
-            Repeater {
-                model: clavier.liste
-                Numero {
-                    required property var modelData
-                    required property int index
-                    x: index * clavier.pas; y: 1
-                    text: clavier.bureaux.nom(modelData); color: PetalePanneaux.surAccent
-                }
-            }
-        }
+        Numero { y: 1; text: clavier.affiche >= 0 ? clavier.bureaux.nom(clavier.liste[clavier.affiche]) : ""; color: PetalePanneaux.surAccent }
     }
 }
